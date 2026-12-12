@@ -1,3 +1,4 @@
+import { workerStatus } from "@/lib/db/worker";
 import { readiness } from "@/lib/readiness";
 import Partners from "./partners";
 import { deliveryReady } from "@/lib/commerce/mail";
@@ -44,6 +45,7 @@ export default async function Ops({
     search,
     page,
   );
+  const workers = await workerStatus();
   const url = (i: number) => "/ops?q=" + encodeURIComponent(search) + "&p=" + i;
   return (
     <>
@@ -66,6 +68,25 @@ export default async function Ops({
               <strong className={c.ok ? "blue" : ""}>
                 {c.ok ? "Configured" : "Check setup"}
               </strong>
+            </div>
+          ))}
+        </details>
+        <details className="panel fields my-5">
+          <summary>Background jobs</summary>
+          <p>
+            Last recorded run for each task in the built-in scheduler. Times are
+            UTC. Refresh to update.
+          </p>
+          {!workers.length && <p>No scheduled runs recorded.</p>}
+          {workers.map((w) => (
+            <div className="row" key={w.task}>
+              <strong>{w.task}</strong>
+              <span>
+                {w.started.toISOString().slice(0, 16).replace("T", " ")}
+              </span>
+              <span>
+                {w.status} · {w.failures} consecutive failures
+              </span>
             </div>
           ))}
         </details>

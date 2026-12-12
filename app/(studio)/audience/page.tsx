@@ -42,7 +42,12 @@ export default async function Page({
   return (
     <Shell active="/audience">
       <div className="eyebrow">04 · Convert</div>
-      <h1>The list</h1>
+      <div className="row">
+        <h1>The list</h1>
+        <Link className="button" href="/audience/campaigns">
+          Email campaigns →
+        </Link>
+      </div>
       <p>
         Record permission and where it came from. Instagram conversations never
         add someone to this list. {!deliveryReady() && "Email delivery is off."}{" "}
@@ -139,9 +144,10 @@ export default async function Page({
         <section className="panel fields mt-6">
           <h2>Kit subscriber sync</h2>
           <p>
-            New subscribers and their local opt-outs sync to Kit. Changes made
-            in Kit stay there. Disconnecting stops sync and deletes the local
-            key. It leaves existing contacts in Kit.
+            New subscribers and their local opt-outs sync to Kit. Before
+            marketing email goes out, the studio checks linked Kit contacts and
+            applies remote opt-outs here. Disconnecting stops sync and deletes
+            the local key. It leaves existing contacts in Kit.
           </p>
           {!kitReady() && <p>Sync is disabled on this server.</p>}
           {saved === "failed" && (

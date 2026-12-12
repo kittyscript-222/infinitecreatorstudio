@@ -32,6 +32,10 @@ Use the generated local database for tests. Optional npm run seed adds two examp
 
 ## 21. Independent build record
 
+### Scheduled campaigns and job monitoring
+
+Apply migrations through 0024. [Release guide](docs/release.md) covers opt-in email campaigns, provider feedback, managed jobs and staging checks. Use the Audience page for newsletter drafts. The owner portal shows job status. All provider integrations remain off by default.
+
 ### 2026-12-12 · Storefront domains and Instagram history
 
 Apply migrations through 0021. The [release guide](docs/release.md) covers verified storefront subdomains, manual inbox imports, opt-in public acknowledgements and the owner configuration checklist. Run `npm run release:check` in the destination environment. Local development intentionally fails production checks.

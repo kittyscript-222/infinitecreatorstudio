@@ -1,6 +1,6 @@
 # Commerce and automation operator guide
 
-This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0021 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
+This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0024 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
 
 ## Review without credentials
 
@@ -22,7 +22,7 @@ Use an isolated HTTPS test deployment with APP_URL fixed to the public origin. S
 
 Keep local mailbox mode off outside a private development environment. Verify the sender domain in Resend, then set EMAIL_FROM, RESEND_API_KEY, EMAIL_DOMAIN_VERIFIED=true, COMMERCE_EMAIL=true and a separate random DELIVERY_SECRET of at least 32 characters. Keep this key stable while links are outstanding. Rotation invalidates pending confirmation, unsubscribe and receipt links. Provide alternate opt-out support before rotating. The opt-in form requires consent, serves a 24-hour confirmation page and records confirmation only after a second action. Each welcome message links to a local unsubscribe page. Suppression is checked before sending. Validate your sender identity, address, consent copy, unsubscribe requirements and provider bounce handling before using real contacts.
 
-Schedule each command independently. The application does not install a scheduler. Keep one restricted service environment, no direct migration credentials, and monitor worker failures, age of queued jobs and provider limits.
+Use the built-in scheduler described in docs/release.md or schedule each command independently. Choose one approach per task. Keep one restricted service environment, no direct migration credentials, and monitor worker failures, age of queued jobs and provider limits.
 
 | Command                   | Suggested cadence            | Purpose                                                                                                                                                                                           |
 | ------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,11 +35,11 @@ Schedule each command independently. The application does not install a schedule
 | npm run publish:due       | Every minute                 | Prepare and publish approved, explicitly queued media.                                                                                                                                            |
 | npm run retention         | Daily after retention review | Remove expired authentication records, stale work, pending orders older than 30 days and unreferenced files. Clear expired download hashes and older receipts and attribution data.               |
 
-Kit sync is outbound only. Do not run independent marketing campaigns without reconciling provider-side suppression. Review failed jobs and verify delivery before retrying. The local mailbox is for authentication only.
+For subscribers linked by the sync job, marketing delivery checks the Kit contact before sending and applies remote opt-outs. Existing unlinked contacts require separate reconciliation. Review failed jobs and verify delivery before retrying. The local mailbox is for authentication only.
 
 ## Release gates
 
 - Complete Meta review, tester publishing, actual Stripe sandbox onboarding, verified email tests, Kit testing, cross-domain redirects and staging recovery exercises. Run workers against staging data and monitor retries before enabling public routes.
 - Restrict body size, request duration and rates at the edge. Add malware scanning and private object storage before offering large public downloads. The current service checks PDF and MP4 file signatures only. It does not sanitize files. Private files are in PostgreSQL. Finished MP4 uploads are capped at 25 MB each and 20 queued files per workspace. Terminal release states remove queued bytes. Inspect stalled releases separately.
 - The local database benchmark is not a full deployment test. Test upload memory, CDN range requests, realistic concurrent sessions, queue throughput and provider quotas on the intended infrastructure.
-- Confirm privacy notice, terms, erasure of derivative data, retention and backup policies, anti-abuse controls, payment reconciliation and accessibility. TLS provisioning, unlimited historical Instagram backfill, free-form public comments, two-way email suppression, recurring newsletters and automatic affiliate payouts are outside this implementation.
+- Confirm privacy notice, terms, erasure of derivative data, retention and backup policies, anti-abuse controls, payment reconciliation and accessibility. TLS provisioning, unlimited historical Instagram backfill, free-form public comments, automatic recurring newsletters and automatic affiliate payouts are outside this implementation.

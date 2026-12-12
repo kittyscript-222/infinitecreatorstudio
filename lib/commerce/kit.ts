@@ -103,3 +103,71 @@ export async function syncKit(
     ),
   );
 }
+
+// For a linked subscriber, only an active matching remote record authorizes marketing.
+export async function checkKitConsent(
+  actor: string,
+  id: string,
+  person: string,
+  send: typeof fetch = fetch,
+) {
+  const { run } = scopedDb(actor, id);
+  const [r] = await run(
+    async (tx) =>
+      (
+        await tx.execute<{
+          remote: string | null;
+          email: string;
+          sealed: string;
+        }>(sql`
+ select k.remote,s.email,a.sealed from kit_work k join kit_accounts a using(workspace_id)
+ join subscribers s on s.id=k.subscriber and s.workspace_id=k.workspace_id
+ where k.workspace_id=${id} and k.subscriber=${person}`)
+      ).rows,
+  );
+  if (!r) return true;
+  if (!kitReady() || !r.remote || !/^\d+$/.test(r.remote))
+    throw Error("Consent check pending");
+  const res = await send("https://api.kit.com/v4/subscribers/" + r.remote, {
+    headers: { "X-Kit-Api-Key": openToken(r.sealed, key(), "kit:" + id) },
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw Error("Kit unavailable");
+  const data = z
+    .object({
+      subscriber: z.object({
+        id: z.union([z.string(), z.number()]),
+        email_address: z.email(),
+        state: z.string(),
+      }),
+    })
+    .parse(await res.json()).subscriber;
+  if (
+    String(data.id) !== r.remote ||
+    data.email_address.toLowerCase() !== r.email
+  )
+    throw Error("Kit account changed");
+  if (data.state === "active") return true;
+  if (
+    ![
+      "cancelled",
+      "canceled",
+      "unsubscribed",
+      "bounced",
+      "complained",
+    ].includes(data.state)
+  )
+    throw Error("Pending subscription");
+  await run(async (tx) => {
+    const result =
+      await tx.execute(sql`update subscribers s set status='Unsubscribed',updated_at=now() from kit_work k join kit_accounts a using(workspace_id)
+ where s.workspace_id=${id} and k.workspace_id=s.workspace_id and s.id=k.subscriber and s.id=${person} and k.remote=${r.remote} and a.sealed=${r.sealed} and s.status='Subscribed'`);
+    if (result.rowCount)
+      await tx.execute(
+        sql`update kit_work set due=null where workspace_id=${id} and subscriber=${person}`,
+      );
+  });
+  return false;
+}

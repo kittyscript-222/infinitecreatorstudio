@@ -1,6 +1,10 @@
+import { campaigns } from "../lib/commerce/campaigns";
+import { POST as feedback } from "../app/api/webhooks/resend/route";
+import { POST as unsubscribe } from "../app/api/audience/unsubscribe/route";
+import { createHmac } from "node:crypto";
 import { importHistory } from "../lib/db/history";
 import { domains, domainStore } from "../lib/commerce/domains";
-import { kit, kitBatch, syncKit } from "../lib/commerce/kit";
+import { checkKitConsent, kit, kitBatch, syncKit } from "../lib/commerce/kit";
 import { audience } from "../lib/db/inbox";
 import { claim, runJob } from "../lib/db/automation";
 import { inbox } from "../lib/db/inbox";
@@ -129,7 +133,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   const mails: string[] = [];
   const deliver: typeof fetch = async (_, init) => {
     mails.push(JSON.parse(String(init?.body)).html);
-    return Response.json({ id: "mail" });
+    return Response.json({ id: randomUUID() });
   };
   const drain = async () => {
     for (const job of (await dueMail()).filter((j) => j.workspace === w))
@@ -404,6 +408,26 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
         "https://api.kit.com/v4/subscribers",
         "https://api.kit.com/v4/subscribers/123/unsubscribe",
       ]);
+      assert.ok(
+        await list.add({
+          name: "Dana",
+          email: "kit-out@example.test",
+          source: "Workshop",
+          consent: "on",
+        }),
+      );
+      await sync();
+      const contact = (await list.list("kit-out@"))[0];
+      const read = (state: string) =>
+        checkKitConsent(a.person.id, w, contact.id, async () =>
+          Response.json({
+            subscriber: { id: 123, email_address: contact.email, state },
+          }),
+        );
+      assert.ok(await read("active"));
+      await assert.rejects(read("inactive"));
+      assert.equal(await read("cancelled"), false);
+      assert.equal((await list.list("kit-out@"))[0].status, "Unsubscribed");
       await client.configure(null);
     },
   );
@@ -585,4 +609,122 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   await report(b.person.id, host, { op: "paid", value: sale.id });
   const final = await report(b.person.id, host, { op: "paid", value: sale.id });
   assert.equal(final.totals.find((r) => r.affiliate === partner)?.paid, 200);
+  await t.test(
+    "Newsletters require approval, deduplicate and recheck consent before dispatch",
+    async () => {
+      const api = campaigns(a.person.id, w),
+        list = audience(a.person.id, w);
+      for (const mail of [
+        "skip@example.test",
+        "click@example.test",
+        "early@example.test",
+        "bounce@example.test",
+      ])
+        assert.ok(
+          await list.add({
+            email: mail,
+            name: "",
+            source: "Recorded form",
+            consent: "on",
+          }),
+        );
+      const draft = await api.save({
+        subject: "<News>",
+        body: "Hello <readers>",
+      });
+      assert.ok(draft);
+      assert.equal((await campaigns(b.person.id, b.id).list()).length, 0);
+      const at = new Date(Date.now() + 3600000).toISOString().slice(0, 16);
+      assert.equal(await api.schedule(draft, at, "UTC"), false);
+      const secret = Buffer.alloc(32, 2);
+      Object.assign(process.env, {
+        CAMPAIGNS_ENABLED: "true",
+        RESEND_WEBHOOK_SECRET: "whsec_" + secret.toString("base64"),
+        MAILING_ADDRESS: "Studio test",
+      });
+      const schedule = () => api.schedule(draft, at, "UTC");
+      assert.deepEqual((await Promise.all([schedule(), schedule()])).sort(), [
+        false,
+        true,
+      ]);
+      const second = await api.save({ subject: "Two", body: "More" });
+      assert.ok(second);
+      assert.equal(await api.schedule(second, at, "UTC"), false);
+      assert.ok(await api.cancel(second));
+      await list.unsubscribe((await list.list("skip@"))[0].id);
+      await root.query("update campaigns set scheduled=now() where id=$1", [
+        draft,
+      ]);
+      await root.query("update mail_jobs set due=now() where campaign=$1", [
+        draft,
+      ]);
+      const delivered = new Map<
+        string,
+        { id: string; url: string; html: string }
+      >();
+      for (const job of (await dueMail()).filter((j) => j.workspace === w)) {
+        await dispatch(job, async (_, init) => {
+          const body = JSON.parse(String(init?.body));
+          const id = randomUUID();
+          if (body.to[0] === "early@example.test")
+            await root.query("select suppress_delivery($1,$2,'complained')", [
+              id,
+              body.to[0],
+            ]);
+          delivered.set(body.to[0], {
+            id,
+            url: body.headers["List-Unsubscribe"].slice(1, -1),
+            html: body.html,
+          });
+          return Response.json({ id });
+        });
+      }
+      assert.equal(delivered.has("skip@example.test"), false);
+      const sent = delivered.get("click@example.test")!;
+      assert.ok(
+        sent.html.includes("&lt;News&gt;") &&
+          sent.html.includes("&lt;readers&gt;"),
+      );
+      const opt = await unsubscribe(
+        new Request(sent.url, {
+          method: "POST",
+          body: new URLSearchParams({ "List-Unsubscribe": "One-Click" }),
+        }),
+      );
+      assert.equal(opt.status, 204);
+      assert.equal((await list.list("click@"))[0].status, "Unsubscribed");
+      const bounced = delivered.get("bounce@example.test")!;
+      const event = JSON.stringify({
+        type: "email.bounced",
+        data: { email_id: bounced.id, to: ["bounce@example.test"] },
+      });
+      const notify = async (time: number, body: string) => {
+        const sig = createHmac("sha256", secret)
+          .update("evt." + time + "." + event)
+          .digest("base64");
+        return feedback(
+          new Request("https://studio.example.test/api/webhooks/resend", {
+            method: "POST",
+            body,
+            headers: {
+              "svix-id": "evt",
+              "svix-timestamp": String(time),
+              "svix-signature": "v1," + sig,
+            },
+          }),
+        );
+      };
+      const now = Math.floor(Date.now() / 1000);
+      assert.equal((await notify(now - 600, event)).status, 403);
+      assert.equal((await notify(now, event + " ")).status, 403);
+      assert.equal((await list.list("bounce@"))[0].status, "Subscribed");
+      for (let i = 0; i < 2; i++)
+        assert.equal((await notify(now, event)).status, 204);
+      assert.equal((await list.list("bounce@"))[0].status, "Unsubscribed");
+      const summary = (await api.list()).find((r) => r.id === draft)!;
+      assert.equal((await list.list("early@"))[0].status, "Unsubscribed");
+      assert.equal(summary.failed, 2);
+      assert.equal(summary.skipped, 1);
+    },
+  );
 });

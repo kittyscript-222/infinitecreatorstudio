@@ -1,3 +1,4 @@
+import { checkKitConsent } from "./kit";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
@@ -13,6 +14,11 @@ export function deliveryReady() {
     (process.env.DELIVERY_SECRET?.length ?? 0) >= 32
   );
 }
+export const campaignReady = () =>
+  deliveryReady() &&
+  process.env.CAMPAIGNS_ENABLED === "true" &&
+  /^whsec_[A-Za-z0-9+/=]{24,}$/.test(process.env.RESEND_WEBHOOK_SECRET || "") &&
+  !!process.env.MAILING_ADDRESS?.trim();
 export function proof(action: string, id: string, target: string) {
   const secret = process.env.DELIVERY_SECRET;
   if (!secret || secret.length < 32) throw Error("Missing delivery secret");
@@ -107,6 +113,7 @@ export async function dispatch(
     const [m] = (
       await tx.execute<{
         kind: string;
+        campaign: string | null;
         email: string;
         target: string;
         name: string;
@@ -115,7 +122,7 @@ export async function dispatch(
         optin: boolean;
         published: boolean;
       }>(
-        sql`select m.kind,m.email,m.target,m.attempts,s.name,s.welcome,s.optin,s.published from mail_jobs m join shops s using(workspace_id) where m.id=${job} and m.workspace_id=${id} and state='queued' and due<=now() for update of m skip locked`,
+        sql`select m.campaign,m.kind,m.email,m.target,m.attempts,s.name,s.welcome,s.optin,s.published from mail_jobs m join shops s using(workspace_id) where m.id=${job} and m.workspace_id=${id} and state='queued' and due<=now() for update of m skip locked`,
       )
     ).rows;
     if (!m) return;
@@ -140,6 +147,15 @@ export async function dispatch(
       label,
       text,
       marketing = false;
+    if (
+      m.kind !== "receipt" &&
+      (
+        await tx.execute(
+          sql`select 1 from mail_jobs where workspace_id=${id} and email=${m.email} and state in ('bounced','complained') limit 1`,
+        )
+      ).rowCount
+    )
+      return skip();
     if (m.kind === "receipt") {
       const [order] = (
         await tx.execute<{ label: string; amount: number; currency: string }>(
@@ -175,6 +191,20 @@ export async function dispatch(
         "Confirm within 24 hours to receive email from " +
         m.name +
         ". If you did not request this, ignore this email.";
+    } else if (m.campaign) {
+      if (!campaignReady() || !m.published || !m.optin) return skip();
+      const [letter] = (
+        await tx.execute<{ subject: string; body: string }>(sql`
+ select c.subject,c.body from campaigns c join subscribers s using(workspace_id)
+ where c.workspace_id=${id} and c.id=${m.campaign} and c.scheduled<=now() and c.scheduled>now()-interval '24 hours'
+ and c.cancelled is null and s.id=${m.target} and s.email=${m.email} and s.status='Subscribed' and s.consent is not null`)
+      ).rows;
+      if (!letter) return skip();
+      subject = letter.subject;
+      text = letter.body;
+      marketing = true;
+      label = "Unsubscribe";
+      url = link("unsubscribe");
     } else {
       const index = ["welcome0", "welcome2", "welcome5"].indexOf(m.kind);
       if (
@@ -199,6 +229,7 @@ export async function dispatch(
     );
     return {
       attempts: m.attempts + 1,
+      person: marketing ? m.target : null,
       body: {
         from: process.env.EMAIL_FROM,
         to: [m.email],
@@ -207,25 +238,72 @@ export async function dispatch(
           '<div style="max-width:520px;margin:auto;font:16px/1.6 Arial;color:#202532"><strong>' +
           escape(m.name) +
           "</strong><h1>" +
-          subject +
+          escape(subject) +
           "</h1><p>" +
           escape(text) +
           '</p><a href="' +
           escape(url) +
           '">' +
           label +
-          "</a></div>",
+          "</a>" +
+          (marketing && process.env.MAILING_ADDRESS
+            ? "<p>" + escape(process.env.MAILING_ADDRESS) + "</p>"
+            : "") +
+          "</div>",
+        ...(marketing
+          ? {
+              headers: {
+                "List-Unsubscribe":
+                  "<" +
+                  url.replace(
+                    "/join/unsubscribe?",
+                    "/api/audience/unsubscribe?",
+                  ) +
+                  ">",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+              },
+            }
+          : {}),
         tags: [
-          { name: "category", value: marketing ? "welcome" : "transactional" },
+          {
+            name: "category",
+            value: m.campaign
+              ? "campaign"
+              : marketing
+                ? "welcome"
+                : "transactional",
+          },
         ],
       },
     };
   });
   if (!payload) return;
-  let ok = false;
+  let provider: string | null = null;
   try {
+    if (payload.person) {
+      const active = await checkKitConsent(actor, id, payload.person, send);
+      const allowed =
+        active &&
+        (await run(
+          async (tx) =>
+            (
+              await tx.execute(sql`select 1 from subscribers s join mail_jobs m on m.target=s.id and m.workspace_id=s.workspace_id
+ join shops p on p.workspace_id=s.workspace_id left join campaigns c on c.id=m.campaign
+ where s.workspace_id=${id} and s.id=${payload.person} and s.status='Subscribed' and s.email=m.email and s.consent is not null and m.id=${job} and m.state='queued' and m.attempts=${payload.attempts} and p.published and p.optin and c.cancelled is null`)
+            ).rowCount,
+        ));
+      if (!allowed) {
+        await run((tx) =>
+          tx.execute(
+            sql`update mail_jobs set state='skipped' where id=${job} and attempts=${payload.attempts}`,
+          ),
+        );
+        return;
+      }
+    }
     const res = await send("https://api.resend.com/emails", {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: "Bearer " + process.env.RESEND_API_KEY,
@@ -234,11 +312,17 @@ export async function dispatch(
       },
       body: JSON.stringify(payload.body),
     });
-    ok = res.ok && !!(await res.json()).id;
+    if (res.ok)
+      provider = z
+        .string()
+        .min(1)
+        .max(200)
+        .parse((await res.json()).id);
   } catch {}
+  const ok = !!provider;
   await run((tx) =>
     tx.execute(
-      sql`update mail_jobs set state=${ok ? "sent" : payload.attempts >= 4 ? "failed" : "queued"} where id=${job} and attempts=${payload.attempts}`,
+      sql`update mail_jobs set provider_id=${provider},state=${ok ? "sent" : payload.attempts >= 4 ? "failed" : "queued"} where id=${job} and attempts=${payload.attempts}`,
     ),
   );
   return ok;

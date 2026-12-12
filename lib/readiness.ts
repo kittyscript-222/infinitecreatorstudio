@@ -1,5 +1,5 @@
 import { configured } from "./ai/provider";
-import { deliveryReady } from "./commerce/mail";
+import { campaignReady, deliveryReady } from "./commerce/mail";
 import { canSell, stripe } from "./commerce/payments";
 import { plans } from "./commerce/plans";
 import { config } from "./instagram";
@@ -67,6 +67,7 @@ export function readiness() {
         env.INSTAGRAM_AUTOMATIC === "true" &&
         env.INSTAGRAM_PUBLIC_REPLIES === "true",
     },
+    { label: "Scheduled newsletters", ok: campaignReady() },
     { label: "Receipts and subscriber emails", ok: deliveryReady() },
     { label: "Stripe Connect checkout", ok: canSell() },
     {

@@ -155,6 +155,27 @@
       "when": 1797117009509,
       "tag": "0021_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797117960883,
+      "tag": "0022_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797118118489,
+      "tag": "0023_worker_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797118285092,
+      "tag": "0024_delivery_feedback",
+      "breakpoints": true
     }
   ]
 }

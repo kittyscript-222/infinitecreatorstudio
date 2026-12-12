@@ -20,7 +20,7 @@ Read docs/creator-workflows.md for the creator flow, docs/instagram-operations.m
 
 ## Production checks
 
-1. Back up the database and test restoration. Apply migrations through 0021 with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
+1. Back up the database and test restoration. Apply migrations through 0024 with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
 2. Configure separate HTTPS studio and admin hosts, host-only cookies, private signing keys and verified sign-in email. Disable LOCAL_MAILBOX. Restrict access to the admin origin at the edge. Review tenant boundaries and owner access before accepting customers.
 3. Run `npm run release:check` in the runtime environment. It prints fixed labels and pass or check results. A nonzero exit indicates missing full-suite settings or a database check failure. Leave unapproved features disabled. The owner portal displays the configuration subset. Neither check contacts providers or certifies compliance.
 4. Complete Meta permissions review and staging tests with tester accounts. Verify webhook signatures, consent, owner handoff, time zones, cancellation and deletion. Verify Stripe test events, email suppression, refunds and provider spending limits. Schedule the jobs in docs/commerce.md and the DNS job below. Monitor queue age and provider errors.
@@ -40,6 +40,36 @@ With Instagram inbox permissions, a workspace admin or owner can import text fro
 
 Public acknowledgements require INSTAGRAM_INBOX, INSTAGRAM_SEND, INSTAGRAM_AUTOMATIC and INSTAGRAM_PUBLIC_REPLIES set to true plus explicit workspace opt-in in Automations. The only public text is “Thanks. I sent you a private message.” It follows a confirmed automatic private keyword reply. Both messages count toward the turn limit. A paused thread, exhausted limit, unconfirmed delivery or changed rules can suppress the acknowledgement. Inspect unknown deliveries manually. Never blindly retry.
 
+## Scheduled newsletters
+
+Go to Audience and open Email campaigns. Save a draft and review its message. Each newsletter requires a separate scheduling approval. Use an IANA time zone such as America/New_York. Ambiguous or nonexistent daylight saving times are rejected. The schedule must be between one minute and 90 days ahead, with more than 24 hours between campaigns.
+
+Scheduling takes a snapshot of up to 5,000 consenting subscribers from the active workspace. The store must be published with signups enabled. Delivery rechecks subscriber status, the store and cancellation. Newly enrolled subscribers wait for the next campaign. Cancelling stops queued messages. An email in transit may still arrive. A campaign expires 24 hours after the planned time. The last 50 campaigns appear in the interface. Delivery counts come from retained jobs, normally 30 days after processing. Provider acceptance cannot confirm inbox placement.
+
+Before enabling real delivery, configure the verified sender and commerce settings in docs/commerce.md, MAILING_ADDRESS and an independent RESEND_WEBHOOK_SECRET. Configure Resend to send email.bounced and email.complained to POST /api/webhooks/resend. Validate signatures and suppression in staging, including early and duplicate events. Check corporate identity, sender authentication, consent language, postal address and unsubscribe compliance with your provider. Only then set CAMPAIGNS_ENABLED=true. Keep the secret and unsubscribe links out of logs. Keep the delivery key stable so earlier unsubscribe links remain usable.
+
+Marketing messages include a visible unsubscribe link and one-click POST headers. Signed feedback is scoped by the sending job, provider identifier and address. Suppression changes the subscriber status in that workspace. Unmatched early feedback stores a hashed address and provider reference for up to one day plus the retention job interval. Run retention regularly. For linked Kit subscribers, an active matching record is required before marketing delivery. Recognized Kit opt-outs stop the send and update the local contact. Unavailable or ambiguous records defer delivery up to the retry limit. Sync does not import a historical Kit list. Reconcile contacts before sharing audiences between providers.
+
+## Running background jobs
+
+Run the scheduler as a separate long-lived Node 24 service from the project root with the locked dependencies installed, including tsx. Use the same restricted runtime database and provider configuration as the web service. Omit DIRECT_DATABASE_URL from both services. Set STUDIO_WORKERS to a comma-separated allowlist of approved tasks only. The scheduler refuses an empty or unknown list.
+
+| Task      | Frequency  | Purpose                                                                                     |
+| --------- | ---------- | ------------------------------------------------------------------------------------------- |
+| agents    | 15 seconds | Handle authorized inbox jobs                                                                |
+| mail      | 1 minute   | Dispatch up to 100 due emails, prioritizing transactional and welcome jobs over newsletters |
+| publish   | 1 minute   | Process approved Instagram releases                                                         |
+| audience  | 5 minutes  | Sync Kit consent changes                                                                    |
+| domains   | 10 minutes | Recheck due DNS records                                                                     |
+| insights  | 15 minutes | Process daily Instagram insights                                                            |
+| refresh   | 1 hour     | Renew Instagram credentials                                                                 |
+| handoff   | 1 hour     | Flag quiet conversations for review                                                         |
+| retention | 1 day      | Delete expired records after retention policy approval                                      |
+
+Use `npm run worker` for continuous operation. Use `npm run worker -- --once` for one pass through the selected due tasks. Do not also run an independent cron for those tasks. Each job holds a database lease for up to 20 minutes and has an 18-minute process timeout. A crashed worker becomes eligible after its lease expires and the next scheduled time arrives. Failed runs retry with bounded delays. Stop gracefully with SIGTERM and allow child tasks to finish. Inspect Background jobs in the owner portal for stale or failed runs. A successful process can include a disabled provider or an empty queue. Check actual delivery in staging and monitor provider limits, job age and failure rates independently.
+
 ## Local verification scope
 
 The local database benchmark executed 5,000 simulated workspace visits with 25 concurrent clients and 10 drafts per workspace. The measured 95th percentile was about 81 ms for membership, profile and backlog reads combined. It excludes browser rendering, external APIs, uploads and real customer traffic. Browser checks covered a synthetic creator and storefront. Tests used mocked Instagram, DNS and payment providers. No production accounts were connected.
+
+The local webhook benchmark sent 550 signed requests in ten batches. All 500 unique messages were recorded for 25 synthetic contacts. Fifty duplicates were ignored. The 95th percentile handler duration was approximately 55 ms. This exercised the handler and database directly on the same machine.

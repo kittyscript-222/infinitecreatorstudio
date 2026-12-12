@@ -1,3 +1,5 @@
+import Partners from "./partners";
+import { deliveryReady } from "@/lib/commerce/mail";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -51,6 +53,13 @@ export default async function Ops({
       <main className="ops">
         <div className="eyebrow blue">Owner portal · Audited access</div>
         <h1>Customers</h1>
+        <Partners actor={user.id} host={host} />
+        {!deliveryReady() && (
+          <p role="status">
+            Store receipts and subscriber emails are disabled. Verify the sender
+            domain and configure delivery.
+          </p>
+        )}
         <div className="row">
           <p>
             {total} matching {total === 1 ? "account" : "accounts"} · {paused}{" "}

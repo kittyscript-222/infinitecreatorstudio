@@ -15,7 +15,7 @@ function valid(p: Piece | undefined, version: number, due: Date) {
   return (
     p &&
     !p.archived &&
-    p.kind === "carousel" &&
+    (p.kind === "carousel" || p.kind === "reel") &&
     p.review === "approved" &&
     p.data.platform === "Instagram" &&
     p.version === version &&
@@ -57,6 +57,7 @@ export function queue(actor: string, workspace: string) {
       version: number,
       due: Date,
       connection: string,
+      clip?: Buffer,
     ) =>
       run(async (tx, role) => {
         if (role === "member" || due <= new Date()) return false;
@@ -65,7 +66,29 @@ export function queue(actor: string, workspace: string) {
           .from(pieces)
           .where(piece(pieceId))
           .for("update");
-        if (!valid(p, version, due)) return false;
+        if (!valid(p, version, due) || (p.kind === "reel") !== !!clip)
+          return false;
+        if (clip) {
+          if (
+            clip.length > 25000000 ||
+            clip.length < 32 ||
+            clip.subarray(4, 8).toString() !== "ftyp" ||
+            !clip.includes("moov") ||
+            !clip.includes("mdat")
+          )
+            return false;
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${workspace},55))`,
+          );
+          if (
+            (
+              await tx.execute(
+                sql`select from reel_media where workspace_id=${workspace} offset 19 limit 1`,
+              )
+            ).rowCount
+          )
+            return false;
+        }
         const [a] = await tx
           .select()
           .from(instagram)
@@ -92,13 +115,22 @@ export function queue(actor: string, workspace: string) {
           started: null,
           reason: null,
         };
+        const releaseId = old?.id || randomUUID();
         if (old) {
           if (!["cancelled", "failed"].includes(old.status)) return false;
           await tx.update(releases).set(data).where(one(old.id));
         } else
-          await tx
-            .insert(releases)
-            .values({ ...data, workspaceId: workspace, pieceId, version });
+          await tx.insert(releases).values({
+            ...data,
+            id: releaseId,
+            workspaceId: workspace,
+            pieceId,
+            version,
+          });
+        if (clip)
+          await tx.execute(
+            sql`insert into reel_media(release_id,workspace_id,media) values(${releaseId},${workspace},${clip})`,
+          );
         return true;
       }),
     cancel: (id: string) =>
@@ -195,6 +227,15 @@ export function queue(actor: string, workspace: string) {
         if (!r) return;
         const [p] = await tx.select().from(pieces).where(piece(r.pieceId));
         if (!valid(p, r.version, r.due)) return;
+        if (p.kind === "reel") {
+          const [file] = (
+            await tx.execute<{ media: Buffer }>(
+              sql`select media from reel_media where release_id=${id} and workspace_id=${workspace}`,
+            )
+          ).rows;
+          if (!file) return;
+          return { draft: p.data, video: file.media };
+        }
         const photo = p.data.style.photo;
         const [image] = photo
           ? await tx
@@ -284,7 +325,7 @@ export async function processJob({ actor_id, workspace, job: id }: Job) {
   const { job, p, a } = claim;
   let remote: string | undefined;
   try {
-    const urls = p.data.lines.map(
+    const urls = (p.kind === "reel" ? [""] : p.data.lines).map(
       (_, index) =>
         process.env.APP_URL +
         "/api/publish/media/" +
@@ -294,7 +335,7 @@ export async function processJob({ actor_id, workspace, job: id }: Job) {
             workspace,
             actor: actor_id,
             lease: job.lease!,
-            expires: Date.now() + 600000,
+            expires: Date.now() + (p.kind === "reel" ? 720000 : 600000),
             index,
           },
           process.env.MEDIA_SIGNING_KEY!,
@@ -306,6 +347,7 @@ export async function processJob({ actor_id, workspace, job: id }: Job) {
       token: openToken(a.sealed, c.key, workspace + ":" + a.account),
       caption: p.data.caption,
       urls,
+      reel: p.kind === "reel",
       active: () => store.active(job),
       beforePublish: () => store.active(job, true),
     });

@@ -1,3 +1,6 @@
+import { kit, kitReady } from "@/lib/commerce/kit";
+import { deliveryReady } from "@/lib/commerce/mail";
+import Link from "next/link";
 import Pager, { pageNumber, pageSize } from "../pager";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -20,6 +23,15 @@ export default async function Page({
     (page - 1) * pageSize,
     pageSize + 1,
   );
+  const provider = await kit(s.userId, id).status();
+  async function sync(form: FormData) {
+    "use server";
+    const c = await context(id);
+    const ok = await kit(c.userId, id).configure(
+      form.has("disconnect") ? null : String(form.get("token") || ""),
+    );
+    redirect("/audience?saved=" + (ok ? "kit" : "failed"));
+  }
   async function add(form: FormData) {
     "use server";
     const c = await context(id),
@@ -33,7 +45,10 @@ export default async function Page({
       <h1>The list</h1>
       <p>
         Record permission and where it came from. Instagram conversations never
-        add someone to this list. Email delivery is off.
+        add someone to this list. {!deliveryReady() && "Email delivery is off."}{" "}
+        <Link className="blue" href="/store">
+          Set up double opt-in →
+        </Link>
       </p>
       <div className="columns">
         <form action={add} className="panel fields">
@@ -120,6 +135,46 @@ export default async function Page({
           />
         </section>
       </div>
+      {s.role === "owner" && (
+        <section className="panel fields mt-6">
+          <h2>Kit subscriber sync</h2>
+          <p>
+            New subscribers and their local opt-outs sync to Kit. Changes made
+            in Kit stay there. Disconnecting stops sync and deletes the local
+            key. It leaves existing contacts in Kit.
+          </p>
+          {!kitReady() && <p>Sync is disabled on this server.</p>}
+          {saved === "failed" && (
+            <p role="alert">Could not save your integration.</p>
+          )}
+          <form action={sync} className="fields">
+            {provider ? (
+              <>
+                <p>Key saved · {provider.failed} failed syncs</p>
+                <button className="secondary" name="disconnect">
+                  Disconnect Kit
+                </button>
+              </>
+            ) : (
+              <>
+                <label>
+                  Kit v4 API key
+                  <input
+                    name="token"
+                    autoComplete="off"
+                    type="password"
+                    minLength={12}
+                    maxLength={250}
+                    required
+                    disabled={!kitReady()}
+                  />
+                </label>
+                <button disabled={!kitReady()}>Connect Kit</button>
+              </>
+            )}
+          </form>
+        </section>
+      )}
     </Shell>
   );
 }

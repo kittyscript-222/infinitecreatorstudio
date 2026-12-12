@@ -117,6 +117,17 @@ export function content(user: string, id: string) {
             : { error: "This request already ran. Start a new draft." };
         const cost = paid ? costs[action] : 0;
         if (cost) {
+          if (
+            process.env.BILLING_REQUIRED === "true" &&
+            !(
+              await tx.execute(
+                sql`select from accounts_billing where workspace_id=${id} and status in ('active','trialing') and valid_until>now()`,
+              )
+            ).rowCount
+          )
+            return {
+              error: "Choose an active plan to use AI. Templates are free.",
+            };
           await tx
             .insert(credits)
             .values({

@@ -292,7 +292,7 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
   );
   await t.test(
     "drafts, credits, photos, calendar and examples stay scoped",
-    async () => {
+    async (sub) => {
       const ig = social(a.person.id, a.id),
         igB = social(b.person.id, b.id);
       const nonce = await ig.issue();
@@ -442,6 +442,66 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal((await detail()).piece.review, "draft");
       assert.equal(await releases.active(claim.job, true), false);
       assert.equal((await releases.get(id, 2))?.status, "cancelled");
+      await sub.test(
+        "reel upload is mandatory, bound to approval and removed on cancellation",
+        async () => {
+          const job = randomUUID();
+          await x.reserve(job, "reel", false);
+          const video = await x.finish(job, {
+            ...d,
+            kind: "reel",
+            lines: d.lines.slice(0, 5),
+          });
+          assert.ok(video);
+          for (const action of ["submit", "approve"]) {
+            const detail = await team.detail(video);
+            assert.ok(detail);
+            assert.deepEqual(
+              await team.act({
+                id: video,
+                action,
+                sequence: detail.piece.sequence,
+                note: "",
+              }),
+              { id: video },
+            );
+          }
+          assert.ok(await cal.move(video, 1, null, when, "UTC"));
+          assert.equal(
+            await releases.enqueue(video, 1, when, connectionId),
+            false,
+          );
+          assert.equal(
+            await releases.enqueue(
+              video,
+              1,
+              when,
+              connectionId,
+              Buffer.from("invalid"),
+            ),
+            false,
+          );
+          const clip = Buffer.from("0000ftypisom000000000000moov0000mdat0000");
+          assert.ok(await releases.enqueue(video, 1, when, connectionId, clip));
+          const row = await releases.get(video, 1);
+          assert.ok(row);
+          const lease = await releases.claim(row.id, when);
+          assert.ok(lease);
+          assert.deepEqual(
+            (await releases.media(row.id, lease.job.lease!))?.video,
+            clip,
+          );
+          assert.ok(await releases.cancel(row.id));
+          assert.equal(
+            (
+              await root.query("select from reel_media where release_id=$1", [
+                row.id,
+              ])
+            ).rowCount,
+            0,
+          );
+        },
+      );
       await act("comment", "Please review the headline");
       assert.equal(
         (await detail()).events[0].note,

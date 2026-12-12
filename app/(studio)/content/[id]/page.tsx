@@ -120,6 +120,9 @@ export default async function Review({
               {JSON.stringify(prior.style) !== JSON.stringify(d.style) && (
                 <p>Design settings changed.</p>
               )}
+              {JSON.stringify(prior.cuts) !== JSON.stringify(d.cuts) && (
+                <p>Caption cut times changed.</p>
+              )}
               {prior.duration !== d.duration && (
                 <p>
                   Timing changed from {prior.duration}s to {d.duration}s.
@@ -145,18 +148,17 @@ export default async function Review({
           )}
         </section>
         <section className="fields">
-          {!p.archived &&
-            d.kind === "carousel" &&
-            d.platform === "Instagram" && (
-              <Release
-                workspace={workspace}
-                piece={p.id}
-                version={p.version}
-                due={p.scheduledFor}
-                approved={p.review === "approved"}
-                error={(await searchParams).release === "error"}
-              />
-            )}
+          {!p.archived && editable && d.platform === "Instagram" && (
+            <Release
+              reel={d.kind === "reel"}
+              workspace={workspace}
+              piece={p.id}
+              version={p.version}
+              due={p.scheduledFor}
+              approved={p.review === "approved"}
+              error={(await searchParams).release === "error"}
+            />
+          )}
           <Actions
             key={sequence}
             act={act}

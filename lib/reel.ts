@@ -7,13 +7,19 @@ export async function encode(
   start: number,
   progress: (s: number) => void,
   signal: AbortSignal,
+  focus = 50,
+  punch = false,
+  mp4 = false,
 ) {
   const video = document.createElement("video"),
     canvas = document.createElement("canvas");
-  const mimeType = [
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-  ].find((t) => MediaRecorder.isTypeSupported(t));
+  const mimeType = mp4
+    ? MediaRecorder.isTypeSupported("video/mp4;codecs=avc1.42E028,mp4a.40.2")
+      ? "video/mp4;codecs=avc1.42E028,mp4a.40.2"
+      : undefined
+    : ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus"].find((t) =>
+        MediaRecorder.isTypeSupported(t),
+      );
   if (!mimeType) throw Error("Unsupported encoder");
   video.playsInline = true;
   canvas.width = 1080;
@@ -92,9 +98,16 @@ export async function encode(
       throw Error("Caption too long");
     });
     function draw() {
-      c.drawImage(video, (1080 - w) / 2, (1920 - h) / 2, w, h);
       const t = video.currentTime - start,
         index = times.findIndex((b) => b.end > t);
+      const zoom = punch && (index === 1 || index === 3) ? 1.09 : 1;
+      c.drawImage(
+        video,
+        (1080 - w * zoom) * (focus / 100),
+        (1920 - h * zoom) / 2,
+        w * zoom,
+        h * zoom,
+      );
       const { lines, n, font } = titles[index < 0 ? 4 : index];
       const y = 1570 - lines.length * n * 1.18;
       c.fillStyle = palette[1] + "e6";
@@ -142,7 +155,10 @@ export async function encode(
       video.play().then(tick, reject);
     });
     if (!parts.length) throw Error("No data");
-    download(new Blob(parts, { type: mimeType }), "reel.webm");
+    download(
+      new Blob(parts, { type: mimeType }),
+      mp4 ? "reel.mp4" : "reel.webm",
+    );
   } finally {
     cancelAnimationFrame(frame);
     clearTimeout(timer);

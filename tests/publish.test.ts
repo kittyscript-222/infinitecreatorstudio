@@ -82,3 +82,42 @@ test("publication preserves order and checks authorization immediately before co
   );
   assert.equal(published, 1);
 });
+test("reel publication creates one video container and polls before committing", async () => {
+  const calls: string[] = [];
+  const request: typeof fetch = async (url, init) => {
+    const path = String(url);
+    if (path.endsWith("/media")) {
+      const params = new URLSearchParams(String(init?.body));
+      assert.equal(params.get("media_type"), "REELS");
+      assert.equal(params.get("video_url"), "signed");
+      calls.push("video");
+      return Response.json({ id: "22" });
+    }
+    if (path.includes("status_code")) {
+      calls.push("poll");
+      return Response.json({ status_code: "FINISHED" });
+    }
+    calls.push("send");
+    return Response.json({ id: "23" });
+  };
+  assert.equal(
+    await publishCarousel(
+      {
+        account: "1",
+        version: "v23.0",
+        token: "mock",
+        urls: ["signed"],
+        reel: true,
+        caption: "Script",
+        active: async () => true,
+        beforePublish: async () => {
+          calls.push("check");
+          return true;
+        },
+      },
+      request,
+    ),
+    "23",
+  );
+  assert.deepEqual(calls, ["video", "poll", "check", "send"]);
+});

@@ -15,7 +15,13 @@
     "seed": "tsx --env-file=.env scripts/seed.ts",
     "publish:due": "tsx --env-file=.env scripts/publish.ts",
     "instagram:refresh": "tsx --env-file=.env scripts/refresh.ts",
-    "capacity:webhooks": "tsx --env-file=.env scripts/webhook-capacity.ts"
+    "capacity:webhooks": "tsx --env-file=.env scripts/webhook-capacity.ts",
+    "mail:due": "tsx --env-file=.env scripts/mail.ts",
+    "agents:due": "tsx --env-file=.env scripts/agents.ts",
+    "instagram:sync": "tsx --env-file=.env scripts/agents.ts --sync",
+    "audience:sync": "tsx --env-file=.env scripts/lifecycle.ts",
+    "retention": "tsx --env-file=.env scripts/lifecycle.ts --retention",
+    "agents:followup": "tsx --env-file=.env scripts/lifecycle.ts --followup"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
@@ -32,6 +38,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
+    "stripe": "23.3.0",
     "tailwindcss": "3.4.19",
     "zod": "4.6.7"
   },

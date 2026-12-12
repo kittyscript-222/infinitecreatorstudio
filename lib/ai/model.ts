@@ -41,6 +41,7 @@ export const draftSchema = copySchema.extend({
   links: z.array(z.url({ protocol: /^https$/ })).max(6),
   offerId: z.uuid().optional(),
   reader: z.string().max(2000),
+  cuts: z.array(z.number().int().positive()).length(4).nullable().optional(),
   duration: z.number().int().min(15).max(60),
 });
 export type Draft = z.infer<typeof draftSchema>;
@@ -49,6 +50,7 @@ export const editable = draftSchema.pick({
   caption: true,
   style: true,
   duration: true,
+  cuts: true,
 });
 export type Kind = Draft["kind"];
 export const paths = {
@@ -58,6 +60,12 @@ export const paths = {
   reel: "/reels",
 };
 export function check(d: Draft) {
+  if (
+    d.cuts &&
+    (d.kind !== "reel" ||
+      d.cuts.some((n, i) => n <= (d.cuts?.[i - 1] || 0) || n >= d.duration))
+  )
+    return "Keep the four cut times in order within the reel.";
   if (d.kind === "carousel" && (d.lines.length < 6 || d.lines.length > 10))
     return "A carousel needs 6 to 10 slides.";
   if (d.kind === "reel" && d.lines.length !== 5)
@@ -101,14 +109,16 @@ export function score(d: Draft) {
   };
 }
 export function beats(d: Draft) {
-  const stops = [
-    0,
-    3,
-    Math.round(d.duration * 0.31),
-    Math.round(d.duration * 0.64),
-    d.duration - 5,
-    d.duration,
-  ];
+  const stops = d.cuts
+    ? [0, ...d.cuts, d.duration]
+    : [
+        0,
+        3,
+        Math.round(d.duration * 0.31),
+        Math.round(d.duration * 0.64),
+        d.duration - 5,
+        d.duration,
+      ];
   return d.lines.map((text, i) => ({
     text,
     start: stops[i],

@@ -1,0 +1,174 @@
+import Shell from "@/app/shell";
+import { context } from "@/lib/context";
+import { store, money } from "@/lib/commerce/store";
+import { stripe, onboarding, canSell } from "@/lib/commerce/payments";
+import { deliveryReady } from "@/lib/commerce/mail";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import Editor from "./editor";
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ result?: string }>;
+}) {
+  const s = await context(),
+    id = s.id;
+  if (s.role === "member") redirect("/overview");
+  const db = store(s.userId, id);
+  const [{ page, products }, offers, orders, { result }] = await Promise.all([
+    db.read(),
+    s.offers(),
+    db.orders(),
+    searchParams,
+  ]);
+  const rev = page?.revision || 0;
+  async function save(f: FormData) {
+    "use server";
+    const c = await context(id);
+    const ok = await store(c.userId, id)
+      .save(
+        {
+          ...Object.fromEntries(f),
+          published: f.has("published"),
+          optin: f.has("optin"),
+          welcome: f.getAll("welcome"),
+        },
+        rev,
+      )
+      .catch(() => false);
+    redirect("/store?result=" + (ok ? "saved" : "error"));
+  }
+  async function change(f: FormData) {
+    "use server";
+    const c = await context(id),
+      db = store(c.userId, id);
+    if (c.role === "member") redirect("/overview");
+    if (f.has("revoke")) {
+      await db.revoke(String(f.get("revoke")));
+      redirect("/store?result=saved");
+    }
+    const file = f.get("pdf");
+    const ok = await db
+      .file(
+        String(f.get("offer")),
+        f.has("remove") ? undefined : (file as File),
+      )
+      .catch(() => false);
+    redirect("/store?result=" + (ok ? "saved" : "error"));
+  }
+  async function connect() {
+    "use server";
+    const c = await context(id);
+    const url = await onboarding(c.userId, id).catch(() => null);
+    redirect(url || "/store?result=error");
+  }
+  return (
+    <Shell active="/store">
+      <div className="eyebrow">04 · Convert</div>
+      <h1>Your storefront</h1>
+      <div className="row mb-6">
+        <p>Set up your page and sell PDFs from your offer catalog.</p>
+        {page?.published && (
+          <Link className="button secondary" href={"/s/" + page.handle}>
+            View storefront ↗
+          </Link>
+        )}
+      </div>
+      {result === "saved" && <p role="status">Changes saved.</p>}
+      {result === "error" && (
+        <p role="alert">
+          Could not save. Check your page name, file size or account setup and
+          reload before trying again.
+        </p>
+      )}
+      <Editor
+        key={rev}
+        initial={{
+          name: page?.name || "",
+          handle: page?.handle || "",
+          headline: page?.headline || "",
+          bio: page?.bio || "",
+          theme: page?.theme || "Porcelain",
+          published: !!page?.published,
+          optin: !!page?.optin,
+          welcome: page?.welcome || [],
+        }}
+        products={products}
+        save={save}
+      />
+      <section className="panel fields mt-6">
+        <h2>Payments and delivery</h2>
+        <p>
+          {page?.ready && canSell()
+            ? "Stripe is ready."
+            : "Checkout is off until Stripe onboarding and receipt delivery are ready."}{" "}
+          {!deliveryReady() &&
+            "Email is disabled. A verified sending domain is required."}
+        </p>
+        {s.role === "owner" && !page?.ready && (
+          <form action={connect}>
+            <button disabled={!stripe() || !page}>Connect Stripe</button>
+          </form>
+        )}
+        <div className="row">
+          <h2>Digital products</h2>
+          <Link className="blue" href="/offers">
+            Manage offers →
+          </Link>
+        </div>
+        <p>
+          Attach a PDF up to 750 KB to list a paid offer. The offer description
+          and price appear publicly. Replacing a file preserves previous orders.
+        </p>
+        {offers
+          .filter((o) => o.price > 0)
+          .map((o) => {
+            const product = products.find((p) => p.id === o.id);
+            return (
+              <form key={o.id} action={change} className="inset fields">
+                <input name="offer" type="hidden" value={o.id} />
+                <div className="row">
+                  <strong>
+                    {o.name} · {money(o.price, o.currency)}
+                  </strong>
+                  {product && (
+                    <button className="secondary" name="remove" formNoValidate>
+                      Unlist
+                    </button>
+                  )}
+                </div>
+                {product && <div>Listed · {product.filename}</div>}
+                <input
+                  required
+                  type="file"
+                  aria-label={"File for " + o.name}
+                  name="pdf"
+                  accept="application/pdf"
+                />
+                <button>{product ? "Replace PDF" : "List PDF"}</button>
+              </form>
+            );
+          })}
+        <h2>Recent purchases</h2>
+        {!orders.length && <p>Paid orders will appear here.</p>}
+        {orders.map((o) => (
+          <form action={change} className="row" key={o.id}>
+            <strong>
+              {o.label} · {money(o.amount, o.currency)}
+            </strong>
+            {o.paid_at.toISOString().slice(0, 10)}
+            {o.revoked_at ? (
+              "Revoked"
+            ) : o.downloaded_at ? (
+              "Downloaded"
+            ) : (
+              <button name="revoke" value={o.id} className="secondary">
+                Revoke access
+              </button>
+            )}
+          </form>
+        ))}
+      </section>
+    </Shell>
+  );
+}

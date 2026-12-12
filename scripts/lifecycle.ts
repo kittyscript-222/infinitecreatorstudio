@@ -1,0 +1,22 @@
+import { sql } from "drizzle-orm";
+import { db, pool } from "../lib/db/scoped";
+import { kitBatch, syncKit } from "../lib/commerce/kit";
+async function main() {
+  if (process.argv.includes("--retention"))
+    return db.execute(sql`select expire_studio_records()`);
+  if (process.argv.includes("--followup"))
+    return db.execute(sql`select review_quiet_threads()`);
+  for (const item of await kitBatch())
+    try {
+      await syncKit(item);
+    } catch {
+      console.error("Kit sync deferred");
+      process.exitCode = 1;
+    }
+}
+main()
+  .catch(() => {
+    console.error("Maintenance failed");
+    process.exitCode = 1;
+  })
+  .finally(() => pool.end());

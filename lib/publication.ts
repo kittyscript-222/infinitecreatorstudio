@@ -48,6 +48,7 @@ export async function publishCarousel(
     token: string;
     caption: string;
     urls: string[];
+    reel?: boolean;
     beforePublish: () => Promise<boolean>;
     active: () => Promise<boolean>;
   },
@@ -55,9 +56,10 @@ export async function publishCarousel(
   sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
 ) {
   const { version, account, token, caption, urls } = options;
-  if (urls.length < 2 || urls.length > 10) throw Error("Invalid carousel");
+  if (options.reel ? urls.length !== 1 : urls.length < 2 || urls.length > 10)
+    throw Error("Invalid carousel");
   const base = "https://graph.instagram.com/" + version + "/";
-  const deadline = Date.now() + 480000;
+  const deadline = Date.now() + (options.reel ? 660000 : 480000);
   async function graph(path: string, body?: Record<string, string>) {
     if (Date.now() > deadline) throw Error("Timed out");
     const res = await send(base + path, {
@@ -72,7 +74,7 @@ export async function publishCarousel(
     return res.json();
   }
   const children = [];
-  for (const url of urls) {
+  for (const url of options.reel ? [] : urls) {
     if (!(await options.active())) throw Error("Cancelled");
     children.push(
       identifier.parse(
@@ -83,14 +85,24 @@ export async function publishCarousel(
       ).id,
     );
   }
-  const parent = identifier.parse(
-    await graph(account + "/media", {
-      media_type: "CAROUSEL",
-      children: children.join(","),
-      caption,
-    }),
-  );
-  for (let i = 0; i < 60; i++) {
+  if (!(await options.active())) throw Error("Cancelled");
+  const parent = options.reel
+    ? identifier.parse(
+        await graph(account + "/media", {
+          media_type: "REELS",
+          video_url: urls[0],
+          share_to_feed: "true",
+          caption,
+        }),
+      )
+    : identifier.parse(
+        await graph(account + "/media", {
+          media_type: "CAROUSEL",
+          children: children.join(","),
+          caption,
+        }),
+      );
+  for (let i = 0; i < (options.reel ? 120 : 60); i++) {
     if (!(await options.active())) throw Error("Cancelled");
     const status = z
       .object({ status_code: z.string() })

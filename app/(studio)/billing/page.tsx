@@ -1,15 +1,94 @@
+import { cookies } from "next/headers";
+import { affiliate } from "@/lib/commerce/partners";
+import { billing, plans, purchasePlan } from "@/lib/commerce/plans";
+import { stripe } from "@/lib/commerce/payments";
+import { redirect } from "next/navigation";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
 import Shell from "@/app/shell";
 import { clearExamples } from "../create";
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const s = await context(),
     db = content(s.userId, s.id),
     { balance, events } = await db.ledger();
+  const id = s.id,
+    info = await billing(s.userId, id),
+    enabled = !!(stripe() && process.env.STRIPE_WEBHOOK_SECRET);
+  async function buy(form: FormData) {
+    "use server";
+    const c = await context(id);
+    const url = await purchasePlan(
+      c.userId,
+      id,
+      String(form.get("key")),
+      undefined,
+      await affiliate((await cookies()).get("partner")?.value),
+    ).catch(() => null);
+    redirect(url || "/billing?error=yes");
+  }
   return (
     <Shell active="/billing">
       <div className="eyebrow">Setup</div>
       <h1>Credits and preferences</h1>
+      <section className="panel fields mb-6">
+        <div className="row">
+          <h2>Plan · {info?.plan || "Free templates"}</h2>
+          <span>{info?.status}</span>
+        </div>
+        {!enabled && (
+          <p>
+            Stripe checkout is off. You can still create and export templates.
+          </p>
+        )}
+        {(await searchParams).error && (
+          <p role="alert">
+            Checkout unavailable. Check your current plan or wait for a pending
+            checkout to expire.
+          </p>
+        )}
+        {s.role === "owner" && (
+          <form action={buy} className="fields">
+            {info?.customer && (
+              <button name="key" value="manage" disabled={!enabled}>
+                Manage subscription
+              </button>
+            )}
+            {plans().map((p) => (
+              <div className="row" key={p.key}>
+                <strong>{p.name}</strong>
+                <span>
+                  {p.configured
+                    ? p.credits +
+                      " credits" +
+                      (p.pack ? "" : " per billing period")
+                    : "Unavailable"}
+                </span>
+                <button
+                  disabled={
+                    !enabled ||
+                    !p.configured ||
+                    (!p.pack &&
+                      !!info?.subscription &&
+                      !["canceled", "incomplete_expired"].includes(info.status))
+                  }
+                  name="key"
+                  value={p.key}
+                >
+                  {p.pack
+                    ? "Top up"
+                    : info?.subscription
+                      ? "Choose plan"
+                      : "Start 7-day trial"}
+                </button>
+              </div>
+            ))}
+          </form>
+        )}
+      </section>
       <div className="columns">
         <section className="panel">
           <h2>{balance} credits</h2>

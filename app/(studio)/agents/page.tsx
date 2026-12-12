@@ -164,8 +164,12 @@ export default async function Page({
         <section className="panel fields">
           <h2>Conversations</h2>
           <div className="eyebrow">
-            {rule.enabled ? "Assisted replies on" : "Replies off"} ·{" "}
-            {live() ? "Live configured" : "Practice only"}
+            {rule.automatic
+              ? "Automatic replies enabled"
+              : rule.enabled
+                ? "Assisted replies on"
+                : "Replies off"}{" "}
+            · {live() ? "Live configured" : "Practice only"}
           </div>
           <form action="/agents" className="fields">
             <input
@@ -275,7 +279,8 @@ export default async function Page({
               .map((m) => (
                 <article className="review-event" key={m.id}>
                   <div className="hint">
-                    {m.channel} · {m.state} ·{" "}
+                    {m.channel} · {m.automated ? "Automatic · " : ""}
+                    {m.state} ·{" "}
                     {m.sent.toISOString().slice(0, 16).replace("T", " ")} UTC
                   </div>
                   <p className="whitespace-pre-wrap">{m.body}</p>

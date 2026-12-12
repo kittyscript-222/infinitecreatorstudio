@@ -1,0 +1,224 @@
+import type Stripe from "stripe";
+import { sql } from "drizzle-orm";
+import { stripe } from "./payments";
+import { resolve } from "./store";
+import { scopedDb } from "../db/scoped";
+export function plans() {
+  return Object.entries({
+    STUDIO_MONTH: "Studio · $99 monthly",
+    STUDIO_YEAR: "Studio · annual",
+    PRO_MONTH: "Pro · $249 monthly",
+    PRO_YEAR: "Pro · annual",
+    CREDITS_SMALL: "Small credit pack",
+    CREDITS_LARGE: "Large credit pack",
+  }).map(([key, name]) => {
+    const pack = key.startsWith("CREDITS"),
+      credits = Number(
+        process.env[
+          pack
+            ? key.split("_")[1] + "_PACK_CREDITS"
+            : key.split("_")[0] + "_PERIOD_CREDITS"
+        ],
+      );
+    const price = process.env["STRIPE_PRICE_" + key];
+    return {
+      key,
+      name,
+      price,
+      pack,
+      credits,
+      configured:
+        !!price &&
+        Number.isSafeInteger(credits) &&
+        credits > 0 &&
+        credits <= 1000000,
+    };
+  });
+}
+type Billing = {
+  customer: string | null;
+  subscription: string | null;
+  plan: string | null;
+  status: string;
+  valid_until: Date | null;
+};
+export async function billing(user: string, id: string) {
+  return scopedDb(user, id).run(
+    async (tx) =>
+      (
+        await tx.execute<Billing>(
+          sql`select customer,subscription,plan,status,valid_until from accounts_billing where workspace_id=${id}`,
+        )
+      ).rows[0],
+  );
+}
+export async function purchasePlan(
+  user: string,
+  id: string,
+  key: string,
+  api = stripe(),
+  partner = "",
+) {
+  if (!api || !process.env.STRIPE_WEBHOOK_SECRET) return;
+  const { run } = scopedDb(user, id);
+  const info = await run(async (tx, role) => {
+    if (role !== "owner") throw Error("Owner required");
+    await tx.execute(
+      sql`insert into accounts_billing(workspace_id) values(${id}) on conflict do nothing`,
+    );
+    return (
+      await tx.execute<Billing>(
+        sql`select * from accounts_billing where workspace_id=${id}`,
+      )
+    ).rows[0];
+  });
+  const back = process.env.APP_URL + "/billing";
+  if (key === "manage" && info.customer)
+    return (
+      await api.billingPortal.sessions.create({
+        customer: info.customer,
+        return_url: back,
+      })
+    ).url;
+  const plan = plans().find((p) => p.key === key && p.configured);
+  if (!plan) return;
+  const metadata = { workspace_id: id, plan: key, affiliate_code: partner };
+  let customer = info.customer;
+  if (!customer) {
+    const c = await api.customers.create(
+      { metadata: { workspace_id: id } },
+      { idempotencyKey: "customer-" + id },
+    );
+    customer = c.id;
+    await run((tx) =>
+      tx.execute(
+        sql`update accounts_billing set customer=${c.id} where workspace_id=${id} and customer is null`,
+      ),
+    );
+  }
+  if (
+    !plan.pack &&
+    !(
+      await run((tx) =>
+        tx.execute(
+          sql`update accounts_billing set checkout_until=now()+interval '32 minutes' where workspace_id=${id} and status in ('inactive','canceled','incomplete_expired') and (checkout_until is null or checkout_until<now())`,
+        ),
+      )
+    ).rowCount
+  )
+    return;
+  const session = await api.checkout.sessions.create({
+    customer,
+    metadata,
+    client_reference_id: id,
+    line_items: [{ price: plan.price, quantity: 1 }],
+    success_url: back,
+    cancel_url: back,
+    expires_at: Math.floor(Date.now() / 1000) + 1860,
+    ...(plan.pack
+      ? {
+          mode: "payment",
+          invoice_creation: { enabled: true, invoice_data: { metadata } },
+        }
+      : {
+          mode: "subscription",
+          subscription_data: {
+            metadata,
+            ...(!info.subscription ? { trial_period_days: 7 } : {}),
+          },
+        }),
+  });
+  return session.url;
+}
+export async function billingEvent(event: Stripe.Event, api = stripe()) {
+  if (!api) return;
+  if (
+    event.type !== "invoice.paid" &&
+    event.type !== "invoice.payment_failed" &&
+    event.type !== "customer.subscription.updated" &&
+    event.type !== "customer.subscription.created" &&
+    event.type !== "customer.subscription.deleted" &&
+    event.type !== "checkout.session.completed"
+  )
+    return;
+  const obj = event.data.object,
+    customer = obj.customer;
+  if (typeof customer !== "string") return;
+  const s = await resolve("customer", customer);
+  if (!s) return;
+  const id = s.id;
+  const subscription =
+    obj.object === "subscription"
+      ? obj.id
+      : obj.object === "invoice"
+        ? obj.parent?.subscription_details?.subscription
+        : obj.subscription;
+  const current =
+    typeof subscription === "string"
+      ? await api.subscriptions.retrieve(subscription)
+      : undefined;
+  const item = current?.items.data[0],
+    plan = plans().find(
+      (p) => p.configured && !p.pack && p.price === item?.price.id,
+    );
+  await s.run(async (tx) => {
+    if (
+      !(
+        await tx.execute(
+          sql`insert into stripe_events(event,workspace_id) values(${event.id},${id}) on conflict do nothing`,
+        )
+      ).rowCount
+    )
+      return;
+    if (
+      current &&
+      item &&
+      current.customer === customer &&
+      current.metadata.workspace_id === id
+    ) {
+      await tx.execute(
+        sql`update accounts_billing set subscription=${current.id},plan=${plan?.key || null},status=${plan ? current.status : "inactive"},valid_until=to_timestamp(${item.current_period_end}),updated=${event.created},checkout_until=null where workspace_id=${id} and customer=${customer} and updated<=${event.created} and (subscription is null or subscription=${current.id} or status in ('canceled','incomplete_expired'))`,
+      );
+    }
+    if (
+      obj.object !== "invoice" ||
+      event.type !== "invoice.paid" ||
+      obj.status !== "paid" ||
+      !obj.id
+    )
+      return;
+    const line = obj.lines.data[0],
+      price = line?.pricing?.price_details?.price;
+    const grant = plans().find((p) => p.configured && p.price === price);
+    if (
+      !grant ||
+      obj.lines.has_more ||
+      obj.lines.data.length !== 1 ||
+      line.quantity !== 1
+    )
+      return;
+    if (
+      grant.pack
+        ? obj.metadata?.workspace_id !== id ||
+          obj.metadata.plan !== grant.key ||
+          !obj.amount_paid ||
+          subscription
+        : !current ||
+          plan?.key !== grant.key ||
+          current.metadata.workspace_id !== id ||
+          !["subscription_cycle", "subscription_create"].includes(
+            obj.billing_reason || "",
+          )
+    )
+      return;
+    const [sale] = (
+      await tx.execute<{ id: string }>(
+        sql`insert into sales(workspace_id,object_id,kind,amount,currency,affiliate) values(${id},${obj.id},${grant.key},${obj.amount_paid},${obj.currency},${current?.metadata.affiliate_code || obj.metadata?.affiliate_code || null}) on conflict do nothing returning id`,
+      )
+    ).rows;
+    if (sale)
+      await tx.execute(
+        sql`insert into credit_events(workspace_id,job,kind,amount) values(${id},${sale.id},${"Invoice " + obj.id},${grant.credits})`,
+      );
+  });
+}

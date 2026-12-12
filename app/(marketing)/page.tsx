@@ -7,7 +7,15 @@ import {
   Radar as Scan,
 } from "lucide-react";
 import { Radar } from "../brand";
-export default function Home() {
+import { cookies } from "next/headers";
+import { codeSchema } from "@/lib/commerce/partners";
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ aff?: string }>;
+}) {
+  const ref = codeSchema.safeParse((await searchParams).aff),
+    remembered = (await cookies()).has("partner");
   return (
     <>
       <header className="marketing">
@@ -23,6 +31,28 @@ export default function Home() {
       <main className="home">
         <Radar />
         <div className="hero">
+          {(ref.success || remembered) && (
+            <form
+              method="post"
+              action="/api/public-routes/ref"
+              className="inset mb-6"
+            >
+              {ref.success && (
+                <>
+                  <p>
+                    Allow a 30-day referral cookie to credit {ref.data} for your
+                    visit and eligible purchases. They may earn a commission.
+                  </p>
+                  <button name="aff" value={ref.data}>
+                    Allow referral
+                  </button>
+                </>
+              )}
+              <button className="secondary" name="aff" value="">
+                {remembered ? "Clear referral cookie" : "Decline"}
+              </button>
+            </form>
+          )}
           <div className="eyebrow">
             <span /> Research · Create · Publish · Convert
           </div>

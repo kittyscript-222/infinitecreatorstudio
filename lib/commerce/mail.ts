@@ -1,0 +1,245 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import { sql } from "drizzle-orm";
+import { db, scopedDb } from "../db/scoped";
+import { resolve } from "./store";
+export function deliveryReady() {
+  return !!(
+    process.env.COMMERCE_EMAIL === "true" &&
+    process.env.EMAIL_DOMAIN_VERIFIED === "true" &&
+    process.env.EMAIL_FROM &&
+    process.env.RESEND_API_KEY &&
+    process.env.APP_URL?.startsWith("https://") &&
+    (process.env.DELIVERY_SECRET?.length ?? 0) >= 32
+  );
+}
+export function proof(action: string, id: string, target: string) {
+  const secret = process.env.DELIVERY_SECRET;
+  if (!secret || secret.length < 32) throw Error("Missing delivery secret");
+  return createHmac("sha256", secret)
+    .update([action, id, target].join(":"))
+    .digest("base64url");
+}
+export async function signup(handle: string, input: unknown) {
+  const email = z.email().max(254).toLowerCase().safeParse(input);
+  if (!email.success) return;
+  const s = await resolve("public", handle);
+  if (!s) return;
+  await s.run(async (tx) => {
+    const w = s.id;
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${w},42))`,
+    );
+    const [r] = (
+      await tx.execute<{
+        id: string;
+      }>(sql`insert into signups(workspace_id,email)
+ select ${w}::uuid,${email.data} where exists(select from shops where workspace_id=${w} and optin and published and handle=${handle})
+ and (select count(*) from signups where workspace_id=${w} and created_at>now()-interval '1 hour')<100
+ and not exists(select from subscribers where workspace_id=${w} and email=${email.data})
+ on conflict(workspace_id,email) do update set created_at=now(),id=gen_random_uuid() where signups.created_at<now()-interval '24 hours' returning id`)
+    ).rows;
+    if (r)
+      await tx.execute(
+        sql`insert into mail_jobs(workspace_id,kind,target,email) values(${w},'confirm',${r.id},${email.data})`,
+      );
+  });
+}
+export async function respond(
+  action: string,
+  id: string,
+  target: string,
+  code: string,
+) {
+  if (
+    !["confirm", "unsubscribe"].includes(action) ||
+    !z.uuid().safeParse(id).success ||
+    !z.uuid().safeParse(target).success ||
+    !/^[-\w]{43}$/.test(code) ||
+    !timingSafeEqual(Buffer.from(code), Buffer.from(proof(action, id, target)))
+  )
+    return false;
+  const s = await resolve("internal", id);
+  if (!s) return false;
+  return s.run(async (tx) => {
+    if (action === "unsubscribe")
+      return (
+        (
+          await tx.execute(
+            sql`update subscribers set status='Unsubscribed',updated_at=now() where id=${target} and workspace_id=${id}`,
+          )
+        ).rowCount === 1
+      );
+    const [person] = (
+      await tx.execute<{
+        id: string;
+        email: string;
+      }>(sql`insert into subscribers(workspace_id,email,name,status,source,consent)
+ select g.workspace_id,g.email,'','Subscribed','Storefront double opt-in',now() from signups g join shops p using(workspace_id) where g.workspace_id=${id} and g.id=${target} and p.published and p.optin and g.created_at>now()-interval '24 hours'
+ on conflict do nothing returning id,email`)
+    ).rows;
+    if (!person) return false;
+    for (const day of [0, 2, 5])
+      await tx.execute(
+        sql`insert into mail_jobs(workspace_id,email,kind,target,due) values(${id},${person.email},${"welcome" + day},${person.id},now()+${day}*interval '1 day')`,
+      );
+    return true;
+  });
+}
+type Job = { workspace: string; actor: string; job: string };
+export async function dueMail() {
+  return (await db.execute<Job>(sql`select * from mail_due_work()`)).rows;
+}
+const escape = (s: string) =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("\n", "<br>");
+export async function dispatch(
+  { workspace: id, actor, job }: Job,
+  send: typeof fetch = fetch,
+) {
+  if (!deliveryReady()) return;
+  const { run } = scopedDb(actor, id);
+  const payload = await run(async (tx) => {
+    const [m] = (
+      await tx.execute<{
+        kind: string;
+        email: string;
+        target: string;
+        name: string;
+        welcome: string[];
+        attempts: number;
+        optin: boolean;
+        published: boolean;
+      }>(
+        sql`select m.kind,m.email,m.target,m.attempts,s.name,s.welcome,s.optin,s.published from mail_jobs m join shops s using(workspace_id) where m.id=${job} and m.workspace_id=${id} and state='queued' and due<=now() for update of m skip locked`,
+      )
+    ).rows;
+    if (!m) return;
+    const skip = async () => {
+      await tx.execute(
+        sql`update mail_jobs set state='skipped' where id=${job}`,
+      );
+    };
+    const base = process.env.APP_URL;
+    const link = (action: string) =>
+      base +
+      "/join/" +
+      action +
+      "?" +
+      new URLSearchParams({
+        id,
+        target: m.target,
+        code: proof(action, id, m.target),
+      });
+    let subject,
+      url,
+      label,
+      text,
+      marketing = false;
+    if (m.kind === "receipt") {
+      const [order] = (
+        await tx.execute<{ label: string; amount: number; currency: string }>(
+          sql`select label,amount,currency from purchases where id=${m.target} and email=${m.email} and paid_at is not null and revoked_at is null and downloaded_at is null and expires>now()`,
+        )
+      ).rows;
+      if (!order) return skip();
+      subject = "Your file is ready";
+      label = "Get your file";
+      url = base + "/join/download?code=" + proof("download", id, m.target);
+      text =
+        order.label +
+        " · " +
+        order.currency +
+        " " +
+        (order.amount / 100).toFixed(2) +
+        " paid. Download once within seven days of purchase.";
+    } else if (m.kind === "confirm") {
+      if (
+        !m.published ||
+        !m.optin ||
+        !(
+          await tx.execute(
+            sql`select from signups where id=${m.target} and email=${m.email} and created_at>now()-interval '24 hours'`,
+          )
+        ).rowCount
+      )
+        return skip();
+      subject = "Confirm your subscription";
+      label = "Review subscription";
+      url = link("confirm");
+      text =
+        "Confirm within 24 hours to receive email from " +
+        m.name +
+        ". If you did not request this, ignore this email.";
+    } else {
+      const index = ["welcome0", "welcome2", "welcome5"].indexOf(m.kind);
+      if (
+        !m.optin ||
+        !m.published ||
+        !m.welcome[index] ||
+        !(
+          await tx.execute(
+            sql`select from subscribers where id=${m.target} and status='Subscribed' and email=${m.email} and not exists(select from purchases where workspace_id=${id} and email=${m.email} and paid_at is not null)`,
+          )
+        ).rowCount
+      )
+        return skip();
+      marketing = true;
+      subject = ["Welcome", "A note for you", "Next steps"][index];
+      text = m.welcome[index];
+      label = "Unsubscribe";
+      url = link("unsubscribe");
+    }
+    await tx.execute(
+      sql`update mail_jobs set attempts=attempts+1,due=now()+interval '5 minutes' where id=${job}`,
+    );
+    return {
+      attempts: m.attempts + 1,
+      body: {
+        from: process.env.EMAIL_FROM,
+        to: [m.email],
+        subject: subject + " · " + m.name.replace(/[\r\n]/g, " "),
+        html:
+          '<div style="max-width:520px;margin:auto;font:16px/1.6 Arial;color:#202532"><strong>' +
+          escape(m.name) +
+          "</strong><h1>" +
+          subject +
+          "</h1><p>" +
+          escape(text) +
+          '</p><a href="' +
+          escape(url) +
+          '">' +
+          label +
+          "</a></div>",
+        tags: [
+          { name: "category", value: marketing ? "welcome" : "transactional" },
+        ],
+      },
+    };
+  });
+  if (!payload) return;
+  let ok = false;
+  try {
+    const res = await send("https://api.resend.com/emails", {
+      method: "POST",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        Authorization: "Bearer " + process.env.RESEND_API_KEY,
+        "Content-Type": "application/json",
+        "Idempotency-Key": job,
+      },
+      body: JSON.stringify(payload.body),
+    });
+    ok = res.ok && !!(await res.json()).id;
+  } catch {}
+  await run((tx) =>
+    tx.execute(
+      sql`update mail_jobs set state=${ok ? "sent" : payload.attempts >= 4 ? "failed" : "queued"} where id=${job} and attempts=${payload.attempts}`,
+    ),
+  );
+  return ok;
+}

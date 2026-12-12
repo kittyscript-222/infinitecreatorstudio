@@ -32,6 +32,10 @@ Use the generated local database for tests. Optional npm run seed adds two examp
 
 ## 21. Independent build record
 
+### 2026-12-12 · Commerce, automation and reel delivery
+
+Apply migrations through 0019. [Commerce and automation operations](docs/commerce.md) describes storefronts, billing, consent, signed fulfillment, affiliate reporting, Instagram agent jobs and reel delivery. Outbound integrations default to off. The application uses a first-party workspace and PostgreSQL schema. Provider calls in automated tests use local fixtures. Live activation requires the staging checks in the guide.
+
 ### 2026-12-12 · Instagram operations
 
 Migrate through 0013. [Instagram operations](docs/instagram-operations.md) covers the practice inbox, offer rules, pipeline, consent records, account renewal, insights, deletion callback and approved carousel publishing. Provider calls were tested with mocks. Live delivery defaults to off. The older phase notes below capture the state at each milestone.

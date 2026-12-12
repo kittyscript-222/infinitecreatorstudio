@@ -1,0 +1,22 @@
+import { claim, runJob, syncDaily } from "../lib/db/automation";
+import { pool } from "../lib/db/scoped";
+async function main() {
+  if (process.argv.includes("--sync")) return syncDaily();
+  const batch = await claim();
+  await Promise.all(
+    batch.map(async (job) => {
+      try {
+        await runJob(job);
+      } catch {
+        console.warn("Agent job deferred");
+        process.exitCode = 1;
+      }
+    }),
+  );
+}
+main()
+  .catch(() => {
+    console.error("Worker failed");
+    process.exitCode = 1;
+  })
+  .finally(() => pool.end());

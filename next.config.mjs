@@ -4,6 +4,7 @@ const config = {
     incomingRequests: {
       ignore: [
         /publish\/media/,
+        /store.*download|join|audience|agents/,
         /meta.*data-deletion/,
         /webhooks\/instagram/,
         /instagram.*callback/,
@@ -26,9 +27,13 @@ const config = {
           "Content-Security-Policy":
             "default-src 'self'; script-src 'self' 'unsafe-inline' " +
             (process.env.NODE_ENV === "development" ? "'unsafe-eval'" : "") +
-            "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com https://connect.stripe.com https://billing.stripe.com",
         }).map(([key, value]) => ({ key, value })),
       },
+      ...["/", "/s/:handle"].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "same-origin" }],
+      })),
     ];
   },
 };

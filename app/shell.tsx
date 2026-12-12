@@ -44,6 +44,7 @@ const routes: Record<string, string> = {
   "Train your voice": "/onboarding",
   "Design system": "/settings/design",
   Offers: "/offers",
+  Store: "/store",
 };
 const sections = [
   ["Research", ["Trend Radar", "Idea Bank"], [Radar, Lightbulb]],
@@ -59,8 +60,8 @@ const sections = [
   ],
   [
     "Convert",
-    ["AI agents", "Pipeline", "Audience", "Offers"],
-    [MessageSquare, Users, Mail, Store],
+    ["AI agents", "Pipeline", "Audience", "Offers", "Store"],
+    [MessageSquare, Users, Mail, CreditCard, Store],
   ],
   [
     "Setup",
@@ -94,9 +95,14 @@ export default async function Shell({
   const { workspace, user, list } = await requireWorkspace();
   const visible = (title: string) =>
     workspace.role !== "member" ||
-    !["AI agents", "Pipeline", "Audience", "Automations", "Instagram"].includes(
-      title,
-    );
+    ![
+      "AI agents",
+      "Pipeline",
+      "Audience",
+      "Automations",
+      "Instagram",
+      "Store",
+    ].includes(title);
   return (
     <div className="shell">
       <a href="#main" className="sr-only focus:not-sr-only">

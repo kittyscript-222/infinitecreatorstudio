@@ -1,3 +1,4 @@
+import ReelUpload from "./upload";
 import { context } from "@/lib/context";
 import { queue } from "@/lib/db/releases";
 import { enabled } from "@/lib/publication";
@@ -7,6 +8,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import Link from "next/link";
 export default async function Release({
+  reel,
   workspace,
   piece,
   version,
@@ -14,6 +16,7 @@ export default async function Release({
   approved,
   error,
 }: {
+  reel: boolean;
   workspace: string;
   piece: string;
   version: number;
@@ -75,7 +78,7 @@ export default async function Release({
         (!current || ["cancelled", "failed"].includes(current.status)) &&
         (!enabled() ? (
           <p>
-            Automatic publishing is off. Export your carousel to post manually.
+            Automatic publishing is off. Export your content to post manually.
           </p>
         ) : !approved ? (
           <p>Approve this version before queuing it.</p>
@@ -83,6 +86,16 @@ export default async function Release({
           <Link href={"/planner?piece=" + piece}>Plan a future time →</Link>
         ) : !accounts.length ? (
           <Link href="/settings/instagram">Connect Instagram →</Link>
+        ) : reel ? (
+          <ReelUpload
+            workspace={workspace}
+            piece={piece}
+            version={version}
+            due={due.toISOString()}
+            accounts={accounts
+              .filter((a) => a.expires > due)
+              .map(({ id, handle }) => ({ id, handle }))}
+          />
         ) : (
           <form action={submit} className="fields">
             <label>

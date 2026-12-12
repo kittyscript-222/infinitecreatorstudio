@@ -882,3 +882,90 @@ input[type="color"] {
 .check.consent-label {
   flex-wrap: nowrap;
 }
+.shop-public {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 48px 20px;
+  min-height: 100vh;
+}
+.shop {
+  text-align: center;
+  padding: 38px 18px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.shop-icon {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: white;
+  font:
+    34px Georgia,
+    serif;
+  margin: 0 auto 24px;
+}
+.shop h2 {
+  font-size: clamp(32px, 4vw, 48px);
+  margin: 16px 0;
+}
+.shop p {
+  color: inherit;
+  opacity: 0.8;
+  white-space: pre-line;
+}
+.shop article {
+  text-align: left;
+  padding: 24px;
+  border: 1px solid;
+  border-radius: 14px;
+  margin-top: 28px;
+  background: #ffffffab;
+}
+.shop article h3 {
+  margin: 0;
+}
+.theme-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.theme-choice label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.theme-choice input {
+  width: 16px;
+  min-height: 16px;
+}
+.theme-choice span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.prompter {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--night);
+  color: white;
+  padding: 5vw 8vw;
+  min-height: 100dvh;
+  gap: 28px;
+  overflow-wrap: anywhere;
+}
+.prompter .hint,
+.prompter .eyebrow {
+  color: #9faec9;
+}
+.prompter input[type="range"] {
+  padding: 0;
+  accent-color: #6488ff;
+}

@@ -99,6 +99,48 @@
       "when": 1797106310358,
       "tag": "0013_connection_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797107844522,
+      "tag": "0014_commerce",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797108213378,
+      "tag": "0015_partner_reporting",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797108303415,
+      "tag": "0016_automation_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797108332230,
+      "tag": "0017_agent_optin",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797108406047,
+      "tag": "0018_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797108634340,
+      "tag": "0019_reel_media",
+      "breakpoints": true
     }
   ]
 }

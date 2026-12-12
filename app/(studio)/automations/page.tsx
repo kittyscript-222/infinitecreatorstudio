@@ -22,7 +22,15 @@ export default async function Page({
     "use server";
     const c = await context(id);
     const ok = await inbox(c.userId, id).configure(
-      { ...Object.fromEntries(form), enabled: form.has("enabled") },
+      {
+        ...Object.fromEntries(form),
+        enabled: form.has("enabled"),
+        automatic:
+          form.has("automatic") &&
+          form.has("enabled") &&
+          process.env.INSTAGRAM_AUTOMATIC === "true" &&
+          live(),
+      },
       revision,
     );
     revalidatePath("/agents");
@@ -44,6 +52,21 @@ export default async function Page({
             <input name="enabled" type="checkbox" defaultChecked={r.enabled} />
             Enable assisted replies
           </label>
+          <label className="check consent-label">
+            <input
+              name="automatic"
+              type="checkbox"
+              disabled={!live() || process.env.INSTAGRAM_AUTOMATIC !== "true"}
+              defaultChecked={r.automatic}
+            />{" "}
+            Automatically send new keyword replies and offer DMs
+          </label>
+          <p className="hint">
+            When enabled, private comment replies use the offer description. DMs
+            share the latest message, voice summary and offer instructions with
+            Anthropic and use one credit. Ambiguous requests go to a person.
+            Automatic replies require server activation.
+          </p>
           <label>
             Time zone
             <input

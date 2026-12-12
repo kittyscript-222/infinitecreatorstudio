@@ -222,6 +222,8 @@ export function inbox(user: string, id: string) {
       ruleVersion: number,
       offerVersion: string,
       text: string,
+      automated = false,
+      send: typeof fetch = fetch,
     ) => {
       const body = text.trim();
       if (!body || body.length > 900 || lint(body)) return "invalid";
@@ -229,7 +231,13 @@ export function inbox(user: string, id: string) {
       const job = await run(async (tx, role) => {
         if (role === "member") return;
         const [rule] = await tx.select().from(rules).where(owned).for("share");
-        if (!rule || rule.revision !== ruleVersion) return;
+        if (
+          !rule ||
+          rule.revision !== ruleVersion ||
+          (automated &&
+            (!rule.automatic || process.env.INSTAGRAM_AUTOMATIC !== "true"))
+        )
+          return;
         const [lead] = await tx
           .select()
           .from(leads)
@@ -303,6 +311,7 @@ export function inbox(user: string, id: string) {
             workspaceId: id,
             lead: key,
             event: "out:" + incoming.id,
+            automated,
             channel: plan.comment ? "Private reply" : "DM",
             state: practice ? "simulated" : "sending",
             body,
@@ -342,6 +351,7 @@ export function inbox(user: string, id: string) {
           openToken(a.sealed, c.key, id + ":" + a.account),
           job.recipient,
           body,
+          send,
         );
       } catch {
         /* An uncertain provider result must never be retried automatically. */

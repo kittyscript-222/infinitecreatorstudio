@@ -31,6 +31,9 @@ export default function Editor({
     [error, say] = useState(""),
     [broken, fail] = useState(false),
     [clip, load] = useState("");
+  const [focus, frame] = useState(50),
+    [punch, zoom] = useState(false),
+    [mp4, format] = useState(false);
   const [start, trim] = useState(0),
     [percent, reportProgress] = useState<number | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -126,6 +129,14 @@ export default function Editor({
             <Download size={16} />
             {reel ? "Export SRT" : "Export PNGs"}
           </button>
+          {reel && !dirty && (
+            <Link
+              href={"/teleprompter/" + item.id}
+              className="button secondary"
+            >
+              Teleprompter
+            </Link>
+          )}
           {reel && (
             <button
               className="secondary"
@@ -161,7 +172,7 @@ export default function Editor({
               <select
                 value={d.duration}
                 onChange={(e) =>
-                  set({ ...d, duration: Number(e.target.value) })
+                  set({ ...d, duration: Number(e.target.value), cuts: null })
                 }
               >
                 {[15, 30, 45, 60].map((v) => (
@@ -233,11 +244,41 @@ export default function Editor({
                   }}
                 />
               </label>
+              <details>
+                <summary>Caption timing</summary>
+                <p className="hint">
+                  Adjust when each beat begins. Save changes to use these times
+                  in your teleprompter and captions.
+                </p>
+                {times.slice(1).map((beat, j) => (
+                  <label key={beat.name}>
+                    {beat.name} · {beat.start}s
+                    <input
+                      type="range"
+                      min={times[j].start + 1}
+                      max={beat.end - 1}
+                      value={beat.start}
+                      onChange={(e) => {
+                        const cuts = times.slice(1).map((b) => b.start);
+                        cuts[j] = Number(e.target.value);
+                        set({ ...d, cuts });
+                      }}
+                    />
+                  </label>
+                ))}
+                <button
+                  className="secondary"
+                  onClick={() => set({ ...d, cuts: null })}
+                >
+                  Reset timing
+                </button>
+              </details>
               <div className="footage">
                 {clip && (
                   <video
                     controls
                     playsInline
+                    style={{ objectPosition: focus + "% center" }}
                     src={clip}
                     onTimeUpdate={(e) => {
                       const t = e.currentTarget.currentTime - start;
@@ -264,9 +305,9 @@ export default function Editor({
                 </span>
               </div>
               <p className="hint">
-                Timing is estimated. Video export center-crops to 1080 × 1920
-                and burns in captions. Keep this tab visible while recording.
-                SRT contains plain text and timing.
+                Video export crops to 1080 × 1920 and burns in captions. Keep
+                this tab visible while recording. SRT contains plain text and
+                timing.
               </p>
               {clip && (
                 <>
@@ -281,6 +322,37 @@ export default function Editor({
                       onChange={(e) => trim(Number(e.target.value))}
                     />
                   </label>
+                  <label>
+                    Horizontal focus · {focus}%
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={focus}
+                      onChange={(e) => frame(+e.target.value)}
+                    />
+                  </label>
+                  <label className="check consent-label">
+                    <input
+                      type="checkbox"
+                      checked={punch}
+                      onChange={(e) => zoom(e.target.checked)}
+                    />{" "}
+                    Punch in on beats 2 and 4 during export
+                  </label>
+                  {typeof MediaRecorder !== "undefined" &&
+                    MediaRecorder.isTypeSupported(
+                      "video/mp4;codecs=avc1.42E028,mp4a.40.2",
+                    ) && (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={mp4}
+                          onChange={(e) => format(e.target.checked)}
+                        />{" "}
+                        Export MP4
+                      </label>
+                    )}
                   <p className="hint">
                     Exports up to {d.duration} seconds from this point. Changes
                     made during export apply to the next recording.
@@ -302,6 +374,9 @@ export default function Editor({
                             start,
                             reportProgress,
                             abort.signal,
+                            focus,
+                            punch,
+                            mp4,
                           );
                         } catch {
                           if (!abort.signal.aborted)

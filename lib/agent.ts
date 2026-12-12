@@ -15,6 +15,7 @@ export const stages = [
 export const policy = z
   .object({
     enabled: z.boolean(),
+    automatic: z.boolean().default(false),
     opens: z.coerce.number().int().min(0).max(23),
     closes: z.coerce.number().int().min(1).max(24),
     zone: z
@@ -34,13 +35,17 @@ export const policy = z
   .refine((v) => v.opens < v.closes);
 export const defaults = {
   enabled: false,
+  automatic: false,
   opens: 9,
   closes: 17,
   zone: "UTC",
   cap: 4,
 };
 type Offer = typeof offers.$inferSelect;
-type Rule = Pick<typeof rules.$inferSelect, keyof typeof defaults>;
+type Rule = Pick<
+  typeof rules.$inferSelect,
+  Exclude<keyof typeof defaults, "automatic">
+>;
 export function matchOffer(text: string, products: Offer[]) {
   const clean = (s: string) =>
     s

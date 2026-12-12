@@ -359,6 +359,7 @@ export const rules = pgTable(
   {
     ...tenant(),
     enabled: boolean().notNull().default(false),
+    automatic: boolean().notNull().default(false),
     zone: text().notNull(),
     opens: integer().notNull(),
     closes: integer().notNull(),
@@ -397,6 +398,7 @@ export const messages = pgTable(
     channel: text().notNull(),
     body: text().notNull(),
     remote: text().notNull(),
+    automated: boolean().notNull().default(false),
     sent: time("sent").notNull(),
     state: text().notNull(),
     actor: uuid(),

@@ -1,0 +1,25 @@
+import { cookies } from "next/headers";
+import { affiliate } from "@/lib/commerce/partners";
+import { canSell, checkout } from "@/lib/commerce/payments";
+export async function POST(req: Request) {
+  if (!canSell()) return new Response("Checkout disabled", { status: 503 });
+  if (
+    req.headers.get("origin") !== process.env.APP_URL ||
+    req.headers.get("content-type") !== "application/x-www-form-urlencoded" ||
+    Number(req.headers.get("content-length") || Infinity) > 512
+  )
+    return new Response(null, { status: 400 });
+  const form = await req.formData();
+  const url = await checkout(
+    String(form.get("handle")),
+    String(form.get("file")),
+    undefined,
+    await affiliate((await cookies()).get("partner")?.value),
+  ).catch(() => null);
+  return url
+    ? Response.redirect(url, 303)
+    : new Response(
+        "This item is unavailable. Return to the store and refresh.",
+        { status: 409 },
+      );
+}

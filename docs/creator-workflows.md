@@ -1,0 +1,29 @@
+# Creator workflows and release checks
+
+## Local walkthrough
+
+1. Sign in to the creator host and open Train your voice. Use the guided questions or All questions. Enter audience language, stories and the offer. Wait for Saved before switching views. The completion meter counts 20 core questions. The last two configure an optional introduction slide.
+2. Import a text file or JSON array of posts in The voice. The importer also accepts an object with a posts array. It reads captions and titles, up to 12,000 characters. Dictation uses browser speech recognition where available. The browser vendor may process audio.
+3. In Offers, give each product its own price, currency, keyword, conversion goal and instructions. Only admins and owners can edit the catalog. Messaging and checkout are inactive.
+4. In Design system, choose a preset, adjust the palette and typography and save. A reference screenshot stays in the tab. Image Library stores private WebP backgrounds in PostgreSQL. Each workspace currently has 100 slots. Input is limited to 900 KB and 20 megapixels per image. Use private object storage with a malware scanning pipeline and deletion policies before scaling media.
+5. In Trend Radar use a public topic. The free path counts text matches in supplied samples. It cannot establish a live trend. With a configured provider the research path requires web results. Check sources before using them. Move a research result into Idea Bank, then choose a carousel or script.
+6. Carousels default to seven slides. Check each line and review the caption. Save changes before leaving. PNG export uses the current editor contents and includes a text caption in the archive. Draft scores use fixed rules. They do not predict reach.
+7. Reel Studio creates five estimated beats. Choose the duration, attach local footage, choose a start point and review the crop. Export a script, SRT or captioned WebM in a compatible desktop browser. Video capture runs in real time. Keep the tab visible. Inspect the final file for timing and audio quality before posting.
+8. Planner uses UTC initially. Set your zone before choosing a slot. A manual time overrides suggestions. A repeated hour with the best mean engagement becomes a suggestion after eight logged posts on that platform. The window uses up to 200 recent results across platforms. This estimate can be biased by sparse posts and small audiences. Saving a revised draft removes its planned slot. Planner displays the most recent 500 drafts. Publish manually and log the result in Performance.
+9. Clear saved writing examples from Plan. Version history remains available. Disable future example use in Train your voice.
+
+## Optional integrations
+
+Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server. The model must support the Messages API and web search for research. STUDIO_TRIAL_CREDITS defaults to zero and accepts integers up to 1000. Set it before the first paid reservation for a workspace. Reservations are serialized per workspace. Transient failures refund the spend. The next reservation reconciles unfinished jobs older than three minutes. Before public access, add signup abuse controls, provider budget limits, background reconciliation and provider retention agreements.
+
+When enabled, generation sends the supplied creative brief and applicable profile, source, selected offer, style and up to three recent saved writing examples to Anthropic. No fine-tuning is performed. Research excludes private profile context. Review customer consent, redaction, retention and deletion requirements before using real client material.
+
+For Instagram Login use an HTTPS APP_URL with no trailing slash, META_APP_ID, META_APP_SECRET, META_GRAPH_VERSION set to a supported version such as v23.0, INSTAGRAM_REDIRECT_URI matching APP_URL plus /api/instagram/callback, and TOKEN_ENCRYPTION_KEY containing 32 random bytes encoded in base64. Supply secrets through a managed secret store. Keep query strings out of proxy, network tracing and application logs. The connection asks for instagram_business_basic only. A second workspace cannot claim an existing account. Reconnect expired accounts manually. Disconnect deletes the local encrypted token. Revoke the app in Instagram settings separately.
+
+Before live release, verify the configured API version and permissions with a Meta tester, implement provider deletion callbacks and automated token lifecycle management, and complete app review. There is no active webhook, public upload destination, publisher, message sender, merchant checkout or email campaign processor in this release. Production readiness also depends on the architecture launch gates.
+
+## Local verification on December 12, 2026
+
+The database benchmark seeded 5,000 workspaces and 50,000 draft records. Across 25 concurrent clients and a ten-connection pool, 5,000 membership, profile and planner read sequences took 9.32 seconds with a 69.4 ms 95th percentile. The final admin page query took 11.7 ms. This excludes HTTP, authentication, network latency, provider traffic, video encoding and production infrastructure. Repeat with npm run capacity against the isolated local database.
+
+A browser walkthrough used a disposable creator account, filled all interview questions, verified completion after reload, added a priced offer, uploaded an image, created and revised a seven-slide draft and inspected the downloaded ZIP. It also exported a short test video, planned a draft and logged a historical post. Synthetic data was removed after the run.

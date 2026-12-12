@@ -1,0 +1,468 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  beats,
+  paths,
+  score,
+  editable,
+  check,
+  type Draft,
+} from "@/lib/ai/model";
+import { draw, picture, download, exportSlides, subtitles } from "@/lib/render";
+import { saveDraft } from "./create";
+import { Download } from "lucide-react";
+type Revision = { version: number; data: Draft };
+export default function Editor({
+  id,
+  item,
+  revisions,
+  images,
+}: {
+  id: string;
+  item: Revision & { id: string; scheduledFor: Date | null };
+  revisions: Revision[];
+  images: { id: string; label: string }[];
+}) {
+  const [history, record] = useState(revisions),
+    [d, set] = useState(item.data),
+    [i, go] = useState(0),
+    [busy, wait] = useState(false),
+    [error, say] = useState(""),
+    [broken, fail] = useState(false),
+    [clip, load] = useState("");
+  const [start, trim] = useState(0),
+    [percent, reportProgress] = useState<number | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const reel = d.kind === "reel",
+    style = d.style,
+    times = beats(d),
+    report = score(d),
+    version = history[0].version,
+    dirty = JSON.stringify(d) !== JSON.stringify(history[0].data);
+  const issue = editable.safeParse(d).success
+    ? check(d)
+    : "Fill in every slide or beat and the caption.";
+  useEffect(() => {
+    let alive = true;
+    if (!reel) {
+      fail(false);
+      picture(d)
+        .then((img) => {
+          if (alive && canvas.current) draw(canvas.current, d, i, img);
+        })
+        .catch(() => {
+          if (alive) fail(true);
+        });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [i, d, reel]);
+  useEffect(
+    () => () => {
+      if (clip) URL.revokeObjectURL(clip);
+    },
+    [clip],
+  );
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const change = (index: number, value: string) => {
+    go(index);
+    set({ ...d, lines: d.lines.map((v, j) => (j === index ? value : v)) });
+  };
+  const restyle = (v: Partial<typeof style>) =>
+    set({ ...d, style: { ...style, ...v } });
+  async function run(save: boolean) {
+    wait(true);
+    say("");
+    try {
+      if (save) {
+        const r = await saveDraft(id, item.id, version, d);
+        if (r.error) say(r.error);
+        else if (r.version)
+          record([{ version: r.version, data: d }, ...history].slice(0, 20));
+      } else if (reel) download(new Blob([subtitles(d)]), "captions.srt");
+      else await exportSlides(d);
+    } catch {
+      say("Could not finish. Check your connection and try again.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <Link className="eyebrow blue" href={paths[d.kind]}>
+        ← {reel ? "Reel Studio" : "Carousels"}
+      </Link>
+      <h1>{reel ? "Time your script" : "Edit your carousel"}</h1>
+      <div className="row">
+        <span role="status">
+          {d.source} · {dirty ? "Unsaved changes" : "Saved · v" + version}
+        </span>
+        <div className="actions-inline">
+          <button
+            disabled={busy || !!issue || !dirty}
+            onClick={() => run(true)}
+          >
+            Save changes
+          </button>
+          <button
+            className="secondary"
+            disabled={busy || !!issue || broken}
+            onClick={() => run(false)}
+          >
+            <Download size={16} />
+            {reel ? "Export SRT" : "Export PNGs"}
+          </button>
+          {reel && (
+            <button
+              className="secondary"
+              disabled={!!issue}
+              onClick={() =>
+                download(
+                  new Blob([d.lines.join("\n\n") + "\n\n" + d.caption]),
+                  "script.txt",
+                )
+              }
+            >
+              Script TXT
+            </button>
+          )}
+        </div>
+      </div>
+      {item.scheduledFor && version === item.version && (
+        <p>
+          Saving changes will remove the planned date. Schedule the new version
+          again.
+        </p>
+      )}
+      {(issue || error) && <p role="alert">{issue || error}</p>}
+      <div className="columns">
+        <section className="panel fields">
+          <div className="row">
+            <span className="eyebrow">Sequence</span>
+            <span className={"badge " + d.intent}>{d.intent}</span>
+          </div>
+          {reel && (
+            <label>
+              Length in seconds
+              <select
+                value={d.duration}
+                onChange={(e) =>
+                  set({ ...d, duration: Number(e.target.value) })
+                }
+              >
+                {[15, 30, 45, 60].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {d.lines.map((v, j) => (
+            <label key={j} className={j === i ? "blue" : ""}>
+              {reel
+                ? times[j].name +
+                  " · " +
+                  times[j].start +
+                  "–" +
+                  times[j].end +
+                  "s"
+                : "Slide " + (j + 1)}
+              <textarea
+                value={v}
+                rows={2}
+                maxLength={240}
+                onFocus={() => go(j)}
+                onChange={(e) => change(j, e.target.value)}
+              />
+            </label>
+          ))}
+          <label>
+            Caption
+            <textarea
+              rows={6}
+              maxLength={1600}
+              value={d.caption}
+              onChange={(e) => set({ ...d, caption: e.target.value })}
+            />
+          </label>
+          <details>
+            <summary>Previous versions</summary>
+            {history.map((h) => (
+              <div key={h.version} className="inset">
+                <p>
+                  v{h.version} · {h.data.lines[0]}
+                </p>
+                <button
+                  className="secondary small"
+                  onClick={() => {
+                    go(0);
+                    set(h.data);
+                  }}
+                >
+                  Load v{h.version} into editor
+                </button>
+              </div>
+            ))}
+          </details>
+        </section>
+        <section className="preview-pane">
+          {reel ? (
+            <div className="panel fields">
+              <label>
+                Preview with your footage · stays on this device
+                <input
+                  type="file"
+                  accept="video/*"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    load(f ? URL.createObjectURL(f) : "");
+                  }}
+                />
+              </label>
+              <div className="footage">
+                {clip && (
+                  <video
+                    controls
+                    playsInline
+                    src={clip}
+                    onTimeUpdate={(e) => {
+                      const t = e.currentTarget.currentTime - start;
+                      const index = times.findIndex((a) => a.end > t);
+                      go(index < 0 ? 4 : index);
+                    }}
+                  />
+                )}
+                <span
+                  style={{
+                    background: style.palette[1] + "e6",
+                    color: style.palette[0],
+                    fontSize: Math.round(style.size / 4),
+                    fontFamily:
+                      style.fonts === "Sans"
+                        ? "inherit"
+                        : style.fonts === "Serif"
+                          ? "serif"
+                          : "monospace",
+                    textAlign: style.alignment,
+                  }}
+                >
+                  {d.lines[i]}
+                </span>
+              </div>
+              <p className="hint">
+                Timing is estimated. Video export center-crops to 1080 × 1920
+                and burns in captions. Keep this tab visible while recording.
+                SRT contains plain text and timing.
+              </p>
+              {clip && (
+                <>
+                  <label>
+                    Start at second
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={start}
+                      disabled={busy}
+                      onChange={(e) => trim(Number(e.target.value))}
+                    />
+                  </label>
+                  <p className="hint">
+                    Exports up to {d.duration} seconds from this point. Changes
+                    made during export apply to the next recording.
+                  </p>
+                  {percent === null ? (
+                    <button
+                      disabled={busy || !!issue}
+                      onClick={async () => {
+                        wait(true);
+                        say("");
+                        reportProgress(0);
+                        const abort = new AbortController();
+                        controller.current = abort;
+                        try {
+                          const { encode } = await import("@/lib/reel");
+                          await encode(
+                            clip,
+                            d,
+                            start,
+                            reportProgress,
+                            abort.signal,
+                          );
+                        } catch {
+                          if (!abort.signal.aborted)
+                            say(
+                              "Video export failed. Check the start time, keep this tab visible and use a browser with WebM recording.",
+                            );
+                        } finally {
+                          wait(false);
+                          reportProgress(null);
+                        }
+                      }}
+                    >
+                      Export video
+                    </button>
+                  ) : (
+                    <button
+                      className="secondary"
+                      onClick={() => controller.current?.abort()}
+                    >
+                      Cancel export · {percent}%
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              {broken ? (
+                <p role="alert">Choose a replacement photo or a solid color.</p>
+              ) : null}
+              <canvas
+                hidden={broken}
+                ref={canvas}
+                aria-label={d.lines[i]}
+                className="artboard"
+              />
+            </>
+          )}
+          <div className="tabs">
+            {d.lines.map((_, j) => (
+              <button
+                key={j}
+                aria-label={"Preview " + (j + 1)}
+                className={j === i ? "" : "secondary"}
+                onClick={() => go(j)}
+              >
+                {j + 1}
+              </button>
+            ))}
+          </div>
+          {
+            <div className="panel fields">
+              <div className="pair">
+                <label>
+                  Typeface
+                  <select
+                    value={style.fonts}
+                    onChange={(e) =>
+                      restyle({ fonts: e.target.value as typeof style.fonts })
+                    }
+                  >
+                    {["Sans", "Serif", "Mono"].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Alignment
+                  <select
+                    value={style.alignment}
+                    onChange={(e) =>
+                      restyle({
+                        alignment: e.target.value as "center" | "left",
+                      })
+                    }
+                  >
+                    <option>left</option>
+                    <option>center</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                Type size · {style.size}
+                <input
+                  type="range"
+                  min="48"
+                  max="114"
+                  value={style.size}
+                  onChange={(e) => restyle({ size: Number(e.target.value) })}
+                />
+              </label>
+              <div className="grid grid-cols-3 gap-3">
+                {style.palette.map((v, j) => (
+                  <label key={j}>
+                    {["Paper", "Ink", "Accent"][j]}
+                    <input
+                      type="color"
+                      value={v}
+                      onChange={(e) =>
+                        restyle({
+                          palette: style.palette.map((s, k) =>
+                            k === j ? e.target.value : s,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              {!reel && (
+                <>
+                  <label>
+                    Background
+                    <select
+                      value={style.photo ?? ""}
+                      onChange={(e) =>
+                        restyle({ photo: e.target.value || undefined })
+                      }
+                    >
+                      <option value="">Solid color</option>
+                      {style.photo &&
+                        !images.some((x) => x.id === style.photo) && (
+                          <option value={style.photo}>Missing photo</option>
+                        )}
+                      {images.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Link href="/library" className="blue" target="_blank">
+                    Open Image Library ↗
+                  </Link>
+                </>
+              )}
+            </div>
+          }
+          <div className="panel fields mt-5">
+            <div className="eyebrow">Draft review · Rule based</div>
+            <h2>{report.total} / 10</h2>
+            <p>
+              For {report.reader}. Check the pacing at {reel ? "beat" : "slide"}{" "}
+              {report.drop}, your longest line.
+            </p>
+            {report.dims.map(([name, n]) => (
+              <div key={name} className="row">
+                {name}
+                <progress value={n} max={10} />
+                {n}
+              </div>
+            ))}
+            {report.fixes.map((f) => (
+              <div key={f.i}>
+                <p>{f.line}</p>
+                <button
+                  className="secondary small"
+                  onClick={() => change(f.i, f.line)}
+                >
+                  {f.reason}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}

@@ -1,4 +1,5 @@
 import {
+  customType,
   pgTable,
   pgEnum,
   uuid,
@@ -117,6 +118,8 @@ export const profiles = pgTable(
   "brand_profiles",
   {
     ...tenant(),
+    revision: integer().default(0).notNull(),
+    learnEdits: boolean("learn_edits").notNull().default(true),
     niche: text(),
     pillars: text().array(),
     audienceSummary: text("audience_summary"),
@@ -192,3 +195,130 @@ export const audit = pgTable("audit_log", {
   action: text().notNull(),
   target: uuid(),
 });
+export const offers = pgTable(
+  "offers",
+  {
+    ...tenant(),
+    name: text().notNull(),
+    price: integer().notNull(),
+    currency: text().notNull(),
+    details: text().notNull(),
+    goal: text().notNull(),
+    instructions: text().notNull(),
+    keyword: text().notNull(),
+    archived: boolean().default(false).notNull(),
+  },
+  (t) => [index().on(t.workspaceId, t.createdAt)],
+);
+export const kind = pgEnum("piece_kind", ["trend", "idea", "carousel", "reel"]);
+export const pieces = pgTable(
+  "content_pieces",
+  {
+    ...tenant(),
+    kind: kind().notNull(),
+    intent: text().notNull(),
+    title: text().notNull(),
+    version: integer().default(1).notNull(),
+    data: jsonb().$type<import("../ai/model").Draft>().notNull(),
+    scheduledFor: time("scheduled_for"),
+    zone: text(),
+    archived: boolean().default(false).notNull(),
+  },
+  (t) => [
+    index().on(t.workspaceId, t.kind, t.createdAt),
+    index().on(t.workspaceId, t.scheduledFor),
+  ],
+);
+export const history = pgTable(
+  "piece_versions",
+  {
+    ...tenant(),
+    pieceId: uuid("piece_id")
+      .notNull()
+      .references(() => pieces.id, { onDelete: "cascade" }),
+    version: integer().notNull(),
+    data: jsonb().$type<import("../ai/model").Draft>().notNull(),
+    learn: boolean().notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex().on(t.workspaceId, t.pieceId, t.version),
+    index().on(t.workspaceId, t.learn, t.createdAt),
+  ],
+);
+export const credits = pgTable(
+  "credit_events",
+  {
+    ...tenant(),
+    job: uuid().notNull(),
+    kind: text().notNull(),
+    amount: integer().notNull(),
+  },
+  (t) => [
+    uniqueIndex().on(t.workspaceId, t.job, t.kind),
+    index().on(t.workspaceId, t.createdAt),
+  ],
+);
+export const jobs = pgTable(
+  "generation_jobs",
+  {
+    ...tenant(),
+    key: uuid().notNull(),
+    action: text().notNull(),
+    state: text().notNull(),
+    result: uuid().array(),
+    cost: integer().notNull(),
+  },
+  (t) => [
+    uniqueIndex().on(t.workspaceId, t.key),
+    index().on(t.workspaceId, t.state),
+  ],
+);
+const bytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+export const images = pgTable(
+  "studio_images",
+  {
+    ...tenant(),
+    label: text().notNull(),
+    folder: text().notNull(),
+    pixels: bytes().notNull(),
+  },
+  (t) => [index().on(t.workspaceId, t.createdAt)],
+);
+export const results = pgTable(
+  "post_results",
+  {
+    ...tenant(),
+    title: text().notNull(),
+    platform: text().notNull(),
+    format: text().notNull(),
+    intent: text().notNull(),
+    published: time("published").notNull(),
+    reach: integer().notNull(),
+    likes: integer().notNull(),
+    saves: integer().notNull(),
+    shares: integer().notNull(),
+    comments: integer().notNull(),
+  },
+  (t) => [index().on(t.workspaceId, t.published)],
+);
+export const oauthStates = pgTable(
+  "instagram_oauth_states",
+  {
+    ...tenant(),
+    userId: user(),
+    digest: text().notNull().unique(),
+    expires: time("expires").notNull(),
+  },
+  (t) => [index().on(t.workspaceId, t.userId)],
+);
+export const instagram = pgTable(
+  "instagram_accounts",
+  {
+    ...tenant(),
+    account: text().unique().notNull(),
+    handle: text().notNull(),
+    sealed: text().notNull(),
+    expires: time("expires").notNull(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);

@@ -1,0 +1,142 @@
+import { context } from "@/lib/context";
+import Shell from "@/app/shell";
+import { offerAction } from "../actions";
+import type { offers } from "@/lib/db/schema";
+export default async function Offers() {
+  const s = await context(),
+    items = await s.offers();
+  function editor(o?: typeof offers.$inferSelect) {
+    return (
+      <form action={offerAction.bind(null, s.id)} className="fields">
+        {o && <input name="id" type="hidden" value={o.id} />}
+        <label>
+          Product or service
+          <input name="name" required maxLength={100} defaultValue={o?.name} />
+        </label>
+        <div className="pair">
+          <label>
+            Price
+            <input
+              name="price"
+              type="number"
+              min="0"
+              max="9999999.99"
+              step="0.01"
+              required
+              defaultValue={o ? (o.price / 100).toFixed(2) : ""}
+            />
+          </label>
+          <label>
+            Currency
+            <select name="currency" defaultValue={o?.currency}>
+              {["USD", "EUR", "GBP", "AUD", "CAD", "NZD"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label>
+          What does the buyer receive?
+          <textarea
+            name="details"
+            rows={3}
+            required
+            maxLength={2000}
+            defaultValue={o?.details}
+          />
+        </label>
+        <div className="pair">
+          <label>
+            Agent goal
+            <select name="goal" defaultValue={o?.goal}>
+              {[
+                "Sell offer",
+                "Book a call",
+                "Join list",
+                "Keep talking",
+                "Research",
+              ].map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Comment keyword
+            <input name="keyword" maxLength={64} defaultValue={o?.keyword} />
+          </label>
+        </div>
+        <label>
+          Agent instructions
+          <textarea
+            name="instructions"
+            placeholder="How to qualify interest, handle objections and hand off to you"
+            maxLength={2000}
+            defaultValue={o?.instructions}
+          />
+        </label>
+        <div className="row">
+          <button>{o ? "Save changes" : "Add offer"}</button>
+          {o && (
+            <button
+              className="secondary"
+              name="archive"
+              value="yes"
+              formNoValidate
+            >
+              Archive
+            </button>
+          )}
+        </div>
+      </form>
+    );
+  }
+  return (
+    <Shell active="/offers">
+      <div className="eyebrow">04 · Convert</div>
+      <h1>Your offers</h1>
+      <p>
+        Set prices and choose the goal for each offer. Agent instructions are
+        saved for review. Messaging and checkout are off.
+      </p>
+      <div className="columns">
+        <section>
+          {!items.length && (
+            <div className="empty">
+              <h2>No offers yet</h2>
+              <p>Add your first product or service to use it in a draft.</p>
+            </div>
+          )}
+          {items.map((o) => (
+            <article
+              key={o.id + o.updatedAt.toISOString()}
+              className="panel mb-4"
+            >
+              <div className="row">
+                <h3>{o.name}</h3>
+                <strong>
+                  {o.currency} {(o.price / 100).toFixed(2)}
+                </strong>
+              </div>
+              <p>{o.details}</p>
+              <div className="eyebrow">
+                {o.goal} · {o.keyword || "No keyword"}
+              </div>
+              {s.role !== "member" && (
+                <details className="mt-4">
+                  <summary>Edit offer</summary>
+                  {editor(o)}
+                </details>
+              )}
+            </article>
+          ))}
+        </section>
+        {s.role !== "member" && (
+          <section className="panel">
+            <h2>New offer</h2>
+            {editor()}
+          </section>
+        )}
+      </div>
+    </Shell>
+  );
+}

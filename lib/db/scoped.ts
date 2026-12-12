@@ -80,6 +80,7 @@ export function scopedDb(userId: string, workspaceId: string) {
       return fn(tx, m.role);
     });
   return {
+    run,
     profile: () =>
       run(
         async (tx) =>

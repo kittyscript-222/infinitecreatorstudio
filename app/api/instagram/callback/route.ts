@@ -1,0 +1,36 @@
+import { context } from "@/lib/context";
+import { social } from "@/lib/db/social";
+import { exchange, seal, config } from "@/lib/instagram";
+export async function GET(req: Request) {
+  const c = config();
+  if (!c) return new Response(null, { status: 503 });
+  const params = new URL(req.url).searchParams,
+    state = params.get("state") || "",
+    code = params.get("code");
+  const s = await context(),
+    db = social(s.userId, s.id);
+  const back = (status: string) =>
+    Response.redirect(
+      process.env.APP_URL + "/settings/instagram?status=" + status,
+      303,
+    );
+  if (
+    s.role === "member" ||
+    !/^[a-f0-9]{64}$/.test(state) ||
+    !(await db.consume(state))
+  )
+    return back("state");
+  if (!code || params.has("error")) return back("denied");
+  try {
+    const { token, ...data } = await exchange(c, code);
+    const ok = await db.connect({
+      ...data,
+      sealed: seal(token, c.key, s.id + ":" + data.account),
+    });
+    return back(ok ? "connected" : "taken");
+  } catch (e) {
+    return back(
+      e instanceof Error && e.message === "personal" ? "personal" : "failed",
+    );
+  }
+}

@@ -50,8 +50,8 @@ export default function Home() {
             <div className="eyebrow blue">Early access</div>
             <h2>Start with your own studio.</h2>
             <p>
-              Create a private workspace and invite your team. Content tools and
-              publishing are coming next.
+              Train your voice, design carousels and plan posts with your team.
+              Automatic publishing is in development.
             </p>
             <Link href="/login" className="blue inline-flex gap-2 items-center">
               Get started <ArrowRight size={18} />

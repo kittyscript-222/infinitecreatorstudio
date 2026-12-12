@@ -1,3 +1,12 @@
+import { social } from "../lib/db/social";
+import { planning } from "../lib/db/planning";
+import { library } from "../lib/db/images";
+import { content } from "../lib/db/content";
+import { studio } from "../lib/db/studio";
+import { responses } from "../lib/brand";
+import { themes } from "../lib/themes";
+import { localDraft } from "../lib/ai/local";
+import { draftSchema, requestSchema } from "../lib/ai/model";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -48,6 +57,99 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
     owner = await make();
   const A = scopedDb(a.person.id, a.id),
     B = scopedDb(b.person.id, b.id);
+  await t.test(
+    "drafts, credits, photos, calendar and examples stay scoped",
+    async () => {
+      const ig = social(a.person.id, a.id),
+        igB = social(b.person.id, b.id);
+      const nonce = await ig.issue();
+      assert.equal(await igB.consume(nonce), false);
+      assert.equal(await ig.consume(nonce), true);
+      assert.equal(await ig.consume(nonce), false);
+      const connection = {
+        account: randomUUID(),
+        handle: "test",
+        sealed: "opaque",
+        expires: new Date(Date.now() + 120000),
+      };
+      assert.equal(await ig.connect(connection), true);
+      assert.equal(await igB.connect(connection), false);
+      assert.equal(await igB.token(connection.account), undefined);
+      await ig.disconnect(connection.account);
+      assert.equal(await ig.token(connection.account), undefined);
+      const x = content(a.person.id, a.id),
+        y = content(b.person.id, b.id);
+      const p = await A.profile(),
+        s = studio(a.person.id, a.id);
+      const answers = {
+        answers: { ...responses(p), niche: "Writers" },
+        revision: p.revision,
+        learnEdits: true,
+        aboutEnabled: false,
+      };
+      assert.equal(await s.save(answers), p.revision + 1);
+      assert.equal(await s.save(answers), null);
+      const key = randomUUID();
+      process.env.STUDIO_TRIAL_CREDITS = "5";
+      const reservations = await Promise.all([
+        x.reserve(key, "carousel", true),
+        x.reserve(key, "carousel", true),
+      ]);
+      assert.equal(reservations.filter((r) => r.ready).length, 1);
+      assert.equal((await x.ledger()).balance, 0);
+      assert.ok((await x.reserve(randomUUID(), "carousel", true)).error);
+      await Promise.all([x.finish(key), x.finish(key)]);
+      assert.equal((await x.ledger()).balance, 5);
+      const r = requestSchema.parse({
+        key: randomUUID(),
+        topic: "Build a writing routine",
+        kind: "carousel",
+        mode: "Teach",
+        platform: "Instagram",
+        intent: "Grow",
+        ai: false,
+        count: 7,
+      });
+      const d = draftSchema.parse({
+        ...r,
+        ...localDraft(r, p),
+        reader: "Writers",
+        source: "test",
+        links: [],
+        duration: 30,
+        style: { ...themes[0], size: 72, alignment: "left" },
+      });
+      assert.equal(d.lines.length, 7);
+      await x.reserve(r.key, r.kind, false);
+      const id = await x.finish(r.key, d);
+      assert.ok(id);
+      assert.equal((await x.reserve(r.key, r.kind, false)).result, id);
+      assert.equal(await y.item(id), undefined);
+      const cal = planning(a.person.id, a.id),
+        other = planning(b.person.id, b.id);
+      assert.equal(await other.move(id, 1, null, new Date(), "UTC"), false);
+      assert.equal(await cal.move(id, 1, null, new Date(), "UTC"), true);
+      assert.equal(await cal.move(id, 1, null, new Date(), "UTC"), false);
+      assert.equal(
+        (await x.edit(id, 1, { ...d, caption: "A new opening" })).version,
+        2,
+      );
+      assert.equal((await x.item(id)).scheduledFor, null);
+      assert.ok((await x.edit(id, 1, d)).error);
+      assert.equal((await x.examples()).length, 1);
+      assert.equal((await y.examples()).length, 0);
+      await x.reset();
+      assert.equal((await x.examples()).length, 0);
+      const lib = library(a.person.id, a.id),
+        otherLib = library(b.person.id, b.id);
+      await lib.add("test", "test", Buffer.from("photo"));
+      const image = (await lib.list())[0].id;
+      assert.equal(await otherLib.read(image), undefined);
+      assert.equal((await lib.read(image))?.toString(), "photo");
+      await x.archive(id);
+      assert.equal(await x.item(id), undefined);
+    },
+  );
   await t.test(
     "scoped access and RLS independently isolate reads and writes",
     async () => {

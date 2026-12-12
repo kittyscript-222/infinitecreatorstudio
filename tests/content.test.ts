@@ -1,0 +1,158 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { instant, peak, local } from "../lib/calendar";
+import { generate } from "../lib/ai/provider";
+import { lint } from "../lib/ai/lint";
+import { subtitles } from "../lib/render";
+import { importCaptions, money } from "../lib/brand";
+import { check, draftSchema, requestSchema } from "../lib/ai/model";
+test("reject nonexistent and ambiguous local times and calculate repeated best hour", () => {
+  assert.throws(() => instant("2026-03-08T02:30", "America/New_York"));
+  assert.throws(() => instant("2026-11-01T01:30", "America/New_York"));
+  const published = instant("2026-12-12T08:30", "America/New_York");
+  assert.equal(local(published, "UTC"), "2026-12-12T13:30");
+  const stats = Array.from({ length: 8 }, (_, i) => ({
+    published: new Date(+published + (i % 2) * 3600000 + i * 86400000),
+    likes: i % 2 ? 10 : 2,
+    saves: 0,
+    comments: 0,
+    shares: 0,
+    reach: 100,
+    platform: "Instagram",
+  }));
+  assert.equal(peak(stats, "UTC", "Instagram"), "14:00");
+  assert.equal(peak(stats.slice(1), "UTC", "Instagram"), undefined);
+  assert.equal(peak(stats, "UTC", "YouTube"), undefined);
+});
+test("import deduplicates posts and prices are stored in minor units", () => {
+  assert.equal(
+    importCaptions(
+      '[{"caption":"One"},{"media":[{"title":"Two"}]},"One"]',
+      true,
+    ),
+    "One\n\nTwo",
+  );
+  assert.throws(() => importCaptions("{}", true));
+  const data = {
+    price: "19.99",
+    currency: "CAD",
+    name: "Guide",
+    goal: "Book a call",
+    details: "Download",
+    instructions: "",
+    keyword: "",
+  };
+  assert.equal(money.parse(data).price, 1999);
+  for (const price of ["-2", "2.999", "NaN"])
+    assert.equal(money.safeParse({ ...data, price }).success, false);
+});
+test("copy checks, timed subtitles and retry with a mock provider", async () => {
+  for (const word of [
+    "Level up",
+    "You can. You will. You do.",
+    "It’s not luck, it’s work",
+    "Start!",
+    "Try — again",
+  ])
+    assert.ok(lint(word));
+  const req = requestSchema.parse({
+    kind: "reel",
+    mode: "Teach",
+    topic: "Writing",
+    key: randomUUID(),
+    platform: "Instagram",
+    intent: "Grow",
+    ai: true,
+    count: 7,
+  });
+  const copy = {
+    lines: [
+      "Write for ten minutes",
+      "Begin at noon",
+      "Switch off alerts",
+      "Try a timer",
+      "Save for later",
+    ],
+    caption: "First draft",
+    variants: ["a", "b", "c"],
+    angle: "Learn",
+  };
+  const d = draftSchema.parse({
+    ...req,
+    ...copy,
+    links: [],
+    source: "test",
+    duration: 60,
+    reader: "Writers",
+    style: {
+      fonts: "Mono",
+      palette: ["#ffffff", "#000000", "#ff0000"],
+      alignment: "left",
+      size: 80,
+    },
+  });
+  assert.match(subtitles(d), /00:01:00,000/);
+  assert.ok(check({ ...d, caption: "Game changer" }));
+  process.env.ANTHROPIC_API_KEY = "mock";
+  process.env.ANTHROPIC_MODEL = "mock";
+  let attempts = 0;
+  const res = await generate(req, d, {}, async () =>
+    Response.json({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            ++attempts === 1 ? { ...copy, caption: "Game changer" } : copy,
+          ),
+        },
+      ],
+    }),
+  );
+  assert.equal(res.caption, copy.caption);
+  assert.equal(attempts, 2);
+  await assert.rejects(
+    generate(
+      { ...req, kind: "trend" },
+      d,
+      { secret: true },
+      async (_, init) => {
+        assert.doesNotMatch(String(init?.body), /secret/);
+        return Response.json({
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({ ...copy, lines: copy.lines.slice(0, 3) }),
+            },
+          ],
+        });
+      },
+    ),
+  );
+});
+import { seal, openToken, exchange, captions } from "../lib/instagram";
+import { randomBytes } from "node:crypto";
+test("Meta exchange and authenticated encryption bind tokens to account and workspace", async () => {
+  const key = randomBytes(32),
+    sealed = seal("example", key, "a:1");
+  assert.equal(openToken(sealed, key, "a:1"), "example");
+  assert.throws(() => openToken(sealed, key, "b:1"));
+  assert.throws(() => openToken(sealed, randomBytes(32), "a:1"));
+  const c = {
+    key,
+    version: "v23.0",
+    client_id: "mock",
+    secret: "mock",
+    redirect_uri: "https://example.test/api/instagram/callback",
+  };
+  const responses = [
+    { access_token: "short" },
+    { access_token: "long", expires_in: 5000 },
+    { user_id: "123", username: "writer", account_type: "BUSINESS" },
+    { data: [{ caption: "A first draft" }, {}] },
+  ];
+  const mock = async () => Response.json(responses.shift());
+  const result = await exchange(c, "code", mock);
+  assert.equal(result.token, "long");
+  assert.equal(await captions(c, result.token, mock), "A first draft");
+});

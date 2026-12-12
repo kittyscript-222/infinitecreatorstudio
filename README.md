@@ -1,6 +1,6 @@
 # Infinite Creator Studio
 
-Independent Phase 0 build. No Base44 runtime is required. The original feature map below describes the destination. See [30 decisions](docs/decisions.md), [architecture](docs/architecture.md) and [data model](docs/data-model.md).
+Independent creator studio build. See the [creator walkthrough and integration details](docs/creator-workflows.md). No Base44 runtime is required. The original feature map below describes the destination. See [30 decisions](docs/decisions.md), [architecture](docs/architecture.md) and [data model](docs/data-model.md).
 
 ## Local development
 
@@ -31,6 +31,10 @@ npm run build
 Use the generated local database for tests. Optional npm run seed adds two example workspaces. Run npm run format before a PR. Use npx drizzle-kit generate for schema changes and add explicit SQL policies before granting runtime access.
 
 ## 21. Independent build record
+
+### 2026-12-12 · Creator studio
+
+Added onboarding, brand design, offers, private media, assisted research, drafts, revision history, workspace examples, credits, carousel ZIP export and browser reel editing. Planner, manually logged performance and basic Instagram Login with caption import are included. Migrations 0002 through 0007 are required. Review [the operator notes](docs/creator-workflows.md) before enabling providers. Provider tests use mocks. Automatic publishing, messaging, payments and deployment remain outstanding.
 
 ### 2026-12-12 · Phase 0
 

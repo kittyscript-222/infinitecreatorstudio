@@ -1,0 +1,150 @@
+import Shell from "@/app/shell";
+import { context } from "@/lib/context";
+import { library } from "@/lib/db/images";
+import sharp from "sharp";
+import { revalidatePath } from "next/cache";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Folder, Images, Upload } from "lucide-react";
+export default async function Library({
+  searchParams,
+}: {
+  searchParams: Promise<{ folder?: string; error?: string }>;
+}) {
+  const s = await context(),
+    id = s.id,
+    items = await library(s.userId, id).list(),
+    { folder, error } = await searchParams;
+  async function upload(form: FormData) {
+    "use server";
+    const store = await context(id),
+      file = form.get("image");
+    if (!(file instanceof File) || !file.size || file.size > 900000)
+      redirect("/library?error=size");
+    let ok = false;
+    try {
+      const buf = Buffer.from(await file.arrayBuffer());
+      if (
+        !["89504e47", "52494646"].includes(
+          buf.subarray(0, 4).toString("hex"),
+        ) &&
+        buf.subarray(0, 3).toString("hex") !== "ffd8ff"
+      )
+        throw Error();
+      const image = sharp(buf, { limitInputPixels: 20000000 });
+      const meta = await image.metadata();
+      if (!["jpeg", "png", "webp"].includes(meta.format ?? "")) throw Error();
+      const bytes = await image
+        .rotate()
+        .resize(1440, 1800, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 83 })
+        .toBuffer();
+      ok = await library(store.userId, id).add(
+        file.name.slice(0, 120),
+        String(form.get("folder")).trim().slice(0, 48) || "Unsorted",
+        bytes,
+      );
+    } catch {
+      redirect("/library?error=image");
+    }
+    if (!ok) redirect("/library?error=full");
+    revalidatePath("/library");
+    redirect("/library");
+  }
+  return (
+    <Shell active="/library">
+      <div className="eyebrow">02 · Create</div>
+      <h1>Image Library</h1>
+      <p>
+        Upload your own photos for slide backgrounds. Only members of this
+        workspace can access them.
+      </p>
+      <div className="media-layout">
+        <div className="panel grid gap-3">
+          <div className="eyebrow">Folders</div>
+          <Link className="flex gap-2 blue" href="/library">
+            <Images size={18} />
+            All images · {items.length}
+          </Link>
+          {[...new Set(items.map((i) => i.folder))].map((n) => (
+            <Link
+              key={n}
+              className="flex gap-2"
+              href={"/library?folder=" + encodeURIComponent(n)}
+            >
+              <Folder size={18} />
+              {n}
+            </Link>
+          ))}
+        </div>
+        <section>
+          <form className="panel fields" action={upload}>
+            <label>
+              Choose an image · JPG, PNG or WEBP up to 900 KB
+              <input
+                type="file"
+                name="image"
+                accept="image/jpeg,image/png,image/webp"
+                required
+              />
+            </label>
+            <label>
+              Folder
+              <input
+                name="folder"
+                defaultValue={folder}
+                maxLength={48}
+                placeholder="Unsorted"
+              />
+            </label>
+            <button>
+              <Upload size={17} />
+              Upload image
+            </button>
+            {error && (
+              <span role="alert">
+                {error === "full"
+                  ? "Library full. Remove an image to add another."
+                  : "Choose a valid image below 900 KB and 20 megapixels."}
+              </span>
+            )}
+          </form>
+          {!items.length && <div className="empty inset">No images yet</div>}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
+            {items
+              .filter((i) => !folder || folder === i.folder)
+              .map((o) => (
+                <article key={o.id}>
+                  <div
+                    role="img"
+                    aria-label={o.label}
+                    style={{
+                      aspectRatio: "4/5",
+                      borderRadius: 12,
+                      background:
+                        "center / cover url(/api/images/" + o.id + ")",
+                    }}
+                  />
+                  <p>{o.label}</p>
+                  <details>
+                    <summary>Remove</summary>
+                    <p>Drafts using this image will need a replacement.</p>
+                    <form
+                      action={async () => {
+                        "use server";
+                        const c = await context(id);
+                        await library(c.userId, id).remove(o.id);
+                        revalidatePath("/library");
+                      }}
+                    >
+                      <button>Confirm removal</button>
+                    </form>
+                  </details>
+                </article>
+              ))}
+          </div>
+        </section>
+      </div>
+    </Shell>
+  );
+}

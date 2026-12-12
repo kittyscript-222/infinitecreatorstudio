@@ -1,0 +1,154 @@
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { z } from "zod";
+export function config() {
+  const {
+    META_APP_ID: client_id,
+    META_APP_SECRET: secret,
+    META_GRAPH_VERSION: version,
+    INSTAGRAM_REDIRECT_URI: redirect_uri,
+    TOKEN_ENCRYPTION_KEY: key,
+    APP_URL: url,
+  } = process.env;
+  if (
+    !client_id ||
+    !secret ||
+    !version ||
+    !/^v\d+\.0$/.test(version) ||
+    !url?.startsWith("https://") ||
+    redirect_uri !== url + "/api/instagram/callback" ||
+    !key ||
+    Buffer.from(key, "base64").length !== 32
+  )
+    return null;
+  return {
+    client_id,
+    secret,
+    version,
+    redirect_uri,
+    key: Buffer.from(key, "base64"),
+  };
+}
+type Config = NonNullable<ReturnType<typeof config>>;
+export function seal(token: string, key: Buffer, scope: string) {
+  const iv = randomBytes(12),
+    cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(scope));
+  const body = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64");
+}
+export function openToken(value: string, key: Buffer, scope: string) {
+  const raw = Buffer.from(value, "base64"),
+    cipher = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
+  cipher.setAAD(Buffer.from(scope));
+  cipher.setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([
+    cipher.update(raw.subarray(28)),
+    cipher.final(),
+  ]).toString("utf8");
+}
+export function authorize(c: Config, state: string) {
+  return (
+    "https://www.instagram.com/oauth/authorize?" +
+    new URLSearchParams({
+      client_id: c.client_id,
+      redirect_uri: c.redirect_uri,
+      scope: "instagram_business_basic",
+      response_type: "code",
+      state,
+    })
+  );
+}
+async function read(send: typeof fetch, url: string, init: RequestInit) {
+  const res = await send(url, {
+    ...init,
+    signal: AbortSignal.timeout(12000),
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!res.ok) throw Error("Instagram request failed");
+  return res.json();
+}
+export async function exchange(
+  c: Config,
+  code: string,
+  send: typeof fetch = fetch,
+) {
+  const body = new FormData();
+  for (const [k, v] of Object.entries({
+    client_id: c.client_id,
+    client_secret: c.secret,
+    grant_type: "authorization_code",
+    redirect_uri: c.redirect_uri,
+    code,
+  }))
+    body.set(k, v);
+  const short = z.object({ access_token: z.string().min(1) }).parse(
+    await read(send, "https://api.instagram.com/oauth/access_token", {
+      method: "POST",
+      body,
+    }),
+  );
+  const params = new URLSearchParams({
+    grant_type: "ig_exchange_token",
+    client_secret: c.secret,
+    access_token: short.access_token,
+  });
+  const long = z
+    .object({
+      access_token: z.string().min(1),
+      expires_in: z
+        .number()
+        .positive()
+        .max(86400 * 90),
+    })
+    .parse(
+      await read(
+        send,
+        "https://graph.instagram.com/access_token?" + params,
+        {},
+      ),
+    );
+  const profile = z
+    .object({
+      user_id: z.string().regex(/^\d+$/),
+      username: z.string().min(1),
+      account_type: z.string(),
+    })
+    .parse(
+      await read(
+        send,
+        "https://graph.instagram.com/" +
+          c.version +
+          "/me?fields=user_id,username,account_type",
+        { headers: { Authorization: "Bearer " + long.access_token } },
+      ),
+    );
+  if (!["BUSINESS", "MEDIA_CREATOR", "CREATOR"].includes(profile.account_type))
+    throw Error("personal");
+  return {
+    token: long.access_token,
+    account: profile.user_id,
+    handle: profile.username,
+    expires: new Date(Date.now() + long.expires_in * 1000),
+  };
+}
+export async function captions(
+  c: Config,
+  token: string,
+  send: typeof fetch = fetch,
+) {
+  const response = await read(
+    send,
+    "https://graph.instagram.com/" +
+      c.version +
+      "/me/media?fields=caption&limit=25",
+    { headers: { Authorization: "Bearer " + token } },
+  );
+  return z
+    .object({ data: z.array(z.object({ caption: z.string().optional() })) })
+    .parse(response)
+    .data.map((x) => x.caption?.trim())
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 12000);
+}

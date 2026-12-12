@@ -1,5 +1,9 @@
 const config = {
-  logging: { incomingRequests: { ignore: [/api\/auth\/callback/] } },
+  logging: {
+    incomingRequests: {
+      ignore: [/instagram.*callback/, /api\/auth\/callback/],
+    },
+  },
   devIndicators: false,
   poweredByHeader: false,
   experimental: { cpus: 2 },
@@ -15,7 +19,7 @@ const config = {
           "Content-Security-Policy":
             "default-src 'self'; script-src 'self' 'unsafe-inline' " +
             (process.env.NODE_ENV === "development" ? "'unsafe-eval'" : "") +
-            "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         }).map(([key, value]) => ({ key, value })),
       },
     ];

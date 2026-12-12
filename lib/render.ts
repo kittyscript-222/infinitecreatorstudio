@@ -1,0 +1,131 @@
+import { beats, type Draft } from "./ai/model";
+export function download(file: Blob, name: string) {
+  const url = URL.createObjectURL(file),
+    a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+export async function picture(d: Draft) {
+  await document.fonts.ready;
+  if (!d.style.photo) return;
+  const img = new Image();
+  img.src = "/api/images/" + d.style.photo;
+  await img.decode();
+  return img;
+}
+export function draw(
+  canvas: HTMLCanvasElement,
+  d: Draft,
+  i: number,
+  img?: HTMLImageElement,
+) {
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const c = canvas.getContext("2d")!,
+    { alignment, fonts, palette, size } = d.style;
+  c.fillStyle = palette[0];
+  c.fillRect(0, 0, 1080, 1350);
+  if (img) {
+    const s = Math.max(1080 / img.width, 1350 / img.height);
+    c.drawImage(
+      img,
+      (1080 - img.width * s) / 2,
+      (1350 - img.height * s) / 2,
+      img.width * s,
+      img.height * s,
+    );
+    c.fillStyle = "#000a";
+    c.fillRect(0, 0, 1080, 1350);
+  }
+  const ink = img ? "white" : palette[1],
+    accent = img ? "white" : palette[2];
+  c.fillStyle = ink;
+  c.globalAlpha = 0.3;
+  c.fillRect(88, 92, 904, 2);
+  c.globalAlpha = 1;
+  c.font = "24px monospace";
+  c.fillText(d.mode.toUpperCase().split("").join(" "), 88, 143);
+  c.textAlign = "right";
+  c.fillText(
+    String(i + 1).padStart(2, "0") + "  /  " + d.lines.length,
+    992,
+    143,
+  );
+  c.textAlign = alignment;
+  const x = alignment === "left" ? 88 : 540;
+  let rows: string[] = [],
+    n = size;
+  for (; n >= 20; n -= 2) {
+    c.font =
+      n +
+      "px " +
+      (fonts === "Sans"
+        ? '"Inter Variable",sans-serif'
+        : fonts === "Mono"
+          ? "monospace"
+          : "serif");
+    rows = [""];
+    for (const word of d.lines[i].trim().split(/\s+/)) {
+      const last = rows.length - 1,
+        line = (rows[last] + " " + word).trim();
+      if (c.measureText(line).width <= 900) rows[last] = line;
+      else {
+        if (rows[last]) rows.push("");
+        for (const ch of word) {
+          if (c.measureText(rows.at(-1) + ch).width > 900) rows.push("");
+          rows[rows.length - 1] += ch;
+        }
+      }
+    }
+    if (rows.length * n * 1.16 < 875) break;
+  }
+  const y = 700 - rows.length * n * 0.58;
+  c.fillStyle = accent;
+  c.fillRect(x - (x === 540 ? 35 : 0), y - 42, 70, 5);
+  c.fillStyle = ink;
+  rows.forEach((row, j) => c.fillText(row, x, y + n * (0.9 + j * 1.16)));
+  c.fillStyle = accent;
+  c.fillRect(88, 1252, (904 * (i + 1)) / d.lines.length, 5);
+}
+export async function exportSlides(d: Draft) {
+  const { zipSync } = await import("fflate"),
+    files: Record<string, Uint8Array> = {
+      "caption.txt": new TextEncoder().encode(d.caption),
+    };
+  const img = await picture(d),
+    canvas = document.createElement("canvas");
+  for (let i = 0; i < d.lines.length; i++) {
+    draw(canvas, d, i, img);
+    const file = await new Promise<Blob>((ok, fail) =>
+      canvas.toBlob((b) => (b ? ok(b) : fail())),
+    );
+    files["slide-" + String(i + 1).padStart(2, "0") + ".png"] = new Uint8Array(
+      await file.arrayBuffer(),
+    );
+  }
+  download(
+    new Blob([new Uint8Array(zipSync(files, { level: 0 }))]),
+    "carousel.zip",
+  );
+}
+export function subtitles(d: Draft) {
+  const stamp = (v: number) =>
+    "00:" +
+    String(Math.floor(v / 60)).padStart(2, "0") +
+    ":" +
+    String(v % 60).padStart(2, "0") +
+    ",000";
+  return (
+    beats(d)
+      .map(({ text, start, end }, i) =>
+        [
+          i + 1,
+          stamp(start) + " --> " + stamp(end),
+          text.replace(/\s+/g, " "),
+        ].join("\n"),
+      )
+      .join("\n\n") + "\n"
+  );
+}

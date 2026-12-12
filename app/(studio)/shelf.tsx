@@ -1,0 +1,366 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { LayoutGrid, Video, Sparkles, Radar, Flame, Check } from "lucide-react";
+import type { pieces } from "@/lib/db/schema";
+import {
+  intents,
+  paths,
+  platform,
+  type Draft,
+  type Kind,
+} from "@/lib/ai/model";
+import { costs } from "@/lib/credits";
+import { createDraft, archive } from "./create";
+type Item = typeof pieces.$inferSelect;
+const names = {
+  trend: "Research topic",
+  idea: "Create idea",
+  carousel: "Build carousel",
+  reel: "Write reel script",
+};
+export default function Shelf({
+  winner,
+  id,
+  kind,
+  items,
+  offers,
+  seed,
+  sourceId,
+  reader,
+  pillars,
+  balance,
+  ai,
+}: {
+  winner?: string;
+  id: string;
+  kind: Kind;
+  role: string;
+  items: Item[];
+  offers: { name: string; id: string }[];
+  seed?: Draft;
+  sourceId?: string;
+  reader: string;
+  pillars: string[];
+  balance: number;
+  ai: boolean;
+}) {
+  const [topic, write] = useState(winner || seed?.lines[0] || ""),
+    [intent, aim] = useState<Draft["intent"]>(seed?.intent || "Grow"),
+    [filter, show] = useState("All"),
+    [offer, select] = useState(seed?.offerId ?? ""),
+    [busy, setBusy] = useState(false),
+    [error, say] = useState(""),
+    [paid, setPaid] = useState(false),
+    [channel, setChannel] = useState<Draft["platform"]>(
+      seed?.platform || "Instagram",
+    ),
+    [mode, setMode] = useState<Draft["mode"]>(seed?.mode ?? "Teach"),
+    [fresh, mark] = useState("");
+  const router = useRouter(),
+    short = kind === "trend" || kind === "idea";
+  const rows = items.filter((i) => filter === "All" || i.intent === filter);
+  return (
+    <>
+      <form
+        className="panel fields composer"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          const data = new FormData(e.currentTarget);
+          setBusy(true);
+          say("");
+          try {
+            const result = await createDraft(id, {
+              key: crypto.randomUUID(),
+              sourceId,
+              kind,
+              topic,
+              intent,
+              offerId: intent === "Sell" ? offer || undefined : undefined,
+              platform: channel,
+              mode,
+              count: Number(data.get("count") || 7),
+              ai: paid,
+            });
+            if ("error" in result) say(result.error);
+            else if (short) {
+              show("All");
+              mark(result.result);
+              router.refresh();
+            } else router.push(paths[kind] + "/" + result.result);
+          } catch {
+            say("Connection interrupted. Refresh your drafts before retrying.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="row">
+          <div className="eyebrow blue">
+            {winner
+              ? "Expand a top post"
+              : kind === "trend"
+                ? "Focus"
+                : seed
+                  ? "From your idea"
+                  : "From a prompt"}
+          </div>
+          <Link className="blue text-sm" href="/onboarding">
+            {reader ? reader.slice(0, 65) : "Define your reader →"}
+          </Link>
+        </div>
+        <label>
+          {kind === "trend"
+            ? "What do you want to investigate?"
+            : "What do you want to say?"}
+          <textarea
+            name="topic"
+            required
+            minLength={2}
+            rows={short ? 2 : 4}
+            maxLength={1800}
+            value={topic}
+            onChange={(e) => write(e.target.value)}
+            placeholder="For example, a ten-minute Sunday reset for busy team leads"
+          />
+        </label>
+        {pillars.length > 0 && (
+          <div className="actions-inline">
+            {pillars.slice(0, 6).map((a, i) => (
+              <button
+                className="secondary small"
+                key={i}
+                type="button"
+                onClick={() => write(a)}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="choices">
+          <label>
+            Job
+            <select
+              value={intent}
+              onChange={(e) => aim(e.target.value as Draft["intent"])}
+            >
+              {intents.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Platform
+            <select
+              value={channel}
+              onChange={(e) => setChannel(e.target.value as Draft["platform"])}
+            >
+              {platform.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+          {kind !== "trend" && (
+            <label>
+              Format
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as Draft["mode"])}
+              >
+                {["Teach", "Story", "List"].map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {kind === "carousel" && (
+            <label>
+              Slides
+              <select name="count" defaultValue={7}>
+                {[6, 7, 8, 9, 10].map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {intent === "Sell" && (
+            <label>
+              Offer
+              <select
+                value={offer}
+                required
+                onChange={(e) => select(e.target.value)}
+              >
+                <option value="">Choose offer</option>
+                {offers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        {intent === "Sell" && !offers.length && (
+          <Link className="blue" href="/offers">
+            Add an offer first →
+          </Link>
+        )}
+        <div className="row">
+          <div className="hint">
+            {ai ? (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={paid}
+                  onChange={(e) => setPaid(e.target.checked)}
+                />
+                Use AI · {costs[kind]} credits · {balance} available
+              </label>
+            ) : kind === "trend" ? (
+              "Local caption analysis · Live web search is off"
+            ) : (
+              "Guided template · Free · AI is off"
+            )}
+          </div>
+          <button disabled={busy}>
+            {kind === "trend" ? <Radar size={19} /> : <Sparkles size={19} />}
+            {busy ? "Working…" : names[kind]}
+          </button>
+        </div>
+        {paid && (
+          <span className="hint">
+            {kind === "trend"
+              ? "Your topic will go to Anthropic web search. Use public terms only."
+              : "Shares your brief, profile, selected offer and enabled examples with Anthropic."}
+          </span>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </form>
+      <div className="tabs">
+        {["All", ...intents].map((a) => (
+          <button
+            className={filter === a ? "" : "secondary"}
+            onClick={() => show(a)}
+            key={a}
+          >
+            {a}
+          </button>
+        ))}
+        <span className="eyebrow ml-auto">{rows.length} recent</span>
+      </div>
+      {!rows.length && (
+        <section className="empty">
+          <h2>{filter === "All" ? "Start with a topic" : "No matches yet"}</h2>
+          <p>
+            {filter === "All"
+              ? "Your saved work will appear here."
+              : "Choose another job to see more."}
+          </p>
+        </section>
+      )}
+      <div className="columns">
+        {rows.map((row) => {
+          const d = row.data;
+          return (
+            <article className="panel result" key={row.id}>
+              <div className="row">
+                <div className="actions-inline">
+                  <span className={"badge " + d.intent}>{d.intent}</span>
+                  {d.platform}
+                </div>
+                <span className="hint">
+                  {fresh === row.id ? <Check size={18} /> : null}
+                  {d.source}
+                </span>
+              </div>
+              <h2>{d.lines[0]}</h2>
+              {short ? (
+                <>
+                  <p>{d.caption}</p>
+                  <div className="inset">{d.angle}</div>
+                  {d.links.map((link) => (
+                    <a
+                      key={link}
+                      className="blue block"
+                      href={link}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {new URL(link).hostname} ↗
+                    </a>
+                  ))}
+                  {d.variants.map((a, i) => (
+                    <p className="hint" key={i}>
+                      Alt · {a}
+                    </p>
+                  ))}
+                  {kind === "idea" && (
+                    <details>
+                      <summary>Outline</summary>
+                      <ol className="list-decimal pl-6">
+                        {d.lines.slice(1).map((a, i) => (
+                          <li key={i}>{a}</li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
+                </>
+              ) : (
+                <p>
+                  {d.lines.length} {kind === "carousel" ? "slides" : "beats"} ·
+                  Version {row.version}
+                </p>
+              )}
+              <div className="actions-inline mt-6">
+                <button
+                  className="secondary small"
+                  onClick={async () => {
+                    if (
+                      confirm("Archive this item and remove any planned slot?")
+                    ) {
+                      await archive(id, row.id);
+                      router.refresh();
+                    }
+                  }}
+                >
+                  Archive
+                </button>
+                {short ? (
+                  <>
+                    {kind === "trend" && (
+                      <Link className="button" href={"/ideas?from=" + row.id}>
+                        <Flame size={16} />
+                        Create idea
+                      </Link>
+                    )}
+                    <Link
+                      className="button secondary"
+                      href={"/carousels?from=" + row.id}
+                    >
+                      <LayoutGrid size={16} />
+                      Carousel
+                    </Link>
+                    {kind === "idea" && (
+                      <Link className="button" href={"/reels?from=" + row.id}>
+                        <Video size={16} />
+                        Reel script
+                      </Link>
+                    )}
+                  </>
+                ) : (
+                  <Link className="button" href={paths[kind] + "/" + row.id}>
+                    Edit draft
+                  </Link>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </>
+  );
+}

@@ -15,6 +15,48 @@
       "when": 1797099935203,
       "tag": "0001_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797100807307,
+      "tag": "0002_brand_training",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797100976259,
+      "tag": "0003_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797101205033,
+      "tag": "0004_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797101425012,
+      "tag": "0005_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797101642642,
+      "tag": "0006_example_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797101732482,
+      "tag": "0007_instagram",
+      "breakpoints": true
     }
   ]
 }

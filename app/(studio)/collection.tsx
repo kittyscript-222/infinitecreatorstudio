@@ -1,0 +1,79 @@
+import { planning } from "@/lib/db/planning";
+import { context } from "@/lib/context";
+import { content } from "@/lib/db/content";
+import { configured } from "@/lib/ai/provider";
+import type { Kind } from "@/lib/ai/model";
+import Shelf from "./shelf";
+import Shell from "@/app/shell";
+import { paths } from "@/lib/ai/model";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+const intros = {
+  trend: [
+    "01 · Research",
+    "What is working in your niche right now",
+    "Compare your own caption samples or run a sourced web search when connected. Review the evidence before turning a topic into a post.",
+  ],
+  idea: [
+    "01 · Research",
+    "Ready to re-create",
+    "Choose a reader and a job for each idea. Build it as a carousel or a talking head script.",
+  ],
+  carousel: [
+    "02 · Create",
+    "Built in your design system",
+    "Start with a story, lesson or list. Edit individual slides and download the finished set.",
+  ],
+  reel: [
+    "02 · Create",
+    "Write your reel.",
+    "Create a timed script, preview your captions on local footage and download subtitles.",
+  ],
+};
+export default async function Collection({
+  kind,
+  from,
+  expand,
+}: {
+  kind: Kind;
+  from?: string;
+  expand?: string;
+}) {
+  const s = await context(),
+    db = content(s.userId, s.id);
+  const [items, p, offers, source, ledger] = await Promise.all([
+    db.list(kind),
+    s.profile(),
+    s.offers(),
+    from && z.uuid().safeParse(from).success ? db.item(from) : null,
+    db.ledger(),
+  ]);
+  const winner = expand
+    ? (await planning(s.userId, s.id).stats()).find((row) => row.id === expand)
+    : undefined;
+  if (expand && !winner) notFound();
+  if (from && !source) notFound();
+  const [section, title, description] = intros[kind];
+  return (
+    <Shell active={paths[kind]}>
+      <div className="eyebrow">{section}</div>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <Shelf
+        winner={winner?.title}
+        key={s.id + (from || expand || "")}
+        id={s.id}
+        role={s.role}
+        kind={kind}
+        items={items}
+        offers={offers.map((o) => ({ name: o.name, id: o.id }))}
+        sourceId={source?.id}
+        seed={source?.data}
+        reader={p.audienceName || p.audienceSummary || ""}
+        pillars={p.pillars ?? []}
+        balance={ledger.balance}
+        ai={configured()}
+      />
+    </Shell>
+  );
+}

@@ -1,3 +1,4 @@
+import { planning } from "../lib/db/planning";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { Client } from "pg";
@@ -37,6 +38,13 @@ async function main() {
       "insert into brand_profiles(workspace_id) select id from workspaces where created_by in (select id from users where email like $1)",
       [prefix + "%"],
     );
+    await client.query(
+      `insert into content_pieces(workspace_id,kind,intent,title,data)
+      select id,'carousel','Grow','Morning pages ' || i,jsonb_build_object('platform','Instagram','caption',repeat('sample ',80))
+      from workspaces cross join generate_series(1,10) i
+      where created_by in (select id from users where email like $1)`,
+      [prefix + "%"],
+    );
     await client.query("COMMIT");
     const durations: number[] = [];
     const start = performance.now();
@@ -47,6 +55,9 @@ async function main() {
             { workspace_id: w, user_id: u } = rows[n];
           assert.equal((await studios(u))[0].id, w);
           assert.equal((await scopedDb(u, w).profile()).workspaceId, w);
+          const drafts = await planning(u, w).backlog();
+          assert.equal(drafts.length, 10);
+          assert.equal(drafts[0].platform, "Instagram");
           durations.push(performance.now() - before);
         }
       }),

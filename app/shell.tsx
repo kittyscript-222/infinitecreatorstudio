@@ -15,6 +15,7 @@ import {
   Sparkles,
   Zap,
   CreditCard,
+  Palette,
   LogOut,
   UserPlus,
   Menu,
@@ -24,6 +25,20 @@ import Link from "next/link";
 import { requireWorkspace, signOut } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+const routes: Record<string, string> = {
+  Instagram: "/settings/instagram",
+  Planner: "/planner",
+  Performance: "/performance",
+  "Trend Radar": "/trends",
+  "Idea Bank": "/ideas",
+  "Image Library": "/library",
+  Carousels: "/carousels",
+  "Reel Studio": "/reels",
+  Plan: "/billing",
+  "Train your voice": "/onboarding",
+  "Design system": "/settings/design",
+  Offers: "/offers",
+};
 const sections = [
   ["Research", ["Trend Radar", "Idea Bank"], [Radar, Lightbulb]],
   [
@@ -34,13 +49,13 @@ const sections = [
   ["Publish", ["Planner", "Performance"], [CalendarDays, ChartColumn]],
   [
     "Convert",
-    ["AI agents", "Pipeline", "Audience", "Store"],
+    ["AI agents", "Pipeline", "Audience", "Offers"],
     [MessageSquare, Users, Mail, Store],
   ],
   [
     "Setup",
-    ["Train your voice", "Automations", "Plan"],
-    [Sparkles, Zap, CreditCard],
+    ["Instagram", "Train your voice", "Design system", "Automations", "Plan"],
+    [Images, Sparkles, Palette, Zap, CreditCard],
   ],
 ] as const;
 export function Logout() {
@@ -60,9 +75,11 @@ export function Logout() {
 export default async function Shell({
   children,
   team = false,
+  active = "/overview",
 }: {
   children: React.ReactNode;
   team?: boolean;
+  active?: string;
 }) {
   const { workspace, user, list } = await requireWorkspace();
   return (
@@ -77,6 +94,11 @@ export default async function Shell({
             <Menu /> Menu
           </summary>
           <Link href="/overview">Overview</Link>
+          {Object.entries(routes).map(([title, path]) => (
+            <Link key={path} href={path}>
+              {title}
+            </Link>
+          ))}
           <Link href="/team">Team</Link>
           <Logout />
         </details>
@@ -109,7 +131,10 @@ export default async function Shell({
             ))}
           </details>
           <nav>
-            <Link className={team ? "" : "current"} href="/overview">
+            <Link
+              className={!team && active === "/overview" ? "current" : ""}
+              href="/overview"
+            >
               <LayoutDashboard />
               Overview
             </Link>
@@ -125,6 +150,19 @@ export default async function Shell({
                 </div>
                 {labels.map((label, j) => {
                   const Icon = icons[j];
+                  if (routes[label])
+                    return (
+                      <Link
+                        key={label}
+                        href={routes[label]}
+                        className={
+                          !team && active === routes[label] ? "current" : ""
+                        }
+                      >
+                        <Icon />
+                        {label}
+                      </Link>
+                    );
                   return (
                     <span aria-disabled="true" title="Coming soon" key={label}>
                       <Icon />
@@ -137,7 +175,7 @@ export default async function Shell({
           </nav>
           <footer>
             <div className="eyebrow">Early access</div>
-            <p>Invite your team now. Content tools are coming soon.</p>
+            <p>Drafts stay inside your workspace.</p>
             <div className="flex items-center justify-between gap-2">
               <span className="truncate">{user.email}</span>
               <Logout />
@@ -145,7 +183,10 @@ export default async function Shell({
           </footer>
         </div>
       </aside>
-      <main id="main" className="workspace">
+      <main
+        id="main"
+        className={active !== "/overview" ? "workspace wide" : "workspace"}
+      >
         {children}
       </main>
     </div>

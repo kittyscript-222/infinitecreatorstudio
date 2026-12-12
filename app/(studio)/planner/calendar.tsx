@@ -1,0 +1,267 @@
+"use client";
+import { useState } from "react";
+import { Temporal } from "@js-temporal/polyfill";
+import { peak, local } from "@/lib/calendar";
+import { paths } from "@/lib/ai/model";
+import type { planning } from "@/lib/db/planning";
+import Link from "next/link";
+type Db = ReturnType<typeof planning>;
+type Item = Awaited<ReturnType<Db["backlog"]>>[number];
+export default function Calendar({
+  items,
+  rows,
+  move,
+  today,
+}: {
+  items: Item[];
+  rows: Awaited<ReturnType<Db["stats"]>>;
+  move: (
+    key: string,
+    version: number,
+    prior: Date | null,
+    slot: string,
+    zone: string,
+  ) => Promise<string>;
+  today: Date;
+}) {
+  const [zone, setZone] = useState("UTC"),
+    [month, view] = useState(
+      Temporal.PlainDate.from(local(today, "UTC").slice(0, 10)).with({
+        day: 1,
+      }),
+    ),
+    [selected, pick] = useState(items[0]?.id),
+    [time, setTime] = useState(""),
+    [date, setDate] = useState(""),
+    [notice, say] = useState(""),
+    [busy, wait] = useState(false);
+  const current = items.find((a) => a.id === selected) ?? items[0];
+  const best = current && peak(rows, zone, current.platform);
+  const days = new Map<string, Item[]>();
+  for (const a of items)
+    if (a.scheduledFor) {
+      const day = local(a.scheduledFor, zone).slice(0, 10);
+      days.set(day, [...(days.get(day) || []), a]);
+    }
+  const start = month.subtract({ days: month.dayOfWeek - 1 });
+  async function plan(d: string, item = current) {
+    if (!item || busy) return;
+    pick(item.id);
+    wait(true);
+    say("");
+    try {
+      const hour = time || peak(rows, zone, item.platform) || "09:00";
+      const result = await move(
+        item.id,
+        item.version,
+        item.scheduledFor,
+        d ? d + "T" + hour : "",
+        zone,
+      );
+      say(
+        result ||
+          (d
+            ? "Planned for " + d + " at " + hour + " · " + zone
+            : "Returned to unscheduled"),
+      );
+      if (!result && d) view(Temporal.PlainDate.from(d).with({ day: 1 }));
+    } catch {
+      say("Could not save. Reload to check your calendar.");
+    } finally {
+      wait(false);
+    }
+  }
+  const card = (a: Item) => (
+    <button
+      type="button"
+      className={"slot " + (a.id === current?.id ? "selected" : "")}
+      draggable
+      key={a.id}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", a.id);
+        pick(a.id);
+      }}
+      onClick={() => pick(a.id)}
+    >
+      <span className="hint">
+        {a.scheduledFor ? local(a.scheduledFor, zone).slice(11) : a.kind} ·{" "}
+        {a.intent}
+      </span>
+      {a.title}
+    </button>
+  );
+  const drop = (e: React.DragEvent, d: string) => {
+    e.preventDefault();
+    const a = items.find((a) => a.id === e.dataTransfer.getData("text/plain"));
+    if (a) plan(d, a);
+  };
+  return (
+    <>
+      <div className="row my-6">
+        <h2>
+          {month.toLocaleString("en-US", { month: "long", year: "numeric" })}
+        </h2>
+        <div className="actions-inline">
+          <button
+            className="secondary small"
+            aria-label="Previous month"
+            onClick={() => view(month.subtract({ months: 1 }))}
+          >
+            ‹
+          </button>
+          <button
+            className="secondary small"
+            onClick={() =>
+              view(
+                Temporal.PlainDate.from(
+                  local(new Date(), zone).slice(0, 10),
+                ).with({ day: 1 }),
+              )
+            }
+          >
+            Today
+          </button>
+          <button
+            className="secondary small"
+            aria-label="Next month"
+            onClick={() => view(month.add({ months: 1 }))}
+          >
+            ›
+          </button>
+          <Link className="button small" href="/carousels">
+            + New piece
+          </Link>
+        </div>
+      </div>
+      {current && (
+        <form
+          className="panel fields"
+          onSubmit={(e) => {
+            e.preventDefault();
+            plan(date);
+          }}
+        >
+          <div className="choices">
+            <label>
+              Draft
+              <select value={current.id} onChange={(e) => pick(e.target.value)}>
+                {items.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Date
+              <input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </label>
+            <label>
+              Time
+              <input
+                type="time"
+                required
+                value={time || best || "09:00"}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </label>
+            <label>
+              Time zone
+              <select value={zone} onChange={(e) => setZone(e.target.value)}>
+                <option>UTC</option>
+                {Intl.supportedValuesOf("timeZone").map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="actions-inline">
+            <button disabled={busy}>Plan post</button>
+            {current.scheduledFor && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => plan("")}
+              >
+                Unschedule
+              </button>
+            )}
+            <Link
+              className="blue"
+              href={paths[current.kind] + "/" + current.id}
+            >
+              Edit draft →
+            </Link>
+            {best
+              ? "Best repeated hour on " +
+                current.platform +
+                " by average engagement · " +
+                best
+              : "No timing estimate yet. Log eight posts on " +
+                current.platform +
+                " with at least two in the same hour."}
+          </div>
+          <span role="status">{notice}</span>
+        </form>
+      )}
+      <section
+        className="inset"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => drop(e, "")}
+      >
+        <div className="eyebrow">Unscheduled · latest 500 drafts</div>
+        <div className="flex gap-2 overflow-x-auto py-3">
+          {items.filter((a) => !a.scheduledFor).map(card)}
+          {!items.some((a) => !a.scheduledFor) && <p>No drafts waiting</p>}
+        </div>
+      </section>
+      <div className="overflow-x-auto">
+        <div className="month-grid">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((v) => (
+            <div key={v} className="eyebrow text-center p-3">
+              {v}
+            </div>
+          ))}
+          {Array.from(
+            {
+              length:
+                Math.ceil((month.dayOfWeek - 1 + month.daysInMonth) / 7) * 7,
+            },
+            (_, i) => {
+              const day = start.add({ days: i }),
+                iso = day.toString();
+              return (
+                <div
+                  key={iso}
+                  className={day.month === month.month ? "day" : "day outside"}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => drop(e, iso)}
+                >
+                  <button
+                    aria-label={"Choose " + iso}
+                    onClick={() => setDate(iso)}
+                    className={
+                      date === iso ||
+                      (!date && iso === local(today, zone).slice(0, 10))
+                        ? "small"
+                        : "bare small"
+                    }
+                  >
+                    {day.day}
+                  </button>
+                  {days.get(iso)?.map(card)}
+                </div>
+              );
+            },
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

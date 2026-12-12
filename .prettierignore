@@ -1,0 +1,6 @@
+.next
+.local
+node_modules
+next-env.d.ts
+drizzle
+package-lock.json

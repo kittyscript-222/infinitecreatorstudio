@@ -1,0 +1,109 @@
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import Link from "next/link";
+import { requireSession } from "@/lib/auth";
+import { customers } from "@/lib/db/ops";
+import { Brand } from "../brand";
+import { Logout } from "../shell";
+import { z } from "zod";
+async function checkHost() {
+  const host = (await headers()).get("host");
+  if (!host || host !== process.env.ADMIN_HOST) notFound();
+  return host;
+}
+async function change(data: FormData) {
+  "use server";
+  const host = await checkHost(),
+    user = await requireSession();
+  await customers(user.id, host, "", 0, {
+    id: z.uuid().parse(data.get("id")),
+    disabled:
+      z.enum(["suspend", "restore"]).parse(data.get("operation")) === "suspend",
+  });
+  revalidatePath("/ops");
+}
+export default async function Ops({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; p?: string }>;
+}) {
+  const host = await checkHost(),
+    user = await requireSession(),
+    params = await searchParams;
+  const search = String(params.q ?? "")
+      .trim()
+      .slice(0, 254),
+    page = z.coerce.number().int().min(0).max(100000).catch(0).parse(params.p);
+  const { rows, total, paused, more } = await customers(
+    user.id,
+    host,
+    search,
+    page,
+  );
+  const url = (i: number) => "/ops?q=" + encodeURIComponent(search) + "&p=" + i;
+  return (
+    <>
+      <header className="dark flex items-center justify-between p-4">
+        <Brand />
+        <Logout />
+      </header>
+      <main className="ops">
+        <div className="eyebrow blue">Owner portal · Audited access</div>
+        <h1>Customers</h1>
+        <div className="row">
+          <p>
+            {total} matching {total === 1 ? "account" : "accounts"} · {paused}{" "}
+            suspended
+          </p>
+          <form className="flex gap-2" action="/ops">
+            <input
+              type="search"
+              aria-label="Search customers by email"
+              name="q"
+              defaultValue={search}
+              placeholder="Search by email"
+            />
+            <button>Search</button>
+          </form>
+        </div>
+        <hr />
+        <p>
+          Suspending a customer signs them out everywhere and blocks new
+          sessions. Their data stays intact.
+        </p>
+        {rows.map((u) => (
+          <section className="row customer" key={u.id}>
+            <div>
+              <h3>{u.email}</h3>
+              <p>
+                Joined {u.created.toISOString().slice(0, 10)} · Last login{" "}
+                {u.last?.toISOString().slice(0, 10) ?? "—"}
+              </p>
+            </div>
+            <span>{u.disabled ? "Suspended" : "Active"}</span>
+            <details key={String(u.disabled)}>
+              <summary>{u.disabled ? "Restore" : "Suspend"}</summary>
+              <form action={change}>
+                <input type="hidden" name="id" value={u.id} />
+                <input
+                  type="hidden"
+                  name="operation"
+                  value={u.disabled ? "restore" : "suspend"}
+                />
+                <button type="submit">
+                  Confirm {u.disabled ? "restore" : "suspension"}
+                </button>
+              </form>
+            </details>
+          </section>
+        ))}
+        {!rows.length && <div className="empty">No matching customers.</div>}
+        <nav className="row blue">
+          {page > 0 && <Link href={url(page - 1)}>Previous</Link>}
+          {more && <Link href={url(page + 1)}>Next</Link>}
+        </nav>
+      </main>
+    </>
+  );
+}

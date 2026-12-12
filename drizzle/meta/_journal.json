@@ -64,6 +64,41 @@
       "when": 1797103476556,
       "tag": "0008_editorial",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797105567814,
+      "tag": "0009_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797105887722,
+      "tag": "0010_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797106130512,
+      "tag": "0011_account_health",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797106278384,
+      "tag": "0012_sync_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797106310358,
+      "tag": "0013_connection_cleanup",
+      "breakpoints": true
     }
   ]
 }

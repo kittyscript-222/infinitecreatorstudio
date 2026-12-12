@@ -1,7 +1,8 @@
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { social } from "@/lib/db/social";
-import { captions, config, openToken } from "@/lib/instagram";
+import { syncInsights } from "@/lib/db/health";
+import { captions, config, openToken, subscribe } from "@/lib/instagram";
 import { profiles } from "@/lib/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -9,6 +10,9 @@ import { revalidatePath } from "next/cache";
 import Connect from "./connect";
 import Link from "next/link";
 const messages: Record<string, string> = {
+  synced: "Performance sync complete.",
+  subscribed: "Comments and messages subscribed.",
+  wait: "Check the expiry date or wait five minutes before syncing again.",
   connected: "Connected. Choose an account below to import captions.",
   state: "The connection expired or the workspace changed. Start again.",
   denied: "Access declined. No account was added.",
@@ -26,22 +30,37 @@ const messages: Record<string, string> = {
 export default async function Instagram({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; count?: string; skipped?: string }>;
 }) {
   const s = await context(),
     id = s.id,
     rows = await social(s.userId, id).list(),
-    { status } = await searchParams;
+    { status, count, skipped } = await searchParams;
   return (
     <Shell active="/settings/instagram">
       <div className="eyebrow">Setup</div>
       <h1>Connect Instagram</h1>
       <p>
-        Link a professional account to import up to 25 recent captions. This
-        connection only requests basic profile and media access.
+        Link a professional account to import up to 25 recent captions. Review
+        the permissions on Instagram before connecting.
+        {process.env.INSTAGRAM_INBOX === "true" &&
+          " This deployment requests comment and message access."}
+        {process.env.INSTAGRAM_INSIGHTS === "true" &&
+          " Insights access is requested for performance sync."}
+        {process.env.INSTAGRAM_PUBLISH === "true" &&
+          " Publishing permission is requested for queued posts."}
       </p>
       {status && Object.hasOwn(messages, status) && (
         <p role="status">{messages[status]}</p>
+      )}
+      {status === "synced" && (
+        <p>
+          {Number(count)} posts synced · {Number(skipped)} skipped due to
+          missing metrics.{" "}
+          <Link className="blue" href="/performance">
+            See results →
+          </Link>
+        </p>
       )}
       <section className="panel fields my-6">
         <h2>Instagram accounts</h2>
@@ -59,9 +78,67 @@ export default async function Instagram({
           Train your voice →
         </Link>
       </section>
-      {rows.map(({ account, handle, expires }) => (
+      {rows.map(({ account, handle, expires, problem, sync }) => (
         <section key={account} className="panel fields mb-5">
           <h2>@{handle}</h2>
+          {problem && (
+            <p role="alert">
+              Token renewal failed. Reconnect to restore access.
+            </p>
+          )}
+          {process.env.INSTAGRAM_INSIGHTS === "true" && (
+            <form
+              action={async () => {
+                "use server";
+                const c = await context(id);
+                let status = "failed";
+                try {
+                  status = await syncInsights(c.userId, id, account);
+                } catch {
+                  status = "failed";
+                }
+                revalidatePath("/performance");
+                redirect("/settings/instagram?status=" + status);
+              }}
+            >
+              <button disabled={expires <= new Date()}>Sync performance</button>
+              {sync && (
+                <p className="hint">
+                  Last attempt {sync.toISOString().slice(0, 16)} UTC
+                </p>
+              )}
+            </form>
+          )}
+          {process.env.INSTAGRAM_INBOX === "true" && (
+            <form
+              action={async () => {
+                "use server";
+                const c = await context(id),
+                  settings = config();
+                const sealed = await social(c.userId, id).token(account);
+                if (!settings || !sealed)
+                  redirect("/settings/instagram?status=failed");
+                try {
+                  await subscribe(
+                    settings,
+                    openToken(sealed, settings.key, id + ":" + account),
+                    account,
+                  );
+                } catch {
+                  redirect("/settings/instagram?status=failed");
+                }
+                redirect("/settings/instagram?status=subscribed");
+              }}
+            >
+              <p>
+                Import incoming DM and comment text into the workspace for
+                review by admins and owners.
+              </p>
+              <button className="secondary" disabled={expires <= new Date()}>
+                Subscribe inbox
+              </button>
+            </form>
+          )}
           <p>
             {expires <= new Date()
               ? "Expired. Reconnect to import again."
@@ -69,9 +146,10 @@ export default async function Instagram({
           </p>
           <p>
             Import appends to your shared voice samples up to 12,000 characters.
-            Disconnect removes the stored token. To revoke Meta access, remove
-            the app in Instagram settings. Imported samples stay until you edit
-            them.
+            Disconnect permanently removes this connection, its conversations,
+            synced results and publishing records. It cannot recall a post
+            already sent. To revoke Meta access, remove the app in Instagram
+            settings. Imported samples stay until you edit them.
           </p>
           <form
             action={async () => {
@@ -130,13 +208,19 @@ export default async function Instagram({
             </button>
           </form>
           <form
-            action={async () => {
+            action={async (form) => {
               "use server";
               const c = await context(id);
+              if (c.role === "member" || form.get("confirm") !== "on")
+                throw Error("Confirmation required");
               await social(c.userId, id).disconnect(account);
               revalidatePath("/settings/instagram");
             }}
           >
+            <label>
+              <input type="checkbox" required name="confirm" /> Delete this
+              account’s synced data
+            </label>{" "}
             <button className="secondary">Disconnect</button>
           </form>
         </section>

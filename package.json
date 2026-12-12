@@ -12,11 +12,15 @@
     "test": "tsx --env-file=.env --test tests/*.test.ts",
     "owner": "tsx --env-file=.env scripts/owner.ts",
     "capacity": "tsx --env-file=.env scripts/capacity.ts",
-    "seed": "tsx --env-file=.env scripts/seed.ts"
+    "seed": "tsx --env-file=.env scripts/seed.ts",
+    "publish:due": "tsx --env-file=.env scripts/publish.ts",
+    "instagram:refresh": "tsx --env-file=.env scripts/refresh.ts",
+    "capacity:webhooks": "tsx --env-file=.env scripts/webhook-capacity.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
     "@js-temporal/polyfill": "0.5.1",
+    "@napi-rs/canvas": "1.2.1",
     "autoprefixer": "10.7.1",
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.4",

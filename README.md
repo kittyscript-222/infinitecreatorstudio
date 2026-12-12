@@ -32,6 +32,10 @@ Use the generated local database for tests. Optional npm run seed adds two examp
 
 ## 21. Independent build record
 
+### 2026-12-12 · Instagram operations
+
+Migrate through 0013. [Instagram operations](docs/instagram-operations.md) covers the practice inbox, offer rules, pipeline, consent records, account renewal, insights, deletion callback and approved carousel publishing. Provider calls were tested with mocks. Live delivery defaults to off. The older phase notes below capture the state at each milestone.
+
 ### 2026-12-12 · Creator studio
 
 Added onboarding, brand design, offers, private media, assisted research, drafts, revision history, workspace examples, credits, carousel ZIP export and browser reel editing. Planner, manually logged performance and basic Instagram Login with caption import are included. Migrations 0002 through 0008 are required. Review [the operator notes](docs/creator-workflows.md) before enabling providers. Provider tests use mocks. Automatic publishing, messaging, payments and deployment remain outstanding.

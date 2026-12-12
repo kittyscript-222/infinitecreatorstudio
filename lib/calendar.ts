@@ -38,3 +38,31 @@ export function peak(rows: Stats[], zone: string, platform: string) {
     .filter(([, v]) => v.length >= 2)
     .sort((a, b) => mean(b[1]) - mean(a[1]))[0]?.[0];
 }
+export function patterns(rows: (Stats & { id: string; format: string })[]) {
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    if (row.reach <= 0) continue;
+    const key = row.platform + " · " + row.format;
+    const list = groups.get(key) || [];
+    list.push(row);
+    groups.set(key, list);
+  }
+  return [...groups]
+    .filter(([, list]) => list.length >= 3)
+    .map(([key, list]) => {
+      const reach = list.reduce((n, r) => n + r.reach, 0),
+        saves = list.reduce((n, r) => n + r.saves, 0);
+      const interactions = list.reduce(
+        (n, r) => n + r.likes + r.shares + r.comments + r.saves,
+        0,
+      );
+      return {
+        key,
+        n: list.length,
+        per: Number(((1000 * saves) / reach).toFixed(1)),
+        engagement: ((100 * interactions) / reach).toFixed(1),
+        best: list.sort((a, b) => b.saves - a.saves)[0].id,
+      };
+    })
+    .sort((a, b) => b.per - a.per);
+}

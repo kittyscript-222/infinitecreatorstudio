@@ -1,0 +1,414 @@
+import { and, desc, eq, sql, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import {
+  rules,
+  offers,
+  leads,
+  messages,
+  instagram,
+  subscribers,
+} from "./schema";
+import { scopedDb } from "./scoped";
+import { defaults, policy, replyPlan, deliver, stages } from "../agent";
+import { config, openToken } from "../instagram";
+import { isStop } from "../inbound";
+import { lint } from "../ai/lint";
+export const live = () =>
+  !!(
+    config() &&
+    process.env.INSTAGRAM_SEND === "true" &&
+    process.env.INSTAGRAM_INBOX === "true"
+  );
+const change = z.object({
+  stage: z.enum(stages),
+  product: z.union([z.uuid(), z.literal("")]),
+  paused: z.boolean(),
+  note: z.string().trim().max(1000),
+});
+const sample = z.object({
+  handle: z.string().trim().min(1).max(64),
+  channel: z.enum(["Comment", "DM"]),
+  body: z.string().trim().min(1).max(2000),
+});
+export function inbox(user: string, id: string) {
+  const { run } = scopedDb(user, id);
+  const scope = eq(leads.workspaceId, id),
+    byId = (key: string) => and(scope, eq(leads.id, key));
+  const owned = eq(rules.workspaceId, id);
+  return {
+    policy: () =>
+      run(
+        async (tx) =>
+          (await tx.select().from(rules).where(owned))[0] ?? {
+            ...defaults,
+            revision: 0,
+          },
+      ),
+    configure: (input: unknown, revision: number) =>
+      run(async (tx, role) => {
+        if (role === "member") return false;
+        const data = policy.safeParse(input);
+        if (!data.success) return false;
+        const row = revision
+          ? await tx
+              .update(rules)
+              .set({ ...data.data, revision: revision + 1 })
+              .where(and(owned, eq(rules.revision, revision)))
+              .returning()
+          : await tx
+              .insert(rules)
+              .values({ ...data.data, workspaceId: id })
+              .onConflictDoNothing()
+              .returning();
+        return !!row.length;
+      }),
+    list: (stage?: string, q = "", offset = 0, limit = 100) =>
+      run((tx) =>
+        tx
+          .select()
+          .from(leads)
+          .where(
+            and(
+              scope,
+              stage ? eq(leads.stage, stage) : undefined,
+              q ? sql`strpos(lower(${leads.handle}),lower(${q}))>0` : undefined,
+            ),
+          )
+          .orderBy(desc(leads.lastInbound), desc(leads.id))
+          .offset(offset)
+          .limit(limit),
+      ),
+    detail: (key: string) =>
+      run(async (tx) => {
+        const [lead] = await tx.select().from(leads).where(byId(key));
+        if (!lead) return;
+        const thread = await tx
+          .select()
+          .from(messages)
+          .where(and(eq(messages.workspaceId, id), eq(messages.lead, key)))
+          .orderBy(desc(messages.sent), desc(messages.createdAt))
+          .limit(100);
+        const [incoming] = await tx
+          .select()
+          .from(messages)
+          .where(
+            and(
+              eq(messages.workspaceId, id),
+              eq(messages.lead, key),
+              eq(messages.state, "inbound"),
+            ),
+          )
+          .orderBy(desc(messages.sent), desc(messages.createdAt))
+          .limit(1);
+        const [attempt] = incoming
+          ? await tx
+              .select({ state: messages.state })
+              .from(messages)
+              .where(
+                and(
+                  eq(messages.workspaceId, id),
+                  eq(messages.event, "out:" + incoming.id),
+                ),
+              )
+          : [];
+        return { lead, thread, incoming, attempt };
+      }),
+    practice: (input: unknown) =>
+      run(async (tx, role) => {
+        const v = sample.safeParse(input);
+        if (role === "member" || !v.success) return;
+        const { handle, body, channel } = v.data,
+          now = new Date(),
+          blocked = isStop(body);
+        const [lead] = await tx
+          .insert(leads)
+          .values({
+            workspaceId: id,
+            connection: "practice",
+            handle,
+            sender: randomUUID(),
+            lastInbound: now,
+            blocked,
+            paused: blocked,
+            stage: blocked ? "Closed" : "New",
+          })
+          .returning();
+        await tx.insert(messages).values({
+          workspaceId: id,
+          lead: lead.id,
+          body,
+          channel,
+          sent: now,
+          event: randomUUID(),
+          remote: "",
+          state: "inbound",
+        });
+        return lead.id;
+      }),
+    update: (key: string, revision: number, input: unknown) =>
+      run(async (tx, role) => {
+        const v = change.safeParse(input);
+        if (role === "member" || !v.success) return false;
+        const { stage, product, paused, note } = v.data;
+        if (
+          product &&
+          !(
+            await tx
+              .select({ id: offers.id })
+              .from(offers)
+              .where(
+                and(
+                  eq(offers.workspaceId, id),
+                  eq(offers.id, product),
+                  eq(offers.archived, false),
+                ),
+              )
+          ).length
+        )
+          return false;
+        const [row] = await tx
+          .update(leads)
+          .set({
+            product: product || null,
+            stage,
+            paused,
+            revision: revision + 1,
+          })
+          .where(
+            and(
+              byId(key),
+              eq(leads.revision, revision),
+              eq(leads.blocked, false),
+            ),
+          )
+          .returning();
+        if (!row) return false;
+        await tx.insert(messages).values({
+          workspaceId: id,
+          lead: key,
+          event: randomUUID(),
+          remote: "",
+          channel: "Internal",
+          body: [stage, paused ? "Paused" : "", note]
+            .filter(Boolean)
+            .join(" · "),
+          sent: new Date(),
+          state: "note",
+          actor: user,
+        });
+        return true;
+      }),
+    remove: (key: string, revision: number) =>
+      run(async (tx, role) => {
+        if (role === "member") return false;
+        return !!(
+          await tx
+            .delete(leads)
+            .where(
+              and(
+                byId(key),
+                eq(leads.revision, revision),
+                eq(leads.connection, "practice"),
+              ),
+            )
+            .returning()
+        ).length;
+      }),
+    reply: async (
+      key: string,
+      revision: number,
+      expected: string,
+      ruleVersion: number,
+      offerVersion: string,
+      text: string,
+    ) => {
+      const body = text.trim();
+      if (!body || body.length > 900 || lint(body)) return "invalid";
+      const c = config();
+      const job = await run(async (tx, role) => {
+        if (role === "member") return;
+        const [rule] = await tx.select().from(rules).where(owned).for("share");
+        if (!rule || rule.revision !== ruleVersion) return;
+        const [lead] = await tx
+          .select()
+          .from(leads)
+          .where(and(byId(key), eq(leads.revision, revision)))
+          .for("update");
+        if (!lead) return;
+        const [incoming] = await tx
+          .select()
+          .from(messages)
+          .where(
+            and(
+              eq(messages.workspaceId, id),
+              eq(messages.lead, key),
+              eq(messages.state, "inbound"),
+            ),
+          )
+          .orderBy(desc(messages.sent), desc(messages.createdAt))
+          .limit(1);
+        if (!incoming || incoming.id !== expected) return;
+        const products = await tx
+          .select()
+          .from(offers)
+          .where(and(eq(offers.workspaceId, id), eq(offers.archived, false)))
+          .for("share");
+        const plan = replyPlan(incoming, lead, products, rule);
+        if (
+          plan.reason ||
+          !plan.offer ||
+          plan.offer.id + ":" + plan.offer.updatedAt.toISOString() !==
+            offerVersion
+        )
+          return;
+        const practice = lead.connection === "practice";
+        if (!practice && (!live() || !c)) return;
+        const [account] = practice
+          ? []
+          : await tx
+              .select()
+              .from(instagram)
+              .where(
+                and(
+                  eq(instagram.workspaceId, id),
+                  eq(instagram.id, lead.connection),
+                ),
+              );
+        if (!practice && (!account || account.expires <= new Date())) return;
+        if (account) {
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${account.id},0))`,
+          );
+          const [recent] = await tx
+            .select({
+              minute: sql<number>`count(*) filter(where ${messages.sent}>now()-interval '1 minute')::int`,
+              hour: sql<number>`count(*)::int`,
+            })
+            .from(messages)
+            .innerJoin(leads, eq(leads.id, messages.lead))
+            .where(
+              and(
+                scope,
+                eq(leads.connection, lead.connection),
+                inArray(messages.state, ["sending", "sent", "unknown"]),
+                sql`${messages.sent}>now()-interval '1 hour'`,
+              ),
+            );
+          if (recent.minute >= 10 || recent.hour >= 180) return;
+        }
+        const [out] = await tx
+          .insert(messages)
+          .values({
+            workspaceId: id,
+            lead: key,
+            event: "out:" + incoming.id,
+            channel: plan.comment ? "Private reply" : "DM",
+            state: practice ? "simulated" : "sending",
+            body,
+            remote: "",
+            sent: new Date(),
+            actor: user,
+          })
+          .onConflictDoNothing()
+          .returning();
+        if (!out) return;
+        const limit = lead.turns + 1 >= rule.cap;
+        await tx
+          .update(leads)
+          .set({
+            turns: lead.turns + 1,
+            revision: revision + 1,
+            product: plan.offer.id,
+            ...(limit ? { stage: "Handoff", paused: true } : {}),
+          })
+          .where(byId(key));
+        return {
+          out,
+          account,
+          recipient: plan.comment
+            ? { comment_id: incoming.remote }
+            : { id: lead.sender },
+        };
+      });
+      if (!job) return "stale";
+      if (!job.account || !c) return "simulated";
+      let remote = "";
+      try {
+        const a = job.account;
+        remote = await deliver(
+          c.version,
+          a.account,
+          openToken(a.sealed, c.key, id + ":" + a.account),
+          job.recipient,
+          body,
+        );
+      } catch {
+        /* An uncertain provider result must never be retried automatically. */
+      }
+      const state = remote ? "sent" : "unknown";
+      await run(async (tx) => {
+        await tx
+          .update(messages)
+          .set({ remote, state })
+          .where(
+            and(eq(messages.workspaceId, id), eq(messages.id, job.out.id)),
+          );
+      });
+      return state;
+    },
+  };
+}
+export function audience(user: string, id: string) {
+  const { run } = scopedDb(user, id);
+  const owned = eq(subscribers.workspaceId, id);
+  return {
+    list: (q: string, offset = 0, limit = 100) =>
+      run((tx) =>
+        tx
+          .select()
+          .from(subscribers)
+          .where(
+            and(
+              owned,
+              sql`strpos(lower(${subscribers.email}),${q.trim().toLowerCase().slice(0, 254)})>0`,
+            ),
+          )
+          .orderBy(desc(subscribers.createdAt), desc(subscribers.id))
+          .offset(offset)
+          .limit(limit),
+      ),
+    add: (data: unknown) =>
+      run(async (tx, role) => {
+        const parsed = z
+          .object({
+            email: z.email().max(254).toLowerCase(),
+            name: z.string().trim().max(100),
+            source: z.string().trim().min(3).max(150),
+            consent: z.literal("on"),
+          })
+          .safeParse(data);
+        if (!parsed.success || role === "member") return false;
+        return !!(
+          await tx
+            .insert(subscribers)
+            .values({
+              ...parsed.data,
+              workspaceId: id,
+              status: "Subscribed",
+              consent: new Date(),
+            })
+            .onConflictDoNothing()
+            .returning()
+        ).length;
+      }),
+    unsubscribe: (key: string) =>
+      run(async (tx, role) => {
+        if (role === "member") return;
+        await tx
+          .update(subscribers)
+          .set({ status: "Unsubscribed" })
+          .where(and(owned, eq(subscribers.id, key)));
+      }),
+  };
+}

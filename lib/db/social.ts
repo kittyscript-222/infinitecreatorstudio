@@ -42,8 +42,11 @@ export function social(userId: string, workspaceId: string) {
       run((tx) =>
         tx
           .select({
+            id: instagram.id,
             account: instagram.account,
             handle: instagram.handle,
+            problem: instagram.problem,
+            sync: instagram.sync,
             expires: instagram.expires,
           })
           .from(instagram)
@@ -64,7 +67,12 @@ export function social(userId: string, workspaceId: string) {
         if (old) {
           await tx
             .update(instagram)
-            .set(data)
+            .set({
+              ...data,
+              refreshed: new Date(),
+              retry: null,
+              problem: false,
+            })
             .where(and(owned, eq(instagram.id, old.id)));
           return true;
         }

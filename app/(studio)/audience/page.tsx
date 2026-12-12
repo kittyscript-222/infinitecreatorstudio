@@ -1,0 +1,125 @@
+import Pager, { pageNumber, pageSize } from "../pager";
+import Shell from "@/app/shell";
+import { context } from "@/lib/context";
+import { audience } from "@/lib/db/inbox";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; saved?: string; page?: string }>;
+}) {
+  const s = await context(),
+    id = s.id,
+    { q: raw, saved, page: n } = await searchParams;
+  const page = pageNumber(n),
+    q = String(raw || "").slice(0, 254);
+  if (s.role === "member") redirect("/overview");
+  const rows = await audience(s.userId, id).list(
+    q,
+    (page - 1) * pageSize,
+    pageSize + 1,
+  );
+  async function add(form: FormData) {
+    "use server";
+    const c = await context(id),
+      ok = await audience(c.userId, id).add(Object.fromEntries(form));
+    revalidatePath("/audience");
+    redirect("/audience?saved=" + (ok ? "yes" : "no"));
+  }
+  return (
+    <Shell active="/audience">
+      <div className="eyebrow">04 · Convert</div>
+      <h1>The list</h1>
+      <p>
+        Record permission and where it came from. Instagram conversations never
+        add someone to this list. Email delivery is off.
+      </p>
+      <div className="columns">
+        <form action={add} className="panel fields">
+          <h2>Add someone</h2>
+          <label>
+            Email
+            <input type="email" name="email" required maxLength={254} />
+          </label>
+          <label>
+            First name
+            <input name="name" maxLength={100} />
+          </label>
+          <label>
+            How did they opt in?
+            <input
+              name="source"
+              required
+              minLength={3}
+              maxLength={150}
+              placeholder="Workshop signup form, 12 December"
+            />
+          </label>
+          <label className="check consent-label">
+            <input
+              type="checkbox"
+              className="shrink-0"
+              required
+              name="consent"
+            />
+            They explicitly agreed to receive email.
+          </label>
+          <button>Add subscriber</button>
+          {saved === "no" && (
+            <p role="alert">
+              Check the details. Existing and unsubscribed addresses cannot be
+              added again.
+            </p>
+          )}
+          {saved === "yes" && <p role="status">Subscriber added</p>}
+        </form>
+        <section className="panel fields">
+          <h2>Latest subscribers</h2>
+          <form className="flex gap-2" action="/audience">
+            <input
+              aria-label="Find email"
+              placeholder="Search by email"
+              name="q"
+              defaultValue={q}
+            />
+            <button className="secondary">Search</button>
+          </form>
+          {!rows.length && <p>No addresses found</p>}
+          {rows.slice(0, pageSize).map((r) => (
+            <article key={r.id} className="review-event">
+              <strong>{r.name || r.email}</strong>
+              <p>
+                {r.email} · {r.status}
+              </p>
+              <p className="hint">
+                {r.source} · Recorded {r.createdAt.toISOString().slice(0, 10)}
+              </p>
+              {r.status === "Subscribed" && (
+                <details>
+                  <summary>Unsubscribe</summary>
+                  <form
+                    action={async () => {
+                      "use server";
+                      const c = await context(id);
+                      await audience(c.userId, id).unsubscribe(r.id);
+                      revalidatePath("/audience");
+                    }}
+                  >
+                    <button>Confirm unsubscribe</button>
+                  </form>
+                </details>
+              )}
+            </article>
+          ))}
+          <Pager
+            path="/audience"
+            page={page}
+            more={rows.length > pageSize}
+            params={{ q }}
+          />
+        </section>
+      </div>
+    </Shell>
+  );
+}

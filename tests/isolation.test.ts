@@ -1,3 +1,15 @@
+import { syncInsights, renew } from "../lib/db/health";
+import { seal, openToken } from "../lib/instagram";
+import {
+  POST as erase,
+  GET as receipt,
+} from "../app/api/meta/data-deletion/route";
+import { createHmac } from "node:crypto";
+import { digest } from "../lib/db/scoped";
+import { queue, due } from "../lib/db/releases";
+import { inbox, audience } from "../lib/db/inbox";
+import { ingest, parseEvents } from "../lib/inbound";
+import { offers } from "../lib/db/schema";
 import { editorial } from "../lib/db/editorial";
 import { social } from "../lib/db/social";
 import { planning } from "../lib/db/planning";
@@ -58,6 +70,226 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
     owner = await make();
   const A = scopedDb(a.person.id, a.id),
     B = scopedDb(b.person.id, b.id);
+  await t.test(
+    "repeat insight sync, token rotation and verified account erasure",
+    async (t) => {
+      const account = String(Date.now()),
+        key = Buffer.alloc(32, 9);
+      const settings = {
+        APP_URL: "https://example.test",
+        META_GRAPH_VERSION: "v23.0",
+        META_APP_ID: "123",
+        META_APP_SECRET: "test-secret",
+        INSTAGRAM_REDIRECT_URI: "https://example.test/api/instagram/callback",
+        TOKEN_ENCRYPTION_KEY: key.toString("base64"),
+        INSTAGRAM_INSIGHTS: "true",
+      };
+      for (const [name, value] of Object.entries(settings)) {
+        const original = process.env[name];
+        process.env[name] = value;
+        t.after(() => {
+          if (original === undefined) delete process.env[name];
+          else process.env[name] = original;
+        });
+      }
+      const ig = social(a.person.id, a.id),
+        scope = a.id + ":" + account;
+      const connection = {
+        account,
+        handle: "example",
+        sealed: seal("mock", key, scope),
+        expires: new Date(Date.now() + 86400000),
+      };
+      assert.ok(await ig.connect(connection));
+      let likes = 1;
+      const sync = () =>
+        syncInsights(a.person.id, a.id, account, async () =>
+          Response.json({
+            data: [
+              {
+                id: "1",
+                media_type: "IMAGE",
+                timestamp: new Date().toISOString(),
+                like_count: likes,
+                comments_count: 1,
+                insights: {
+                  data: ["saved", "shares", "reach"].map((name) => ({
+                    name,
+                    values: [{ value: 10 }],
+                  })),
+                },
+              },
+              { id: "2" },
+            ],
+          }),
+        );
+      assert.equal(await sync(), "synced&count=1&skipped=1");
+      assert.equal(await sync(), "wait");
+      await root.query(
+        "update instagram_accounts set sync=null,refreshed=now()-interval '2 days' where account=$1",
+        [account],
+      );
+      likes = 3;
+      assert.equal(await sync(), "synced&count=1&skipped=1");
+      const stats = () => planning(a.person.id, a.id).stats();
+      assert.deepEqual(
+        (await stats()).map((r) => r.likes),
+        [3],
+      );
+      assert.equal((await planning(b.person.id, b.id).stats()).length, 0);
+      const refresh = () =>
+        renew(a.person.id, a.id, account, async () =>
+          Response.json({ access_token: "next", expires_in: 5184000 }),
+        );
+      assert.ok(await refresh());
+      assert.equal(await refresh(), false);
+      assert.equal(openToken((await ig.token(account))!, key, scope), "next");
+      const encoded = Buffer.from(
+        JSON.stringify({
+          user_id: account,
+          algorithm: "HMAC-SHA256",
+          issued_at: Math.floor(Date.now() / 1000),
+        }),
+      ).toString("base64url");
+      const signature = createHmac("sha256", settings.META_APP_SECRET)
+        .update(encoded)
+        .digest("base64url");
+      const request = (sig: string) =>
+        erase(
+          new Request(settings.APP_URL, {
+            method: "POST",
+            body: new URLSearchParams({ signed_request: sig + "." + encoded }),
+          }),
+        );
+      assert.equal((await request("a".repeat(43))).status, 403);
+      assert.ok(await ig.token(account));
+      const response = await request(signature);
+      assert.equal(response.status, 200);
+      const { url, confirmation_code } = await response.json();
+      assert.equal((await receipt(new Request(url))).status, 200);
+      assert.equal((await stats()).length, 0);
+      assert.equal(await ig.token(account), undefined);
+      assert.ok(await ig.connect(connection));
+      assert.equal((await request(signature)).status, 200);
+      assert.ok(await ig.token(account));
+      await ig.disconnect(account);
+      await root.query("delete from deletion_receipts where receipt=$1", [
+        digest(confirmation_code),
+      ]);
+    },
+  );
+  await t.test(
+    "signed ingress, isolated replies, consent and opt outs",
+    async () => {
+      const account = String(Date.now());
+      const ig = social(a.person.id, a.id);
+      assert.ok(
+        await ig.connect({
+          account,
+          handle: "test",
+          sealed: "opaque",
+          expires: new Date(Date.now() + 60000),
+        }),
+      );
+      const store = inbox(a.person.id, a.id),
+        other = inbox(b.person.id, b.id);
+      const [o] = await A.run((tx) =>
+        tx
+          .insert(offers)
+          .values({
+            workspaceId: a.id,
+            name: "Workbook",
+            currency: "USD",
+            price: 1299,
+            details: "Download",
+            keyword: "PLAN",
+            goal: "Sell offer",
+            instructions: "Ask first",
+          })
+          .returning(),
+      );
+      const send = (text: string, mid: string) =>
+        ingest(
+          parseEvents({
+            object: "instagram",
+            entry: [
+              {
+                id: account,
+                messaging: [
+                  {
+                    sender: { id: "777" },
+                    recipient: { id: account },
+                    timestamp: Date.now(),
+                    message: { mid, text },
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+      await Promise.all([send("plan", "1"), send("plan", "1")]);
+      const [lead] = await store.list();
+      assert.ok(lead);
+      assert.equal((await store.detail(lead.id))?.thread.length, 1);
+      assert.equal(await other.detail(lead.id), undefined);
+      await send("STOP", "2");
+      await send("plan", "3");
+      assert.ok((await store.detail(lead.id))?.lead.blocked);
+      assert.ok(
+        await store.configure(
+          { enabled: true, opens: 0, closes: 24, zone: "UTC", cap: 1 },
+          0,
+        ),
+      );
+      assert.equal(
+        await store.configure(
+          { enabled: true, opens: 0, closes: 24, zone: "UTC", cap: 1 },
+          0,
+        ),
+        false,
+      );
+      const key = await store.practice({
+        handle: "test",
+        channel: "Comment",
+        body: "Plan please",
+      });
+      assert.ok(key);
+      const item = await store.detail(key);
+      assert.ok(item);
+      const attempt = () =>
+        store.reply(
+          key,
+          1,
+          item.incoming.id,
+          1,
+          o.id + ":" + o.updatedAt.toISOString(),
+          "Thanks for asking.",
+        );
+      assert.deepEqual((await Promise.all([attempt(), attempt()])).sort(), [
+        "simulated",
+        "stale",
+      ]);
+      assert.equal((await store.detail(key))?.lead.stage, "Handoff");
+      const list = audience(a.person.id, a.id),
+        address = {
+          email: "person@example.test",
+          name: "Alex",
+          source: "Written permission",
+        };
+      assert.equal(await list.add(address), false);
+      assert.equal(await list.add({ ...address, consent: "on" }), true);
+      const [entry] = await list.list("");
+      assert.equal((await audience(b.person.id, b.id).list("")).length, 0);
+      await list.unsubscribe(entry.id);
+      assert.equal(await list.add({ ...address, consent: "on" }), false);
+      assert.equal((await list.list(""))[0].status, "Unsubscribed");
+      await ig.disconnect(account);
+      assert.equal(await store.detail(lead.id), undefined);
+      assert.equal((await store.list("Handoff", "TEST", 0, 1))[0]?.id, key);
+      assert.equal((await store.list("Handoff", "TEST", 1, 1)).length, 0);
+      assert.equal((await store.list("Handoff", "%", 0, 1)).length, 0);
+    },
+  );
   await t.test(
     "drafts, credits, photos, calendar and examples stay scoped",
     async () => {
@@ -180,8 +412,36 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         await act("approve");
       }
       assert.equal((await detail()).piece.review, "approved");
+      assert.ok(await ig.connect(connection));
+      const connectionId = (await ig.list())[0].id;
+      const releases = queue(a.person.id, a.id),
+        when = new Date(Date.now() + 60000);
+      assert.ok(await cal.move(id, 2, null, when, "UTC"));
+      assert.equal(
+        await queue(b.person.id, b.id).enqueue(id, 2, when, connectionId),
+        false,
+      );
+      assert.equal(await releases.enqueue(id, 2, when, connectionId), true);
+      assert.equal(await releases.enqueue(id, 2, when, connectionId), false);
+      const queued = await releases.get(id, 2);
+      assert.ok(queued);
+      assert.equal(
+        (await due()).some((j) => j.job === queued.id),
+        false,
+      );
+      const claims = await Promise.all([
+        releases.claim(queued.id, when),
+        releases.claim(queued.id, when),
+      ]);
+      assert.equal(claims.filter(Boolean).length, 1);
+      const claim = claims.find(Boolean)!;
+      assert.ok(await releases.media(queued.id, claim.job.lease!));
+      assert.equal(await releases.media(queued.id, randomUUID()), undefined);
+      assert.ok(await releases.active(claim.job));
       await x.edit(id, 2, { ...d, caption: "Updated for review" });
       assert.equal((await detail()).piece.review, "draft");
+      assert.equal(await releases.active(claim.job, true), false);
+      assert.equal((await releases.get(id, 2))?.status, "cancelled");
       await act("comment", "Please review the headline");
       assert.equal(
         (await detail()).events[0].note,

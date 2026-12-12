@@ -52,7 +52,21 @@ export function authorize(c: Config, state: string) {
     new URLSearchParams({
       client_id: c.client_id,
       redirect_uri: c.redirect_uri,
-      scope: "instagram_business_basic",
+      scope: [
+        "instagram_business_basic",
+        ...(process.env.INSTAGRAM_PUBLISH === "true"
+          ? ["instagram_business_content_publish"]
+          : []),
+        ...(process.env.INSTAGRAM_INBOX === "true"
+          ? [
+              "instagram_business_manage_messages",
+              "instagram_business_manage_comments",
+            ]
+          : []),
+        ...(process.env.INSTAGRAM_INSIGHTS === "true"
+          ? ["instagram_business_manage_insights"]
+          : []),
+      ].join(","),
       response_type: "code",
       state,
     })
@@ -151,4 +165,127 @@ export async function captions(
     .filter(Boolean)
     .join("\n\n")
     .slice(0, 12000);
+}
+const metric = z.number().int().min(0).max(2147483647);
+const postSchema = z.object({
+  id: z.string().regex(/^\d+$/),
+  caption: z.string().optional(),
+  media_type: z.string(),
+  media_product_type: z.string().optional(),
+  timestamp: z.string(),
+  like_count: metric,
+  comments_count: metric,
+  insights: z.object({
+    data: z.array(
+      z.object({
+        name: z.string(),
+        values: z.array(z.object({ value: metric })),
+      }),
+    ),
+  }),
+});
+export async function insights(
+  c: Config,
+  token: string,
+  send: typeof fetch = fetch,
+) {
+  const fields =
+    "id,caption,media_type,media_product_type,timestamp,like_count,comments_count,insights.metric(reach,saved,shares)";
+  const raw = await read(
+    send,
+    "https://graph.instagram.com/" +
+      c.version +
+      "/me/media?" +
+      new URLSearchParams({ fields, limit: "25" }),
+    { headers: { Authorization: "Bearer " + token } },
+  );
+  const items = z
+    .object({ data: z.array(z.unknown()).max(25) })
+    .parse(raw).data;
+  const rows = items.flatMap((item) => {
+    const parsed = postSchema.safeParse(item);
+    if (!parsed.success) return [];
+    const p = parsed.data;
+    const value = (name: string) =>
+      p.insights.data.find((x) => x.name === name)?.values[0]?.value;
+    const published = new Date(p.timestamp),
+      reach = value("reach"),
+      saves = value("saved"),
+      shares = value("shares");
+    if (
+      !reach ||
+      shares === undefined ||
+      saves === undefined ||
+      !Number.isFinite(+published)
+    )
+      return [];
+    return [
+      {
+        external: "ig:" + p.id,
+        title:
+          p.caption?.trim().split("\n")[0].slice(0, 160) ||
+          "Instagram post " + p.id,
+        platform: "Instagram",
+        format:
+          p.media_type === "CAROUSEL_ALBUM"
+            ? "Carousel"
+            : p.media_product_type === "REELS"
+              ? "Reel"
+              : p.media_type === "VIDEO"
+                ? "Video"
+                : "Photo",
+        intent: "Unclassified",
+        published,
+        reach,
+        likes: p.like_count,
+        saves,
+        shares,
+        comments: p.comments_count,
+      },
+    ];
+  });
+  return { rows, skipped: items.length - rows.length };
+}
+export async function refreshToken(token: string, send: typeof fetch = fetch) {
+  const url =
+    "https://graph.instagram.com/refresh_access_token?" +
+    new URLSearchParams({
+      grant_type: "ig_refresh_token",
+      access_token: token,
+    });
+  const data = await read(send, url, {});
+  const result = z
+    .object({
+      access_token: z.string().min(1),
+      expires_in: z
+        .number()
+        .positive()
+        .max(90 * 86400),
+    })
+    .parse(data);
+  return {
+    token: result.access_token,
+    expires: new Date(Date.now() + result.expires_in * 1000),
+  };
+}
+export async function subscribe(
+  c: Config,
+  token: string,
+  account: string,
+  send: typeof fetch = fetch,
+) {
+  const data = await read(
+    send,
+    "https://graph.instagram.com/" +
+      c.version +
+      "/" +
+      account +
+      "/subscribed_apps",
+    {
+      method: "POST",
+      body: new URLSearchParams({ subscribed_fields: "comments,messages" }),
+      headers: { Authorization: "Bearer " + token },
+    },
+  );
+  return z.object({ success: z.literal(true) }).parse(data);
 }

@@ -49,8 +49,9 @@ export default async function Planner({
       <div className="eyebrow">03 · Publish</div>
       <h1>Your month, blocked out</h1>
       <p>
-        Drag a draft to a day or select a title and date. This calendar is for
-        planning only. Publish manually on each platform.
+        Drag a draft to a day or select a title and date. Review the saved
+        version in Content library to queue approved Instagram carousels when
+        publishing is enabled. Other posts require manual publishing.
       </p>
       <Calendar
         initial={(await searchParams).piece}

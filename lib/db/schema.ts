@@ -297,6 +297,8 @@ export const results = pgTable(
   "post_results",
   {
     ...tenant(),
+    external: text(),
+    sourceConnection: uuid("source_connection"),
     title: text().notNull(),
     platform: text().notNull(),
     format: text().notNull(),
@@ -308,7 +310,10 @@ export const results = pgTable(
     shares: integer().notNull(),
     comments: integer().notNull(),
   },
-  (t) => [index().on(t.workspaceId, t.published)],
+  (t) => [
+    index().on(t.workspaceId, t.published),
+    uniqueIndex().on(t.workspaceId, t.external),
+  ],
 );
 export const oauthStates = pgTable(
   "instagram_oauth_states",
@@ -327,6 +332,10 @@ export const instagram = pgTable(
     account: text().unique().notNull(),
     handle: text().notNull(),
     sealed: text().notNull(),
+    refreshed: time("refreshed").notNull().defaultNow(),
+    retry: time("retry"),
+    sync: time("sync"),
+    problem: boolean().notNull().default(false),
     expires: time("expires").notNull(),
   },
   (t) => [index().on(t.workspaceId)],
@@ -344,4 +353,92 @@ export const activity = pgTable(
     note: text().notNull(),
   },
   (t) => [uniqueIndex().on(t.workspaceId, t.pieceId, t.sequence)],
+);
+export const rules = pgTable(
+  "inbox_rules",
+  {
+    ...tenant(),
+    enabled: boolean().notNull().default(false),
+    zone: text().notNull(),
+    opens: integer().notNull(),
+    closes: integer().notNull(),
+    cap: integer().notNull(),
+    revision: integer().notNull().default(1),
+  },
+  (t) => [uniqueIndex().on(t.workspaceId)],
+);
+export const leads = pgTable(
+  "inbox_leads",
+  {
+    ...tenant(),
+    connection: text().notNull(),
+    sender: text().notNull(),
+    handle: text().notNull(),
+    stage: text().notNull().default("New"),
+    paused: boolean().notNull().default(false),
+    blocked: boolean().notNull().default(false),
+    lastInbound: time("last_inbound").notNull(),
+    revision: integer().notNull().default(1),
+    product: uuid(),
+    turns: integer().notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex().on(t.workspaceId, t.connection, t.sender),
+    index().on(t.workspaceId, t.lastInbound),
+    uniqueIndex().on(t.workspaceId, t.id),
+  ],
+);
+export const messages = pgTable(
+  "inbox_messages",
+  {
+    ...tenant(),
+    lead: uuid().notNull(),
+    event: text().notNull(),
+    channel: text().notNull(),
+    body: text().notNull(),
+    remote: text().notNull(),
+    sent: time("sent").notNull(),
+    state: text().notNull(),
+    actor: uuid(),
+  },
+  (t) => [
+    uniqueIndex().on(t.workspaceId, t.event),
+    index().on(t.workspaceId, t.lead, t.sent),
+  ],
+);
+export const subscribers = pgTable(
+  "subscribers",
+  {
+    ...tenant(),
+    email: text().notNull(),
+    name: text().notNull(),
+    source: text().notNull(),
+    status: text().notNull(),
+    consent: time("consent"),
+  },
+  (t) => [
+    uniqueIndex().on(t.workspaceId, t.email),
+    index().on(t.workspaceId, t.createdAt),
+  ],
+);
+export const releases = pgTable(
+  "instagram_releases",
+  {
+    ...tenant(),
+    actor: uuid().notNull(),
+    pieceId: uuid("piece_id").notNull(),
+    version: integer().notNull(),
+    connection: uuid().notNull(),
+    due: time("due").notNull(),
+    status: text().notNull().default("queued"),
+    lease: uuid(),
+    started: time("started"),
+    remote: text(),
+    reason: text(),
+  },
+  (t) => [
+    uniqueIndex().on(t.workspaceId, t.pieceId, t.version),
+    index().on(t.status, t.due),
+    index().on(t.connection, t.started),
+  ],
 );

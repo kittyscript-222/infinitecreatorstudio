@@ -2,7 +2,7 @@ import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { planning } from "@/lib/db/planning";
 import { intents, platform } from "@/lib/ai/model";
-import { instant, rate } from "@/lib/calendar";
+import { instant, rate, patterns } from "@/lib/calendar";
 import { z } from "zod";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -57,6 +57,9 @@ export default async function Performance({
         Log published posts and compare interactions as a percentage of reach.
         Expand your strongest posts into new ideas.
       </p>
+      <Link className="blue" href="/settings/instagram">
+        Instagram sync settings →
+      </Link>
       <details open={!!invalid || !rows.length} className="panel my-6">
         <summary>+ Add past post</summary>
         <form action={add} className="fields mt-5">
@@ -138,6 +141,31 @@ export default async function Performance({
               </div>
             ))}
           </div>
+          <section className="panel my-6">
+            <div className="eyebrow">Patterns by format</div>
+            <h2>What your audience saved</h2>
+            <p className="hint">
+              Compare saves per 1,000 accounts reached. Formats need at least
+              three posts. Timing and reach can also affect results.
+            </p>
+            {patterns(rows).length === 0 && (
+              <p>Log three posts of the same format to start comparing.</p>
+            )}
+            {patterns(rows).map((row) => (
+              <div className="row py-3 border-b" key={row.key}>
+                <div>
+                  <strong>{row.key}</strong>
+                  <p className="hint">
+                    {row.n} posts · {row.per} saves per 1,000 reached ·{" "}
+                    {row.engagement}% engagement
+                  </p>
+                </div>
+                <Link className="blue" href={"/ideas?expand=" + row.best}>
+                  Expand most saved post →
+                </Link>
+              </div>
+            ))}
+          </section>
           <div className="rule">
             Your published posts{" "}
             <span className="eyebrow ml-auto">Strongest first · last 200</span>
@@ -146,6 +174,7 @@ export default async function Performance({
             <section key={r.id} className="row py-5 border-b">
               <div>
                 <span className={"badge " + r.intent}>{r.intent}</span>{" "}
+                {r.external ? "Synced · " : ""}
                 {r.platform} · {r.format} ·{" "}
                 {r.published.toISOString().slice(0, 10)}
                 <h3>{r.title}</h3>

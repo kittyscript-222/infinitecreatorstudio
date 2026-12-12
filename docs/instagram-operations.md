@@ -1,0 +1,39 @@
+# Instagram operations
+
+## Safe local review
+
+Install the locked dependencies with npm ci, migrate through 0013 with npm run db:migrate and start the app as described in the README. Leave all Instagram feature switches false. Never use a production database for tests. The tests use mocked provider traffic.
+
+1. In Offers, create an offer with a price, keyword, goal and reply instructions.
+2. In Automations, set the time zone, reply hours and turn limit. Enable the workspace rule. In AI agents, start a practice comment containing the keyword. Check the suggested offer and simulate a reply. Practice conversations cannot send to Instagram. A request for an AI draft can still use provider credits when configured.
+3. Open Pipeline to pause or hand off the conversation. Try a second practice message with an opt-out. The agent must refuse it. Owners and workspace admins manage the inbox and audience. In Audience, record only explicit email consent with a source. Unsubscribe suppresses repeat additions. Instagram contact alone never subscribes anyone.
+4. Create an Instagram carousel, submit it, approve it and choose a future slot in Planner. Open its review page again. Publishing remains disabled locally. Changing the draft invalidates approval and its planned release.
+
+## Staging and review
+
+Use a Meta tester and an isolated HTTPS environment with the mailbox disabled. Set APP_URL, INSTAGRAM_REDIRECT_URI, META_APP_ID, META_APP_SECRET, META_GRAPH_VERSION and TOKEN_ENCRYPTION_KEY as described in creator-workflows.md. Configure the callback at /api/instagram/callback. Review current Graph endpoints, policies and permission names against the selected version. Confirm the account identifier returned by Login matches webhook and deletion identifiers. Reauthorize after scope changes. Complete required business verification and app review before onboarding real accounts.
+
+- INSTAGRAM_INSIGHTS requests insight access. Sync in Instagram settings reads up to 25 recent posts per account with a five-minute cooldown. Rows without complete statistics or positive reach are skipped. Repeat sync updates the existing external post while preserving intent. Manually logged duplicates require reconciliation. Posting hours are estimates from recorded engagement.
+- INSTAGRAM_INBOX requests message and comment access. Set an independent META_WEBHOOK_VERIFY_TOKEN and configure /api/webhooks/instagram for messages and comments. Use Subscribe inbox on each account. The endpoint authenticates the raw body, accepts up to 512,000 bytes and 100 events and records supported text events together before acknowledging. Retry failed deliveries with the original identifiers. Keep provider calls out of ingress.
+- INSTAGRAM_SEND also requires inbox access. Keep it off during ingestion tests. A reviewer must approve each send. A comment maps to a private reply. No cold outreach, public auto-reply or autonomous follow-up runs. The app enforces a 24-hour cutoff, configured hours, opt-outs and turn limits. Treat sensitive cases as human handoffs. Verify provider limits independently. Check Instagram directly for stuck or unknown attempts before further action.
+- INSTAGRAM_PUBLISH requires an independent MEDIA_SIGNING_KEY of at least 32 random characters. Only queue an approved Instagram carousel with consent, a valid account and a future slot. A signed, short-lived link lets Meta fetch each JPEG while its job is active. Keep the Inter font package and native canvas dependency in the worker and web deployments. Do not cache signed responses.
+
+## Scheduled jobs
+
+Use a scheduler with the same release, secrets and restricted database role as the web process. The commands are single passes and require .env for the supplied npm scripts. Never expose a migration connection to the running service.
+
+- Run npm run instagram:refresh hourly with configured credentials. It processes up to 100 accounts expiring within ten days per pass. Failed refreshes wait eight hours. Reconnect expired accounts manually.
+- Run npm run publish:due every minute only when outbound publishing is authorized. Three workers share each batch. Monitor queue depth, age, worker failures, token expiry, provider errors and account quotas. A slot missed by over 30 minutes fails. Abandoned final attempts are marked unknown. Check the actual account before intervening. A request already sent cannot be recalled.
+- To stop delivery, disable the outbound switches, stop the worker schedule, restart web and worker instances and inspect pending jobs before reenabling. Cancel obsolete jobs. Revoke access at Instagram when necessary.
+
+## Data handling and launch gates
+
+Register POST /api/meta/data-deletion for form-encoded signed requests. The handler verifies HMAC and issue time, erases matching connection records in one transaction and returns a status URL backed by a hashed receipt. Retried requests with the same signature cannot erase a later reconnection. Disconnect also deletes related conversations, synced statistics and release history. This includes opt-out state, so review suppression handling before reconnecting. Removing an account cannot retract already delivered content.
+
+Edited brand samples, customer-authored drafts, revisions, subscriber records, backups and any copies held by providers require separate privacy review and erasure procedures. Imported captions currently merge into editable samples. Validate identifier mapping and deletion scope with real tester requests before representing deletion as complete. Redact request bodies, credentials, signed media paths, status URLs and query strings at proxies, workers and telemetry. Apply edge rate limits and timeouts. Define retention, incident response and backup restoration procedures. Test actual network latency, provider failures and webhook throughput before expanding access. Local database measurements do not establish production capacity or compliance.
+
+## Reproducible local checks
+
+Run npm test against the disposable local database, followed by npm run capacity and npm run capacity:webhooks. The latter runs the Next.js POST handler in process with a synthetic secret and removes its test workspace. It sends ten bursts one second apart. Each contains 50 unique signed messages and five repeats. The benchmark checks acknowledgement status, a five-second time limit and stored totals.
+
+On December 12, 2026, 25 concurrent clients ran 5,000 membership, profile and planner reads over 5,000 workspaces and 50,000 drafts in 8.21 seconds. The 95th percentile was 61.1 ms. The last customer page took 18.7 ms. The webhook run stored 500 unique messages for 25 contacts from 550 requests with 60.1 ms at the 95th percentile and a maximum of 66.8 ms. These checks exclude HTTP transport, middleware, production hosting and provider traffic.

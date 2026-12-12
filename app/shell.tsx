@@ -27,6 +27,10 @@ import { requireWorkspace, signOut } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 const routes: Record<string, string> = {
+  "AI agents": "/agents",
+  Pipeline: "/pipeline",
+  Audience: "/audience",
+  Automations: "/automations",
   Instagram: "/settings/instagram",
   "Content library": "/content",
   Planner: "/planner",
@@ -88,6 +92,11 @@ export default async function Shell({
   active?: string;
 }) {
   const { workspace, user, list } = await requireWorkspace();
+  const visible = (title: string) =>
+    workspace.role !== "member" ||
+    !["AI agents", "Pipeline", "Audience", "Automations", "Instagram"].includes(
+      title,
+    );
   return (
     <div className="shell">
       <a href="#main" className="sr-only focus:not-sr-only">
@@ -100,11 +109,13 @@ export default async function Shell({
             <Menu /> Menu
           </summary>
           <Link href="/overview">Overview</Link>
-          {Object.entries(routes).map(([title, path]) => (
-            <Link key={path} href={path}>
-              {title}
-            </Link>
-          ))}
+          {Object.entries(routes)
+            .filter(([title]) => visible(title))
+            .map(([title, path]) => (
+              <Link key={path} href={path}>
+                {title}
+              </Link>
+            ))}
           <Link href="/team">Team</Link>
           <Logout />
         </details>
@@ -155,6 +166,7 @@ export default async function Shell({
                   {name}
                 </div>
                 {labels.map((label, j) => {
+                  if (!visible(label)) return null;
                   const Icon = icons[j];
                   if (routes[label])
                     return (

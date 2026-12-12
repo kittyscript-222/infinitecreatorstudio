@@ -1,7 +1,14 @@
 const config = {
+  serverExternalPackages: ["@napi-rs/canvas"],
   logging: {
     incomingRequests: {
-      ignore: [/instagram.*callback/, /api\/auth\/callback/],
+      ignore: [
+        /publish\/media/,
+        /meta.*data-deletion/,
+        /webhooks\/instagram/,
+        /instagram.*callback/,
+        /api\/auth\/callback/,
+      ],
     },
   },
   devIndicators: false,

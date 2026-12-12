@@ -102,7 +102,7 @@ export default async function Offers() {
       <h1>Your offers</h1>
       <p>
         Set prices and choose the goal for each offer. Agent instructions are
-        saved for review. Messaging and checkout are off.
+        saved for review. Review replies in AI agents. Checkout is off.
       </p>
       <div className="columns">
         <section>

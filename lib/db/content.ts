@@ -81,7 +81,7 @@ export function content(user: string, id: string) {
             .limit(50),
         };
       }),
-    reserve: (key: string, action: Kind, paid: boolean) =>
+    reserve: (key: string, action: Kind | "reply", paid: boolean) =>
       run(async (tx) => {
         await tx
           .select({ id: profiles.id })
@@ -145,6 +145,22 @@ export function content(user: string, id: string) {
           .insert(jobs)
           .values({ workspaceId: id, key, action, cost, state: "pending" });
         return { ready: true };
+      }),
+    finishReply: (key: string, message: string) =>
+      run(async (tx) => {
+        const updated = await tx
+          .update(jobs)
+          .set({ state: "done", result: [message] })
+          .where(
+            and(
+              eq(jobs.workspaceId, id),
+              eq(jobs.key, key),
+              eq(jobs.action, "reply"),
+              eq(jobs.state, "pending"),
+            ),
+          )
+          .returning({ id: jobs.id });
+        return updated.length === 1;
       }),
     finish: (key: string, d?: Draft) =>
       run(async (tx) => {

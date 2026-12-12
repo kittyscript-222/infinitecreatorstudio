@@ -1,0 +1,132 @@
+import { and, eq, sql, lt, isNull, or, gt } from "drizzle-orm";
+import { config, insights, openToken, refreshToken, seal } from "../instagram";
+import { instagram, results } from "./schema";
+import { scopedDb } from "./scoped";
+export async function syncInsights(
+  user: string,
+  id: string,
+  account: string,
+  send: typeof fetch = fetch,
+) {
+  const c = config();
+  if (!c || process.env.INSTAGRAM_INSIGHTS !== "true") return "disabled";
+  const { run } = scopedDb(user, id),
+    where = and(eq(instagram.workspaceId, id), eq(instagram.account, account));
+  const [a] = await run((tx) =>
+    tx
+      .update(instagram)
+      .set({ sync: new Date() })
+      .where(
+        and(
+          where,
+          gt(instagram.expires, new Date()),
+          or(
+            isNull(instagram.sync),
+            lt(instagram.sync, new Date(Date.now() - 300000)),
+          ),
+        ),
+      )
+      .returning(),
+  );
+  if (!a) return "wait";
+  const { rows, skipped } = await insights(
+    c,
+    openToken(a.sealed, c.key, id + ":" + account),
+    send,
+  );
+  return run(async (tx) => {
+    if (
+      !(
+        await tx
+          .select({ id: instagram.id })
+          .from(instagram)
+          .where(and(where, eq(instagram.id, a.id)))
+          .for("share")
+      ).length
+    )
+      return "failed";
+    for (const row of rows) {
+      const { intent, external, ...stats } = row;
+      await tx
+        .insert(results)
+        .values({
+          workspaceId: id,
+          sourceConnection: a.id,
+          external,
+          ...stats,
+          intent,
+        })
+        .onConflictDoUpdate({
+          target: [results.workspaceId, results.external],
+          set: { ...stats, updatedAt: new Date() },
+        });
+    }
+    return "synced&count=" + rows.length + "&skipped=" + skipped;
+  });
+}
+export async function renew(
+  user: string,
+  id: string,
+  account: string,
+  send: typeof fetch = fetch,
+) {
+  const c = config();
+  if (!c) return false;
+  const { run } = scopedDb(user, id),
+    where = and(eq(instagram.workspaceId, id), eq(instagram.account, account));
+  const [a] = await run((tx) =>
+    tx
+      .update(instagram)
+      .set({ retry: new Date(Date.now() + 8 * 3600000) })
+      .where(
+        and(
+          where,
+          gt(instagram.expires, new Date()),
+          lt(instagram.expires, new Date(Date.now() + 864000000)),
+          lt(instagram.refreshed, new Date(Date.now() - 86400000)),
+          or(isNull(instagram.retry), lt(instagram.retry, new Date())),
+        ),
+      )
+      .returning(),
+  );
+  if (!a) return false;
+  const scope = id + ":" + account;
+  let update: {
+    problem: boolean;
+    sealed?: string;
+    expires?: Date;
+    refreshed?: Date;
+    retry?: null;
+  };
+  try {
+    const renewed = await refreshToken(openToken(a.sealed, c.key, scope), send);
+    update = {
+      problem: false,
+      sealed: seal(renewed.token, c.key, scope),
+      expires: renewed.expires,
+      refreshed: new Date(),
+      retry: null,
+    };
+  } catch {
+    update = { problem: true };
+  }
+  const changed = await run((tx) =>
+    tx
+      .update(instagram)
+      .set(update)
+      .where(and(where, eq(instagram.id, a.id), eq(instagram.sealed, a.sealed)))
+      .returning({ id: instagram.id }),
+  );
+  return !update.problem && changed.length === 1;
+}
+export async function refreshDue() {
+  const { db } = await import("./scoped");
+  const list = await db.execute<{
+    account_id: string;
+    actor_id: string;
+    workspace: string;
+  }>(sql`select * from due_refresh()`);
+  for (const item of list.rows)
+    if (!(await renew(item.actor_id, item.workspace, item.account_id)))
+      console.warn("Account refresh deferred or unsuccessful");
+}

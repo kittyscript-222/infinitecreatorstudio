@@ -1,0 +1,380 @@
+import Pager, { pageNumber, pageSize } from "../pager";
+import Shell from "@/app/shell";
+import Link from "next/link";
+import { context } from "@/lib/context";
+import { inbox, live } from "@/lib/db/inbox";
+import { content } from "@/lib/db/content";
+import { replyPlan, stages, writeReply } from "@/lib/agent";
+import { configured } from "@/lib/ai/provider";
+import { notFound, redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import Composer from "./composer";
+const feedback: Record<string, string> = {
+  invalid: "Check the fields and remove any banned phrases.",
+  stale:
+    "Conversation or settings changed, or delivery is unavailable. Check the latest activity and account connection.",
+  simulated: "Practice reply recorded. Nothing was sent.",
+  sent: "Instagram confirmed delivery.",
+  unknown:
+    "Delivery is uncertain. Check Instagram before taking further action.",
+  saved: "Conversation updated.",
+};
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    lead?: string;
+    status?: string;
+    q?: string;
+    stage?: string;
+    page?: string;
+  }>;
+}) {
+  const s = await context(),
+    id = s.id,
+    db = inbox(s.userId, id),
+    { lead: key, status, q: raw, stage: filter, page: n } = await searchParams;
+  const q = String(raw || "")
+      .trim()
+      .replace(/^@/, "")
+      .slice(0, 64),
+    stage = stages.find((x) => x === filter),
+    page = pageNumber(n);
+  const params = { q, stage: stage || "" };
+  const back =
+    "/agents?" +
+    new URLSearchParams({ ...params, page: String(page), lead: key || "" }) +
+    "&status=";
+  if (s.role === "member") redirect("/overview");
+  if (key && !z.uuid().safeParse(key).success) notFound();
+  const [rows, products, rule, detail] = await Promise.all([
+    db.list(stage, q, (page - 1) * pageSize, pageSize + 1),
+    s.offers(),
+    db.policy(),
+    key ? db.detail(key) : undefined,
+  ]);
+  if (key && !detail) notFound();
+  const { lead, thread, incoming, attempt } = detail || {};
+  const plan =
+    lead && incoming ? replyPlan(incoming, lead, products, rule) : undefined;
+  const rev = lead?.revision || 0,
+    practice = lead?.connection === "practice",
+    version = rule.revision,
+    expected = incoming?.id || "",
+    offerVersion = plan?.offer
+      ? plan.offer.id + ":" + plan.offer.updatedAt.toISOString()
+      : "";
+  async function create(form: FormData) {
+    "use server";
+    const c = await context(id),
+      created = await inbox(c.userId, id).practice(Object.fromEntries(form));
+    redirect(created ? "/agents?lead=" + created : "/agents?status=invalid");
+  }
+  async function update(form: FormData) {
+    "use server";
+    const c = await context(id),
+      store = inbox(c.userId, id);
+    if (!key) notFound();
+    const remove = form.get("operation") === "remove";
+    const ok = remove
+      ? await store.remove(key, rev)
+      : await store.update(key, rev, {
+          ...Object.fromEntries(form),
+          paused: form.has("paused"),
+        });
+    revalidatePath("/pipeline");
+    revalidatePath("/agents");
+    redirect(ok && remove ? "/agents" : back + (ok ? "saved" : "stale"));
+  }
+  async function reply(form: FormData) {
+    "use server";
+    if (!key) notFound();
+    const c = await context(id);
+    const result = await inbox(c.userId, id).reply(
+      key,
+      rev,
+      expected,
+      version,
+      offerVersion,
+      String(form.get("body") || ""),
+    );
+    revalidatePath("/pipeline");
+    revalidatePath("/agents");
+    redirect(back + result);
+  }
+  async function write() {
+    "use server";
+    if (!configured() || !key) return { error: "AI is unavailable." };
+    const c = await context(id),
+      store = inbox(c.userId, id);
+    const [row, r, offers, p] = await Promise.all([
+      store.detail(key),
+      store.policy(),
+      c.offers(),
+      c.profile(),
+    ]);
+    if (!row?.incoming || row.lead.revision !== rev || row.attempt)
+      return { error: "Reload the conversation." };
+    const plan = replyPlan(row.incoming, row.lead, offers, r);
+    if (plan.reason || !plan.offer)
+      return { error: plan.reason || "Select an offer." };
+    const ledger = content(c.userId, id),
+      job = randomUUID(),
+      reservation = await ledger.reserve(job, "reply", true);
+    if (!reservation.ready) return { error: reservation.error };
+    try {
+      const text = await writeReply(
+        row.incoming.body,
+        plan.offer,
+        p.voiceSummary || "",
+      );
+      if (await ledger.finishReply(job, row.incoming.id)) return { text };
+    } catch {
+      await ledger.finish(job);
+    }
+    return {
+      error:
+        "No usable reply. Credit returned. Review this message personally.",
+    };
+  }
+  return (
+    <Shell active="/agents">
+      <div className="eyebrow">04 · Convert</div>
+      <h1>AI agents</h1>
+      <div className="row">
+        <p>
+          Review DMs and private replies to keyword comments. Practice
+          conversations stay inside your workspace.
+        </p>
+        <div className="actions-inline">
+          <Link href="/automations" className="button secondary">
+            Reply rules
+          </Link>
+          <Link href="/pipeline" className="button">
+            Pipeline
+          </Link>
+        </div>
+      </div>
+      {status && Object.hasOwn(feedback, status) && (
+        <p role="status">{feedback[status]}</p>
+      )}
+      <div className="columns inbox-columns">
+        <section className="panel fields">
+          <h2>Conversations</h2>
+          <div className="eyebrow">
+            {rule.enabled ? "Assisted replies on" : "Replies off"} ·{" "}
+            {live() ? "Live configured" : "Practice only"}
+          </div>
+          <form action="/agents" className="fields">
+            <input
+              aria-label="Search handles"
+              name="q"
+              defaultValue={q}
+              maxLength={64}
+              placeholder="Search by handle"
+            />
+            <div className="flex gap-2">
+              <select
+                aria-label="Filter by stage"
+                name="stage"
+                defaultValue={stage || ""}
+              >
+                <option value="">All stages</option>
+                {stages.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <button className="secondary shrink-0 whitespace-nowrap">
+                Filter
+              </button>
+            </div>
+          </form>
+          {(q || stage || page > 1) && (
+            <Link className="blue" href="/agents">
+              Clear filters
+            </Link>
+          )}
+          {!rows.length && (q || stage || page > 1) && (
+            <p>No matching conversations</p>
+          )}
+          <details open={!rows.length && !q && !stage && page === 1}>
+            <summary>+ Practice conversation</summary>
+            <form className="fields mt-4" action={create}>
+              <label>
+                Sample name
+                <input
+                  name="handle"
+                  required
+                  maxLength={64}
+                  placeholder="Alex"
+                />
+              </label>
+              <label>
+                Channel
+                <select name="channel">
+                  <option>DM</option>
+                  <option>Comment</option>
+                </select>
+              </label>
+              <label>
+                Incoming message
+                <textarea name="body" rows={3} maxLength={2000} required />
+              </label>
+              <button>Start practice</button>
+            </form>
+          </details>
+          <div className="thread-list">
+            {rows.slice(0, pageSize).map((l) => (
+              <Link
+                className={"thread " + (l.id === key ? "selected" : "")}
+                key={l.id}
+                href={
+                  "/agents?" +
+                  new URLSearchParams({
+                    ...params,
+                    page: String(page),
+                    lead: l.id,
+                  })
+                }
+              >
+                <strong>@{l.handle}</strong>
+                <div className="hint">
+                  {l.connection === "practice" ? "Practice · " : ""}
+                  {l.stage} · {l.lastInbound.toISOString().slice(0, 10)}
+                </div>
+              </Link>
+            ))}
+          </div>
+          <Pager
+            path="/agents"
+            page={page}
+            params={params}
+            more={rows.length > pageSize}
+          />
+          <Link className="blue" href="/settings/instagram">
+            Manage Instagram →
+          </Link>
+        </section>
+        {lead && plan ? (
+          <section className="panel fields">
+            <div className="row">
+              <h2>@{lead.handle}</h2>
+              <span className="badge">
+                {practice ? "Practice · " : ""}
+                {lead.stage}
+              </span>
+            </div>
+            <div className="eyebrow">
+              {lead.turns} of {rule.cap} replies
+            </div>
+            {(thread || [])
+              .slice()
+              .reverse()
+              .map((m) => (
+                <article className="review-event" key={m.id}>
+                  <div className="hint">
+                    {m.channel} · {m.state} ·{" "}
+                    {m.sent.toISOString().slice(0, 16).replace("T", " ")} UTC
+                  </div>
+                  <p className="whitespace-pre-wrap">{m.body}</p>
+                </article>
+              ))}
+            <form
+              className="fields"
+              action={update}
+              key={"edit-" + lead.id + rev}
+            >
+              {!lead.blocked && (
+                <>
+                  <div className="pair">
+                    <label>
+                      Stage
+                      <select defaultValue={lead.stage} name="stage">
+                        {stages.map((stage) => (
+                          <option key={stage}>{stage}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Offer
+                      <select name="product" defaultValue={lead.product || ""}>
+                        <option value="">Match keyword</option>
+                        {products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <label>
+                    Private note
+                    <textarea name="note" maxLength={1000} rows={2} />
+                  </label>
+                  <label className="check">
+                    <input
+                      name="paused"
+                      type="checkbox"
+                      defaultChecked={lead.paused}
+                    />
+                    Pause replies
+                  </label>
+                  <button className="secondary">Update conversation</button>
+                </>
+              )}
+              {practice && (
+                <details>
+                  <summary>Remove practice conversation</summary>
+                  <button name="operation" value="remove">
+                    Confirm removal
+                  </button>
+                </details>
+              )}
+            </form>
+            {plan.offer && (
+              <div className="inset">
+                <strong>
+                  {plan.offer.name} · {plan.offer.goal}
+                </strong>
+                <p>{plan.offer.instructions}</p>
+              </div>
+            )}
+            {attempt || plan.reason ? (
+              <p className="hint">
+                {attempt ? "Reply status · " + attempt.state : plan.reason}
+              </p>
+            ) : (
+              <Composer
+                key={"reply-" + lead.id + rev}
+                suggestion={plan.suggestion}
+                reply={reply}
+                write={write}
+                practice={practice}
+                live={live()}
+                ai={configured()}
+              />
+            )}
+          </section>
+        ) : (
+          <section className="panel fields">
+            <h2>
+              {rows.length ? "Choose a conversation" : "Your inbox is ready"}
+            </h2>
+            <p>
+              Start with a practice DM or keyword comment. Choose a product and
+              set its price, goal and instructions before drafting a reply.
+            </p>
+            <Link href="/offers" className="blue">
+              Review offers →
+            </Link>
+            <Link href="/automations" className="blue">
+              Set hours and limits →
+            </Link>
+          </section>
+        )}
+      </div>
+    </Shell>
+  );
+}

@@ -1,3 +1,4 @@
+import Release from "./release";
 import Preview from "./preview";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -13,7 +14,7 @@ export default async function Review({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ before?: string }>;
+  searchParams: Promise<{ release?: string; before?: string }>;
 }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
@@ -144,6 +145,18 @@ export default async function Review({
           )}
         </section>
         <section className="fields">
+          {!p.archived &&
+            d.kind === "carousel" &&
+            d.platform === "Instagram" && (
+              <Release
+                workspace={workspace}
+                piece={p.id}
+                version={p.version}
+                due={p.scheduledFor}
+                approved={p.review === "approved"}
+                error={(await searchParams).release === "error"}
+              />
+            )}
           <Actions
             key={sequence}
             act={act}

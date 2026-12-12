@@ -32,6 +32,10 @@ Use the generated local database for tests. Optional npm run seed adds two examp
 
 ## 21. Independent build record
 
+### 2026-12-12 · Storefront domains and Instagram history
+
+Apply migrations through 0021. The [release guide](docs/release.md) covers verified storefront subdomains, manual inbox imports, opt-in public acknowledgements and the owner configuration checklist. Run `npm run release:check` in the destination environment. Local development intentionally fails production checks.
+
 ### 2026-12-12 · Commerce, automation and reel delivery
 
 Apply migrations through 0019. [Commerce and automation operations](docs/commerce.md) describes storefronts, billing, consent, signed fulfillment, affiliate reporting, Instagram agent jobs and reel delivery. Outbound integrations default to off. The application uses a first-party workspace and PostgreSQL schema. Provider calls in automated tests use local fixtures. Live activation requires the staging checks in the guide.

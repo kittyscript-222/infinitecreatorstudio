@@ -101,6 +101,24 @@ export async function handle(job: Work, send: typeof fetch = fetch) {
     send,
   );
   if (status === "invalid" || status === "stale") return handoff();
+  if (
+    status === "sent" &&
+    p.comment &&
+    r.acknowledge &&
+    process.env.INSTAGRAM_PUBLIC_REPLIES === "true"
+  ) {
+    await store.reply(
+      key,
+      rev + 1,
+      expected,
+      rule,
+      p.offer.id + ":" + p.offer.updatedAt.toISOString(),
+      "",
+      true,
+      send,
+      true,
+    );
+  }
   return status;
 }
 export async function runJob(job: Work, send: typeof fetch = fetch) {

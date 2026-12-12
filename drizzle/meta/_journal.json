@@ -141,6 +141,20 @@
       "when": 1797108634340,
       "tag": "0019_reel_media",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797116979410,
+      "tag": "0020_inbox_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797117009509,
+      "tag": "0021_domains",
+      "breakpoints": true
     }
   ]
 }

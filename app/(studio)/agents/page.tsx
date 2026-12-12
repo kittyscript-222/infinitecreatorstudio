@@ -261,7 +261,7 @@ export default async function Page({
             Manage Instagram →
           </Link>
         </section>
-        {lead && plan ? (
+        {lead ? (
           <section className="panel fields">
             <div className="row">
               <h2>@{lead.handle}</h2>
@@ -338,7 +338,7 @@ export default async function Page({
                 </details>
               )}
             </form>
-            {plan.offer && (
+            {plan?.offer && (
               <div className="inset">
                 <strong>
                   {plan.offer.name} · {plan.offer.goal}
@@ -346,7 +346,12 @@ export default async function Page({
                 <p>{plan.offer.instructions}</p>
               </div>
             )}
-            {attempt || plan.reason ? (
+            {!plan ? (
+              <p className="hint">
+                Imported history is read-only. A new incoming message opens the
+                reply window.
+              </p>
+            ) : attempt || plan.reason ? (
               <p className="hint">
                 {attempt ? "Reply status · " + attempt.state : plan.reason}
               </p>

@@ -255,12 +255,13 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       });
       assert.ok(key);
       const item = await store.detail(key);
-      assert.ok(item);
+      assert.ok(item?.incoming);
+      const incoming = item.incoming;
       const attempt = () =>
         store.reply(
           key,
           1,
-          item.incoming.id,
+          incoming.id,
           1,
           o.id + ":" + o.updatedAt.toISOString(),
           "Thanks for asking.",

@@ -25,6 +25,11 @@ export default async function Page({
       {
         ...Object.fromEntries(form),
         enabled: form.has("enabled"),
+        acknowledge:
+          form.has("acknowledge") &&
+          form.has("automatic") &&
+          form.has("enabled") &&
+          process.env.INSTAGRAM_PUBLIC_REPLIES === "true",
         automatic:
           form.has("automatic") &&
           form.has("enabled") &&
@@ -42,8 +47,8 @@ export default async function Page({
       <div className="eyebrow">Setup</div>
       <h1>Automations</h1>
       <p>
-        Set reply hours and decide when a person should take over. Every reply
-        requires your approval.
+        Set reply hours and decide when a person should take over. Automatic
+        replies are off until you enable them.
       </p>
       <div className="columns">
         <form key={revision} className="panel fields" action={save}>
@@ -60,6 +65,20 @@ export default async function Page({
               defaultChecked={r.automatic}
             />{" "}
             Automatically send new keyword replies and offer DMs
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              name="acknowledge"
+              defaultChecked={r.acknowledge}
+              disabled={
+                !live() ||
+                process.env.INSTAGRAM_AUTOMATIC !== "true" ||
+                process.env.INSTAGRAM_PUBLIC_REPLIES !== "true"
+              }
+            />
+            After a successful automatic keyword DM, reply publicly with
+            “Thanks. I sent you a private message.”
           </label>
           <p className="hint">
             When enabled, private comment replies use the offer description. DMs

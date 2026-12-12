@@ -1,3 +1,4 @@
+import { importHistory } from "@/lib/db/history";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { social } from "@/lib/db/social";
@@ -53,6 +54,16 @@ export default async function Instagram({
       {status && Object.hasOwn(messages, status) && (
         <p role="status">{messages[status]}</p>
       )}
+      {(status === "history" || status === "partial") && (
+        <p role="status">
+          {Number(count)} new messages and comments imported.{" "}
+          {status === "partial" &&
+            "Some history was unavailable or exceeded the import limits."}{" "}
+          <Link className="blue" href="/agents">
+            Review inbox →
+          </Link>
+        </p>
+      )}
       {status === "synced" && (
         <p>
           {Number(count)} posts synced · {Number(skipped)} skipped due to
@@ -81,6 +92,39 @@ export default async function Instagram({
       {rows.map(({ account, handle, expires, problem, sync }) => (
         <section key={account} className="panel fields mb-5">
           <h2>@{handle}</h2>
+          {s.role !== "member" && process.env.INSTAGRAM_INBOX === "true" && (
+            <form
+              className="fields"
+              action={async () => {
+                "use server";
+                const c = await context(id);
+                const result = await importHistory(c.userId, id, account).catch(
+                  () => null,
+                );
+                if (!result)
+                  redirect(
+                    "/settings/instagram?status=" +
+                      (result === null ? "failed" : "wait"),
+                  );
+                revalidatePath("/agents");
+                revalidatePath("/pipeline");
+                redirect(
+                  "/settings/instagram?status=" +
+                    (result.partial ? "partial" : "history") +
+                    "&count=" +
+                    result.count,
+                );
+              }}
+            >
+              <p>
+                Import up to 25 messages from each of 60 recent conversations
+                and up to 50 comments per post from your last 10 posts. Only
+                text from the last 30 days is saved. Imported messages never
+                trigger replies. Opt-outs block future replies.
+              </p>
+              <button className="secondary">Import recent inbox history</button>
+            </form>
+          )}
           {problem && (
             <p role="alert">
               Token renewal failed. Reconnect to restore access.

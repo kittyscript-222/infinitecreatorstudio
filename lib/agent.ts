@@ -16,6 +16,7 @@ export const policy = z
   .object({
     enabled: z.boolean(),
     automatic: z.boolean().default(false),
+    acknowledge: z.boolean().default(false),
     opens: z.coerce.number().int().min(0).max(23),
     closes: z.coerce.number().int().min(1).max(24),
     zone: z
@@ -36,6 +37,7 @@ export const policy = z
 export const defaults = {
   enabled: false,
   automatic: false,
+  acknowledge: false,
   opens: 9,
   closes: 17,
   zone: "UTC",
@@ -44,7 +46,7 @@ export const defaults = {
 type Offer = typeof offers.$inferSelect;
 type Rule = Pick<
   typeof rules.$inferSelect,
-  Exclude<keyof typeof defaults, "automatic">
+  Exclude<keyof typeof defaults, "automatic" | "acknowledge">
 >;
 export function matchOffer(text: string, products: Offer[]) {
   const clean = (s: string) =>
@@ -201,4 +203,30 @@ export async function writeReply(
     "[PRICE]",
     offer.currency + " " + (offer.price / 100).toFixed(2),
   );
+}
+
+export const acknowledgement = "Thanks. I sent you a private message.";
+export async function acknowledgeComment(
+  version: string,
+  comment: string,
+  token: string,
+  send: typeof fetch,
+) {
+  if (!/^\d{1,40}$/.test(comment)) throw Error("Invalid comment");
+  const res = await send(
+    `https://graph.instagram.com/${version}/${comment}/replies`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message: acknowledgement }),
+      signal: AbortSignal.timeout(12000),
+      redirect: "error",
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) throw Error("Reply not confirmed");
+  return z.object({ id: z.string().min(1) }).parse(await res.json()).id;
 }

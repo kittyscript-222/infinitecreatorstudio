@@ -10,7 +10,15 @@ import {
   subscribers,
 } from "./schema";
 import { scopedDb } from "./scoped";
-import { defaults, policy, replyPlan, deliver, stages } from "../agent";
+import {
+  acknowledgement,
+  acknowledgeComment,
+  defaults,
+  policy,
+  replyPlan,
+  deliver,
+  stages,
+} from "../agent";
 import { config, openToken } from "../instagram";
 import { isStop } from "../inbound";
 import { lint } from "../ai/lint";
@@ -112,7 +120,15 @@ export function inbox(user: string, id: string) {
                 ),
               )
           : [];
-        return { lead, thread, incoming, attempt };
+        return {
+          lead,
+          thread,
+          incoming:
+            incoming && incoming.sent >= lead.lastInbound
+              ? incoming
+              : undefined,
+          attempt,
+        };
       }),
     practice: (input: unknown) =>
       run(async (tx, role) => {
@@ -224,8 +240,9 @@ export function inbox(user: string, id: string) {
       text: string,
       automated = false,
       send: typeof fetch = fetch,
+      publicReply = false,
     ) => {
-      const body = text.trim();
+      const body = publicReply ? acknowledgement : text.trim();
       if (!body || body.length > 900 || lint(body)) return "invalid";
       const c = config();
       const job = await run(async (tx, role) => {
@@ -256,7 +273,12 @@ export function inbox(user: string, id: string) {
           )
           .orderBy(desc(messages.sent), desc(messages.createdAt))
           .limit(1);
-        if (!incoming || incoming.id !== expected) return;
+        if (
+          !incoming ||
+          incoming.sent < lead.lastInbound ||
+          incoming.id !== expected
+        )
+          return;
         const products = await tx
           .select()
           .from(offers)
@@ -270,6 +292,28 @@ export function inbox(user: string, id: string) {
             offerVersion
         )
           return;
+        if (publicReply) {
+          if (
+            !automated ||
+            !plan.comment ||
+            !rule.acknowledge ||
+            process.env.INSTAGRAM_PUBLIC_REPLIES !== "true"
+          )
+            return;
+          const [confirmed] = await tx
+            .select({ id: messages.id })
+            .from(messages)
+            .where(
+              and(
+                eq(messages.workspaceId, id),
+                eq(messages.lead, key),
+                eq(messages.event, "out:" + incoming.id),
+                eq(messages.automated, true),
+                eq(messages.state, "sent"),
+              ),
+            );
+          if (!confirmed) return;
+        }
         const practice = lead.connection === "practice";
         if (!practice && (!live() || !c)) return;
         const [account] = practice
@@ -310,9 +354,13 @@ export function inbox(user: string, id: string) {
           .values({
             workspaceId: id,
             lead: key,
-            event: "out:" + incoming.id,
+            event: (publicReply ? "public:" : "out:") + incoming.id,
             automated,
-            channel: plan.comment ? "Private reply" : "DM",
+            channel: publicReply
+              ? "Public reply"
+              : plan.comment
+                ? "Private reply"
+                : "DM",
             state: practice ? "simulated" : "sending",
             body,
             remote: "",
@@ -345,14 +393,22 @@ export function inbox(user: string, id: string) {
       let remote = "";
       try {
         const a = job.account;
-        remote = await deliver(
-          c.version,
-          a.account,
-          openToken(a.sealed, c.key, id + ":" + a.account),
-          job.recipient,
-          body,
-          send,
-        );
+        remote =
+          publicReply && job.recipient.comment_id
+            ? await acknowledgeComment(
+                c.version,
+                job.recipient.comment_id,
+                openToken(a.sealed, c.key, id + ":" + a.account),
+                send,
+              )
+            : await deliver(
+                c.version,
+                a.account,
+                openToken(a.sealed, c.key, id + ":" + a.account),
+                job.recipient,
+                body,
+                send,
+              );
       } catch {
         /* An uncertain provider result must never be retried automatically. */
       }

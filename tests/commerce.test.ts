@@ -1,3 +1,5 @@
+import { importHistory } from "../lib/db/history";
+import { domains, domainStore } from "../lib/commerce/domains";
 import { kit, kitBatch, syncKit } from "../lib/commerce/kit";
 import { audience } from "../lib/db/inbox";
 import { claim, runJob } from "../lib/db/automation";
@@ -88,6 +90,41 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   assert.equal(await other.save(page, 0), false);
   assert.equal((await resolve("public", handle))?.id, w);
   assert.equal(await shop.save(page, 0), false);
+  await t.test(
+    "Domain ownership, tenant isolation, expiry and removal",
+    async () => {
+      process.env.STOREFRONT_CNAME = "stores.example.test";
+      const host = handle + ".example.test",
+        d = domains(a.person.id, w);
+      assert.equal(await d.add("studio.example.test"), false);
+      assert.equal(await d.add("127.0.0.1"), false);
+      assert.ok(await d.add(host));
+      assert.equal(await domainStore(host), undefined);
+      assert.equal(await domains(b.person.id, b.id).read(), undefined);
+      const { challenge } = await d.read();
+      const dns = {
+        resolveCname: async () => ["stores.example.test."],
+        resolveTxt: async () => [["ics=", challenge]],
+      };
+      assert.equal(
+        await d.verify({ ...dns, resolveTxt: async () => [["wrong"]] }),
+        false,
+      );
+      assert.equal(await domainStore(host), undefined);
+      await root.query(
+        "update storefront_domains set checked_at=null where workspace_id=$1",
+        [w],
+      );
+      assert.ok(await d.verify(dns));
+      assert.equal((await domainStore(host))?.handle, handle);
+      await root.query(
+        "update storefront_domains set verified_until=now() where workspace_id=$1",
+        [w],
+      );
+      assert.equal(await domainStore(host), undefined);
+      assert.ok(await d.remove(challenge));
+    },
+  );
   const email = "reader@example.test";
   const mails: string[] = [];
   const deliver: typeof fetch = async (_, init) => {
@@ -124,13 +161,14 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   );
   await t.test(
     "opt-in worker claims once, sends a private keyword reply and honors late opt-out",
-    async () => {
+    async (t) => {
       const key = Buffer.alloc(32, 1),
         account = String(Date.now());
       Object.assign(process.env, {
         INSTAGRAM_INBOX: "true",
         INSTAGRAM_SEND: "true",
         INSTAGRAM_AUTOMATIC: "true",
+        INSTAGRAM_PUBLIC_REPLIES: "true",
         META_APP_ID: "123",
         META_APP_SECRET: "test",
         META_GRAPH_VERSION: "v23.0",
@@ -146,7 +184,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
           expires: new Date(Date.now() + 60000),
         }),
       );
-      const comment = (text: string, n: string) =>
+      const comment = (text: string, n: string, sender = "111") =>
         ingest(
           parseEvents({
             object: "instagram",
@@ -157,7 +195,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
                 changes: [
                   {
                     field: "comments",
-                    value: { id: n, from: { id: "111" }, text },
+                    value: { id: n, from: { id: sender }, text },
                   },
                 ],
               },
@@ -170,6 +208,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
           {
             enabled: true,
             automatic: true,
+            acknowledge: true,
             zone: "UTC",
             opens: 0,
             closes: 24,
@@ -183,20 +222,153 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
         .flat()
         .filter((x) => x.workspace === w);
       assert.equal(work.length, 1);
-      let count = 0;
-      const send: typeof fetch = async (_, init) => {
+      let count = 0,
+        publicCount = 0;
+      const send: typeof fetch = async (url, init) => {
+        if (String(url).endsWith("/2/replies")) {
+          assert.equal(count, 1);
+          assert.deepEqual(JSON.parse(String(init?.body)), {
+            message: "Thanks. I sent you a private message.",
+          });
+          publicCount++;
+          return Response.json({ id: "123" });
+        }
         const data = JSON.parse(String(init?.body));
         assert.equal(data.recipient.comment_id, "2");
         count++;
         return Response.json({ message_id: "out" });
       };
       assert.equal(await runJob(work[0], send), "sent");
+      await runJob(work[0], send);
+      assert.equal(publicCount, 1);
       await comment("book", "3");
       const [next] = (await claim()).filter((x) => x.workspace === w);
       await comment("STOP", "4");
       await runJob(next, send);
       assert.equal(count, 1);
       assert.ok((await box.detail(next.thread))?.lead.blocked);
+      await t.test(
+        "No public acknowledgement after uncertain delivery or disabled public replies",
+        async () => {
+          for (const disabled of [false, true]) {
+            process.env.INSTAGRAM_PUBLIC_REPLIES = String(!disabled);
+            const n = disabled ? "55" : "66";
+            await comment("book", n, n);
+            const job = (await claim()).find((x) => x.workspace === w)!;
+            assert.ok(job);
+            const paths: string[] = [];
+            const fake: typeof fetch = async (url) => {
+              paths.push(new URL(String(url)).pathname);
+              return disabled
+                ? Response.json({ message_id: n })
+                : new Response(null, { status: 503 });
+            };
+            assert.equal(
+              await runJob(job, fake),
+              disabled ? "sent" : "unknown",
+            );
+            await runJob(job, fake);
+            assert.deepEqual(paths, ["/v23.0/" + account + "/messages"]);
+          }
+        },
+      );
+      await t.test(
+        "History stays read-only, respects opt-outs and deduplicates webhooks and repeat syncs",
+        async () => {
+          const date = new Date(Date.now() - 7200000).toISOString();
+          const mock: typeof fetch = async (u) => {
+            const url = new URL(String(u));
+            assert.equal(url.hostname, "graph.instagram.com");
+            if (url.searchParams.has("after"))
+              return Response.json({ data: [] });
+            if (url.pathname.endsWith("/media"))
+              return Response.json({
+                data: [
+                  {
+                    comments: {
+                      data: [
+                        {
+                          id: "2",
+                          from: { id: "111" },
+                          text: "book",
+                          timestamp: date,
+                        },
+                        {
+                          id: "88",
+                          from: { id: "333" },
+                          text: "STOP",
+                          timestamp: date,
+                        },
+                      ],
+                    },
+                  },
+                ],
+              });
+            return Response.json({
+              data: [
+                {
+                  messages: {
+                    data: [
+                      {
+                        id: "msg",
+                        created_time: date,
+                        from: { id: "222" },
+                        message: "book",
+                      },
+                      {
+                        id: "r1",
+                        created_time: date,
+                        from: { id: account },
+                        to: { data: [{ id: "222" }] },
+                        message: "Read this",
+                      },
+                      {
+                        id: "old",
+                        created_time: "2020-01-01",
+                        from: { id: "222" },
+                        message: "old",
+                      },
+                    ],
+                  },
+                },
+              ],
+              paging: {
+                next: "https://invalid.example/",
+                cursors: { after: "ok" },
+              },
+            });
+          };
+          assert.equal(
+            await importHistory(b.person.id, b.id, account, mock),
+            undefined,
+          );
+          assert.deepEqual(await importHistory(a.person.id, w, account, mock), {
+            count: 3,
+            partial: false,
+          });
+          const all = await box.list();
+          const thread = await box.detail(
+            all.find((l) => l.sender === "222")!.id,
+          );
+          assert.equal(thread?.incoming, undefined);
+          assert.equal(thread?.thread.length, 2);
+          assert.ok(thread?.thread.every((m) => m.state === "history"));
+          assert.ok(all.find((l) => l.sender === "333")?.blocked);
+          assert.ok(!(await claim()).some((j) => j.workspace === w));
+          assert.equal(
+            await importHistory(a.person.id, w, account, mock),
+            undefined,
+          );
+          await root.query(
+            "update instagram_accounts set history_at=null where workspace_id=$1",
+            [w],
+          );
+          assert.equal(
+            (await importHistory(a.person.id, w, account, mock))?.count,
+            0,
+          );
+        },
+      );
     },
   );
   await t.test(

@@ -11,6 +11,7 @@ export function ShopView({
   products,
   checkout = false,
   preview = false,
+  canonical,
 }: {
   page: {
     theme: string;
@@ -22,6 +23,7 @@ export function ShopView({
   products: Item[];
   checkout?: boolean;
   preview?: boolean;
+  canonical?: string;
 }) {
   const t = themes.find((x) => x.name === page.theme) || themes[0],
     [paper, ink, accent] = t.palette;
@@ -51,7 +53,11 @@ export function ShopView({
       <strong>{page.headline || "One line about your work"}</strong>
       <p>{page.bio}</p>
       {products.map((p) => (
-        <article key={p.file} style={{ borderColor: accent + "33" }}>
+        <article
+          id={"product-" + p.file}
+          key={p.file}
+          style={{ borderColor: accent + "33" }}
+        >
           <div className="row">
             <h3>{p.name}</h3>
             <strong style={{ color: accent }}>
@@ -62,20 +68,30 @@ export function ShopView({
             </strong>
           </div>
           <p>{p.details}</p>
-          <form method="post" action="/api/store/checkout" target="_top">
-            <input type="hidden" name="handle" value={page.handle} />
-            <input type="hidden" name="file" value={p.file} />
-            <button
-              style={{ background: accent }}
-              disabled={preview || !checkout}
+          {canonical ? (
+            <a
+              className="button"
+              style={{ background: accent, color: "white" }}
+              href={canonical + "#product-" + p.file}
             >
-              {preview
-                ? "Purchase PDF"
-                : checkout
-                  ? "Buy PDF"
-                  : "Checkout unavailable"}
-            </button>
-          </form>
+              View purchase options →
+            </a>
+          ) : (
+            <form method="post" action="/api/store/checkout" target="_top">
+              <input type="hidden" name="handle" value={page.handle} />
+              <input type="hidden" name="file" value={p.file} />
+              <button
+                style={{ background: accent }}
+                disabled={preview || !checkout}
+              >
+                {preview
+                  ? "Purchase PDF"
+                  : checkout
+                    ? "Buy PDF"
+                    : "Checkout unavailable"}
+              </button>
+            </form>
+          )}
         </article>
       ))}
     </div>

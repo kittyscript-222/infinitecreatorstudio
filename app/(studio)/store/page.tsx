@@ -1,3 +1,4 @@
+import { domains } from "@/lib/commerce/domains";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { store, money } from "@/lib/commerce/store";
@@ -21,6 +22,23 @@ export default async function Page({
     db.orders(),
     searchParams,
   ]);
+  const domain =
+    page && s.role === "owner" ? await domains(s.userId, id).read() : undefined;
+  const target = process.env.STOREFRONT_CNAME;
+  async function manage(f: FormData) {
+    "use server";
+    const c = await context(id);
+    if (c.role !== "owner") redirect("/overview");
+    const d = domains(c.userId, id);
+    const ok = await (
+      f.has("verify")
+        ? d.verify()
+        : f.has("remove")
+          ? d.remove(String(f.get("remove")))
+          : d.add(String(f.get("hostname")))
+    ).catch(() => false);
+    redirect("/store?result=" + (ok ? "saved" : "dns") + "#domain");
+  }
   const rev = page?.revision || 0;
   async function save(f: FormData) {
     "use server";
@@ -169,6 +187,71 @@ export default async function Page({
           </form>
         ))}
       </section>
+      {page && s.role === "owner" && (
+        <section className="panel fields my-6" id="domain">
+          <h2>Custom domain</h2>
+          {result === "dns" && (
+            <p role="alert">
+              Check the subdomain and DNS records. Allow five minutes between
+              checks.
+            </p>
+          )}
+          {domain ? (
+            <form className="fields" action={manage}>
+              <strong>
+                {domain.hostname} ·{" "}
+                {target &&
+                domain.target === target &&
+                domain.verified_until &&
+                domain.verified_until > new Date()
+                  ? "Connected"
+                  : "Pending"}
+              </strong>
+              {target && (
+                <>
+                  <p>
+                    Add both records with your DNS provider and keep them in
+                    place. DNS changes can take time. Publish the store to make
+                    it visible.
+                  </p>
+                  <code className="break-all">
+                    CNAME {domain.hostname} → {target}
+                  </code>
+                  <code className="break-all">
+                    TXT _ics.{domain.hostname} → ics={domain.challenge}
+                  </code>
+                  <button name="verify">Check DNS</button>
+                </>
+              )}
+              <button
+                className="secondary"
+                name="remove"
+                value={domain.challenge}
+              >
+                Disconnect domain
+              </button>
+            </form>
+          ) : target ? (
+            <form action={manage} className="fields">
+              <label>
+                Store subdomain
+                <input
+                  name="hostname"
+                  placeholder="shop.yourbrand.com"
+                  required
+                  maxLength={245}
+                />
+              </label>
+              <button>Get DNS records</button>
+            </form>
+          ) : (
+            <p>
+              Custom domains will be available once the platform DNS target is
+              configured.
+            </p>
+          )}
+        </section>
+      )}
     </Shell>
   );
 }

@@ -1,3 +1,4 @@
+import { readiness } from "@/lib/readiness";
 import Partners from "./partners";
 import { deliveryReady } from "@/lib/commerce/mail";
 import { headers } from "next/headers";
@@ -53,6 +54,21 @@ export default async function Ops({
       <main className="ops">
         <div className="eyebrow blue">Owner portal · Audited access</div>
         <h1>Customers</h1>
+        <details className="panel fields my-5">
+          <summary>Launch configuration</summary>
+          <p>
+            These checks inspect server settings only. Verify permissions, DNS
+            and provider delivery in staging before launch.
+          </p>
+          {readiness().map((c) => (
+            <div className="row" key={c.label}>
+              <span>{c.label}</span>
+              <strong className={c.ok ? "blue" : ""}>
+                {c.ok ? "Configured" : "Check setup"}
+              </strong>
+            </div>
+          ))}
+        </details>
         <Partners actor={user.id} host={host} />
         {!deliveryReady() && (
           <p role="status">

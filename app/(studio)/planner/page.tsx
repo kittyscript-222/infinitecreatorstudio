@@ -5,7 +5,11 @@ import { instant } from "@/lib/calendar";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import Calendar from "./calendar";
-export default async function Planner() {
+export default async function Planner({
+  searchParams,
+}: {
+  searchParams: Promise<{ piece?: string }>;
+}) {
   const s = await context(),
     id = s.id,
     db = planning(s.userId, id);
@@ -49,6 +53,7 @@ export default async function Planner() {
         planning only. Publish manually on each platform.
       </p>
       <Calendar
+        initial={(await searchParams).piece}
         key={id}
         items={items}
         rows={rows}

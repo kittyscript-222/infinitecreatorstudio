@@ -34,7 +34,7 @@ Use the generated local database for tests. Optional npm run seed adds two examp
 
 ### 2026-12-12 · Creator studio
 
-Added onboarding, brand design, offers, private media, assisted research, drafts, revision history, workspace examples, credits, carousel ZIP export and browser reel editing. Planner, manually logged performance and basic Instagram Login with caption import are included. Migrations 0002 through 0007 are required. Review [the operator notes](docs/creator-workflows.md) before enabling providers. Provider tests use mocks. Automatic publishing, messaging, payments and deployment remain outstanding.
+Added onboarding, brand design, offers, private media, assisted research, drafts, revision history, workspace examples, credits, carousel ZIP export and browser reel editing. Planner, manually logged performance and basic Instagram Login with caption import are included. Migrations 0002 through 0008 are required. Review [the operator notes](docs/creator-workflows.md) before enabling providers. Provider tests use mocks. Automatic publishing, messaging, payments and deployment remain outstanding.
 
 ### 2026-12-12 · Phase 0
 

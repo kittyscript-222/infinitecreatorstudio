@@ -1,8 +1,8 @@
 "use server";
 import { context } from "@/lib/context";
 import { money } from "@/lib/brand";
-import { offers, designs } from "@/lib/db/schema";
-import { and, eq } from "drizzle-orm";
+import { offers, designs, profiles, pieces } from "@/lib/db/schema";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 export async function saveBrand(id: string, input: unknown) {
@@ -21,12 +21,33 @@ export async function offerAction(id: string, form: FormData) {
       form.get("archive") === "yes" && key
         ? null
         : money.parse(Object.fromEntries(form));
-    if (key)
+    if (key) {
       await tx
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(eq(profiles.workspaceId, id))
+        .for("update");
+      const changed = await tx
         .update(offers)
         .set(values ?? { archived: true })
-        .where(and(eq(offers.workspaceId, id), eq(offers.id, key)));
-    else if (values)
+        .where(and(eq(offers.workspaceId, id), eq(offers.id, key)))
+        .returning({ id: offers.id });
+      if (changed.length) {
+        await tx.execute(
+          sql`select set_config('app.review_note','Offer updated. Recheck the price and terms before posting.',true)`,
+        );
+        await tx
+          .update(pieces)
+          .set({ review: "draft", scheduledFor: null, zone: null })
+          .where(
+            and(
+              eq(pieces.workspaceId, id),
+              eq(pieces.archived, false),
+              sql`${pieces.data}->>'offerId'=${key}`,
+            ),
+          );
+      }
+    } else if (values)
       await tx.insert(offers).values({ ...values, workspaceId: id });
   });
   revalidatePath("/offers");

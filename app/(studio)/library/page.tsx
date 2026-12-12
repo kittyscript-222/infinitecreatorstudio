@@ -128,7 +128,10 @@ export default async function Library({
                   <p>{o.label}</p>
                   <details>
                     <summary>Remove</summary>
-                    <p>Drafts using this image will need a replacement.</p>
+                    <p>
+                      Removing this image clears approvals and planned times for
+                      drafts using it. Choose a replacement before review.
+                    </p>
                     <form
                       action={async () => {
                         "use server";

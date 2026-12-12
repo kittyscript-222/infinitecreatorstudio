@@ -9,11 +9,13 @@ type Db = ReturnType<typeof planning>;
 type Item = Awaited<ReturnType<Db["backlog"]>>[number];
 export default function Calendar({
   items,
+  initial,
   rows,
   move,
   today,
 }: {
   items: Item[];
+  initial?: string;
   rows: Awaited<ReturnType<Db["stats"]>>;
   move: (
     key: string,
@@ -30,7 +32,9 @@ export default function Calendar({
         day: 1,
       }),
     ),
-    [selected, pick] = useState(items[0]?.id),
+    [selected, pick] = useState(
+      items.find((a) => a.id === initial)?.id ?? items[0]?.id,
+    ),
     [time, setTime] = useState(""),
     [date, setDate] = useState(""),
     [notice, say] = useState(""),
@@ -197,6 +201,16 @@ export default function Calendar({
               href={paths[current.kind] + "/" + current.id}
             >
               Edit draft →
+            </Link>
+            <Link className="blue" href={"/content/" + current.id}>
+              {current.review === "approved"
+                ? "Approved"
+                : current.review === "changes"
+                  ? "Changes requested"
+                  : current.review === "review"
+                    ? "In review"
+                    : "Draft"}{" "}
+              · Review →
             </Link>
             {best
               ? "Best repeated hour on " +

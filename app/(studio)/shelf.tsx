@@ -12,7 +12,7 @@ import {
   type Kind,
 } from "@/lib/ai/model";
 import { costs } from "@/lib/credits";
-import { createDraft, archive } from "./create";
+import { createDraft } from "./create";
 type Item = typeof pieces.$inferSelect;
 const names = {
   trend: "Research topic",
@@ -316,19 +316,12 @@ export default function Shelf({
                 </p>
               )}
               <div className="actions-inline mt-6">
-                <button
-                  className="secondary small"
-                  onClick={async () => {
-                    if (
-                      confirm("Archive this item and remove any planned slot?")
-                    ) {
-                      await archive(id, row.id);
-                      router.refresh();
-                    }
-                  }}
+                <Link
+                  className="button secondary small"
+                  href={"/content/" + row.id}
                 >
-                  Archive
-                </button>
+                  Review & history
+                </Link>
                 {short ? (
                   <>
                     {kind === "trend" && (

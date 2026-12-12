@@ -1,4 +1,4 @@
-import { images, profiles } from "./schema";
+import { images, profiles, pieces } from "./schema";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { scopedDb } from "./scoped";
 export function library(user: string, id: string) {
@@ -27,7 +27,30 @@ export function library(user: string, id: string) {
       ),
     remove: (key: string) =>
       run(async (tx) => {
-        await tx.delete(images).where(one(key));
+        await tx
+          .select({ id: profiles.id })
+          .from(profiles)
+          .where(eq(profiles.workspaceId, id))
+          .for("update");
+        const removed = await tx
+          .delete(images)
+          .where(one(key))
+          .returning({ id: images.id });
+        if (removed.length) {
+          await tx.execute(
+            sql`select set_config('app.review_note','Background removed. Replace the missing image before review.',true)`,
+          );
+          await tx
+            .update(pieces)
+            .set({ review: "draft", scheduledFor: null, zone: null })
+            .where(
+              and(
+                eq(pieces.workspaceId, id),
+                eq(pieces.archived, false),
+                sql`${pieces.data}->'style'->>'photo'=${key}`,
+              ),
+            );
+        }
       }),
     add: (label: string, folder: string, pixels: Buffer) =>
       run(async (tx) => {

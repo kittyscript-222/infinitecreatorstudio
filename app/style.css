@@ -789,3 +789,43 @@ input[type="color"] {
 .outside .bare {
   color: var(--muted);
 }
+.library-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px auto;
+  gap: 12px;
+}
+.content-row {
+  border-bottom: 1px solid var(--line);
+  padding: 24px 0;
+  overflow-wrap: anywhere;
+}
+.content-row:hover h3 {
+  color: var(--blue);
+}
+.content-row h3 {
+  font-size: 19px;
+  margin: 6px 0 0;
+}
+.review-line {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 12px;
+  line-height: 1.55;
+}
+.review-event,
+.review-line {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+.review-event .hint {
+  margin-top: 5px;
+}
+.fields {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .library-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

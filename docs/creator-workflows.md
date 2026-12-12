@@ -27,3 +27,11 @@ Before live release, verify the configured API version and permissions with a Me
 The database benchmark seeded 5,000 workspaces and 50,000 draft records. Across 25 concurrent clients and a ten-connection pool, 5,000 membership, profile and planner read sequences took 9.32 seconds with a 69.4 ms 95th percentile. The final admin page query took 11.7 ms. This excludes HTTP, authentication, network latency, provider traffic, video encoding and production infrastructure. Repeat with npm run capacity against the isolated local database.
 
 A browser walkthrough used a disposable creator account, filled all interview questions, verified completion after reload, added a priced offer, uploaded an image, created and revised a seven-slide draft and inspected the downloaded ZIP. It also exported a short test video, planned a draft and logged a historical post. Synthetic data was removed after the run.
+
+## Team review and content recovery
+
+Open Content library to search by title, topic or caption across all saved items. Filters and pagination are preserved in the URL. Open an item to compare the last two saved versions, read feedback or duplicate it as a new draft. Carousel previews use the export renderer. Review of a reel covers its script and style settings. The source video remains on the editor’s device.
+
+Members can submit carousels and reels, add comments and archive drafts. Workspace owners and admins can also request changes with a required note, approve the submitted revision, reopen it, archive reviewed items and restore archived items. A solo owner can submit and approve their own work. A stale review action fails if another change wins the race. The activity feed starts at migration 0008. Earlier actions have no attributed events.
+
+Editing content clears its approval and calendar slot. Changing a linked offer or removing a linked photo clears both as well. Declining a submission or reopening an approved post removes the planned time. Calendar slots can be tentative and exports remain available for drafts. Approval records team sign-off only. It does not send anything to a platform or restrict manual posting outside the studio.

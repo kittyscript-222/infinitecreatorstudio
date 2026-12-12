@@ -1,3 +1,4 @@
+import { editorial } from "../lib/db/editorial";
 import { social } from "../lib/db/social";
 import { planning } from "../lib/db/planning";
 import { library } from "../lib/db/images";
@@ -146,7 +147,62 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       const image = (await lib.list())[0].id;
       assert.equal(await otherLib.read(image), undefined);
       assert.equal((await lib.read(image))?.toString(), "photo");
-      await x.archive(id);
+      const team = editorial(a.person.id, a.id);
+      const outsider = editorial(b.person.id, b.id);
+      const detail = async () => {
+        const row = await team.detail(id);
+        assert.ok(row);
+        return row;
+      };
+      const act = async (action: string, note = "") =>
+        team.act({
+          id,
+          action,
+          note,
+          sequence: (await detail()).piece.sequence,
+        });
+      assert.equal(await outsider.detail(id), undefined);
+      assert.equal((await outsider.search({})).total, 0);
+      assert.equal((await team.search({ q: "new opening" })).total, 1);
+      assert.equal((await detail()).events.length, 3);
+      assert.ok("error" in (await act("approve")));
+      assert.deepEqual(await act("submit"), { id });
+      assert.ok("error" in (await act("changes")));
+      const seq = (await detail()).piece.sequence;
+      const decisions = await Promise.all(
+        ["changes", "approve"].map((action) =>
+          team.act({ id, sequence: seq, action, note: "Feedback" }),
+        ),
+      );
+      assert.equal(decisions.filter((r) => "id" in r).length, 1);
+      if ((await detail()).piece.review === "changes") {
+        await act("submit");
+        await act("approve");
+      }
+      assert.equal((await detail()).piece.review, "approved");
+      await x.edit(id, 2, { ...d, caption: "Updated for review" });
+      assert.equal((await detail()).piece.review, "draft");
+      await act("comment", "Please review the headline");
+      assert.equal(
+        (await detail()).events[0].note,
+        "Please review the headline",
+      );
+      const copy = await act("duplicate");
+      assert.ok("id" in copy);
+      assert.equal((await x.item(copy.id)).version, 1);
+      await act("archive");
+      assert.equal((await team.search({ state: "archived" })).total, 1);
+      await act("restore");
+      assert.equal((await x.item(id)).review, "draft");
+      await x.edit(id, 3, { ...d, style: { ...d.style, photo: image } });
+      assert.deepEqual(await act("submit"), { id });
+      assert.deepEqual(await act("approve"), { id });
+      await cal.move(id, 4, null, new Date(), "UTC");
+      await lib.remove(image);
+      assert.equal((await detail()).piece.review, "draft");
+      assert.equal((await detail()).piece.scheduledFor, null);
+      assert.ok("error" in (await act("submit")));
+      await act("archive");
       assert.equal(await x.item(id), undefined);
     },
   );
@@ -183,6 +239,24 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       const token = await A.invite(b.person.email);
       assert.equal(await redeem(owner.person.id, token), false);
       assert.equal(await redeem(b.person.id, token), true);
+      const member = editorial(b.person.id, a.id);
+      const [draft] = (await member.search({})).rows;
+      const submit = await member.detail(draft.id);
+      assert.ok(submit);
+      const request = {
+        id: draft.id,
+        sequence: submit.piece.sequence,
+        action: "submit",
+      };
+      assert.deepEqual(await member.act(request), { id: draft.id });
+      assert.ok(
+        "error" in
+          (await member.act({
+            ...request,
+            sequence: request.sequence + 1,
+            action: "approve",
+          })),
+      );
       assert.equal(await redeem(b.person.id, token), false);
       assert.equal((await studios(b.person.id)).length, 2);
       await assert.rejects(

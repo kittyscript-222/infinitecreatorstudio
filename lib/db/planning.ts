@@ -16,6 +16,7 @@ export function planning(user: string, id: string) {
             id: pieces.id,
             version: pieces.version,
             title: pieces.title,
+            review: pieces.review,
             platform: sql<string>`${pieces.data}->>'platform'`,
             kind: pieces.kind,
             intent: pieces.intent,

@@ -65,13 +65,6 @@ export function content(user: string, id: string) {
           .where(eq(history.workspaceId, id))
           .returning({ id: history.id }),
       ),
-    archive: (key: string) =>
-      run(async (tx) => {
-        await tx
-          .update(pieces)
-          .set({ archived: true, scheduledFor: null })
-          .where(byId(key));
-      }),
     ledger: () =>
       run(async (tx) => {
         const [total] = await tx

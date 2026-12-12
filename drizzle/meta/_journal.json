@@ -57,6 +57,13 @@
       "when": 1797101732482,
       "tag": "0007_instagram",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797103476556,
+      "tag": "0008_editorial",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,12 @@ export default async function Offers() {
   function editor(o?: typeof offers.$inferSelect) {
     return (
       <form action={offerAction.bind(null, s.id)} className="fields">
+        {o && (
+          <p className="hint">
+            Saving or archiving clears approvals and planned times for linked
+            drafts.
+          </p>
+        )}
         {o && <input name="id" type="hidden" value={o.id} />}
         <label>
           Product or service

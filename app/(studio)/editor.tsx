@@ -107,6 +107,11 @@ export default function Editor({
           {d.source} · {dirty ? "Unsaved changes" : "Saved · v" + version}
         </span>
         <div className="actions-inline">
+          {!dirty && (
+            <Link className="button secondary" href={"/content/" + item.id}>
+              Review & history
+            </Link>
+          )}
           <button
             disabled={busy || !!issue || !dirty}
             onClick={() => run(true)}

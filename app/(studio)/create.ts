@@ -117,11 +117,6 @@ export async function createDraft(
     };
   }
 }
-export async function archive(id: string, key: string) {
-  const s = await context(id);
-  await content(s.userId, id).archive(z.uuid().parse(key));
-  revalidatePath("/overview");
-}
 export async function saveDraft(
   id: string,
   key: string,

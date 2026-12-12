@@ -7,6 +7,7 @@ import {
   Images,
   Clapperboard,
   CalendarDays,
+  Files,
   ChartColumn,
   MessageSquare,
   Users,
@@ -27,6 +28,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 const routes: Record<string, string> = {
   Instagram: "/settings/instagram",
+  "Content library": "/content",
   Planner: "/planner",
   Performance: "/performance",
   "Trend Radar": "/trends",
@@ -46,7 +48,11 @@ const sections = [
     ["Carousels", "Image Library", "Reel Studio"],
     [LayoutGrid, Images, Clapperboard],
   ],
-  ["Publish", ["Planner", "Performance"], [CalendarDays, ChartColumn]],
+  [
+    "Publish",
+    ["Content library", "Planner", "Performance"],
+    [Files, CalendarDays, ChartColumn],
+  ],
   [
     "Convert",
     ["AI agents", "Pipeline", "Audience", "Offers"],

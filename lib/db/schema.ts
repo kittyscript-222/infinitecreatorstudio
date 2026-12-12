@@ -211,6 +211,12 @@ export const offers = pgTable(
   (t) => [index().on(t.workspaceId, t.createdAt)],
 );
 export const kind = pgEnum("piece_kind", ["trend", "idea", "carousel", "reel"]);
+export const stageOfReview = pgEnum("review_stage", [
+  "draft",
+  "review",
+  "changes",
+  "approved",
+]);
 export const pieces = pgTable(
   "content_pieces",
   {
@@ -220,6 +226,8 @@ export const pieces = pgTable(
     title: text().notNull(),
     version: integer().default(1).notNull(),
     data: jsonb().$type<import("../ai/model").Draft>().notNull(),
+    review: stageOfReview().default("draft").notNull(),
+    sequence: integer().notNull().default(0),
     scheduledFor: time("scheduled_for"),
     zone: text(),
     archived: boolean().default(false).notNull(),
@@ -227,6 +235,7 @@ export const pieces = pgTable(
   (t) => [
     index().on(t.workspaceId, t.kind, t.createdAt),
     index().on(t.workspaceId, t.scheduledFor),
+    index().on(t.workspaceId, t.archived, t.updatedAt, t.id),
   ],
 );
 export const history = pgTable(
@@ -321,4 +330,18 @@ export const instagram = pgTable(
     expires: time("expires").notNull(),
   },
   (t) => [index().on(t.workspaceId)],
+);
+
+export const activity = pgTable(
+  "piece_activity",
+  {
+    ...tenant(),
+    pieceId: uuid("piece_id").notNull(),
+    actor: uuid().notNull(),
+    sequence: integer().notNull(),
+    version: integer().notNull(),
+    action: text().notNull(),
+    note: text().notNull(),
+  },
+  (t) => [uniqueIndex().on(t.workspaceId, t.pieceId, t.sequence)],
 );

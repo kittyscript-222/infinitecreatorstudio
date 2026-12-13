@@ -9,7 +9,7 @@
     "format": "prettier --write .",
     "db:local": "node scripts/local.mjs",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
-    "test": "NODE_ENV=test tsx --env-file-if-exists=.env --test tests/*.test.ts",
+    "test": "NODE_ENV=test node --env-file-if-exists=.env --import tsx --import ./tests/setup.ts --test tests/*.test.ts",
     "owner": "tsx --env-file-if-exists=.env scripts/owner.ts",
     "capacity": "tsx --env-file-if-exists=.env scripts/capacity.ts",
     "seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
@@ -25,7 +25,8 @@
     "domains:verify": "tsx --env-file-if-exists=.env scripts/domains.ts",
     "release:check": "tsx --env-file-if-exists=.env scripts/readiness.ts",
     "worker": "tsx --env-file-if-exists=.env scripts/worker.ts",
-    "stress": "tsx --env-file-if-exists=.env scripts/stress.ts"
+    "stress": "tsx --env-file-if-exists=.env scripts/stress.ts",
+    "test:security": "NODE_ENV=test node --env-file-if-exists=.env --import tsx --import ./tests/setup.ts --test tests/security*.test.ts tests/body.test.ts tests/isolation.test.ts tests/production.test.ts tests/worker.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",

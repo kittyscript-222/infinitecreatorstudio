@@ -10,6 +10,7 @@ import { adapter } from "../lib/auth/adapter";
 import { pool, provision } from "../lib/db/scoped";
 import { localBenchmark } from "./local-benchmark";
 
+const signupEmail = randomUUID() + "@example.test";
 const stress = process.env.EDITOR_STRESS === "1";
 const host = "127.0.0.1:3192",
   origin = "http://" + host;
@@ -106,6 +107,42 @@ async function edit(dir: string, token: string, denied: string) {
         ? route.continue()
         : route.abort(),
     );
+    if (!stress) {
+      await page.goto(origin, { waitUntil: "networkidle" });
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 850 });
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          width,
+        );
+        const setup = page
+          .locator("figure")
+          .filter({ hasText: "The problem, in their words" });
+        assert.deepEqual(
+          await setup.evaluate((el) => {
+            const css = getComputedStyle(el);
+            return [css.backgroundColor, css.backgroundImage];
+          }),
+          ["rgb(255, 255, 255)", "none"],
+        );
+      }
+      await page
+        .getByRole("button", { name: "Reel Studio", exact: true })
+        .click();
+      await page
+        .getByText("Your footage, already cut", { exact: true })
+        .waitFor();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.getByText("Good morning, Nadia", { exact: true }).waitFor();
+      await page.getByLabel("Next stage").click();
+      await page.getByLabel("Previous stage").click();
+      await page.getByLabel("Email", { exact: true }).fill(signupEmail);
+      await page.getByText("Save my spot", { exact: true }).click();
+      await page.getByText(/You’re on the waitlist/).waitFor();
+      console.log(
+        "Homepage layout, setup colors, interactive demo and waitlist passed",
+      );
+    }
     const login = async (value: string) => {
       await page
         .context()
@@ -405,6 +442,9 @@ async function main() {
     }
   } finally {
     try {
+      await root.query("delete from studio_waitlist where email=$1", [
+        signupEmail,
+      ]);
       await root.query("delete from audit_log where actor=any($1::uuid[])", [
         ids,
       ]);

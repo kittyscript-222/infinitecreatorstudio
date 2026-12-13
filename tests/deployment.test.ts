@@ -77,11 +77,13 @@ test("site monitor requires healthy responses, separate admin access and fresh l
           ? broken
             ? 200
             : 404
-          : path === "/login"
-            ? 200
-            : broken && path.endsWith("/ready")
-              ? 503
-              : 204;
+          : path === "/" && broken
+            ? 500
+            : path === "/login" || path === "/"
+              ? 200
+              : broken && path.endsWith("/ready")
+                ? 503
+                : 204;
       return new Response(null, {
         status,
         headers: {
@@ -101,7 +103,7 @@ test("site monitor requires healthy responses, separate admin access and fresh l
   const bad = await checkSite(origin, simulate(true));
   assert.deepEqual(
     bad.filter((c) => !c.ok).map((c) => c.label),
-    ["Readiness", "Owner route isolated", "Fresh login policy"],
+    ["Readiness", "Homepage", "Owner route isolated", "Fresh login policy"],
   );
   await assert.rejects(checkSite("http://studio.example.test"));
   await assert.rejects(checkSite(origin + "/private"));

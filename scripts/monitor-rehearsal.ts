@@ -106,6 +106,7 @@ async function run() {
           if (
             req.method !== "GET" ||
             ![
+              "/",
               "/login",
               "/ops",
               "/api/health/ready",

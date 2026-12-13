@@ -80,6 +80,24 @@ try {
   await assert.rejects(client.query("SELECT public.reserve_request('x',1,1)"), {
     code: "42501",
   });
+  const signup = "SELECT public.join_studio_waitlist($1,$2)";
+  const email = "waitlist@example.test";
+  await assert.rejects(client.query(signup, [email, null]), { code: "42501" });
+  await assert.rejects(runtime.query("SELECT * FROM public.studio_waitlist"), {
+    code: "42501",
+  });
+  await assert.rejects(
+    runtime.query("INSERT INTO public.studio_waitlist(email) VALUES ($1)", [
+      email,
+    ]),
+    { code: "42501" },
+  );
+  await runtime.query(signup, [email.toUpperCase(), null]);
+  await runtime.query(signup, [email, "1234567890"]);
+  assert.deepEqual(
+    (await admin.query("SELECT email,phone FROM public.studio_waitlist")).rows,
+    [{ email, phone: null }],
+  );
   await assert.rejects(
     runtime.query("CREATE TABLE public.unexpected(id int)"),
     { code: "42501" },

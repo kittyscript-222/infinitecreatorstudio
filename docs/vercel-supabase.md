@@ -67,7 +67,7 @@ For public registration, deliberately set `STUDIO_ACCESS=open` and clear `STUDIO
 
 After DNS and TLS are active, run `APP_URL=https://www.infinitecreatorstudio.io npm run site:check`. Confirm the two 204 responses, login security headers, changing login nonces, and 404 for the owner route on the studio host. Client redirects and timeouts fail the check. No sign-in credentials are used. A protected preview may need separate internal monitoring.
 
-In GitHub Actions set the repository variable `STUDIO_MONITOR_ORIGIN` to the exact HTTPS origin to enable the Studio availability workflow. Run it manually once and confirm failure notifications reach the operator. Its nominal interval is 15 minutes. GitHub may delay scheduled jobs. Monitor database backups, delivery failures and service-provider quotas separately.
+The Studio availability workflow checks the production homepage, login security, health and owner isolation by default in the original GitHub repository. Set the repository variable `STUDIO_MONITOR_ORIGIN` to override the HTTPS origin or enable monitoring in a fork. Run it manually once and confirm failure notifications reach the operator. Its nominal interval is 15 minutes. GitHub may delay scheduled jobs. Monitor database backups, delivery failures and service-provider quotas separately.
 
 ## Local verification
 

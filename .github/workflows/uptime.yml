@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   monitor:
-    if: vars.STUDIO_MONITOR_ORIGIN != ''
+    if: github.repository == 'kittyscript-222/infinitecreatorstudio' || vars.STUDIO_MONITOR_ORIGIN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -19,4 +19,4 @@ jobs:
           node-version: 24
       - run: node scripts/check-site.mjs
         env:
-          APP_URL: ${{ vars.STUDIO_MONITOR_ORIGIN }}
+          APP_URL: ${{ vars.STUDIO_MONITOR_ORIGIN || 'https://www.infinitecreatorstudio.io' }}

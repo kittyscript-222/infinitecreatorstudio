@@ -14,6 +14,8 @@ npm run build
 npm run dev
 ```
 
+After a production build, run `npm run test:monitor` and `npm run test:editor` with the local database, Chromium and FFmpeg. The editor rehearsal uses a disposable workspace and a simulated Claude response. It drops the response after the server commits a draft, checks the credit balance after recovery and edits the same draft in two browser tabs. Live public checks only use anonymous pages and synthetic media.
+
 Open http://localhost:3000. The local sign-in email goes to the private .local/mail file. Keep that file secret. For the owner portal, verify your address on the studio first, run `npm run owner -- your-verified-address` using that address and sign in separately on http://admin.localhost:3000. Ownership is never assigned on first signup.
 
 Read docs/creator-workflows.md for the creator flow, docs/instagram-operations.md for provider setup and docs/commerce.md for payments, fulfillment and worker schedules.

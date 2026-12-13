@@ -1,3 +1,4 @@
+import { hostedDraftFlow } from "./hosted-draft-flow";
 import { guestFlow } from "./guest-flow";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -160,6 +161,7 @@ async function edit(dir: string, token: string, denied: string) {
     await login(denied);
     assert.equal(new URL(page.url()).pathname, "/login");
     await login(token);
+    if (!stress) await hostedDraftFlow(context, origin);
     assert.equal(
       await page
         .getByRole("button", { name: "Open saved cut", exact: true })
@@ -623,6 +625,8 @@ async function main() {
     const server = spawn(
       process.execPath,
       [
+        "--import",
+        resolve("scripts/claude-fixture.mjs"),
         "node_modules/next/dist/bin/next",
         "start",
         "-H",
@@ -637,6 +641,8 @@ async function main() {
           PATH: process.env.PATH,
           APP_URL: origin,
           ANTHROPIC_API_KEY: "browser-test-only",
+          ANTHROPIC_MODEL: "fixture",
+          STUDIO_TRIAL_CREDITS: "10",
           REEL_SCENE_MATCHING: "true",
           ADMIN_HOST: "admin.localhost:3192",
           DATABASE_URL: db,

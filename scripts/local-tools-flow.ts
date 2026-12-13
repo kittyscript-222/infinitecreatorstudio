@@ -115,7 +115,57 @@ export async function localToolsFlow(page: Page, origin: string) {
     text.split(/\s+/),
   );
   assert.equal((await file("Save script")).toString(), text);
+  await page.getByLabel("Your script").fill("");
+  const picker = page.getByLabel("Choose text file");
+  await picker.setInputFiles({
+    name: "timing.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(text),
+  });
+  await page.getByText(text.length + " / 12,000 characters").waitFor();
+  assert.equal(await page.getByLabel("Your script").inputValue(), text);
+  await picker.setInputFiles({
+    name: "long.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(12001, 65),
+  });
+  await page.getByText(/Your writing is unchanged/).waitFor();
+  assert.equal(await page.getByLabel("Your script").inputValue(), text);
+  await button("Time my reading").click();
+  await button("Start timing").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".prompter .row span")?.textContent !== "0.0 s" &&
+      document.querySelector(".prompter .row span")?.textContent !== "0.1 s",
+  );
+  await button("Next cue").click();
+  await button("Finish timing").waitFor();
+  await page.waitForTimeout(250);
+  await button("Finish timing").click();
+  await page.getByText("Using your reading times").waitFor();
+  const marked = importSrt((await file("Download WebVTT")).toString(), 60);
+  assert.deepEqual(
+    marked,
+    importSrt((await file("Download timed SRT")).toString(), 60),
+  );
+  assert.deepEqual(
+    marked.map((w) => w.word),
+    text.split(/\s+/),
+  );
+  await button("Time my reading").click();
+  await button("Start timing").click();
+  await page.keyboard.press("Escape");
+  await reader.waitFor({ state: "hidden" });
+  assert.deepEqual(
+    importSrt((await file("Download timed SRT")).toString(), 60),
+    marked,
+  );
+  await button("Reset to pace").click();
+  assert.deepEqual(
+    importSrt((await file("Download timed SRT")).toString(), 3),
+    words,
+  );
   console.log(
-    "Teleprompter controls, text download and Reel Studio subtitle import passed",
+    "Script reopen, timed reading, cancellation and SRT/WebVTT round trips passed",
   );
 }

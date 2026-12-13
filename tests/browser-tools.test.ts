@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deckFile, example, openDeck } from "../lib/local-deck";
-import { prepareScript } from "../lib/prompter";
+import { applyTiming, openScript, prepareScript } from "../lib/prompter";
 import { srt } from "../lib/edit";
 import { importSrt } from "../lib/reel-subtitles";
 
@@ -45,4 +45,29 @@ test("editable carousel files keep unfinished slides and cannot reference hosted
   ])
     await assert.rejects(openDeck(new Blob([JSON.stringify(invalid)])));
   await assert.rejects(openDeck(new Blob([" ".repeat(4200001)])));
+});
+
+test("reading marks preserve pauses and require complete increasing timestamps", () => {
+  const script = prepareScript("Look here\nAnother cue", 140);
+  const marked = applyTiming(script, [1.36, 5.22]);
+  assert.equal(marked.duration, 5.22);
+  assert.equal(marked.segments[1].start, 1.36);
+  assert.equal(marked.segments[0].end, 1.36);
+  assert.notDeepEqual(marked.segments, script.segments);
+  for (const ends of [[1], [0, 2], [2, 1], [2, 2.0001], [3, NaN], [2, 86400]])
+    assert.throws(() => applyTiming(script, ends));
+});
+test("script file imports normalize newlines and reject empty, binary and oversized content", async () => {
+  assert.equal(
+    await openScript(new Blob(["\ufeffStart\r\nFinish"])),
+    "Start\nFinish",
+  );
+  for (const value of [
+    "",
+    "   ",
+    "a".repeat(12001),
+    "a\0b",
+    new Uint8Array([255]),
+  ])
+    await assert.rejects(openScript(new Blob([value])));
 });

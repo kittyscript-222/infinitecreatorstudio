@@ -14,7 +14,7 @@ export default async function Page({
 }) {
   const s = await context(),
     db = content(s.userId, s.id),
-    { balance, events } = await db.ledger();
+    { balance, events, held } = await db.ledger();
   const id = s.id,
     info = await billing(s.userId, id),
     enabled = !!(stripe() && process.env.STRIPE_WEBHOOK_SECRET);
@@ -96,6 +96,13 @@ export default async function Page({
             Templates and PNG exports are free. AI actions reserve credits
             before a request and refund them on failure.
           </p>
+          {held > 0 && (
+            <p role="status">
+              {held} credits reserved for requests in progress. If a request
+              stops responding, check again after three minutes to release the
+              reservation.
+            </p>
+          )}
           {!events.length
             ? "No transactions yet."
             : events.map((e) => (

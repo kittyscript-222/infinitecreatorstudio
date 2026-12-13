@@ -1,0 +1,37 @@
+// Installed only in the disposable editor rehearsal. No real API calls.
+if (
+  process.env.APP_URL !== "http://127.0.0.1:3192" ||
+  process.env.ANTHROPIC_API_KEY !== "browser-test-only"
+)
+  throw Error("Local browser fixture only");
+const native = globalThis.fetch;
+let calls = 0;
+globalThis.fetch = async (input, init) => {
+  const req = new Request(input, init);
+  if (new URL(req.url).origin === process.env.APP_URL) return native(req);
+  if (
+    req.url !== "https://api.anthropic.com/v1/messages" ||
+    req.headers.get("x-api-key") !== "browser-test-only"
+  )
+    throw Error("External request blocked");
+  const data = JSON.parse((await req.json()).messages[0].content);
+  if (++calls !== 1 || data.kind !== "carousel" || data.count !== 7)
+    throw Error("Unexpected generation");
+  const copy = {
+    lines: [
+      "Film the first take",
+      "Say it once",
+      "Choose a topic",
+      "Pause for a beat",
+      "Keep the frame steady",
+      "Read the line",
+      "Save this for later",
+    ],
+    caption: "First caption",
+    angle: "Writing practice",
+    variants: ["Take one", "A short script", "One more take"],
+  };
+  return Response.json({
+    content: [{ type: "text", text: JSON.stringify(copy) }],
+  });
+};

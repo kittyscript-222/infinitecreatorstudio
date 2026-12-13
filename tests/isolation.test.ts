@@ -334,6 +334,41 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.ok((await x.reserve(randomUUID(), "carousel", true)).error);
       await Promise.all([x.finish(key), x.finish(key)]);
       assert.equal((await x.ledger()).balance, 5);
+      const interrupted = randomUUID();
+      assert.ok((await x.reserve(interrupted, "carousel", true)).ready);
+      assert.equal((await x.ledger()).held, 5);
+      assert.ok((await x.reserve(interrupted, "carousel", true)).pending);
+      assert.equal(
+        (await x.generationStatus(interrupted, "carousel")).state,
+        "pending",
+      );
+      assert.equal(
+        (await y.generationStatus(interrupted, "carousel")).state,
+        "unknown",
+      );
+      await root.query(
+        "update generation_jobs set created_at=now()-interval '4 minutes' where workspace_id=$1 and key=$2",
+        [a.id, interrupted],
+      );
+      await Promise.all([
+        x.generationStatus(interrupted, "carousel"),
+        x.ledger(),
+        x.ledger(),
+      ]);
+      assert.equal(
+        (await x.generationStatus(interrupted, "carousel")).state,
+        "failed",
+      );
+      const recovered = await x.ledger();
+      assert.equal(recovered.balance, 5);
+      assert.equal(recovered.held, 0);
+      assert.equal(
+        recovered.events.filter(
+          (e) => e.kind === "refund" && e.job === interrupted,
+        ).length,
+        1,
+      );
+      assert.ok((await x.reserve(interrupted, "carousel", true)).error);
       const r = requestSchema.parse({
         key: randomUUID(),
         topic: "Build a writing routine",
@@ -358,22 +393,68 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       const id = await x.finish(r.key, d);
       assert.ok(id);
       assert.equal((await x.reserve(r.key, r.kind, false)).result, id);
+      assert.deepEqual(await x.generationStatus(r.key, r.kind), {
+        state: "done",
+        result: id,
+      });
+      assert.equal((await x.generationStatus(r.key, "reel")).state, "unknown");
+      assert.ok((await x.reserve(r.key, "reel", false)).error);
+      assert.ok((await x.reserve(r.key, r.kind, true)).error);
+      assert.equal((await x.ledger()).balance, 5);
       assert.equal(await y.item(id), undefined);
       const cal = planning(a.person.id, a.id),
         other = planning(b.person.id, b.id);
       assert.equal(await other.move(id, 1, null, new Date(), "UTC"), false);
-      assert.equal(await cal.move(id, 1, null, new Date(), "UTC"), true);
+      const slot = new Date();
+      assert.equal(await cal.move(id, 1, null, slot, "UTC"), true);
+      const rescheduled = await x.edit(id, 1, d, null);
+      assert.deepEqual(rescheduled.latest?.scheduledFor, slot);
+      assert.equal(rescheduled.latest?.version, 1);
+      assert.deepEqual((await x.item(id)).scheduledFor, slot);
       assert.equal(await cal.move(id, 1, null, new Date(), "UTC"), false);
       assert.equal(
-        (await x.edit(id, 1, { ...d, caption: "A new opening" })).version,
+        (await x.edit(id, 1, { ...d, caption: "A new opening" }, slot)).version,
         2,
       );
       assert.equal((await x.item(id)).scheduledFor, null);
-      assert.ok((await x.edit(id, 1, d)).error);
+      const stale = await x.edit(id, 1, d, null);
+      assert.ok(stale.error);
+      assert.equal(stale.latest?.data.caption, "A new opening");
+      assert.equal(stale.latest?.version, 2);
+      assert.equal((await y.edit(id, 1, d, null)).latest, undefined);
       assert.equal((await x.examples()).length, 1);
       assert.equal((await y.examples()).length, 0);
       await x.reset();
       assert.equal((await x.examples()).length, 0);
+      await sub.test(
+        "restoring the original reel clears a later custom timing",
+        async () => {
+          const key = randomUUID();
+          const initial = {
+            ...d,
+            kind: "reel" as const,
+            lines: d.lines.slice(0, 5),
+          };
+          await x.reserve(key, "reel", false);
+          const video = await x.finish(key, initial);
+          assert.ok(video);
+          const timed = await x.edit(
+            video,
+            1,
+            { ...initial, cuts: [4, 8, 10, 13] },
+            null,
+          );
+          assert.equal(timed.version, 2);
+          const restored = await x.edit(
+            video,
+            2,
+            (await x.versions(video))[1].data,
+            null,
+          );
+          assert.equal(restored.version, 3);
+          assert.equal((await x.item(video)).data.cuts, null);
+        },
+      );
       const lib = library(a.person.id, a.id),
         otherLib = library(b.person.id, b.id);
       await lib.add("test", "test", Buffer.from("photo"));
@@ -439,7 +520,7 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.ok(await releases.media(queued.id, claim.job.lease!));
       assert.equal(await releases.media(queued.id, randomUUID()), undefined);
       assert.ok(await releases.active(claim.job));
-      await x.edit(id, 2, { ...d, caption: "Updated for review" });
+      await x.edit(id, 2, { ...d, caption: "Updated for review" }, when);
       assert.equal((await detail()).piece.review, "draft");
       assert.equal(await releases.active(claim.job, true), false);
       assert.equal((await releases.get(id, 2))?.status, "cancelled");
@@ -515,7 +596,7 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal((await team.search({ state: "archived" })).total, 1);
       await act("restore");
       assert.equal((await x.item(id)).review, "draft");
-      await x.edit(id, 3, { ...d, style: { ...d.style, photo: image } });
+      await x.edit(id, 3, { ...d, style: { ...d.style, photo: image } }, null);
       assert.deepEqual(await act("submit"), { id });
       assert.deepEqual(await act("approve"), { id });
       await cal.move(id, 4, null, new Date(), "UTC");

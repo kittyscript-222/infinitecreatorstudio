@@ -1,14 +1,16 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 export default function Reader({
   id,
   onBack,
+  onTimed,
   segments,
   duration,
 }: {
   id?: string;
   onBack?: () => void;
+  onTimed?: (ends: number[]) => void;
   segments: { text: string; name: string; start: number; end: number }[];
   duration: number;
 }) {
@@ -17,8 +19,41 @@ export default function Reader({
     [mirror, flip] = useState(false),
     [speed, setSpeed] = useState(1),
     [size, setSize] = useState(46);
+  const started = useRef<number | null>(null);
+  const [ends, mark] = useState<number[]>([]);
+  const [notice, explain] = useState("");
+  function reset(message = "") {
+    started.current = null;
+    mark([]);
+    play(false);
+    seek(0);
+    explain(message);
+  }
+  function advance() {
+    if (!onTimed) return;
+    const now = performance.now();
+    if (started.current === null) {
+      explain("");
+      started.current = now;
+      play(true);
+      return;
+    }
+    const end = Math.round(now - started.current) / 1000;
+    if (end >= 86400)
+      return reset("This reading is too long. Start a new take.");
+    if (end - (ends.at(-1) ?? 0) < 0.12) return;
+    const next = [...ends, end];
+    if (next.length === segments.length) {
+      play(false);
+      onTimed(next);
+    } else mark(next);
+  }
   const index = segments.findIndex((b) => b.end > time),
-    current = index === -1 ? segments.length - 1 : index;
+    current = onTimed
+      ? ends.length
+      : index === -1
+        ? segments.length - 1
+        : index;
   useEffect(() => {
     if (!playing) return;
     let last = performance.now();
@@ -26,10 +61,14 @@ export default function Reader({
       const now = performance.now(),
         elapsed = (now - last) / 1000;
       last = now;
-      seek((t) => Math.min(t + elapsed * speed, duration));
+      if (started.current !== null) seek((now - started.current) / 1000);
+      else seek((t) => Math.min(t + elapsed * speed, duration));
     }, 80);
     const pause = () => {
-      if (document.hidden) play(false);
+      if (!document.hidden) return;
+      if (started.current !== null)
+        reset("Timing stopped while the tab was hidden. Start a new take.");
+      else play(false);
     };
     document.addEventListener("visibilitychange", pause);
     return () => {
@@ -38,7 +77,7 @@ export default function Reader({
     };
   }, [playing, speed, duration]);
   useEffect(() => {
-    if (time >= duration) play(false);
+    if (started.current === null && time >= duration) play(false);
   }, [time, duration]);
   return (
     <section className="prompter" aria-label="Script reader">
@@ -54,7 +93,10 @@ export default function Reader({
           </>
         )}
         <span>
-          {Math.floor(time)} / {Math.ceil(duration)} s
+          {onTimed
+            ? time.toFixed(1)
+            : Math.floor(time) + " / " + Math.ceil(duration)}{" "}
+          s
         </span>
       </div>
       <div style={{ transform: mirror ? "scaleX(-1)" : undefined }}>
@@ -72,38 +114,66 @@ export default function Reader({
         </div>
       </div>
       <section className="fields">
-        <input
-          type="range"
-          min="0"
-          max={duration}
-          step=".1"
-          value={time}
-          onChange={(e) => seek(+e.target.value)}
-          aria-label="Script position"
-        />
+        {onTimed ? (
+          <p className="hint" role="status">
+            {notice ||
+              "Start when you begin speaking. Advance after each cue. Only timing is captured."}
+          </p>
+        ) : (
+          <input
+            type="range"
+            min="0"
+            max={duration}
+            step=".1"
+            value={time}
+            onChange={(e) => seek(+e.target.value)}
+            aria-label="Script position"
+          />
+        )}
         <div className="actions-inline">
-          <button
-            onClick={() => {
-              if (time >= duration) seek(0);
-              play(!playing);
-            }}
-          >
-            {playing ? "Pause" : time >= duration ? "Replay" : "Play"}
-          </button>
-          <button
-            className="secondary"
-            disabled={current === 0 && time === 0}
-            onClick={() => seek(segments[Math.max(0, current - 1)].start)}
-          >
-            Previous
-          </button>
-          <button
-            className="secondary"
-            disabled={time >= duration}
-            onClick={() => seek(segments[current].end)}
-          >
-            Next
-          </button>
+          {onTimed ? (
+            <>
+              <button onClick={advance}>
+                {!playing
+                  ? "Start timing"
+                  : current === segments.length - 1
+                    ? "Finish timing"
+                    : "Next cue"}
+              </button>
+              <button
+                className="secondary"
+                disabled={!playing}
+                onClick={() => reset()}
+              >
+                Restart
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => {
+                  if (time >= duration) seek(0);
+                  play(!playing);
+                }}
+              >
+                {playing ? "Pause" : time >= duration ? "Replay" : "Play"}
+              </button>
+              <button
+                className="secondary"
+                disabled={current === 0 && time === 0}
+                onClick={() => seek(segments[Math.max(0, current - 1)].start)}
+              >
+                Previous
+              </button>
+              <button
+                className="secondary"
+                disabled={time >= duration}
+                onClick={() => seek(segments[current].end)}
+              >
+                Next
+              </button>
+            </>
+          )}
           <button
             className="secondary"
             aria-pressed={mirror}
@@ -111,16 +181,18 @@ export default function Reader({
           >
             Mirror {mirror ? "on" : "off"}
           </button>
-          <label>
-            Speed
-            <select value={speed} onChange={(e) => setSpeed(+e.target.value)}>
-              {[0.5, 0.75, 1, 1.25, 1.5].map((v) => (
-                <option key={v} value={v}>
-                  {v}×
-                </option>
-              ))}
-            </select>
-          </label>
+          {!onTimed && (
+            <label>
+              Speed
+              <select value={speed} onChange={(e) => setSpeed(+e.target.value)}>
+                {[0.5, 0.75, 1, 1.25, 1.5].map((v) => (
+                  <option key={v} value={v}>
+                    {v}×
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Text size
             <input

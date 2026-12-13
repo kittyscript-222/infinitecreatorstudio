@@ -2,7 +2,7 @@
 
 ## Safe local review
 
-Install the locked dependencies with npm ci, migrate through 0021 with npm run db:migrate and start the app as described in the README. Leave all Instagram feature switches false. Never use a production database for tests. The tests use mocked provider traffic.
+Install the locked dependencies with npm ci, apply all migrations with npm run db:migrate and start the app as described in the README. Leave all Instagram feature switches false. Never use a production database for tests. The tests use mocked provider traffic.
 
 1. In Offers, create an offer with a price, keyword, goal and reply instructions.
 2. In Automations, set the time zone, reply hours and turn limit. Enable the workspace rule. In AI agents, start a practice comment containing the keyword. Check the suggested offer and simulate a reply. Practice conversations cannot send to Instagram. A request for an AI draft can still use provider credits when configured.

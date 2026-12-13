@@ -2,16 +2,36 @@
 import { responses } from "@/lib/brand";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
-import { requestSchema, check, draftSchema, styleSchema } from "@/lib/ai/model";
+import {
+  requestSchema,
+  check,
+  draftSchema,
+  styleSchema,
+  kinds,
+  paths,
+} from "@/lib/ai/model";
 import { generate, configured } from "@/lib/ai/provider";
 import { localDraft } from "@/lib/ai/local";
 import { themes } from "@/lib/themes";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+export async function checkDraftRequest(id: string, key: string, kind: string) {
+  const s = await context(id);
+  const action = z.enum(kinds).parse(kind);
+  const status = await content(s.userId, id).generationStatus(
+    z.uuid().parse(key),
+    action,
+  );
+  // Refresh the collection with the action result, before the user can open it.
+  if (status.state !== "pending" && status.state !== "unknown")
+    revalidatePath(paths[action]);
+  return status;
+}
+
 export async function createDraft(
   id: string,
   data: unknown,
-): Promise<{ error: string } | { result: string }> {
+): Promise<{ error: string; pending?: boolean } | { result: string }> {
   const parsed = requestSchema.safeParse(data);
   if (!parsed.success)
     return { error: "Enter a topic between 2 and 1,800 characters." };
@@ -38,7 +58,11 @@ export async function createDraft(
     return { error: "Select an active offer before creating sales content." };
   const state = await db.reserve(r.key, r.kind, r.ai);
   if ("result" in state && state.result) return { result: state.result };
-  if (!state.ready) return { error: state.error || "Request unavailable." };
+  if (!state.ready)
+    return {
+      error: state.error || "Request unavailable.",
+      pending: state.pending,
+    };
   try {
     const examples = p.learnEdits
       ? (await db.examples()).map((x) => ({
@@ -109,6 +133,15 @@ export async function createDraft(
     return { result };
   } catch {
     await db.finish(r.key);
+    // A committed save can outlive a dropped database response or a cache
+    // invalidation error. Report the recorded outcome before promising a refund.
+    const recorded = await db.generationStatus(r.key, r.kind);
+    if (recorded.state === "done") return { result: recorded.result };
+    if (recorded.state !== "failed")
+      return {
+        pending: true,
+        error: "Check the draft status before trying again.",
+      };
     console.warn(JSON.stringify({ event: "draft.failed", kind: r.kind }));
     return {
       error: r.ai
@@ -122,12 +155,14 @@ export async function saveDraft(
   key: string,
   version: number,
   input: unknown,
+  scheduledFor: Date | null,
 ) {
   const s = await context(id);
   const result = await content(s.userId, id).edit(
     z.uuid().parse(key),
     version,
     input,
+    z.date().nullable().parse(scheduledFor),
   );
   revalidatePath("/overview");
   return result;

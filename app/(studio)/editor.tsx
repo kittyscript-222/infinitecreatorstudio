@@ -3,18 +3,17 @@ import { IntentChip } from "@/app/intent-chip";
 import { useEffect, useRef, useState } from "react";
 import RoughCut from "./rough-cut";
 import Link from "next/link";
-import {
-  beats,
-  paths,
-  score,
-  editable,
-  check,
-  type Draft,
-} from "@/lib/ai/model";
+import { beats, paths, score, editable, check } from "@/lib/ai/model";
 import { draw, picture, download, exportSlides, subtitles } from "@/lib/render";
 import { saveDraft } from "./create";
 import { Download } from "lucide-react";
-type Revision = { version: number; data: Draft };
+import {
+  draftSignature,
+  reconcileDraft,
+  withCurrent,
+  type Revision,
+} from "@/lib/reconcile-draft";
+import { useEditExit } from "./use-edit-exit";
 export default function Editor({
   id,
   userId,
@@ -34,7 +33,11 @@ export default function Editor({
 }) {
   const [cutBusy, setCutBusy] = useState(false);
   const [auto, automatic] = useState(true);
-  const [history, record] = useState(revisions),
+  const [history, record] = useState(() =>
+      withCurrent({ version: item.version, data: item.data }, revisions),
+    ),
+    [scheduled, schedule] = useState(item.scheduledFor),
+    [latest, conflict] = useState<Revision & { scheduledFor: Date | null }>(),
     [d, set] = useState(item.data),
     [i, go] = useState(0),
     [busy, wait] = useState(false),
@@ -54,7 +57,20 @@ export default function Editor({
     times = beats(d),
     report = score(d),
     version = history[0].version,
-    dirty = JSON.stringify(d) !== JSON.stringify(history[0].data);
+    dirty = draftSignature(d) !== draftSignature(history[0].data);
+  const merge = latest && reconcileDraft(history[0].data, d, latest.data);
+  function combine(takeSaved: boolean) {
+    if (!latest || !merge) return;
+    const next = takeSaved
+      ? reconcileDraft(history[0].data, d, latest.data, true).draft
+      : merge.draft;
+    record(withCurrent(latest, history));
+    set(next);
+    schedule(latest.scheduledFor);
+    go(0);
+    conflict(undefined);
+    say("");
+  }
   const issue = editable.safeParse(d).success
     ? check(d)
     : "Fill in every slide or beat and the caption.";
@@ -80,12 +96,8 @@ export default function Editor({
     },
     [clip],
   );
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // For a scripted reel RoughCut guards both script and footage in one dialog.
+  useEditExit(() => !reel && dirty);
   const change = (index: number, value: string) => {
     go(index);
     set({ ...d, lines: d.lines.map((v, j) => (j === index ? value : v)) });
@@ -97,10 +109,17 @@ export default function Editor({
     say("");
     try {
       if (save) {
-        const r = await saveDraft(id, item.id, version, d);
-        if (r.error) say(r.error);
-        else if (r.version)
-          record([{ version: r.version, data: d }, ...history].slice(0, 20));
+        const r = await saveDraft(id, item.id, version, d, scheduled);
+        if (r.latest) {
+          conflict(r.latest);
+        } else if (r.error) say(r.error);
+        else if (r.version && r.data) {
+          const saved = r.data;
+          record(withCurrent({ version: r.version, data: saved }, history));
+          // Keep any edits typed while the request was in flight.
+          set((current) => (current === d ? saved : current));
+          schedule(null);
+        }
       } else if (reel) download(new Blob([subtitles(d)]), "captions.srt");
       else await exportSlides(d);
     } catch {
@@ -126,7 +145,7 @@ export default function Editor({
             </Link>
           )}
           <button
-            disabled={busy || !!issue || !dirty}
+            disabled={busy || !!issue || !dirty || !!latest}
             onClick={() => run(true)}
           >
             Save changes
@@ -163,11 +182,71 @@ export default function Editor({
           )}
         </div>
       </div>
-      {item.scheduledFor && version === item.version && (
+      {scheduled && (
         <p>
           Saving changes will remove the planned date. Schedule the new version
           again.
         </p>
+      )}
+      {latest && merge && (
+        <section className="panel fields" aria-label="Review newer draft">
+          <h2>
+            {latest.version === version
+              ? "The schedule changed"
+              : "Another edit was saved"}
+          </h2>
+          <div role="status">
+            {latest.version !== version && (
+              <>Version {latest.version} is available. </>
+            )}
+            Your changes are still here. Review them before saving.
+            {latest.scheduledFor && (
+              <>
+                {" "}
+                Saving a revision will remove the slot for{" "}
+                {latest.scheduledFor
+                  .toISOString()
+                  .slice(0, 16)
+                  .replace("T", " ")}{" "}
+                UTC.
+              </>
+            )}
+            {scheduled &&
+              !latest.scheduledFor &&
+              " This post is no longer scheduled."}
+          </div>
+          {merge.conflicts.map((field) => (
+            <div key={field.label} className="inset">
+              <strong>{field.label}</strong>
+              <p>Yours · {field.mine}</p>
+              <p>Saved · {field.saved}</p>
+            </div>
+          ))}
+          {merge.conflicts.length > 0 && (
+            <div>
+              Choose which version to keep for the differences above. Changes to
+              other fields will be combined.
+            </div>
+          )}
+          <div className="actions-inline">
+            <button disabled={busy || cutBusy} onClick={() => combine(false)}>
+              {merge.conflicts.length
+                ? "Keep my version of these fields"
+                : latest.version === version
+                  ? "Review changes"
+                  : "Combine edits"}
+            </button>
+            {merge.conflicts.length > 0 && (
+              <button
+                disabled={busy || cutBusy}
+                className="secondary"
+                onClick={() => combine(true)}
+              >
+                Use saved version of these fields
+              </button>
+            )}
+          </div>
+        </section>
       )}
       {(issue || error) && <p role="alert">{issue || error}</p>}
       <div className="columns">
@@ -228,7 +307,15 @@ export default function Editor({
                 </p>
                 <button
                   className="secondary small"
+                  disabled={busy || cutBusy || !!latest}
                   onClick={() => {
+                    if (
+                      dirty &&
+                      !window.confirm(
+                        "Replace your unsaved draft with this version?",
+                      )
+                    )
+                      return;
                     go(0);
                     set(h.data);
                   }}

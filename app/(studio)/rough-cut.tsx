@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useReducer } from "react";
+import { draftSignature } from "@/lib/reconcile-draft";
+import { useEditExit } from "./use-edit-exit";
 import { Film, Scissors, Upload } from "lucide-react";
 import { cutDuration, history, historyFor } from "@/lib/reel-timeline";
 import {
@@ -166,56 +168,11 @@ export default function RoughCut({
       !last ||
       sources !== last.sources ||
       last.music !== finish.current?.music ||
-      last.draft !== JSON.stringify(draft) ||
+      last.draft !== draftSignature(draft) ||
       last.cut !== signature(finish.current, shots, focus, punch, mp4)
     );
   }
-  useEffect(() => {
-    if (!sources.length) return;
-    function leave(e: BeforeUnloadEvent) {
-      if (!unsaved()) return;
-      e.preventDefault();
-      e.returnValue = true;
-    }
-    function navigate(e: Event) {
-      if (e.defaultPrevented || !(e.target instanceof Element)) return;
-      if (e instanceof MouseEvent) {
-        // The public navigation uses ordinary links, so beforeunload already
-        // protects those exits. Hosted routes also have client transitions.
-        if (userId === "guest") return;
-        const a = e.target.closest("a");
-        if (
-          !a ||
-          a.hasAttribute("download") ||
-          a.target === "_blank" ||
-          a.origin !== location.origin ||
-          a.pathname === location.pathname ||
-          e.ctrlKey ||
-          e.metaKey ||
-          e.shiftKey ||
-          e.altKey
-        )
-          return;
-      } else if (!quick || !e.target.matches("form.composer")) return;
-      if (
-        unsaved() &&
-        !window.confirm(
-          "Leave without saving this video edit? Choose Cancel to save on this device first.",
-        )
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }
-    window.addEventListener("beforeunload", leave);
-    document.addEventListener("click", navigate, true);
-    document.addEventListener("submit", navigate, true);
-    return () => {
-      window.removeEventListener("beforeunload", leave);
-      document.removeEventListener("click", navigate, true);
-      document.removeEventListener("submit", navigate, true);
-    };
-  });
+  useEditExit(() => draftDirty || unsaved(), quick, userId === "guest");
   async function device(
     action: "write" | "restore" | "remove" | "backup" | "import",
     file?: File,
@@ -261,7 +218,7 @@ export default function RoughCut({
         if (!finish.current || stale) throw Error();
         const baseline = {
           sources,
-          draft: JSON.stringify(draft),
+          draft: draftSignature(draft),
           cut: signature(finish.current, shots, focus, punch, mp4),
           music: finish.current.music,
         };
@@ -331,7 +288,7 @@ export default function RoughCut({
             ? undefined
             : {
                 sources: reopened,
-                draft: JSON.stringify(restored),
+                draft: draftSignature(restored),
                 cut: signature(
                   data.finish,
                   data.shots,

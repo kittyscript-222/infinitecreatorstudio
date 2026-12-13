@@ -1,6 +1,6 @@
 "use client";
 import { IntentChip } from "@/app/intent-chip";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LayoutGrid, Video, Sparkles, Radar, Flame, Check } from "lucide-react";
@@ -13,7 +13,7 @@ import {
   type Kind,
 } from "@/lib/ai/model";
 import { costs } from "@/lib/credits";
-import { createDraft } from "./create";
+import { checkDraftRequest, createDraft } from "./create";
 type Item = typeof pieces.$inferSelect;
 const names = {
   trend: "Research topic",
@@ -61,6 +61,71 @@ export default function Shelf({
     [fresh, mark] = useState("");
   const router = useRouter(),
     short = kind === "trend" || kind === "idea";
+  // Keep only the opaque job ID in the tab. A status check never generates
+  // content, calls a provider or creates a second reservation.
+  const storage = "ics:request:" + id + ":" + kind;
+  const [pending, setPending] = useState<string | null>();
+  const [recovered, found] = useState("");
+  const inFlight = useRef(false);
+  useEffect(() => {
+    try {
+      setPending(sessionStorage.getItem(storage) || null);
+    } catch {
+      setPending(null);
+    }
+  }, [storage]);
+  function remember(key: string | null) {
+    setPending(key);
+    try {
+      if (key) sessionStorage.setItem(storage, key);
+      else sessionStorage.removeItem(storage);
+    } catch {
+      // A blocked Storage API still allows recovery while this page is open.
+    }
+  }
+  async function recover() {
+    if (!pending || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    say("");
+    try {
+      const status = await checkDraftRequest(id, pending, kind);
+      switch (status.state) {
+        case "pending":
+          say(
+            "Still working. Check again shortly. Interrupted requests expire after three minutes.",
+          );
+          return;
+        case "unknown":
+          say(
+            "No request found yet. Check again in a moment or dismiss to start a new request.",
+          );
+          return;
+        case "done":
+          if (short) {
+            show("All");
+            mark(status.result);
+          } else found(status.result);
+          break;
+        case "unavailable":
+          say(
+            "The request finished, but the draft is no longer available. Check the content library.",
+          );
+          break;
+        case "failed":
+          say(
+            "The draft did not finish. Any reserved credits have been released.",
+          );
+          break;
+      }
+      remember(null);
+    } catch {
+      say("Could not check the request. Try again when connected.");
+    } finally {
+      setBusy(false);
+      inFlight.current = false;
+    }
+  }
   const rows = items.filter((i) => filter === "All" || i.intent === filter);
   return (
     <>
@@ -68,13 +133,17 @@ export default function Shelf({
         className="panel fields composer"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy) return;
+          if (busy || pending !== null || inFlight.current) return;
           const data = new FormData(e.currentTarget);
+          const key = crypto.randomUUID();
+          inFlight.current = true;
+          remember(key);
+          found("");
           setBusy(true);
           say("");
           try {
             const result = await createDraft(id, {
-              key: crypto.randomUUID(),
+              key,
               sourceId,
               kind,
               topic,
@@ -85,16 +154,24 @@ export default function Shelf({
               count: Number(data.get("count") || 7),
               ai: paid,
             });
-            if ("error" in result) say(result.error);
-            else if (short) {
+            if ("error" in result) {
+              if (!result.pending) remember(null);
+              say(result.error);
+              return;
+            }
+            remember(null);
+            if (short) {
               show("All");
               mark(result.result);
               router.refresh();
             } else router.push(paths[kind] + "/" + result.result);
           } catch {
-            say("Connection interrupted. Refresh your drafts before retrying.");
+            say(
+              "Connection interrupted. Check the original request before creating another draft.",
+            );
           } finally {
             setBusy(false);
+            inFlight.current = false;
           }
         }}
       >
@@ -227,7 +304,7 @@ export default function Shelf({
               "Guided template · Free · AI is off"
             )}
           </div>
-          <button disabled={busy}>
+          <button disabled={busy || pending !== null}>
             {kind === "trend" ? <Radar size={19} /> : <Sparkles size={19} />}
             {busy ? "Working…" : names[kind]}
           </button>
@@ -238,6 +315,39 @@ export default function Shelf({
               ? "Your topic will go to Anthropic web search. Use public terms only."
               : "Shares your brief, profile, selected offer and enabled examples with Anthropic."}
           </span>
+        )}
+        {pending && !busy && (
+          <div className="inset fields">
+            <span role="status">
+              Check your last request without spending more credits.
+            </span>
+            <div className="actions-inline">
+              <button type="button" onClick={recover}>
+                Check request
+              </button>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Dismiss this check? Any running request can still finish and use its original credits.",
+                    )
+                  ) {
+                    remember(null);
+                    say("");
+                  }
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+        {recovered && (
+          <Link className="blue" href={paths[kind] + "/" + recovered}>
+            Open recovered draft →
+          </Link>
         )}
         {error && <p role="alert">{error}</p>}
       </form>

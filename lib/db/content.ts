@@ -24,6 +24,29 @@ export function content(user: string, id: string) {
     visible = and(owned, eq(pieces.archived, false));
   const byId = (key: string) => and(visible, eq(pieces.id, key));
   const creditTotal = sql<number>`coalesce(sum(${credits.amount}),0)::int`;
+  // Only the transaction that moves pending jobs to expired can refund them.
+  // This also recovers stranded holds if no subsequent generation is requested.
+  async function reconcile(tx: Parameters<Parameters<typeof run>[0]>[0]) {
+    const expired = await tx
+      .update(jobs)
+      .set({ state: "expired" })
+      .where(
+        and(
+          eq(jobs.workspaceId, id),
+          eq(jobs.state, "pending"),
+          lt(jobs.createdAt, sql`now() - interval '3 minutes'`),
+        ),
+      )
+      .returning({ key: jobs.key, cost: jobs.cost });
+    for (const j of expired)
+      if (j.cost)
+        await tx.insert(credits).values({
+          workspaceId: id,
+          job: j.key,
+          kind: "refund",
+          amount: j.cost,
+        });
+  }
   return {
     list: (kind?: Kind, limit = 50) =>
       run((tx) =>
@@ -65,14 +88,48 @@ export function content(user: string, id: string) {
           .where(eq(history.workspaceId, id))
           .returning({ id: history.id }),
       ),
+    generationStatus: (key: string, kind: Kind) =>
+      run(async (tx) => {
+        await reconcile(tx);
+        const [job] = await tx
+          .select({ state: jobs.state, result: jobs.result })
+          .from(jobs)
+          .where(
+            and(
+              eq(jobs.workspaceId, id),
+              eq(jobs.key, key),
+              eq(jobs.action, kind),
+            ),
+          );
+        if (!job) return { state: "unknown" } as const;
+        if (job.state !== "done")
+          return {
+            state: job.state === "pending" ? "pending" : "failed",
+          } as const;
+        const result = job.result?.[0];
+        if (result) {
+          const [row] = await tx
+            .select({ id: pieces.id })
+            .from(pieces)
+            .where(and(byId(result), eq(pieces.kind, kind)));
+          if (row) return { state: "done", result: row.id } as const;
+        }
+        return { state: "unavailable" } as const;
+      }),
     ledger: () =>
       run(async (tx) => {
+        await reconcile(tx);
         const [total] = await tx
-          .select({ balance: creditTotal, count: sql<number>`count(*)::int` })
+          .select({
+            balance: creditTotal,
+            count: sql<number>`count(*)::int`,
+            held: sql<number>`(select coalesce(sum(cost),0)::int from generation_jobs where workspace_id=${id} and state='pending')`,
+          })
           .from(credits)
           .where(eq(credits.workspaceId, id));
         return {
           balance: total.count ? total.balance : starter(),
+          held: total.held,
           events: await tx
             .select()
             .from(credits)
@@ -88,34 +145,21 @@ export function content(user: string, id: string) {
           .from(profiles)
           .where(eq(profiles.workspaceId, id))
           .for("update");
-        const expired = await tx
-          .update(jobs)
-          .set({ state: "expired" })
-          .where(
-            and(
-              eq(jobs.workspaceId, id),
-              eq(jobs.state, "pending"),
-              lt(jobs.createdAt, new Date(Date.now() - 180000)),
-            ),
-          )
-          .returning();
-        for (const j of expired)
-          if (j.cost)
-            await tx.insert(credits).values({
-              workspaceId: id,
-              job: j.key,
-              kind: "refund",
-              amount: j.cost,
-            });
+        await reconcile(tx);
         const [old] = await tx
           .select()
           .from(jobs)
           .where(and(eq(jobs.workspaceId, id), eq(jobs.key, key)));
-        if (old)
-          return old.state === "done"
-            ? { result: old.result![0] }
-            : { error: "This request already ran. Start a new draft." };
         const cost = paid ? costs[action] : 0;
+        if (old) {
+          if (old.action !== action || old.cost !== cost)
+            return { error: "That request was for a different action." };
+          if (old.state === "pending")
+            return { error: "This request is still running.", pending: true };
+          return old.state === "done" && old.result?.[0]
+            ? { result: old.result[0] }
+            : { error: "This request already ran. Start a new draft." };
+        }
         if (cost) {
           if (
             process.env.BILLING_REQUIRED === "true" &&
@@ -222,19 +266,44 @@ export function content(user: string, id: string) {
           .where(eq(jobs.id, job.id));
         return row.id;
       }),
-    edit: (key: string, version: number, input: unknown) =>
+    edit: (
+      key: string,
+      version: number,
+      input: unknown,
+      expectedDate: Date | null,
+    ) =>
       run(async (tx) => {
         const [old] = await tx
           .select()
           .from(pieces)
           .where(byId(key))
           .for("update");
-        if (!old || old.version !== version)
+        if (!old)
           return {
             error:
-              "This draft changed in another tab. Copy your changes and reload.",
+              "This draft is no longer available. Keep a copy of your changes before leaving.",
           };
-        const data = { ...old.data, ...editable.parse(input) };
+        if (
+          old.version !== version ||
+          old.scheduledFor?.getTime() !== expectedDate?.getTime()
+        )
+          return {
+            error: "This draft changed in another tab.",
+            latest: {
+              version: old.version,
+              data: old.data,
+              scheduledFor: old.scheduledFor,
+            },
+          };
+        const changes = editable.safeParse(input);
+        if (!changes.success)
+          return { error: "Check the slide or beat text, caption and style." };
+        // Restoring an older version without custom cuts restores automatic timing.
+        const data = {
+          ...old.data,
+          ...changes.data,
+          cuts: changes.data.cuts ?? null,
+        };
         const error = check(data);
         if (error) return { error };
         const [p] = await tx
@@ -262,7 +331,7 @@ export function content(user: string, id: string) {
             zone: null,
           })
           .where(byId(key));
-        return { version: version + 1 };
+        return { version: version + 1, data };
       }),
   };
 }

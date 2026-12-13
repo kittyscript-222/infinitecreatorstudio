@@ -29,8 +29,11 @@ export async function GET(req: Request) {
     });
     return back(ok ? "connected" : "taken");
   } catch (e) {
-    return back(
-      e instanceof Error && e.message === "personal" ? "personal" : "failed",
-    );
+    if (
+      e instanceof Error &&
+      ["personal", "exchange", "profile"].includes(e.message)
+    )
+      return back(e.message);
+    return back("failed");
   }
 }

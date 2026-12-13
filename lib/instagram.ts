@@ -3,6 +3,7 @@ import { z } from "zod";
 export function config() {
   const {
     META_APP_ID: client_id,
+    META_LOGIN_CONFIG_ID: loginConfig,
     META_APP_SECRET: secret,
     META_GRAPH_VERSION: version,
     INSTAGRAM_REDIRECT_URI: redirect_uri,
@@ -11,6 +12,8 @@ export function config() {
   } = process.env;
   if (
     !client_id ||
+    (loginConfig &&
+      (!/^\d{1,32}$/.test(loginConfig) || !/^\d{1,32}$/.test(client_id))) ||
     !secret ||
     !version ||
     !/^v\d+\.0$/.test(version) ||
@@ -22,6 +25,7 @@ export function config() {
     return null;
   return {
     client_id,
+    ...(loginConfig ? { loginConfig } : {}),
     secret,
     version,
     redirect_uri,
@@ -47,6 +51,22 @@ export function openToken(value: string, key: Buffer, scope: string) {
   ]).toString("utf8");
 }
 export function authorize(c: Config, state: string) {
+  if (c.loginConfig) {
+    // Meta's Unified Login configuration owns the requested asset permissions.
+    return (
+      "https://www.facebook.com/dialog/oauth?" +
+      new URLSearchParams({
+        client_id: c.client_id,
+        config_id: c.loginConfig,
+        display: "popup",
+        override_default_response_type: "true",
+        redirect_uri: c.redirect_uri,
+        response_type: "code",
+        state,
+        prompt: "login",
+      })
+    );
+  }
   return (
     "https://www.instagram.com/oauth/authorize?" +
     new URLSearchParams({
@@ -87,6 +107,84 @@ export async function exchange(
   code: string,
   send: typeof fetch = fetch,
 ) {
+  const long = c.loginConfig
+    ? await unifiedToken(c, code, send)
+    : await instagramToken(c, code, send);
+  try {
+    const profile = z
+      .object({
+        user_id: z.string().regex(/^\d+$/),
+        username: z.string().min(1),
+        account_type: z.string(),
+      })
+      .parse(
+        await read(
+          send,
+          "https://graph.instagram.com/" +
+            c.version +
+            "/me?fields=user_id,username,account_type",
+          { headers: { Authorization: "Bearer " + long.access_token } },
+        ),
+      );
+    if (
+      !["BUSINESS", "MEDIA_CREATOR", "CREATOR"].includes(profile.account_type)
+    )
+      throw Error("personal");
+    return {
+      token: long.access_token,
+      account: profile.user_id,
+      handle: profile.username,
+      expires: new Date(Date.now() + long.expires_in * 1000),
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message === "personal") throw error;
+    if (c.loginConfig) throw Error("profile");
+    throw error;
+  }
+}
+
+async function unifiedToken(c: Config, code: string, send: typeof fetch) {
+  const token = z.object({
+    access_token: z.string().min(1),
+    expires_in: z
+      .number()
+      .int()
+      .positive()
+      .max(90 * 86400)
+      .optional(),
+  });
+  // Keep the authorization code and app secret out of URLs and redirect logs.
+  const grant = async (fields: Record<string, string>) =>
+    token.parse(
+      await read(
+        send,
+        "https://graph.facebook.com/" + c.version + "/oauth/access_token",
+        {
+          method: "POST",
+          body: new URLSearchParams({
+            client_id: c.client_id,
+            client_secret: c.secret,
+            ...fields,
+          }),
+        },
+      ),
+    );
+  try {
+    const first = await grant({ redirect_uri: c.redirect_uri, code });
+    const result =
+      first.expires_in && first.expires_in >= 86400
+        ? first
+        : await grant({
+            grant_type: "fb_exchange_token",
+            fb_exchange_token: first.access_token,
+          });
+    if (!result.expires_in) throw Error();
+    return { ...result, expires_in: result.expires_in };
+  } catch {
+    throw Error("exchange");
+  }
+}
+async function instagramToken(c: Config, code: string, send: typeof fetch) {
   const body = new FormData();
   for (const [k, v] of Object.entries({
     client_id: c.client_id,
@@ -107,7 +205,7 @@ export async function exchange(
     client_secret: c.secret,
     access_token: short.access_token,
   });
-  const long = z
+  return z
     .object({
       access_token: z.string().min(1),
       expires_in: z
@@ -122,30 +220,8 @@ export async function exchange(
         {},
       ),
     );
-  const profile = z
-    .object({
-      user_id: z.string().regex(/^\d+$/),
-      username: z.string().min(1),
-      account_type: z.string(),
-    })
-    .parse(
-      await read(
-        send,
-        "https://graph.instagram.com/" +
-          c.version +
-          "/me?fields=user_id,username,account_type",
-        { headers: { Authorization: "Bearer " + long.access_token } },
-      ),
-    );
-  if (!["BUSINESS", "MEDIA_CREATOR", "CREATOR"].includes(profile.account_type))
-    throw Error("personal");
-  return {
-    token: long.access_token,
-    account: profile.user_id,
-    handle: profile.username,
-    expires: new Date(Date.now() + long.expires_in * 1000),
-  };
 }
+
 export async function captions(
   c: Config,
   token: string,

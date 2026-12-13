@@ -98,6 +98,13 @@ export function vercelChecks(
         ),
     },
     {
+      label: "Unified Login configuration uses numeric Meta identifiers",
+      ok:
+        !env.META_LOGIN_CONFIG_ID ||
+        (/^\d{1,32}$/.test(env.META_LOGIN_CONFIG_ID) &&
+          /^\d{1,32}$/.test(env.META_APP_ID ?? "")),
+    },
+    {
       label: "Enabled Instagram features have their required configuration",
       ok:
         !instagram ||

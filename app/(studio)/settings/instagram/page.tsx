@@ -19,6 +19,10 @@ const messages: Record<string, string> = {
   denied: "Access declined. No account was added.",
   taken:
     "This account already belongs to another studio. Disconnect it there first.",
+  exchange:
+    "Meta couldn’t exchange the login code. Check the app credentials and registered redirect URL, then try again.",
+  profile:
+    "Meta returned a token, but the studio couldn’t verify an Instagram professional account. Check the selected Instagram asset and permissions.",
   personal:
     "Switch to a professional Creator or Business account in Instagram settings.",
   failed:
@@ -43,7 +47,7 @@ export default async function Instagram({
       <h1>Connect Instagram</h1>
       <p>
         Link a professional account to import up to 25 recent captions. Review
-        the permissions on Instagram before connecting.
+        the permissions shown by Meta before connecting.
         {process.env.INSTAGRAM_INBOX === "true" &&
           " This deployment requests comment and message access."}
         {process.env.INSTAGRAM_INSIGHTS === "true" &&

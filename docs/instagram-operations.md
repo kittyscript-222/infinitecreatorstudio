@@ -9,6 +9,12 @@ Install the locked dependencies with npm ci, migrate through 0021 with npm run d
 3. Open Pipeline to pause or hand off the conversation. Try a second practice message with an opt-out. The agent must refuse it. Owners and workspace admins manage the inbox and audience. In Audience, record only explicit email consent with a source. Unsubscribe suppresses repeat additions. Instagram contact alone never subscribes anyone.
 4. Create an Instagram carousel, submit it, approve it and choose a future slot in Planner. Open its review page again. Publishing remains disabled locally. Changing the draft invalidates approval and its planned release.
 
+## Unified Login staging
+
+For newer Meta apps set `META_LOGIN_CONFIG_ID` to the numeric `config_id` in the generated Unified Login URL and use its `client_id` for `META_APP_ID`. Register the exact staging callback. The studio supplies a short-lived, single-use state. Always start in Settings → Instagram. Never reuse the dashboard’s placeholder state. Review the selected assets and permissions in Meta, since this configuration controls the consent screen independently of Studio feature switches. Keep publishing, sending and automation off during validation.
+
+The staging adapter exchanges a code at the Facebook Graph endpoint and checks the token against Instagram’s professional profile endpoint. These steps need a live tester before promotion. Confirm the returned account identifier matches signed webhook events and verify renewal before enabling a refresh worker. If the token or profile fails validation, check the current Meta token and asset selection requirements. Never log codes, secrets, callback query strings or tokens.
+
 ## Staging and review
 
 Use a Meta tester and an isolated HTTPS environment with the mailbox disabled. Set APP_URL, INSTAGRAM_REDIRECT_URI, META_APP_ID, META_APP_SECRET, META_GRAPH_VERSION and TOKEN_ENCRYPTION_KEY as described in creator-workflows.md. Configure the callback at /api/instagram/callback. Review current Graph endpoints, policies and permission names against the selected version. Confirm the account identifier returned by Login matches webhook and deletion identifiers. Reauthorize after scope changes. Complete required business verification and app review before onboarding real accounts.

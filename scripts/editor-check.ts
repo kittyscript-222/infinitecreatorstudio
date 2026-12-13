@@ -163,6 +163,7 @@ async function edit(dir: string, token: string, denied: string) {
     let sceneRequests = 0;
     await page.route(origin + "/api/reels/scenes", async (route) => {
       sceneRequests++;
+      if (sceneRequests === 1) return route.fulfill({ status: 429 });
       const body = route.request().postDataBuffer()!;
       const length = body.readUInt32LE();
       const lines = JSON.parse(body.toString("utf8", 4, 4 + length));
@@ -263,15 +264,56 @@ async function edit(dir: string, token: string, denied: string) {
     );
     assert.equal(sceneRequests, 0);
     await page.getByText("Edit with Claude", { exact: true }).click();
-    page.once("dialog", async (dialog) => {
-      assert.match(dialog.message(), /Rebuild the cut/);
-      await dialog.accept();
-    });
-    await click("Send frames to Claude");
+    const strip = page.locator(".cut-strip button");
+    const order = () =>
+      strip.evaluateAll((items) =>
+        items.map((item) => [item.getAttribute("title"), item.textContent]),
+      );
+    await click("Use file order");
+    const original = await order();
+    const requestCut = async () => {
+      page.once("dialog", async (dialog) => {
+        assert.match(dialog.message(), /Rebuild the cut/);
+        await dialog.accept();
+      });
+      await click("Send frames to Claude");
+    };
+    await requestCut();
+    await page.getByText(/hourly limit/).waitFor({ timeout: 8000 });
+    assert.deepEqual(await order(), original);
+    await requestCut();
     await page.getByText(/Claude matched scenes/).waitFor({ timeout: 8000 });
-    assert.equal(sceneRequests, 1);
+    const proposed = await order();
+    assert.equal(proposed[0][0], "blue.webm");
+    await click("Undo cut");
+    assert.deepEqual(await order(), original);
+    await click("Redo cut");
+    assert.deepEqual(await order(), proposed);
+    assert.equal(sceneRequests, 2);
+    const sample = await download("Render HD");
+    const pixel = execFileSync("ffmpeg", [
+      "-v",
+      "error",
+      "-ss",
+      "0.2",
+      "-i",
+      sample,
+      "-frames:v",
+      "1",
+      "-vf",
+      "scale=1:1",
+      "-pix_fmt",
+      "rgb24",
+      "-f",
+      "rawvideo",
+      "pipe:1",
+    ]);
+    assert.ok(
+      pixel[2] > pixel[0] + 70,
+      "Expected the selected blue opening in the actual export",
+    );
     console.log(
-      "Claude opt-in and sampled-frame editing passed with simulated decisions",
+      "Simulated Claude rate limit, retry, undo, redo and rendered opening passed",
     );
     await click("Use file order");
     const cards = page.locator(".cut-strip button");

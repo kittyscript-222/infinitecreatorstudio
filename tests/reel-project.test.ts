@@ -247,3 +247,20 @@ test("a split inside a word preserves that word once, and a trim clips its inter
     { word: "speech", start: 0, end: 0.5 },
   ]);
 });
+
+test("rebuild keeps the prior trims, selection and brief for undo until footage changes", () => {
+  const plan = { timing: "3,4", script: "original", message: "Original cut" };
+  const loaded = history(historyFor([]), { type: "load", shots, plan });
+  const trimmed = history(loaded, { type: "split", at: 1 });
+  const rebuilt = history(trimmed, {
+    type: "rebuild",
+    shots: [shots[1]],
+    plan: { ...plan, script: "new", message: "Claude" },
+  });
+  const undone = history(rebuilt, { type: "undo" });
+  assert.deepEqual(undone.current, trimmed.current);
+  assert.equal(undone.current.plan?.script, "original");
+  assert.equal(history(undone, { type: "redo" }).current, rebuilt.current);
+  assert.deepEqual(history(undone, { type: "load", shots, plan }), loaded);
+  assert.equal(history(undone, { type: "delete" }).future.length, 0);
+});

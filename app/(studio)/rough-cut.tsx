@@ -11,6 +11,7 @@ import {
 import { beats, editable, type Draft } from "@/lib/ai/model";
 import {
   matchScenes,
+  SceneRequestError,
   montageBeats,
   quickPlan,
   plan,
@@ -85,11 +86,9 @@ export default function RoughCut({
     };
   }, [storageKey]);
   const [task, run] = useState("");
-  const [message, tell] = useState("");
+  const { message, script, timing } = timeline.current.plan ?? {};
   const [error, fail] = useState("");
   const [drag, highlight] = useState(false);
-  const [timing, remember] = useState("");
-  const [script, setScript] = useState("");
   const [progress, update] = useState(0);
   const [focus, frame] = useState(50);
   const [punch, zoom] = useState(false);
@@ -277,16 +276,19 @@ export default function RoughCut({
         frame(data.focus);
         zoom(data.punch);
         format(data.mp4);
-        edit({ type: "load", shots: data.shots });
+        edit({
+          type: "load",
+          shots: data.shots,
+          plan: {
+            timing: beats(restored)
+              .map((b) => b.end)
+              .join(","),
+            script: "",
+            message: "Restored from this browser.",
+          },
+        });
         split(undefined);
         restoreDraft(restored);
-        remember(
-          beats(restored)
-            .map((b) => b.end)
-            .join(","),
-        );
-        setScript("");
-        tell("Restored from this browser.");
         notify(
           "Opened the device copy from " +
             new Date(data.saved).toLocaleString() +
@@ -327,7 +329,7 @@ export default function RoughCut({
       !window.confirm(
         files
           ? "Replace the current footage and unsaved edits?"
-          : "Rebuild the cut? Manual trims and captions tied to changed audio may be lost.",
+          : "Rebuild the cut? Use Undo cut to return to this edit. Captions may need retiming.",
       )
     )
       return;
@@ -354,7 +356,10 @@ export default function RoughCut({
                 AbortSignal.timeout(cloud ? 50000 : 20000),
               ]),
               cloud ? workspace : undefined,
-            ).catch(() => undefined);
+            ).catch((error: unknown) => {
+              if (cloud && error instanceof SceneRequestError) throw error;
+              return undefined;
+            });
       signal.throwIfAborted();
       if (cloud && !picks) {
         fail(
@@ -366,32 +371,37 @@ export default function RoughCut({
         ? quickPlan(next, times, picks?.picks, picks?.directions, !!brief)
         : plan(next, times, picks?.picks, picks?.directions);
       setSources(next);
-      edit({ type: "load", shots: cut });
       split(undefined);
       notify("");
       if (files) {
         saved.current = undefined;
         setSnapshot(undefined);
       }
-      remember(key);
-      setScript(picks ? sceneKey : "");
       urls.length = 0;
-      tell(
-        picks
-          ? (cloud ? "Claude" : "On-device AI") +
+      edit({
+        type: files ? "load" : "rebuild",
+        shots: cut,
+        plan: {
+          timing: key,
+          script: picks ? sceneKey : "",
+          message: picks
+            ? (cloud ? "Claude" : "On-device AI") +
               " matched scenes and suggested framing, color and transitions."
-          : quick
-            ? next.length === 1 && !brief
-              ? "Single take in recording order."
-              : brief
-                ? cloudScenes
-                  ? "Local cut ready. Choose Edit with Claude to apply your brief."
-                  : "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
-                : "Montage based on clarity, exposure and variety."
-            : "Visual cut based on clarity, exposure and variety. On-device AI matching unavailable.",
-      );
-    } catch {
-      if (!signal.aborted)
+            : quick
+              ? next.length === 1 && !brief
+                ? "Single take in recording order."
+                : brief
+                  ? cloudScenes
+                    ? "Local cut ready. Choose Edit with Claude to apply your brief."
+                    : "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
+                  : "Montage based on clarity, exposure and variety."
+              : "Visual cut based on clarity, exposure and variety. On-device AI matching unavailable.",
+        },
+      });
+    } catch (error) {
+      if (error instanceof SceneRequestError) {
+        fail(error.message + " Your cut is unchanged.");
+      } else if (!signal.aborted)
         fail(
           "Could not read the footage. Try a playable MP4 or WebM at least half a second long.",
         );
@@ -610,8 +620,9 @@ export default function RoughCut({
               <p className="hint">
                 Send three small frames per clip and{" "}
                 {quick ? "the editing brief" : "five script lines"} to Claude
-                (Anthropic). Provider charges may apply. A successful match
-                replaces manual trims. Full videos stay on this device.
+                (Anthropic). Provider charges may apply. Full videos stay on
+                this device. Use Undo cut and Redo cut to compare edits without
+                sending frames again.
               </p>
               <button
                 className="secondary"
@@ -712,6 +723,7 @@ export default function RoughCut({
               disabled={busy || !timeline.past.length}
               onClick={() => {
                 edit({ type: "undo" });
+                fail("");
                 split(undefined);
               }}
             >
@@ -722,6 +734,7 @@ export default function RoughCut({
               disabled={busy || !timeline.future.length}
               onClick={() => {
                 edit({ type: "redo" });
+                fail("");
                 split(undefined);
               }}
             >

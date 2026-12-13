@@ -1,5 +1,6 @@
 import type { Shot } from "./rough-cut";
-export type Cut = { shots: Shot[]; selected: number };
+type Plan = { timing: string; script: string; message: string };
+export type Cut = { shots: Shot[]; selected: number; plan?: Plan };
 export type History = {
   past: Cut[];
   current: Cut;
@@ -29,7 +30,7 @@ export function inOrder(durations: number[]): Shot[] {
 }
 
 type Action =
-  | { type: "load"; shots: Shot[] }
+  | { type: "load" | "rebuild"; shots: Shot[]; plan: Plan }
   | { type: "select"; index: number }
   | {
       type: "change";
@@ -50,19 +51,25 @@ export function history(state: History, action: Action): History {
   function record(next: Cut, dragging = false): History {
     return {
       past: dragging && state.dragging ? past : [...past.slice(-39), current],
-      current: next,
+      current: { ...current, ...next },
       future: [],
       dragging,
     };
   }
   switch (action.type) {
     case "load":
-      return historyFor(action.shots);
+      return {
+        past: [],
+        current: { shots: action.shots, selected: 0, plan: action.plan },
+        future: [],
+      };
+    case "rebuild":
+      return record({ shots: action.shots, selected: 0, plan: action.plan });
     case "select":
       return shots[action.index]
         ? {
             ...state,
-            current: { shots, selected: action.index },
+            current: { ...current, selected: action.index },
             dragging: false,
           }
         : state;
@@ -99,7 +106,15 @@ export function history(state: History, action: Action): History {
     case "order": {
       if (!action.durations.length || action.durations.length > 10)
         return state;
-      return record({ shots: inOrder(action.durations), selected: 0 });
+      return record({
+        shots: inOrder(action.durations),
+        selected: 0,
+        plan: current.plan && {
+          ...current.plan,
+          script: "",
+          message: "Using file order.",
+        },
+      });
     }
     case "move": {
       const { from, to } = action;

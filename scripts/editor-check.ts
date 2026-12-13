@@ -12,6 +12,60 @@ import { localBenchmark } from "./local-benchmark";
 
 const host = "127.0.0.1:3192",
   origin = "http://" + host;
+// The edited fixture retains only the red take. Its caption is visible
+// at 0.5 seconds and gone at 1.5 seconds. Sample both frames and the tone.
+function verifyMedia(file: string, fit: boolean) {
+  const decode = (...options: string[]) =>
+    execFileSync("ffmpeg", [
+      "-v",
+      "error",
+      "-threads",
+      "2",
+      "-i",
+      file,
+      ...options,
+      "pipe:1",
+    ]);
+  const frames = decode(
+    "-vf",
+    "fps=1,scale=96:96",
+    "-pix_fmt",
+    "rgb24",
+    "-f",
+    "rawvideo",
+  );
+  const size = 96 * 96 * 3;
+  assert.equal(frames.length, 2 * size);
+  const center = size + (48 * 96 + 48) * 3;
+  assert.ok(
+    frames[center] > 150 && frames[center + 2] < 80,
+    "Expected red footage",
+  );
+  assert.ok(
+    fit ? frames[size] < 60 : frames[size] > 150,
+    "Unexpected framing at left edge",
+  );
+  let changed = 0;
+  for (let i = 0; i < size; i += 3) {
+    if (
+      Math.abs(frames[i] - frames[size + i]) > 35 ||
+      Math.abs(frames[i + 1] - frames[size + i + 1]) > 35
+    )
+      changed++;
+  }
+  assert.ok(changed > 10, "Missing caption overlay");
+  const samples = decode("-vn", "-ac", "1", "-ar", "8000", "-f", "s16le");
+  let crossings = 0;
+  for (let i = 2; i < samples.length; i += 2) {
+    if (samples.readInt16LE(i - 2) <= 0 && samples.readInt16LE(i) > 0)
+      crossings++;
+  }
+  assert.ok(
+    Math.abs(crossings - 880) < 50,
+    "Expected two seconds of 440 Hz audio, got " + crossings + " cycles",
+  );
+}
+
 async function edit(dir: string, token: string, denied: string) {
   const files = ["red", "blue"].map((color) => {
     const path = resolve(dir, color + ".webm");
@@ -139,7 +193,7 @@ async function edit(dir: string, token: string, denied: string) {
       ]);
       return file.path();
     }
-    for (const [format, width, height] of [
+    for (const [format, baseWidth, baseHeight] of [
       ["landscape", 1920, 1080],
       ["feed", 1080, 1350],
       ["square", 1080, 1080],
@@ -150,35 +204,46 @@ async function edit(dir: string, token: string, denied: string) {
         await page
           .getByRole("combobox", { name: "Framing" })
           .selectOption("fill");
-      const file = await download("Render HD");
-      const report = JSON.parse(
-        execFileSync(
-          "ffprobe",
-          [
-            "-v",
-            "error",
-            "-show_entries",
-            "stream=codec_name,width,height:format=duration",
-            "-of",
-            "json",
-            file,
-          ],
-          { encoding: "utf8" },
-        ),
-      );
-      assert.ok(
-        report.streams.some(
-          (s: { width: number; height: number }) =>
-            s.width === width && s.height === height,
-        ),
-      );
-      assert.ok(
-        report.streams.some(
-          (s: { codec_name: string }) => s.codec_name === "opus",
-        ),
-      );
-      assert.ok(Math.abs(Number(report.format.duration) - 2) < 0.1);
-      console.log("Verified", format, width, height);
+      for (const scale of [1, 2]) {
+        const width = baseWidth * scale,
+          height = baseHeight * scale;
+        const file = await download(
+          scale === 1
+            ? "Render HD"
+            : Math.max(width, height) === 3840
+              ? "Render 4K"
+              : "Render 2×",
+        );
+        const report = JSON.parse(
+          execFileSync(
+            "ffprobe",
+            [
+              "-v",
+              "error",
+              "-show_entries",
+              "stream=codec_name,width,height:format=duration",
+              "-of",
+              "json",
+              file,
+            ],
+            { encoding: "utf8" },
+          ),
+        );
+        assert.ok(
+          report.streams.some(
+            (s: { width: number; height: number }) =>
+              s.width === width && s.height === height,
+          ),
+        );
+        assert.ok(
+          report.streams.some(
+            (s: { codec_name: string }) => s.codec_name === "opus",
+          ),
+        );
+        assert.ok(Math.abs(Number(report.format.duration) - 2) < 0.1);
+        verifyMedia(file, format === "landscape" || format === "feed");
+        console.log("Verified", format, width, height);
+      }
     }
     const srt = await download("Download edited SRT");
     const { readFile } = await import("node:fs/promises");
@@ -188,7 +253,7 @@ async function edit(dir: string, token: string, denied: string) {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "Invite isolation, timeline, local recovery, mobile width, HD audio/video and subtitles passed",
+      "Invite isolation, timeline, local recovery, mobile width, HD, 2× and 4K audio/video and subtitles passed",
     );
   } finally {
     await browser.close();

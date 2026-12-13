@@ -321,7 +321,37 @@ async function edit(dir: string, token: string, denied: string) {
     await page
       .getByText("Speech captions & filler removal", { exact: true })
       .click();
-    await page.locator('input[accept=".srt"]').setInputFiles({
+    let audioRequests = 0;
+    await page.route(origin + "/api/reels/transcribe", (route) => {
+      audioRequests++;
+      return route.abort();
+    });
+    await page.getByLabel("Paste transcript").fill("Red Blue");
+    await click("Time words to audio");
+    await page
+      .getByText(/Timed 2 words on this device/)
+      .waitFor({ timeout: 15000 });
+    assert.equal(audioRequests, 0);
+    await page.setViewportSize({ width: 390, height: 850 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
+    await page.setViewportSize({ width: 1280, height: 850 });
+    assert.deepEqual(await page.locator(".transcript button").allInnerTexts(), [
+      "Red",
+      "Blue",
+    ]);
+    await page.getByLabel("End (seconds)").fill("7");
+    await click("Set timing");
+    await page.getByText(/Keep this word between/).waitFor();
+    await page.getByLabel("End (seconds)").fill("1.2");
+    await click("Set timing");
+    await page.getByText("Word timing updated.").waitFor();
+    console.log(
+      "Local alignment, overlap protection and timing adjustment passed",
+    );
+    await page.locator('input[accept=".srt,.vtt"]').setInputFiles({
       name: "test.srt",
       mimeType: "text/plain",
       buffer: Buffer.from(
@@ -329,6 +359,8 @@ async function edit(dir: string, token: string, denied: string) {
       ),
     });
     await page.getByLabel("Correct word").fill("Crimson");
+    await page.getByLabel("Start (seconds)").fill("0.35");
+    await click("Set timing");
     const words = () => page.locator(".transcript button").allInnerTexts();
     await cards.nth(1).dragTo(cards.first());
     assert.deepEqual(await words(), ["Blue", "Crimson"]);
@@ -338,6 +370,13 @@ async function edit(dir: string, token: string, denied: string) {
     await click("Delete shot");
     assert.deepEqual(await words(), ["Crimson"]);
     await click("Keep before split");
+    const earlyCaptions = await download("Download WebVTT");
+    const { readFile } = await import("node:fs/promises");
+    assert.match(
+      await readFile(earlyCaptions, "utf8"),
+      /00:00:00\.350 --> 00:00:01\.200\s+Crimson/,
+    );
+    console.log("Verified caption-only export before video rendering");
     await page.getByLabel("Output format").selectOption("landscape");
     await page.getByRole("combobox", { name: "Framing" }).selectOption("fit");
     assert.ok(await page.getByLabel("Follow movement and detail").isDisabled());
@@ -419,10 +458,15 @@ async function edit(dir: string, token: string, denied: string) {
       }
     }
     const srt = await download("Download edited SRT");
-    const { readFile } = await import("node:fs/promises");
+
     assert.match(
       await readFile(srt, "utf8"),
-      /00:00:00,300 --> 00:00:01,200\s+Crimson\s*$/,
+      /00:00:00,350 --> 00:00:01,200\s+Crimson\s*$/,
+    );
+    const vtt = await download("Download WebVTT");
+    assert.match(
+      await readFile(vtt, "utf8"),
+      /^WEBVTT\s+1\s+00:00:00\.350 --> 00:00:01\.200\s+Crimson\s*$/,
     );
     assert.deepEqual(errors, []);
     console.log(

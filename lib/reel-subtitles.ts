@@ -23,26 +23,31 @@ export function audioSequence(shots: Shot[]) {
 
 function seconds(stamp: string) {
   const parts = /^(\d{2}):([0-5]\d):([0-5]\d)[,.](\d{3})$/.exec(stamp);
-  if (!parts) throw Error("Expected SRT timestamps.");
+  if (!parts) throw Error("Expected valid caption timestamps.");
   return +parts[1] * 3600 + +parts[2] * 60 + +parts[3] + +parts[4] / 1000;
 }
 export function importSrt(text: string, duration: number) {
   const words: Word[] = [];
+  const vtt = /^WEBVTT(?:\s|$)/.test(text.trimStart());
   let last = 0;
   for (const block of text
     .replace(/\r\n?/g, "\n")
     .trim()
     .split(/\n[ \t]*\n/)) {
     const lines = block.trim().split("\n");
-    if (/^\d+$/.test(lines[0])) lines.shift();
+    if (vtt && /^(WEBVTT|NOTE|STYLE|REGION)(\s|$)/.test(lines[0])) continue;
+    if (/^\d+$/.test(lines[0]) || (vtt && !lines[0].includes("-->")))
+      lines.shift();
     const times = lines
       .shift()
       ?.trim()
       .split(/\s+-->\s+/);
     if (!times || times.length !== 2)
-      throw Error("Choose an SRT file with numbered, timed captions.");
-    const start = seconds(times[0]),
-      end = seconds(times[1]);
+      throw Error("Choose an SRT or WebVTT file with timed captions.");
+    const stamp = (t: string) =>
+      seconds(vtt && /^\d{2}:\d{2}\./.test(t) ? "00:" + t : t);
+    const start = stamp(times[0]),
+      end = stamp(vtt ? times[1].split(/\s/)[0] : times[1]);
     if (start < last || end <= start || end > duration + 0.001)
       throw Error(
         "Use ordered, non-overlapping captions within the original cut.",
@@ -51,7 +56,14 @@ export function importSrt(text: string, duration: number) {
       .join(" ")
       .replace(/<[^>]*>/g, "")
       .trim();
-    const pieces = content.split(/\s+/);
+    const pieces = (
+      vtt
+        ? content
+            .replaceAll("&lt;", "<")
+            .replaceAll("&gt;", ">")
+            .replaceAll("&amp;", "&")
+        : content
+    ).split(/\s+/);
     if (
       !content ||
       pieces.some((w) => w.length > 100) ||
@@ -68,6 +80,7 @@ export function importSrt(text: string, duration: number) {
     );
     last = end;
   }
+  if (!words.length) throw Error("Choose a file with timed captions.");
   return words;
 }
 
@@ -120,4 +133,112 @@ export function retimeWords(
     offset += b - a;
   }
   return result;
+}
+
+// The speech worker returns the unmixed cut as 16 kHz signed mono PCM.
+// Estimate word boundaries in audible time, excluding sustained pauses.
+export function alignTranscript(text: string, pcm: Int16Array): Word[] {
+  const tokens = text.trim().split(/\s+/);
+  if (
+    !text.trim() ||
+    tokens.length > 1000 ||
+    tokens.some((t) => t.length > 100)
+  )
+    throw Error("Paste between 1 and 1,000 words, each up to 100 characters.");
+  const rate = 16000,
+    block = 320;
+  if (!pcm.length || pcm.length > 60 * rate)
+    throw Error("Use a cut up to 60 seconds long.");
+  const energy: number[] = [];
+  for (let i = 0; i < pcm.length; i += block) {
+    const end = Math.min(i + block, pcm.length);
+    let sum = 0;
+    for (let j = i; j < end; j++) sum += pcm[j] ** 2;
+    energy.push(Math.sqrt(sum / (end - i)));
+  }
+  const sorted = [...energy].sort((a, b) => a - b);
+  // Ignore isolated peaks and cap the noise floor for continuous speech.
+  const loud = sorted[Math.floor(sorted.length * 0.95)];
+  const threshold = Math.max(
+    100,
+    Math.min(sorted[Math.floor(sorted.length * 0.1)] * 2.5, loud * 0.32),
+    loud * 0.07,
+  );
+  const runs: { start: number; end: number }[] = [];
+  for (const [i, rms] of energy.entries()) {
+    if (rms < threshold) continue;
+    const start = i * block,
+      end = Math.min(pcm.length, start + block);
+    const prev = runs.at(-1);
+    if (prev && start - prev.end < rate * 0.28) prev.end = end;
+    else runs.push({ start, end });
+  }
+  const spans = runs.filter((r) => r.end - r.start >= rate * 0.06);
+  const total = spans.reduce((a, r) => a + r.end - r.start, 0);
+  if (!total)
+    throw Error("No clear audio found. Import timed captions instead.");
+  if (total < tokens.length * rate * 0.06)
+    throw Error(
+      "Too many words for the audible part of this cut. Shorten the transcript.",
+    );
+  // Weight longer words lightly. Snap each pause to the closest word
+  // boundary so no word straddles a gap or appears twice after cleanup.
+  const weights = tokens.map((t) =>
+    Math.sqrt(Math.min(12, Array.from(t).length)),
+  );
+  const mass = weights.reduce((a, b) => a + b, 0);
+  const words: Word[] = [];
+  let index = 0,
+    elapsed = 0,
+    consumed = 0;
+  for (const span of spans) {
+    const first = index;
+    const length = span.end - span.start;
+    elapsed += length;
+    let sum = 0;
+    while (
+      index < tokens.length &&
+      (elapsed === total ||
+        (consumed + weights[index] / 2) * total <= elapsed * mass)
+    ) {
+      sum += weights[index];
+      consumed += weights[index++];
+    }
+    let start = span.start / rate,
+      offset = 0;
+    for (let i = first; i < index; i++) {
+      offset += weights[i];
+      const end =
+        (i + 1 === index
+          ? span.end
+          : span.start + Math.round((length * offset) / sum)) / rate;
+      words.push({ word: tokens[i], start, end });
+      start = end;
+    }
+  }
+  return words;
+}
+
+export function webVtt(srt: string) {
+  return (
+    "WEBVTT\n\n" +
+    srt
+      .trim()
+      .split(/\n\n/)
+      .map((block) => {
+        const [id, times, ...lines] = block.split("\n");
+        return [
+          id,
+          times.replaceAll(",", "."),
+          ...lines.map((line) =>
+            line
+              .replaceAll("&", "&amp;")
+              .replaceAll("<", "&lt;")
+              .replaceAll(">", "&gt;"),
+          ),
+        ].join("\n");
+      })
+      .join("\n\n") +
+    "\n"
+  );
 }

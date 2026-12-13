@@ -74,7 +74,7 @@ export type Job = {
   words: Word[];
   focus: number;
   punch: boolean;
-  action: "speech" | "preview" | "hd" | "4k";
+  action: "speech" | "srt" | "vtt" | "preview" | "hd" | "4k";
   mp4: boolean;
 };
 export const rate = 48000;
@@ -165,6 +165,7 @@ export function timeline(job: Job, pcm: Float32Array) {
   const clips: (Shot & { at: number; until: number; originalStart: number })[] =
     [];
   const captions: Word[] = [];
+  let lastCaption: Word | undefined;
   let duration = 0;
   const sound = new Float32Array(Math.ceil(s.limit * rate));
   for (const r of ranges) {
@@ -189,11 +190,16 @@ export function timeline(job: Job, pcm: Float32Array) {
     for (const w of words) {
       if (w.end <= r.start || w.start >= end || omitWord(w, s.fillers))
         continue;
-      captions.push({
-        word: w.word,
-        start: duration + (Math.max(r.start, w.start) - r.start) / s.speed,
-        end: duration + (Math.min(end, w.end) - r.start) / s.speed,
-      });
+      const endTime = duration + (Math.min(end, w.end) - r.start) / s.speed;
+      // A removed pause can split one caption across two retained ranges.
+      if (lastCaption === w) captions[captions.length - 1].end = endTime;
+      else
+        captions.push({
+          word: w.word,
+          start: duration + (Math.max(r.start, w.start) - r.start) / s.speed,
+          end: endTime,
+        });
+      lastCaption = w;
     }
     const first = Math.round(duration * rate),
       last = Math.round((duration + length) * rate);

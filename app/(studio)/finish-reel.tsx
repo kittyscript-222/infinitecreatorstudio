@@ -26,7 +26,13 @@ import {
   type Word,
   type Settings,
 } from "@/lib/edit";
-import { audioSequence, importSrt, retimeWords } from "@/lib/reel-subtitles";
+import {
+  alignTranscript,
+  webVtt,
+  audioSequence,
+  importSrt,
+  retimeWords,
+} from "@/lib/reel-subtitles";
 import type { FinishState } from "@/lib/reel-project";
 import { download } from "@/lib/render";
 
@@ -101,13 +107,16 @@ export default function FinishReel({
   const [settings, configure] = useState(snapshot?.settings ?? defaults);
   const hd = renderSize(settings.format, "hd");
   const large = renderSize(settings.format, "4k");
+  const [pasted, paste] = useState("");
+  const timingStart = useRef<HTMLInputElement>(null);
+  const timingEnd = useRef<HTMLInputElement>(null);
   const [command, type] = useState("");
   const [music, load] = useState<File | undefined>(snapshot?.music);
   const musicInput = useRef<HTMLInputElement>(null);
   const [progress, update] = useState(0);
   const [status, tell] = useState("");
   const [error, fail] = useState("");
-  const [active, run] = useState<Job["action"]>();
+  const [active, run] = useState<Job["action"] | "align">();
 
   const [result, show] = useState<{
     url: string;
@@ -158,7 +167,8 @@ export default function FinishReel({
     fail("");
     tell("");
     try {
-      if (file.size > 256000) throw Error("Choose an SRT file under 256 KB.");
+      if (file.size > 256000)
+        throw Error("Choose a caption file under 256 KB.");
       const imported = importSrt(await file.text(), duration);
       choose(0);
       save({ ...anchor, words: imported });
@@ -190,7 +200,9 @@ export default function FinishReel({
   function apply() {
     const change = instructions(command);
     if (change.fillers && !words.length) {
-      fail("Import SRT or transcribe the cut before removing fillers.");
+      fail(
+        "Time a transcript, import captions or transcribe the cut before removing fillers.",
+      );
       return;
     }
     if (!Object.keys(change).length) {
@@ -207,12 +219,26 @@ export default function FinishReel({
           .join(" · "),
     );
   }
-  async function start(action: Job["action"]) {
+  function downloadCaptions(text: string, format: "srt" | "vtt") {
+    const vtt = format === "vtt";
+    download(
+      new Blob([vtt ? webVtt(text) : text], {
+        type: vtt ? "text/vtt" : "application/x-subrip",
+      }),
+      "edited-captions." + format,
+    );
+  }
+  function exportCaptions(format: "srt" | "vtt") {
+    if (ready?.srt) downloadCaptions(ready.srt, format);
+    else void start(format);
+  }
+  async function start(mode: Job["action"] | "align") {
+    const action = mode === "align" ? "speech" : mode;
     if (controller.current) return;
     const abort = new AbortController();
     controller.current = abort;
     onBusy(true);
-    run(action);
+    run(mode);
     fail("");
     tell("");
     update(0);
@@ -221,7 +247,7 @@ export default function FinishReel({
         throw Error("Fill in each word before rendering.");
       if (action !== "speech" && settings.fillers && !words.length)
         throw Error(
-          "Import SRT or transcribe the current cut first, or turn off filler removal.",
+          "Time a transcript, import captions or transcribe the current cut first, or turn off filler removal.",
         );
       const sequence = settings.broll
         ? quick
@@ -250,7 +276,17 @@ export default function FinishReel({
         update,
       );
       abort.signal.throwIfAborted();
-      if (action === "speech" && data.pcm) {
+      if (mode === "align") {
+        if (!data.pcm) throw Error("Could not read audio from this cut.");
+        const timed = alignTranscript(pasted, new Int16Array(data.pcm));
+        choose(0);
+        save({ ...anchor, words: timed });
+        tell(
+          "Timed " +
+            timed.length +
+            " words on this device. Preview and adjust the estimated timing before trimming.",
+        );
+      } else if (action === "speech" && data.pcm) {
         const response = await fetch("/api/reels/transcribe", {
           method: "POST",
           headers: {
@@ -272,6 +308,16 @@ export default function FinishReel({
         choose(0);
         save({ ...anchor, words: timed });
         tell("Speech captions ready. Preview to check the timing.");
+      } else if (action === "srt" || action === "vtt") {
+        if (!data.srt) throw Error("No captions available for this cut.");
+        downloadCaptions(data.srt, action);
+        tell(
+          "Exported " +
+            action.toUpperCase() +
+            " for the edited cut (" +
+            data.duration?.toFixed(2) +
+            "s).",
+        );
       } else if (data.file && data.duration) {
         show({
           url: URL.createObjectURL(data.file),
@@ -311,6 +357,7 @@ export default function FinishReel({
             load(undefined);
             if (musicInput.current) musicInput.current.value = "";
             type("");
+            paste("");
             save(undefined);
             show(undefined);
           }}
@@ -456,7 +503,40 @@ export default function FinishReel({
         )}
         <details>
           <summary>Speech captions & filler removal</summary>
-          {transcription ? (
+          <label>
+            Paste transcript
+            <textarea
+              rows={3}
+              maxLength={20000}
+              placeholder="Paste the words in playback order"
+              value={pasted}
+              onChange={(e) => paste(e.target.value)}
+            />
+          </label>
+          <p className="hint">
+            Estimate word timing from pauses in the original cut. This runs on
+            your device and replaces existing captions.
+          </p>
+          <div className="actions-inline">
+            <button
+              type="button"
+              className="secondary"
+              disabled={!pasted.trim()}
+              onClick={() => start("align")}
+            >
+              Time words to audio
+            </button>
+            {!quick && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => paste(draft.lines.join(" "))}
+              >
+                Use script text
+              </button>
+            )}
+          </div>
+          {transcription && (
             <>
               <p className="hint">
                 Transcribe sends up to 60 seconds of unmixed cut audio to
@@ -467,17 +547,12 @@ export default function FinishReel({
                 Send audio & transcribe
               </button>
             </>
-          ) : (
-            <p className="hint">
-              Speech recognition requires workspace transcription to be enabled.
-              Script captions use estimated timing.
-            </p>
           )}
           <label>
-            Import SRT from this device
+            Import SRT or WebVTT from this device
             <input
               type="file"
-              accept=".srt"
+              accept=".srt,.vtt"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
@@ -519,6 +594,71 @@ export default function FinishReel({
                   }
                 />
               </label>
+              <div
+                className="caption-timing"
+                key={JSON.stringify([
+                  speechKey,
+                  wordIndex,
+                  selected.start,
+                  selected.end,
+                ])}
+              >
+                <label>
+                  Start (seconds)
+                  <input
+                    type="number"
+                    step="0.001"
+                    min={0}
+                    max={duration}
+                    ref={timingStart}
+                    defaultValue={selected.start.toFixed(3)}
+                  />
+                </label>
+                <label>
+                  End (seconds)
+                  <input
+                    type="number"
+                    step="0.001"
+                    min={0}
+                    max={duration}
+                    ref={timingEnd}
+                    defaultValue={selected.end.toFixed(3)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    const i = words.indexOf(selected);
+                    const min = words[i - 1]?.end ?? 0,
+                      max = words[i + 1]?.start ?? duration;
+                    const start = Math.max(
+                        min,
+                        timingStart.current!.valueAsNumber,
+                      ),
+                      end = Math.min(max, timingEnd.current!.valueAsNumber);
+                    if (
+                      !(start < end) ||
+                      timingStart.current!.valueAsNumber < min - 0.00051 ||
+                      timingEnd.current!.valueAsNumber > max + 0.00051
+                    ) {
+                      fail(
+                        "Keep this word between " +
+                          min.toFixed(3) +
+                          "s and " +
+                          max.toFixed(3) +
+                          "s, with the end after the start.",
+                      );
+                      return;
+                    }
+                    correct({ start, end });
+                    fail("");
+                    tell("Word timing updated.");
+                  }}
+                >
+                  Set timing
+                </button>
+              </div>
               <label>
                 Audio and picture
                 <select
@@ -620,6 +760,24 @@ export default function FinishReel({
               : "Render 2×"}
           </button>
         </div>
+        {(words.length > 0 || !quick) && (
+          <div className="actions-inline">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => exportCaptions("srt")}
+            >
+              Download edited SRT
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => exportCaptions("vtt")}
+            >
+              Download WebVTT
+            </button>
+          </div>
+        )}
       </fieldset>
       <p className="hint">
         HD {hd.width} × {hd.height} ·{" "}
@@ -663,16 +821,6 @@ export default function FinishReel({
             playsInline
           />
           <span>{ready.duration.toFixed(2)}s · Edited cut</span>
-          {ready.srt && (
-            <button
-              className="secondary"
-              onClick={() =>
-                download(new Blob([ready.srt!]), "edited-captions.srt")
-              }
-            >
-              Download edited SRT
-            </button>
-          )}
         </>
       )}
     </section>

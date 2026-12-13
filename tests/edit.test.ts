@@ -15,6 +15,7 @@ import {
   timeline,
   type Job,
 } from "../lib/edit";
+import { alignTranscript, webVtt, importSrt } from "../lib/reel-subtitles";
 import { transcribe, wav } from "../lib/transcription";
 import { cutaways, decisions } from "../lib/rough-cut";
 import { beats, type Draft } from "../lib/ai/model";
@@ -200,4 +201,54 @@ test("fit preserves all source pixels even with a punch-in and fill covers each 
         );
     }
   }
+});
+test("local transcript timing skips long pauses and rejects unusable input", () => {
+  const audio = new Int16Array(16000 * 4);
+  assert.throws(() => alignTranscript("hello", audio), /clear audio/);
+  audio.fill(6000, 8000, 24000);
+  audio.fill(9000, 40000, 56000);
+  assert.deepEqual(alignTranscript("Red blue", audio), [
+    { word: "Red", start: 0.5, end: 1.5 },
+    { word: "blue", start: 2.5, end: 3.5 },
+  ]);
+  assert.throws(() => alignTranscript(" ", audio));
+  assert.throws(() => alignTranscript("word ".repeat(100), audio), /Too many/);
+  const many = alignTranscript("one two three four five six seven", audio);
+  assert.equal(many.length, 7);
+  assert.ok(
+    many.every(
+      (w, i) =>
+        w.end > w.start && w.start >= (many[i - 1]?.end ?? 0) && w.end <= 3.5,
+    ),
+  );
+});
+test("WebVTT imports timed cues and round trips escaped caption text", () => {
+  const words = importSrt(
+    "WEBVTT\n\nNOTE sample\n\nintro\n00:00.100 --> 00:01.500 align:start\nA &amp; B",
+    2,
+  );
+  assert.deepEqual(
+    words.map((w) => w.word),
+    ["A", "&", "B"],
+  );
+  assert.deepEqual(
+    importSrt(webVtt(srt(words)), 2).map((w) => w.word),
+    ["A", "&", "B"],
+  );
+  assert.throws(() => importSrt("WEBVTT\n\n", 2));
+});
+test("a word spanning a trimmed pause appears once in edited subtitles", () => {
+  const audio = new Float32Array(rate * 3).fill(0.3);
+  audio.fill(0, rate, 2 * rate);
+  const cut = timeline(
+    {
+      ...job,
+      settings: { ...defaults, silence: true },
+      words: [{ word: "Hello", start: 0.7, end: 2.3 }],
+    },
+    audio,
+  );
+  assert.equal(cut.captions.length, 1);
+  assert.equal(cut.captions[0].start, 0.7);
+  assert.ok(Math.abs(cut.captions[0].end - 1.48) < 0.001);
 });

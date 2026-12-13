@@ -231,6 +231,18 @@ async function render(job: Job, inputs: Input[]) {
       music.dispose();
     }
   }
+  const subtitles =
+    job.scriptless && !job.words.length
+      ? undefined
+      : srt(job.words.length ? words : scriptCues(clips, job.draft.lines));
+  if (job.action === "srt" || job.action === "vtt") {
+    if (!subtitles)
+      throw Error(
+        "No captions remain after cleanup. Check your timing and trim settings.",
+      );
+    postMessage({ srt: subtitles, duration });
+    return;
+  }
   const frameSize = formats[settings.format ?? "portrait"];
   const { width: fw, height: fh } = frameSize;
   const {
@@ -425,10 +437,7 @@ async function render(job: Job, inputs: Input[]) {
     file: new Blob([target.buffer!], {
       type: mp4 ? "video/mp4" : "video/webm",
     }),
-    srt:
-      job.scriptless && !job.words.length
-        ? undefined
-        : srt(job.words.length ? words : scriptCues(clips, job.draft.lines)),
+    srt: subtitles,
     duration,
   });
 }

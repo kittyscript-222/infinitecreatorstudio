@@ -52,7 +52,7 @@ export default async function Instagram({
 }) {
   const s = await context(),
     id = s.id,
-    rows = await social(s.userId, id).list(),
+    rows = s.role === "member" ? [] : await social(s.userId, id).list(),
     { status, reason, count, skipped } = await searchParams;
   return (
     <Shell active="/settings/instagram">
@@ -115,6 +115,19 @@ export default async function Instagram({
       {rows.map(({ account, handle, expires, problem, sync }) => (
         <section key={account} className="panel fields mb-5">
           <h2>@{handle}</h2>
+          <p>
+            {expires <= new Date() ? (
+              "Access expired. Choose Connect Instagram above and select this account again."
+            ) : (
+              <>
+                Studio access until{" "}
+                <time dateTime={expires.toISOString()}>
+                  {expires.toISOString().slice(0, 16).replace("T", " ")} UTC
+                </time>
+                .
+              </>
+            )}
+          </p>
           {s.role !== "member" && process.env.INSTAGRAM_INBOX === "true" && (
             <form
               className="fields"
@@ -145,7 +158,9 @@ export default async function Instagram({
                 text from the last 30 days is saved. Imported messages never
                 trigger replies. Opt-outs block future replies.
               </p>
-              <button className="secondary">Import recent inbox history</button>
+              <button className="secondary" disabled={expires <= new Date()}>
+                Import recent inbox history
+              </button>
             </form>
           )}
           {problem && (
@@ -182,6 +197,11 @@ export default async function Instagram({
                 "use server";
                 const c = await context(id),
                   settings = config();
+                if (
+                  c.role === "member" ||
+                  process.env.INSTAGRAM_INBOX !== "true"
+                )
+                  throw Error("Unavailable");
                 const sealed = await social(c.userId, id).token(account);
                 if (!settings || !sealed)
                   redirect("/settings/instagram?status=failed");
@@ -206,11 +226,6 @@ export default async function Instagram({
               </button>
             </form>
           )}
-          <p>
-            {expires <= new Date()
-              ? "Expired. Reconnect to import again."
-              : "Access expires " + expires.toISOString().slice(0, 10)}
-          </p>
           <p>
             Import appends to your shared voice samples up to 12,000 characters.
             Disconnect permanently removes this connection, its conversations,

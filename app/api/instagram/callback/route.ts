@@ -30,8 +30,10 @@ export async function GET(req: Request) {
     });
     return back(ok ? "connected" : "taken");
   } catch (e) {
-    if (e instanceof ProfileLookupError)
+    if (e instanceof ProfileLookupError) {
+      console.warn("Meta profile lookup failed", e.diagnostic);
       return back("profile&reason=" + e.diagnostic);
+    }
     if (e instanceof MetaGrantError) {
       // No provider messages, request URLs, authorization codes or tokens.
       console.warn("Meta login rejected", e.status, e.providerCode, e.subcode);

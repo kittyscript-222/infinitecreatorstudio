@@ -1,4 +1,5 @@
-import { randomBytes } from "node:crypto";
+import { rehearseInstagram } from "./instagram-rehearsal";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:https";
 import { request } from "node:http";
 import { execFileSync, spawn } from "node:child_process";
@@ -12,6 +13,10 @@ async function run() {
   const { db } = localBenchmark();
   const cwd = await mkdtemp("/tmp/studio-monitor-");
   const url = "https://127.0.0.1:3194";
+  const email = randomUUID() + "@example.test",
+    account = BigInt("0x" + randomBytes(10).toString("hex")).toString(),
+    secret = randomBytes(32).toString("hex"),
+    key = randomBytes(32);
   const env = {
     NODE_ENV: "production" as const,
     PATH: process.env.PATH,
@@ -50,6 +55,8 @@ async function run() {
     const upstream = spawn(
       process.execPath,
       [
+        "--import",
+        resolve("scripts/meta-fixture.mjs"),
         "node_modules/next/dist/bin/next",
         "start",
         "-H",
@@ -67,7 +74,15 @@ async function run() {
           AUTH_SECRET: randomBytes(32).toString("hex"),
           ADMIN_HOST: "admin.example.test",
           STUDIO_ACCESS: "invite",
-          STUDIO_INVITE_EMAILS: "fixture@example.test",
+          STUDIO_INVITE_EMAILS: email,
+          META_APP_ID: "456",
+          META_LOGIN_CONFIG_ID: "789",
+          META_APP_SECRET: secret,
+          META_GRAPH_VERSION: "v27.0",
+          INSTAGRAM_REDIRECT_URI: url + "/api/instagram/callback",
+          INSTAGRAM_INBOX: "true",
+          TOKEN_ENCRYPTION_KEY: key.toString("base64"),
+          FIXTURE_ACCOUNT: account,
           AUTH_GOOGLE_ID: "fixture",
           AUTH_GOOGLE_SECRET: "fixture",
           NEXT_TELEMETRY_DISABLED: "1",
@@ -92,6 +107,7 @@ async function run() {
           fail(Error("Local server exited"));
         });
       });
+      await rehearseInstagram(url, email, account, secret, key);
       let outage = false;
       const proxy = createServer(
         {

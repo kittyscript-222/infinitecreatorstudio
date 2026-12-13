@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Brand } from "../brand";
 import "./public.css";
 
@@ -14,22 +13,19 @@ export default function PublicLayout({
       </a>
       <header>
         <div className="public-width row">
-          <Link
-            prefetch={false}
-            href="/"
-            aria-label="Infinite Creator Studio home"
-          >
+          {/* Native navigation runs the editors’ beforeunload protection. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/" aria-label="Infinite Creator Studio home">
             <Brand />
-          </Link>
+          </a>
           <nav aria-label="Main">
             <a href="/editor">Reel Studio</a>
-            <Link prefetch={false} href="/#tour">
-              The tour
-            </Link>
-            <a href="/login" className="button">
-              Sign in
-            </a>
+            <a href="/carousel">Carousel Studio</a>
+            <a href="/prompter">Teleprompter</a>
           </nav>
+          <a href="/login" className="button">
+            Sign in
+          </a>
         </div>
       </header>
       <main id="content" className="public-width">
@@ -39,6 +35,8 @@ export default function PublicLayout({
         <div className="public-width row">
           <span>© 2026 Infinite Creator Studio</span>
           <nav aria-label="Information">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- keep native unsaved edit warnings */}
+            <a href="/#tour">The tour</a>
             <a href="/terms">Terms</a>
             <a href="/privacy">Privacy</a>
             <a href="/data-deletion">Delete your data</a>

@@ -2,6 +2,10 @@
 
 Independent creator studio build. See the [creator walkthrough and integration details](docs/creator-workflows.md). No Base44 runtime is required. The original feature map below describes the destination. See [30 decisions](docs/decisions.md), [architecture](docs/architecture.md) and [data model](docs/data-model.md).
 
+## Public creator tools
+
+[Reel Studio](https://www.infinitecreatorstudio.io/editor), [Carousel Studio](https://www.infinitecreatorstudio.io/carousel) and the [Teleprompter](https://www.infinitecreatorstudio.io/prompter) process guest projects in the browser. They work without signing in. The hosted workspace has separate access controls.
+
 ## Private staging
 
 Follow [Private staging on your own server](docs/staging.md) to run the web service, worker, gateway and isolated database on Linux. The private stack starts without provider credentials.

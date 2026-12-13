@@ -17,7 +17,7 @@ async function run() {
       ok: access.restricted,
     },
     { label: "One active verified platform owner", ok: access.owner },
-    { label: "Inbox and worker migrations", ok: access.migrated },
+    { label: "Migrations and private form permissions", ok: access.migrated },
   );
   for (const c of checks) console.log(c.ok ? "PASS" : "CHECK", c.label);
   if (checks.some((c) => !c.ok)) process.exitCode = 1;

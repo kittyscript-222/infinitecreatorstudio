@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import pg from "pg";
+import { permissionsQuery } from "../lib/db/permissions.mjs";
 import { applyMigrations } from "../lib/db/migrate.mjs";
 
 const dir = mkdtempSync("/tmp/studio-pg-");
@@ -80,6 +81,41 @@ try {
   await assert.rejects(client.query("SELECT public.reserve_request('x',1,1)"), {
     code: "42501",
   });
+  const permissions = async () =>
+    (await runtime.query(permissionsQuery)).rows[0];
+  assert.deepEqual(await permissions(), {
+    restricted: true,
+    migrated: true,
+    owner: false,
+  });
+  // Only exercise grant drift inside this disposable database.
+  for (const [change, restore] of [
+    [
+      "grant select(email) on studio_privacy_requests to studio_app",
+      "revoke select(email) on studio_privacy_requests from studio_app",
+    ],
+    [
+      "revoke execute on function submit_studio_privacy_request(text,text) from studio_app",
+      "grant execute on function submit_studio_privacy_request(text,text) to studio_app",
+    ],
+    [
+      "grant execute on function submit_studio_privacy_request(text,text) to authenticated",
+      "revoke execute on function submit_studio_privacy_request(text,text) from authenticated",
+    ],
+    [
+      "grant select on studio_waitlist to service_role",
+      "revoke select on studio_waitlist from service_role",
+    ],
+    [
+      "alter table studio_privacy_requests rename to missing",
+      "alter table missing rename to studio_privacy_requests",
+    ],
+  ]) {
+    await admin.query(change);
+    assert.equal((await permissions()).migrated, false, change);
+    await admin.query(restore);
+    assert.equal((await permissions()).migrated, true, restore);
+  }
   const submit = "SELECT public.submit_studio_privacy_request($1,$2)";
   const contact = "visitor@example.test";
   await assert.rejects(client.query(submit, [contact, "delete"]), {

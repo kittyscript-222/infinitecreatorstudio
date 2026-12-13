@@ -43,10 +43,11 @@ async function run() {
       executablePath: process.env.CHROME_BIN || "/usr/bin/chromium",
     });
     try {
-      const page = await browser.newPage({ serviceWorkers: "block" });
+      const context = await browser.newContext({ serviceWorkers: "block" });
+      const page = await context.newPage();
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.name));
-      await page.route("**/*", (route) => {
+      await context.route("**/*", (route) => {
         const r = route.request();
         return new URL(r.url()).origin === origin && r.method() === "GET"
           ? route.continue()

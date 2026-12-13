@@ -65,24 +65,51 @@ type Result = {
 };
 function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
   return new Promise<Result>((resolve, reject) => {
-    const worker = new Worker(
-      new URL("../../lib/reel-worker.ts", import.meta.url),
-    );
+    signal.throwIfAborted();
+    const unavailable =
+      "This browser could not start the render. Retry in a current desktop browser or use Basic vertical export without finishing edits.";
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("../../lib/reel-worker.ts", import.meta.url));
+    } catch {
+      reject(Error(unavailable));
+      return;
+    }
+    let timer: number;
     function stop() {
-      worker.terminate();
+      window.clearTimeout(timer);
       signal.removeEventListener("abort", abort);
+      worker.terminate();
     }
     function abort() {
       stop();
       reject(Error("Cancelled"));
     }
-    signal.addEventListener("abort", abort, { once: true });
-    worker.onerror = () => {
+    function failed() {
       stop();
-      reject(Error("Render worker unavailable. Try the real-time export."));
+      reject(Error(unavailable));
+    }
+    function watch() {
+      // Slow encoders may take minutes overall. Only bound inactivity.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        stop();
+        reject(
+          Error(
+            "Rendering stopped responding. Your edit is still here. Retry with the tab open, or try a smaller size.",
+          ),
+        );
+      }, 120_000);
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    worker.onerror = (event) => {
+      event.preventDefault();
+      failed();
     };
+    worker.onmessageerror = failed;
     worker.onmessage = ({ data }: MessageEvent<Result>) => {
       if (data.progress !== undefined) {
+        watch();
         progress(data.progress);
         return;
       }
@@ -90,7 +117,12 @@ function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
       if (data.error) reject(Error(data.error));
       else resolve(data);
     };
-    worker.postMessage(job);
+    watch();
+    try {
+      worker.postMessage(job);
+    } catch {
+      failed();
+    }
   });
 }
 export default function FinishReel({
@@ -125,6 +157,7 @@ export default function FinishReel({
 
   const [result, show] = useState<{
     url: string;
+    filename?: string;
     key: string;
     srt?: string;
     duration: number;
@@ -193,6 +226,7 @@ export default function FinishReel({
     draft.lines,
     draft.cuts,
     draft.style,
+    mp4,
     settings,
     punch,
     focus,
@@ -332,18 +366,20 @@ export default function FinishReel({
             "s).",
         );
       } else if (data.file && data.duration) {
+        const filename =
+          action === "preview" ? undefined : mp4 ? "reel.mp4" : "reel.webm";
         show({
           url: URL.createObjectURL(data.file),
+          filename,
           key,
           srt: data.srt,
           duration: data.duration,
         });
-        if (action !== "preview")
-          download(data.file, mp4 ? "reel.mp4" : "reel.webm");
+        if (filename) download(data.file, filename);
       }
     } catch (e) {
-      if (!abort.signal.aborted)
-        fail(e instanceof Error ? e.message : "Render failed.");
+      if (abort.signal.aborted) tell("Canceled. Your edit is unchanged.");
+      else fail(e instanceof Error ? e.message : "Render failed.");
     } finally {
       controller.current = null;
       run(undefined);
@@ -870,7 +906,7 @@ export default function FinishReel({
       </p>
       {active && (
         <div role="status">
-          <progress max={100} value={progress} />
+          <progress aria-label="Render progress" max={100} value={progress} />
           <button
             className="secondary"
             onClick={() => controller.current?.abort()}
@@ -894,7 +930,14 @@ export default function FinishReel({
             controls
             playsInline
           />
-          <span>{ready.duration.toFixed(2)}s · Edited cut</span>
+          <div className="actions-inline">
+            <span>{ready.duration.toFixed(2)}s · Edited cut</span>
+            {ready.filename && (
+              <a href={ready.url} download={ready.filename} className="blue">
+                Download again
+              </a>
+            )}
+          </div>
         </>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { permissionsQuery } from "../lib/db/permissions.mjs";
 import { matchesGoogleClient } from "../lib/auth/google-deployment";
 import { connectionOptions } from "../lib/db/connection";
 import { createHash, X509Certificate } from "node:crypto";
@@ -29,15 +30,10 @@ async function checkDatabase() {
   });
   try {
     await client.connect();
-    const result = await client.query(`
-      SELECT current_user = 'studio_app'
-        AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
-        AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
-        AND has_table_privilege(current_user, 'public.users', 'SELECT')
-        AND has_table_privilege(current_user, 'public.sessions', 'INSERT')
-        AND has_table_privilege(current_user, 'public.workspaces', 'SELECT') AS ok
-      FROM pg_roles WHERE rolname = current_user`);
-    return result.rows[0]?.ok === true;
+    const {
+      rows: [access],
+    } = await client.query(permissionsQuery);
+    return access?.restricted === true && access?.migrated === true;
   } finally {
     await client.end();
   }

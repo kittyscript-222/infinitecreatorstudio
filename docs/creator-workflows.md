@@ -1,5 +1,15 @@
 # Creator workflows and release checks
 
+## Public tools
+
+These three tools work without a workspace or paid credentials.
+
+- In [Carousel Studio](https://www.infinitecreatorstudio.io/carousel), edit the example or start fresh. Choose a style and arrange 2 to 10 slides. An optional background photo is cropped to the 4:5 frame. **Download ZIP** creates 1080 × 1350 PNG files and a caption. **Save project** downloads an editable JSON file including the cropped photo. Keep it private and use **Open project** to continue editing later. You can rehearse the slides directly.
+- In [Teleprompter](https://www.infinitecreatorstudio.io/prompter), paste up to 12,000 characters. A new line starts a cue. Set a reading pace, rehearse and download your text or an SRT file. The SRT uses the selected words per minute. Pauses and playback speed changes during rehearsal do not change its timestamps. Record separately with your camera.
+- In [Reel Studio](https://www.infinitecreatorstudio.io/editor), drop in your footage. Import the SRT if the cues fit the cut and correct the timing against the recording. The guest editor has one local save slot per browser profile. If another tab changes that copy, download a backup of your open edit before opening the newer version.
+
+Keep a copy of your work before closing the tab. Slide and teleprompter edits live only in memory. **Download again** retrieves the finished video while the render is still displayed. If a render stops making progress for two minutes, retry with the tab open or use a smaller resolution.
+
 ## Local walkthrough
 
 1. Sign in to the creator host and open Train your voice. Use the guided questions or All questions. Enter audience language, stories and the offer. Wait for Saved before switching views. The completion meter counts 20 core questions. The last two configure an optional introduction slide.

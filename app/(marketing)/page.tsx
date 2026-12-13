@@ -8,7 +8,7 @@ import { codeSchema } from "@/lib/commerce/partners";
 export const metadata = {
   title: "Infinite Creator Studio | Free browser video editor",
   description:
-    "Cut short videos, time captions and export from your browser. Explore the creator workspace and join the waitlist for hosted tools.",
+    "Edit videos, rehearse scripts and make carousels in your browser. No sign-in required. Explore the workspace and join the waitlist for hosted tools.",
   alternates: { canonical: "https://www.infinitecreatorstudio.io/" },
 };
 export default async function Home({
@@ -330,6 +330,14 @@ export default async function Home({
                 </a>
               </div>
               <p className="fx fx-3 mt-4 font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted-foreground">
+                <a href="/carousel" className="text-primary">
+                  Make a carousel
+                </a>
+                {" · "}
+                <a href="/prompter" className="text-primary">
+                  Rehearse a script
+                </a>
+                {" · "}
                 <a href="/login" className="text-primary">
                   Invited to the workspace? Sign in →
                 </a>

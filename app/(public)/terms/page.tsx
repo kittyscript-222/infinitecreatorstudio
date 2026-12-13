@@ -6,7 +6,7 @@ export default function Page() {
       <h1>Terms of use</h1>
       <p>Updated December 13, 2026</p>
       <p>
-        These terms cover the public video editor, waitlist and hosted
+        These terms cover the public creator tools, waitlist and hosted
         workspace. Use the service only if you can agree to these terms or have
         the permission required from a parent or guardian.
       </p>
@@ -26,7 +26,7 @@ export default function Page() {
       </p>
       <h2>Access and availability</h2>
       <p>
-        The public editor is free to use. Joining the waitlist does not
+        The public tools are free to use. Joining the waitlist does not
         guarantee access to hosted features or start a subscription. We may
         restrict access for misuse or security reasons. Keep an independent copy
         of your work. Browser storage can be cleared and features may change.

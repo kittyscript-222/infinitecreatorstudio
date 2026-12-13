@@ -64,11 +64,15 @@ For public registration, deliberately set `STUDIO_ACCESS=open` and clear `STUDIO
 - Create a reel, drop clips, preview, save on device, reload, reopen and export. Check an independent workspace for isolation. Verify that stored uploads are unavailable. Test each enabled AI feature with non-sensitive material.
 - For rollback, restore the previous Vercel deployment only if its schema is compatible. Keep database backups separate. Rehearse recovery before accepting live data.
 
+The Vercel build and readiness endpoint use the same database permissions query. It checks the runtime role and tenant isolation, verifies that the two public forms can submit through their functions, and rejects direct table or column access to waitlist and privacy records. If the preflight fails, compare the migration history and role grants with the rehearsal before redeploying.
+
 ## 4. Monitor availability
 
 After DNS and TLS are active, run `APP_URL=https://www.infinitecreatorstudio.io npm run site:check`. Confirm the two 204 responses, login security headers, changing login nonces, and 404 for the owner route on the studio host. Client redirects and timeouts fail the check. No sign-in credentials are used. A protected preview may need separate internal monitoring.
 
 The Studio availability workflow checks the production homepage, login security, health and owner isolation by default in the original GitHub repository. Set the repository variable `STUDIO_MONITOR_ORIGIN` to override the HTTPS origin or enable monitoring in a fork. Run it manually once and confirm failure notifications reach the operator. Select **Check the staging deployment** for a separate staging run in the original repository. Its nominal interval is 15 minutes. GitHub may delay scheduled jobs. Monitor database backups, delivery failures and service-provider quotas separately.
+
+Run **Public editor verification** from GitHub Actions on main after both aliases serve the release. Each job uses a fresh browser and synthetic media, blocks off-site requests and permits only GET requests. It checks HD export and re-download, conflicting saves across tabs, slide export and project restore, script rehearsal and subtitle compatibility. The scheduled availability check probes all three routes independently.
 
 ## Local verification
 

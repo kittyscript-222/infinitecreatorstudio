@@ -285,7 +285,11 @@ async function render(job: Job, inputs: Input[]) {
     }))
   )
     throw Error(
-      "This device cannot encode this format. Try WebM or a smaller size.",
+      mp4
+        ? "This device cannot render that MP4. Uncheck Export MP4 and retry in WebM."
+        : job.action === "4k"
+          ? "This device cannot render WebM at this size. Try Render HD."
+          : "WebM rendering is unavailable. Try Export MP4 with Render HD or a current desktop browser.",
     );
   const target = new BufferTarget();
   const output = new Output({
@@ -442,8 +446,9 @@ async function render(job: Job, inputs: Input[]) {
   });
 }
 self.onmessage = async ({ data }: MessageEvent<Job>) => {
-  const inputs = data.files.map(open);
+  const inputs: Input[] = [];
   try {
+    for (const file of data.files) inputs.push(open(file));
     await render(data, inputs);
   } catch (e) {
     postMessage({ error: e instanceof Error ? e.message : "Render failed." });

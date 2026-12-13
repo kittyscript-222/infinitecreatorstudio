@@ -92,9 +92,6 @@
 .public-workbench .cut-drop strong {
   font-size: 18px;
 }
-.public-workbench input[hidden] {
-  display: none;
-}
 .public-workbench .fields {
   min-width: 0;
 }
@@ -132,8 +129,12 @@
   .public-workbench {
     grid-template-columns: minmax(0, 1fr);
   }
-  .public-studio header nav a:not(.button) {
-    display: none;
+  .public-studio header nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: clamp(12px, 3.4vw, 14px);
   }
   .public-studio .brand {
     gap: 8px;
@@ -157,6 +158,85 @@
   }
   .public-studio .quick-cut input,
   .public-studio .quick-cut select {
+    font-size: 16px;
+  }
+}
+
+.deck-maker {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: start;
+  gap: clamp(18px, 3vw, 42px);
+  margin-top: 32px;
+  min-width: 0;
+}
+.deck-maker .panel {
+  min-width: 0;
+  box-shadow: 0 12px 48px -32px #23385550;
+}
+.deck-maker h2:not(:where(.landing *)) {
+  margin: 0;
+}
+.deck-maker [role="status"]:empty {
+  display: none;
+}
+.deck-maker [role="alert"] {
+  color: #ae371b;
+}
+.deck-maker details > .fields {
+  margin-top: 20px;
+}
+.deck-preview {
+  position: sticky;
+  top: 18px;
+}
+.deck-preview canvas {
+  width: min(100%, max(170px, 80dvh - 154px));
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.deck-numbers button:not(:where(.landing *)) {
+  padding: 6px;
+  min-width: 40px;
+}
+.public-studio dialog.rehearsal {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: none;
+  background: var(--night);
+  color: white;
+}
+.rehearsal .prompter .actions-inline {
+  color: white;
+}
+body:has(.rehearsal[open]) {
+  overflow: hidden;
+}
+@media (max-width: 800px) {
+  .deck-maker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .deck-preview {
+    position: static;
+    gap: 10px;
+  }
+  .deck-preview canvas {
+    width: min(100%, 210px);
+  }
+  .deck-maker .panel {
+    padding: 14px;
+  }
+  .public-studio
+    :is(.deck-maker, .public-workbench)
+    :is(textarea, input, select) {
     font-size: 16px;
   }
 }

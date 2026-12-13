@@ -3,6 +3,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     "/",
     "/editor",
+    "/carousel",
+    "/prompter",
     "/terms",
     "/privacy",
     "/data-deletion",

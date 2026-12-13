@@ -95,6 +95,9 @@ input:not(:where(.landing *)) {
   min-width: 0;
   font-weight: 400;
 }
+input[hidden]:not(:where(.landing *)) {
+  display: none;
+}
 summary:not(:where(.landing *)) {
   cursor: pointer;
 }

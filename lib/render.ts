@@ -7,7 +7,8 @@ export function download(file: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-export async function picture(d: Draft) {
+type Deck = Pick<Draft, "style" | "lines" | "mode" | "caption">;
+export async function picture(d: Deck) {
   await document.fonts.ready;
   if (!d.style.photo) return;
   const img = new Image();
@@ -17,7 +18,7 @@ export async function picture(d: Draft) {
 }
 export function draw(
   canvas: HTMLCanvasElement,
-  d: Draft,
+  d: Deck,
   i: number,
   img?: HTMLImageElement,
 ) {
@@ -89,12 +90,13 @@ export function draw(
   c.fillStyle = accent;
   c.fillRect(88, 1252, (904 * (i + 1)) / d.lines.length, 5);
 }
-export async function exportSlides(d: Draft) {
+export async function exportSlides(d: Deck, background?: HTMLImageElement) {
   const { zipSync } = await import("fflate"),
     files: Record<string, Uint8Array> = {
       "caption.txt": new TextEncoder().encode(d.caption),
     };
-  const img = await picture(d),
+  await document.fonts.ready;
+  const img = background ?? (await picture(d)),
     canvas = document.createElement("canvas");
   for (let i = 0; i < d.lines.length; i++) {
     draw(canvas, d, i, img);

@@ -18,6 +18,13 @@ export default function Page() {
         using the same browser profile can open a guest copy. Backups are
         unencrypted and include the original clips, even the portions you cut.
       </p>
+      <h2>Public carousel and teleprompter tools</h2>
+      <p>
+        These tools process your slides, photos and scripts in the open tab. We
+        do not receive or store them. Project downloads include the slide text,
+        style settings, caption and any cropped background photo. Keep downloads
+        private and remove them from your device when you no longer need them.
+      </p>
       <h2>Site visits and sign-in</h2>
       <p>
         Vercel hosts the site and processes network information such as IP

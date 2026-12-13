@@ -67,41 +67,60 @@ function database() {
   });
 }
 
-// IndexedDB structured clones File objects without converting video to base64.
-// Wait for commit, including disk quota failures, before reporting success.
+// Existing v1 browser copies only have a timestamp. Portable backups do not
+// carry a storage revision, even when exported from an open device copy.
+type DeviceCopy = ReelProject & { revision?: string };
+export function revisionOf(copy?: DeviceCopy) {
+  return copy ? (copy.revision ?? "v1:" + copy.saved) : null;
+}
+export class CopyConflict extends Error {
+  constructor(readonly latest: string | null) {
+    super(
+      latest === null
+        ? "The saved copy was removed. Your open edit is unchanged."
+        : "The saved copy changed in another tab. Your open edit is unchanged. Download a backup before opening the newer copy.",
+    );
+  }
+}
+
+// Keep the comparison and mutation in the same readwrite transaction. A
+// concurrent save or delete cannot slip between them. Only acknowledge a
+// write once it commits, including disk quota checks.
 export async function localProject(
   key: string,
-  action: "read" | "exists" | "remove" | "write",
-  project?: ReelProject,
+  change?: { expected: string | null; project: ReelProject | null },
 ) {
   const db = await database();
   try {
-    return await new Promise<ReelProject | boolean | undefined>(
-      (resolve, reject) => {
-        const tx = db.transaction(
-          "cuts",
-          action === "read" || action === "exists" ? "readonly" : "readwrite",
-        );
-        const store = tx.objectStore("cuts");
-        const request =
-          action === "read"
-            ? store.get(key)
-            : action === "exists"
-              ? store.count(key)
-              : action === "remove"
-                ? store.delete(key)
-                : store.put(project, key);
-        tx.onabort = () => reject(tx.error);
-        tx.oncomplete = () =>
-          resolve(
-            action === "exists"
-              ? !!request.result
-              : action === "read"
-                ? request.result
-                : undefined,
-          );
-      },
-    );
+    return await new Promise<DeviceCopy | undefined>((resolve, reject) => {
+      const tx = db.transaction("cuts", change ? "readwrite" : "readonly");
+      const store = tx.objectStore("cuts");
+      const request = store.get(key);
+      let result: DeviceCopy | undefined;
+      tx.onabort = () => reject(tx.error);
+      tx.oncomplete = () => resolve(result);
+      request.onsuccess = () => {
+        result = request.result;
+        if (!change) return;
+        const latest = revisionOf(result);
+        if (change.expected !== latest) {
+          reject(new CopyConflict(latest));
+          return;
+        }
+        try {
+          if (change.project) {
+            result = { ...change.project, revision: crypto.randomUUID() };
+            store.put(result, key);
+          } else {
+            result = undefined;
+            store.delete(key);
+          }
+        } catch (error) {
+          tx.abort();
+          reject(error);
+        }
+      };
+    });
   } finally {
     db.close();
   }
@@ -112,9 +131,9 @@ export async function restoreProject(
   current: Draft,
   quick = false,
 ) {
-  const data = await localProject(key, "read");
-  if (!data || typeof data === "boolean" || data.version !== 1)
-    throw Error("Missing project");
+  const data = await localProject(key);
+  if (!data) throw new CopyConflict(null);
+  if (data.version !== 1) throw Error("Missing project");
   const saved = editable.parse(data.draft);
   const draft = { ...current, ...saved, cuts: saved.cuts };
   if (

@@ -14,6 +14,13 @@ export default function Page() {
         subtitles and save an editable backup. Video formats, resolution and
         on-device AI depend on your browser and hardware.
       </p>
+      <h2>Slides and scripts</h2>
+      <p>
+        Use <a href="/carousel">Carousel Studio</a> to write and style slides
+        and download PNGs. The <a href="/prompter">teleprompter</a> lets you
+        rehearse scripts and download captions based on your reading pace. Both
+        tools work in your browser without an account.
+      </p>
       <h2>Hosted workspace</h2>
       <p>
         <a href="/login">Invited accounts</a> can use the hosted tools. The{" "}

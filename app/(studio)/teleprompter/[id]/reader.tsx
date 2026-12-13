@@ -3,10 +3,12 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 export default function Reader({
   id,
+  onBack,
   segments,
   duration,
 }: {
-  id: string;
+  id?: string;
+  onBack?: () => void;
   segments: { text: string; name: string; start: number; end: number }[];
   duration: number;
 }) {
@@ -39,12 +41,20 @@ export default function Reader({
     if (time >= duration) play(false);
   }, [time, duration]);
   return (
-    <main className="prompter">
+    <section className="prompter" aria-label="Script reader">
       <div className="row">
-        <Link href={"/reels/" + id}>← Back to script</Link>
-        <h1 className="sr-only">Teleprompter</h1>
+        {onBack ? (
+          <button className="secondary" onClick={onBack}>
+            Back to writing
+          </button>
+        ) : (
+          <>
+            <Link href={"/reels/" + id}>← Back to script</Link>
+            <h1 className="sr-only">Teleprompter</h1>
+          </>
+        )}
         <span>
-          {Math.floor(time)} / {duration} s
+          {Math.floor(time)} / {Math.ceil(duration)} s
         </span>
       </div>
       <div style={{ transform: mirror ? "scaleX(-1)" : undefined }}>
@@ -82,12 +92,14 @@ export default function Reader({
           </button>
           <button
             className="secondary"
+            disabled={current === 0 && time === 0}
             onClick={() => seek(segments[Math.max(0, current - 1)].start)}
           >
             Previous
           </button>
           <button
             className="secondary"
+            disabled={time >= duration}
             onClick={() => seek(segments[current].end)}
           >
             Next
@@ -121,6 +133,6 @@ export default function Reader({
           </label>
         </div>
       </section>
-    </main>
+    </section>
   );
 }

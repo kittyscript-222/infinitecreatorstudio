@@ -1,6 +1,85 @@
+import { localToolsFlow } from "./local-tools-flow";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import type { Page } from "playwright-core";
+
+// Inject faults only into the local synthetic browser, then restore native
+// workers and render for real with the very same unsaved edit.
+async function renderRecovery(page: Page) {
+  const render = page.getByRole("button", { name: "Render HD", exact: true });
+  await page.evaluate(`{
+    const nativeWorker = window.Worker;
+    const nativeTimer = window.setTimeout;
+    window.terminated = 0;
+    window.fault = "stall";
+    window.Worker = class {
+      postMessage() {
+        if (window.fault === "clone") throw new DOMException("Clone failed");
+      }
+      terminate() { window.terminated++; }
+    };
+    window.setTimeout = (fn, ms, ...args) =>
+      nativeTimer(fn, ms === 120000 && window.fault === "timeout" ? 1 : ms, ...args);
+    window.restoreRenderer = () => { window.Worker = nativeWorker; window.setTimeout = nativeTimer; };
+  }`);
+  try {
+    await render.click();
+    await page.getByRole("button", { name: /Cancel hd/ }).click();
+    await page.getByText("Canceled. Your edit is unchanged.").waitFor();
+    await page.evaluate('window.fault = "clone"');
+    await render.click();
+    await page.getByText(/could not start the render/).waitFor();
+    await page.evaluate('window.fault = "timeout"');
+    await render.click();
+    await page
+      .getByText(/Rendering stopped responding/)
+      .waitFor({ timeout: 5000 });
+    assert.equal(await page.evaluate("window.terminated"), 3);
+  } finally {
+    await page.evaluate("window.restoreRenderer()");
+  }
+  console.log("Canceled, failed and stalled renders released their workers");
+}
+
+async function twoTabs(page: Page, origin: string) {
+  const other = await page.context().newPage();
+  const save = "Save on device";
+  const open = "Open saved cut";
+  const brief = "Editing brief (optional)";
+  async function confirm(tab: Page, button: string, question: RegExp) {
+    tab.once("dialog", async (dialog) => {
+      assert.match(dialog.message(), question);
+      await dialog.accept();
+    });
+    await tab.getByRole("button", { name: button, exact: true }).click();
+  }
+  try {
+    await other.goto(origin + "/editor", { waitUntil: "networkidle" });
+    await other.getByRole("button", { name: open }).click();
+    await other.getByText("Opened the device copy").waitFor();
+    for (const action of [save, "Delete local copy"]) {
+      const label = "Newer edit before " + action;
+      await page.getByLabel(brief).fill(label);
+      await confirm(page, save, /Replace the saved copy/);
+      await other.getByText(/device copy changed in another tab/).waitFor();
+      await confirm(other, action, /(?:Replace|Delete) the saved copy/);
+      await other
+        .getByRole("alert")
+        .filter({ hasText: /saved copy changed/ })
+        .waitFor();
+      assert.notEqual(await other.getByLabel(brief).inputValue(), label);
+      await confirm(other, open, /Replace the open edit/);
+      await other.getByText("Opened the device copy").waitFor();
+      assert.equal(await other.getByLabel(brief).inputValue(), label);
+    }
+    console.log(
+      "Conflicting saves and deletes in two tabs preserved the latest edit",
+    );
+  } finally {
+    await other.close();
+  }
+}
 
 export async function guestFlow(page: Page, origin: string, clip: string) {
   await page.getByRole("link", { name: "Edit a video", exact: true }).click();
@@ -15,7 +94,7 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
     if (request.method() !== "GET" || request.url().includes("/api/reels/"))
       sent.push(request.method());
   };
-  page.on("request", watch);
+  page.context().on("request", watch);
   await page.getByLabel("Select footage").setInputFiles(clip);
   await page
     .getByText(/Single take in recording order/)
@@ -43,10 +122,20 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
       width,
     );
   }
+  if (new URL(origin).hostname === "127.0.0.1") await renderRecovery(page);
   const [downloaded] = await Promise.all([
     page.waitForEvent("download", { timeout: 90000 }),
     page.getByRole("button", { name: "Render HD", exact: true }).click(),
   ]);
+  const [again] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download again" }).click(),
+  ]);
+  assert.equal(again.suggestedFilename(), "reel.webm");
+  assert.deepEqual(
+    await readFile(await again.path()),
+    await readFile(await downloaded.path()),
+  );
   const streams = JSON.parse(
     execFileSync("ffprobe", [
       "-v",
@@ -75,7 +164,9 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
     .getByRole("button", { name: "Save on device", exact: true })
     .click();
   await page.getByText("Device copy saved").waitFor();
-  page.off("request", watch);
+  await twoTabs(page, origin);
+  await localToolsFlow(page, origin);
+  page.context().off("request", watch);
   assert.deepEqual(sent, []);
   console.log(
     "Public editor rendered a local HD video with no media submissions",

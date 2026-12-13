@@ -125,6 +125,8 @@ async function run() {
               "/",
               "/login",
               "/editor",
+              "/carousel",
+              "/prompter",
               "/privacy",
               "/data-deletion",
               "/ops",

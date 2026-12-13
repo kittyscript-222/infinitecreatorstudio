@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, useReducer } from "react";
 import { Film, Scissors, Upload } from "lucide-react";
 import { cutDuration, history, historyFor } from "@/lib/reel-timeline";
 import {
+  CopyConflict,
   localProject,
+  revisionOf,
   projectKey,
   restoreProject,
   type FinishState,
@@ -71,19 +73,39 @@ export default function RoughCut({
   const [snapshot, setSnapshot] = useState<FinishState>();
   const finish = useRef<FinishState | null>(null);
   const storageKey = projectKey(userId, workspace, reelId);
-  const [exists, setExists] = useState(false);
+  const [revision, setRevision] = useState<string | null>(null);
+  const exists = revision !== null;
+  const [changedElsewhere, setChangedElsewhere] = useState(false);
+  const channel = useRef<BroadcastChannel | null>(null);
   const [notice, notify] = useState("");
   const [storageBusy, storing] = useState(false);
   useEffect(() => {
     let live = true;
-    localProject(storageKey, "exists")
+    localProject(storageKey)
       .then((found) => {
-        if (live) setExists(!!found);
+        if (live) setRevision(revisionOf(found));
       })
       .catch(() => {
         if (live) notify("Device storage unavailable. Export before leaving.");
       });
+    // Cross-tab notices protect the unsaved-changes prompt, even before
+    // another write is attempted. The database checks every write independently.
+    try {
+      const updates = new BroadcastChannel("ics-reel:" + storageKey);
+      channel.current = updates;
+      updates.onmessage = () => {
+        saved.current = undefined;
+        setChangedElsewhere(true);
+        notify(
+          "The device copy changed in another tab. Download a backup to keep your open edit.",
+        );
+      };
+    } catch {
+      // Some browsers allow IndexedDB but disable BroadcastChannel.
+    }
     return () => {
+      channel.current?.close();
+      channel.current = null;
       live = false;
     };
   }, [storageKey]);
@@ -158,6 +180,9 @@ export default function RoughCut({
     function navigate(e: Event) {
       if (e.defaultPrevented || !(e.target instanceof Element)) return;
       if (e instanceof MouseEvent) {
+        // The public navigation uses ordinary links, so beforeunload already
+        // protects those exits. Hosted routes also have client transitions.
+        if (userId === "guest") return;
         const a = e.target.closest("a");
         if (
           !a ||
@@ -268,24 +293,35 @@ export default function RoughCut({
           );
           return;
         }
-        await localProject(storageKey, "write", project);
+        const stored = await localProject(storageKey, {
+          expected: revision,
+          project,
+        });
+        setRevision(revisionOf(stored));
+        setChangedElsewhere(false);
+        channel.current?.postMessage(null);
         saved.current = baseline;
-        setExists(true);
         notify(
           "Device copy saved at " +
             new Date().toLocaleTimeString() +
             ". Save again after further edits.",
         );
       } else if (action === "remove") {
-        await localProject(storageKey, "remove");
+        await localProject(storageKey, { expected: revision, project: null });
+        setChangedElsewhere(false);
+        channel.current?.postMessage(null);
         saved.current = undefined;
-        setExists(false);
+        setRevision(null);
         notify("Device copy deleted.");
       } else {
         const { data, draft: restored } =
           action === "import" && file
             ? await openBackup(file, draft, quick, begin("Checking backup"))
             : await restoreProject(storageKey, draft, quick);
+        if (action === "restore") {
+          setRevision(revisionOf(data));
+          setChangedElsewhere(false);
+        }
         const reopened = data.sources.map((s) => ({
           ...s,
           url: URL.createObjectURL(s.file!),
@@ -334,7 +370,14 @@ export default function RoughCut({
                 ".",
         );
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof CopyConflict) {
+        setRevision(error.latest);
+        setChangedElsewhere(false);
+        saved.current = undefined;
+        fail(error.message);
+        return;
+      }
       fail(
         action === "import"
           ? controller.current?.signal.aborted
@@ -581,7 +624,7 @@ export default function RoughCut({
         </strong>
         <small>Up to 10 clips · Automatic rough cut · On this device</small>
       </button>
-      {(exists || shot) && (
+      {(exists || changedElsewhere || shot) && (
         <div className="device-copy">
           <div className="actions-inline">
             {shot && (
@@ -593,7 +636,7 @@ export default function RoughCut({
                 Save on device
               </button>
             )}
-            {exists && (
+            {(exists || changedElsewhere) && (
               <>
                 <button
                   disabled={busy}
@@ -1054,7 +1097,7 @@ export default function RoughCut({
             mp4={mp4}
             focus={focus}
             punch={punch}
-            disabled={!!task || stale || disabled}
+            disabled={!!task || storageBusy || stale || disabled}
             onBusy={setRendering}
           />
         </>

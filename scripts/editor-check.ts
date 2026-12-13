@@ -99,11 +99,12 @@ async function edit(dir: string, token: string, denied: string) {
     executablePath: process.env.CHROME_BIN || "/usr/bin/chromium",
   });
   try {
-    const page = await browser.newPage();
+    const context = await browser.newContext();
+    const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.name));
     // Forbid off-origin requests, including calls to third-party services.
-    await page.route("**/*", (route) =>
+    await context.route("**/*", (route) =>
       new URL(route.request().url()).origin === origin
         ? route.continue()
         : route.abort(),

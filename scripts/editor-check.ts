@@ -358,6 +358,22 @@ async function edit(dir: string, token: string, denied: string) {
     assert.deepEqual(await page.locator(".transcript del").allInnerTexts(), [
       "Red",
     ]);
+    await page.getByText("Find and replace captions", { exact: true }).click();
+    await page.getByLabel("Find word", { exact: true }).fill("red");
+    await page.getByLabel("Replace with", { exact: true }).fill("Scarlet");
+    await click("Next match");
+    await page.getByText("Match 2 of 2", { exact: true }).waitFor();
+    await click("Replace all");
+    assert.deepEqual(await page.locator(".transcript button").allInnerTexts(), [
+      "Scarlet",
+      "Scarlet",
+      "blue",
+    ]);
+    assert.deepEqual(await page.locator(".transcript del").allInnerTexts(), [
+      "Scarlet",
+    ]);
+    await click("Undo replacement");
+    await page.getByText("Find and replace captions", { exact: true }).click();
     await click("Undo suggested cuts");
     assert.equal(await page.locator(".transcript del").count(), 0);
     await page.evaluate(
@@ -402,7 +418,12 @@ async function edit(dir: string, token: string, denied: string) {
         "1\n00:00:00,300 --> 00:00:01,200\nRed\n\n2\n00:00:05,000 --> 00:00:06,000\nBlue",
       ),
     });
-    await page.getByLabel("Correct word").fill("Crimson");
+    await page.getByText("Find and replace captions", { exact: true }).click();
+    await page.getByLabel("Find word", { exact: true }).fill("red");
+    await page.getByLabel("Replace with", { exact: true }).fill("Crimson");
+    await click("Replace all");
+    await page.getByText("Find and replace captions", { exact: true }).click();
+    assert.equal(await page.getByLabel("Correct word").inputValue(), "Crimson");
     await page.getByLabel("Start (seconds)").fill("0.35");
     await click("Set timing");
     const words = () => page.locator(".transcript button").allInnerTexts();

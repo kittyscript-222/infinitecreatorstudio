@@ -7,6 +7,7 @@ import {
   type Ref,
 } from "react";
 import { localCaptions } from "@/lib/local-captions";
+import { CaptionSearch } from "./caption-search";
 import { RetakeReview } from "./retake-review";
 import { Film, Sparkles, Download } from "lucide-react";
 import { beats, type Draft } from "@/lib/ai/model";
@@ -163,6 +164,7 @@ export default function FinishReel({
     before: Word[];
     after: Word[];
   }>();
+  const timedWords = useRef<HTMLDivElement>(null);
   const [wordIndex, choose] = useState(0);
   const selected = words[wordIndex] ?? words[0];
   function correct(patch: Partial<Word>) {
@@ -619,7 +621,24 @@ export default function FinishReel({
                   Undo suggested cuts
                 </button>
               )}
-              <div className="transcript" aria-label="Timed words">
+              <CaptionSearch
+                key={speechKey}
+                words={words}
+                fillers={settings.fillers}
+                selected={words.indexOf(selected)}
+                select={(index) => {
+                  choose(index);
+                  timedWords.current?.children[index]?.scrollIntoView({
+                    block: "nearest",
+                  });
+                }}
+                apply={(next) => save({ ...anchor, words: next })}
+              />
+              <div
+                ref={timedWords}
+                className="transcript"
+                aria-label="Timed words"
+              >
                 {words.map((w, i) => (
                   <button
                     type="button"

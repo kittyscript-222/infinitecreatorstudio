@@ -1,3 +1,4 @@
+import { graphAccess } from "../instagram-assets";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { config, openToken } from "../instagram";
@@ -71,7 +72,7 @@ export async function importHistory(
     success = 0;
   for (const dm of [true, false]) {
     const url = new URL(
-      `https://graph.instagram.com/${c.version}/${account}/${dm ? "conversations" : "media"}`,
+      `${graphAccess(token).origin}/${c.version}/${account}/${dm ? "conversations" : "media"}`,
     );
     url.searchParams.set(
       "fields",
@@ -84,7 +85,7 @@ export async function importHistory(
     try {
       for (let i = 0; i < 3; i++) {
         const res = await send(url.toString(), {
-          headers: { Authorization: "Bearer " + token },
+          headers: { Authorization: "Bearer " + graphAccess(token).token },
           cache: "no-store",
           redirect: "error",
           signal,

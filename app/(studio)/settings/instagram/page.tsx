@@ -25,6 +25,10 @@ const messages: Record<string, string> = {
     "Meta responded without a usable access token. Check the Unified Login configuration.",
   exchange:
     "The studio could not reach Meta to complete sign-in. Start a fresh connection.",
+  multiple:
+    "Meta returned multiple Instagram accounts. Reconnect and share only the one professional account you want to use.",
+  invalid_grant:
+    "Meta could not validate the account token for this app. Reconnect with the approved test account.",
   profile:
     "Meta returned a token, but the studio couldn’t verify an Instagram professional account. Check the selected Instagram asset and permissions.",
   personal:
@@ -67,9 +71,9 @@ export default async function Instagram({
       {status && Object.hasOwn(messages, status) && (
         <p role="status">
           {messages[status]}
-          {status === "grant" &&
+          {(status === "grant" || status === "profile") &&
             typeof reason === "string" &&
-            /^\d{3}-\d{1,10}-\d{1,10}$/.test(reason) &&
+            /^\d{1,10}(-\d{1,10}){1,6}$/.test(reason) &&
             " Diagnostic " + reason}
         </p>
       )}

@@ -1,3 +1,4 @@
+import { graphAccess } from "./instagram-assets";
 import { z } from "zod";
 import type { offers, rules, leads, messages } from "./db/schema";
 import { local } from "./calendar";
@@ -128,11 +129,11 @@ export async function deliver(
   send: typeof fetch = fetch,
 ) {
   const result = await send(
-    "https://graph.instagram.com/" + version + "/" + account + "/messages",
+    graphAccess(token).origin + "/" + version + "/" + account + "/messages",
     {
       method: "POST",
       headers: {
-        Authorization: "Bearer " + token,
+        Authorization: "Bearer " + graphAccess(token).token,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ recipient, message: { text } }),
@@ -214,11 +215,11 @@ export async function acknowledgeComment(
 ) {
   if (!/^\d{1,40}$/.test(comment)) throw Error("Invalid comment");
   const res = await send(
-    `https://graph.instagram.com/${version}/${comment}/replies`,
+    `${graphAccess(token).origin}/${version}/${comment}/replies`,
     {
       method: "POST",
       headers: {
-        Authorization: "Bearer " + token,
+        Authorization: "Bearer " + graphAccess(token).token,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ message: acknowledgement }),

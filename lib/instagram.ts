@@ -1,3 +1,4 @@
+import { graphAccess, resolveInstagram } from "./instagram-assets";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { z } from "zod";
 export function config() {
@@ -110,37 +111,11 @@ export async function exchange(
   const long = c.loginConfig
     ? await unifiedToken(c, code, send)
     : await instagramToken(c, code, send);
-  try {
-    const profile = z
-      .object({
-        user_id: z.string().regex(/^\d+$/),
-        username: z.string().min(1),
-        account_type: z.string(),
-      })
-      .parse(
-        await read(
-          send,
-          "https://graph.instagram.com/" +
-            c.version +
-            "/me?fields=user_id,username,account_type",
-          { headers: { Authorization: "Bearer " + long.access_token } },
-        ),
-      );
-    if (
-      !["BUSINESS", "MEDIA_CREATOR", "CREATOR"].includes(profile.account_type)
-    )
-      throw Error("personal");
-    return {
-      token: long.access_token,
-      account: profile.user_id,
-      handle: profile.username,
-      expires: new Date(Date.now() + long.expires_in * 1000),
-    };
-  } catch (error) {
-    if (error instanceof Error && error.message === "personal") throw error;
-    if (c.loginConfig) throw Error("profile");
-    throw error;
-  }
+  const verified = await resolveInstagram(c, long.access_token, send);
+  return {
+    ...verified,
+    expires: new Date(Date.now() + long.expires_in * 1000),
+  };
 }
 
 // Unified Login can issue a business token without a reported lifetime.
@@ -269,12 +244,16 @@ export async function captions(
   token: string,
   send: typeof fetch = fetch,
 ) {
+  const access = graphAccess(token);
   const response = await read(
     send,
-    "https://graph.instagram.com/" +
+    access.origin +
+      "/" +
       c.version +
-      "/me/media?fields=caption&limit=25",
-    { headers: { Authorization: "Bearer " + token } },
+      "/" +
+      access.account +
+      "/media?fields=caption&limit=25",
+    { headers: { Authorization: "Bearer " + access.token } },
   );
   return z
     .object({ data: z.array(z.object({ caption: z.string().optional() })) })
@@ -309,13 +288,17 @@ export async function insights(
 ) {
   const fields =
     "id,caption,media_type,media_product_type,timestamp,like_count,comments_count,insights.metric(reach,saved,shares)";
+  const access = graphAccess(token);
   const raw = await read(
     send,
-    "https://graph.instagram.com/" +
+    access.origin +
+      "/" +
       c.version +
-      "/me/media?" +
+      "/" +
+      access.account +
+      "/media?" +
       new URLSearchParams({ fields, limit: "25" }),
-    { headers: { Authorization: "Bearer " + token } },
+    { headers: { Authorization: "Bearer " + access.token } },
   );
   const items = z
     .object({ data: z.array(z.unknown()).max(25) })
@@ -365,6 +348,8 @@ export async function insights(
   return { rows, skipped: items.length - rows.length };
 }
 export async function refreshToken(token: string, send: typeof fetch = fetch) {
+  if (graphAccess(token).account !== "me")
+    throw Error("Reconnect through Unified Login");
   const url =
     "https://graph.instagram.com/refresh_access_token?" +
     new URLSearchParams({
@@ -392,17 +377,14 @@ export async function subscribe(
   account: string,
   send: typeof fetch = fetch,
 ) {
+  const access = graphAccess(token);
   const data = await read(
     send,
-    "https://graph.instagram.com/" +
-      c.version +
-      "/" +
-      account +
-      "/subscribed_apps",
+    access.origin + "/" + c.version + "/" + account + "/subscribed_apps",
     {
       method: "POST",
       body: new URLSearchParams({ subscribed_fields: "comments,messages" }),
-      headers: { Authorization: "Bearer " + token },
+      headers: { Authorization: "Bearer " + access.token },
     },
   );
   return z.object({ success: z.literal(true) }).parse(data);

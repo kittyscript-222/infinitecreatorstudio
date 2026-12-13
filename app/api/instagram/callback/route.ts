@@ -1,3 +1,4 @@
+import { ProfileLookupError } from "@/lib/instagram-assets";
 import { context } from "@/lib/context";
 import { social } from "@/lib/db/social";
 import { MetaGrantError, exchange, seal, config } from "@/lib/instagram";
@@ -29,6 +30,8 @@ export async function GET(req: Request) {
     });
     return back(ok ? "connected" : "taken");
   } catch (e) {
+    if (e instanceof ProfileLookupError)
+      return back("profile&reason=" + e.diagnostic);
     if (e instanceof MetaGrantError) {
       // No provider messages, request URLs, authorization codes or tokens.
       console.warn("Meta login rejected", e.status, e.providerCode, e.subcode);
@@ -38,7 +41,14 @@ export async function GET(req: Request) {
     }
     if (
       e instanceof Error &&
-      ["personal", "exchange", "profile", "token_response"].includes(e.message)
+      [
+        "personal",
+        "exchange",
+        "profile",
+        "token_response",
+        "multiple",
+        "invalid_grant",
+      ].includes(e.message)
     )
       return back(e.message);
     return back("failed");

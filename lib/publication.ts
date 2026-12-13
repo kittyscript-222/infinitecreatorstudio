@@ -1,3 +1,4 @@
+import { graphAccess } from "./instagram-assets";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { config } from "./instagram";
@@ -58,13 +59,13 @@ export async function publishCarousel(
   const { version, account, token, caption, urls } = options;
   if (options.reel ? urls.length !== 1 : urls.length < 2 || urls.length > 10)
     throw Error("Invalid carousel");
-  const base = "https://graph.instagram.com/" + version + "/";
+  const base = graphAccess(token).origin + "/" + version + "/";
   const deadline = Date.now() + (options.reel ? 660000 : 480000);
   async function graph(path: string, body?: Record<string, string>) {
     if (Date.now() > deadline) throw Error("Timed out");
     const res = await send(base + path, {
       method: body ? "POST" : "GET",
-      headers: { Authorization: "Bearer " + token },
+      headers: { Authorization: "Bearer " + graphAccess(token).token },
       body: body ? new URLSearchParams(body) : undefined,
       redirect: "error",
       cache: "no-store",

@@ -2,6 +2,10 @@
 
 Independent creator studio build. See the [creator walkthrough and integration details](docs/creator-workflows.md). No Base44 runtime is required. The original feature map below describes the destination. See [30 decisions](docs/decisions.md), [architecture](docs/architecture.md) and [data model](docs/data-model.md).
 
+## Private staging
+
+Follow [Private staging on your own server](docs/staging.md) to run the web service, worker, gateway and isolated database on Linux. The private stack starts without provider credentials.
+
 ## Production packaging
 
 Use [Production deployment and recovery](docs/production.md) for the non-root Docker image, worker service, scanner and restoration checks. The current database migration is 0025. The historical entries below describe earlier builds.
@@ -34,7 +38,7 @@ npm run build
 npm run stress
 ```
 
-Use the generated local database for tests. Optional npm run seed adds two example workspaces. Run npm run format before a PR. Use npx drizzle-kit generate for schema changes and add explicit SQL policies before granting runtime access.
+Use `npm run test:security` for security and concurrency regressions. The full test command includes these checks in CI. The test runner requires the local helper’s database configuration and rejects unmocked global fetch calls. Use the generated local database for tests. Optional npm run seed adds two example workspaces. Run npm run format before a PR. Use npx drizzle-kit generate for schema changes and add explicit SQL policies before granting runtime access.
 
 ## 21. Independent build record
 

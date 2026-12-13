@@ -1,0 +1,75 @@
+services:
+  db:
+    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    restart: unless-stopped
+    env_file: ${STAGE_DIR:?}/postgres.env
+    volumes:
+      - stage-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: ${STUDIO_IMAGE:?}
+    env_file: ${STAGE_DIR:?}/migration.env
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["node", "--import", "tsx", "scripts/migrate.ts"]
+    profiles: [maintenance]
+  web:
+    ports: !reset []
+    depends_on:
+      db:
+        condition: service_healthy
+  gateway:
+    image: ${STUDIO_IMAGE:?}
+    restart: unless-stopped
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, edge]
+    ports:
+      - "127.0.0.1:3180:3180"
+    depends_on:
+      web:
+        condition: service_healthy
+    command:
+      - node
+      - -e
+      - |
+        const net = require("node:net");
+        net.createServer(client => {
+          const upstream = net.connect(3000, "web");
+          const close = () => { client.destroy(); upstream.destroy(); };
+          for (const socket of [client, upstream]) {
+            socket.on("error", close).on("close", close).setTimeout(60000, close);
+          }
+          client.pipe(upstream).pipe(client);
+        }).listen(3180, "0.0.0.0");
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          require("node:http").get("http://127.0.0.1:3180/api/health/live",
+            {headers:{host:"localhost:3180"}}, res => process.exit(res.statusCode===204 ? 0 : 1));
+      interval: 10s
+      timeout: 5s
+      retries: 4
+  worker:
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  stage-data:
+networks:
+  edge: {}
+  default:
+    internal: true

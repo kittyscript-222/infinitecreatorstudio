@@ -27,7 +27,7 @@ psql "$DIRECT_DATABASE_URL" -X -c '\password studio_app'
 npm run db:migrate
 ```
 
-The bootstrap runs once and refuses existing tables or an existing studio_app role. It removes schema access for Supabase API roles. If it fails, investigate the project and permissions before proceeding. For subsequent releases back up the database and run only the migration command, once per release. The current last migration is 0025. The migration runner requires an explicit owner URL, acquires a session lock and compares the recorded timestamps and checksums to the local migration journal. If another migration is active, allow it to finish before retrying. For a history mismatch, compare the deployment artifact with the original migration files. Do not edit production checksums to force a release.
+The bootstrap runs once and refuses existing tables or an existing studio_app role. It removes schema access for Supabase API roles. If it fails, investigate the project and permissions before proceeding. For subsequent releases back up the database and run only the migration command, once per release. The current last migration is 0027. The migration runner requires an explicit owner URL, acquires a session lock and compares the recorded timestamps and checksums to the local migration journal. If another migration is active, allow it to finish before retrying. For a history mismatch, compare the deployment artifact with the original migration files. Do not edit production checksums to force a release.
 
 ## 2. Configure Vercel
 
@@ -67,7 +67,7 @@ For public registration, deliberately set `STUDIO_ACCESS=open` and clear `STUDIO
 
 After DNS and TLS are active, run `APP_URL=https://www.infinitecreatorstudio.io npm run site:check`. Confirm the two 204 responses, login security headers, changing login nonces, and 404 for the owner route on the studio host. Client redirects and timeouts fail the check. No sign-in credentials are used. A protected preview may need separate internal monitoring.
 
-The Studio availability workflow checks the production homepage, login security, health and owner isolation by default in the original GitHub repository. Set the repository variable `STUDIO_MONITOR_ORIGIN` to override the HTTPS origin or enable monitoring in a fork. Run it manually once and confirm failure notifications reach the operator. Its nominal interval is 15 minutes. GitHub may delay scheduled jobs. Monitor database backups, delivery failures and service-provider quotas separately.
+The Studio availability workflow checks the production homepage, login security, health and owner isolation by default in the original GitHub repository. Set the repository variable `STUDIO_MONITOR_ORIGIN` to override the HTTPS origin or enable monitoring in a fork. Run it manually once and confirm failure notifications reach the operator. Select **Check the staging deployment** for a separate staging run in the original repository. Its nominal interval is 15 minutes. GitHub may delay scheduled jobs. Monitor database backups, delivery failures and service-provider quotas separately.
 
 ## Local verification
 

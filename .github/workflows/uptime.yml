@@ -1,6 +1,11 @@
 name: Studio availability
 on:
   workflow_dispatch:
+    inputs:
+      staging:
+        description: Check the staging deployment
+        type: boolean
+        default: false
   schedule:
     - cron: "7,22,37,52 * * * *"
 permissions:
@@ -11,12 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
+          package-manager-cache: false
       - run: node scripts/check-site.mjs
         env:
-          APP_URL: ${{ vars.STUDIO_MONITOR_ORIGIN || 'https://www.infinitecreatorstudio.io' }}
+          APP_URL: ${{ inputs.staging && github.repository == 'kittyscript-222/infinitecreatorstudio' && 'https://infinitecreatorstudio-staging.vercel.app' || vars.STUDIO_MONITOR_ORIGIN || 'https://www.infinitecreatorstudio.io' }}

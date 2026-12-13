@@ -1,6 +1,6 @@
 # Commerce and automation operator guide
 
-This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0025 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
+This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0027 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
 
 ## Review without credentials
 

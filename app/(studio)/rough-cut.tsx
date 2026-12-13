@@ -911,7 +911,7 @@ export default function RoughCut({
                 </label>
               )}
             <details>
-              <summary>Basic real-time export without finishing edits</summary>
+              <summary>Basic vertical export without finishing edits</summary>
               <div className="actions-inline">
                 <button
                   className="secondary"

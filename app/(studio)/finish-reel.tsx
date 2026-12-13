@@ -17,6 +17,9 @@ import {
 } from "@/lib/rough-cut";
 import {
   defaults,
+  formats,
+  renderSize,
+  type Format,
   instructions,
   omitWord,
   type Job,
@@ -96,6 +99,8 @@ export default function FinishReel({
   transcription,
 }: Props) {
   const [settings, configure] = useState(snapshot?.settings ?? defaults);
+  const hd = renderSize(settings.format, "hd");
+  const large = renderSize(settings.format, "4k");
   const [command, type] = useState("");
   const [music, load] = useState<File | undefined>(snapshot?.music);
   const musicInput = useRef<HTMLInputElement>(null);
@@ -329,7 +334,7 @@ export default function FinishReel({
           Edit with text
           <input
             value={command}
-            placeholder="Faster, cinematic, under 30 seconds"
+            placeholder="Widescreen, cinematic, under 30 seconds"
             onChange={(e) => type(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -347,6 +352,29 @@ export default function FinishReel({
           Apply instructions
         </button>
         <div className="cut-pair">
+          <label>
+            Output format
+            <select
+              value={settings.format ?? "portrait"}
+              onChange={(e) => adjust({ format: e.target.value as Format })}
+            >
+              {Object.entries(formats).map(([key, f]) => (
+                <option value={key} key={key}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Framing
+            <select
+              value={settings.fit ? "fit" : "fill"}
+              onChange={(e) => adjust({ fit: e.target.value === "fit" })}
+            >
+              <option value="fill">Fill frame · crop edges</option>
+              <option value="fit">Fit entire video · dark bars</option>
+            </select>
+          </label>
           <label>
             Look
             <select
@@ -408,7 +436,8 @@ export default function FinishReel({
           <label key={k} className="check">
             <input
               type="checkbox"
-              checked={settings[k]}
+              disabled={k === "track" && settings.fit}
+              checked={k === "track" && settings.fit ? false : settings[k]}
               onChange={(e) => adjust({ [k]: e.target.checked })}
             />
             {label}
@@ -586,11 +615,19 @@ export default function FinishReel({
           <button onClick={() => start("hd")}>Render HD</button>
           <button onClick={() => start("4k")}>
             <Download size={16} />
-            Render 4K
+            {large.width === 3840 || large.height === 3840
+              ? "Render 4K"
+              : "Render 2×"}
           </button>
         </div>
       </fieldset>
       <p className="hint">
+        HD {hd.width} × {hd.height} ·{" "}
+        {large.width === 3840 || large.height === 3840 ? "4K" : "2×"}{" "}
+        {large.width} × {large.height}.{" "}
+        {settings.fit
+          ? "Fit keeps the full image and skips tracking and punch-ins. "
+          : ""}
         Background rendering uses this device. Keep the tab open.{" "}
         {words.length
           ? "Speech captions"
@@ -616,6 +653,11 @@ export default function FinishReel({
         <>
           <video
             className="footage cut-source"
+            style={{
+              aspectRatio: hd.width + "/" + hd.height,
+              objectFit: "contain",
+              maxWidth: hd.width >= hd.height ? 640 : 330,
+            }}
             src={ready.url}
             controls
             playsInline

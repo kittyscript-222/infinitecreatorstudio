@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   attacks,
+  renderSize,
+  framing,
   defaults,
   instructions,
   keepRanges,
@@ -144,4 +146,58 @@ test("edited script SRT merges split beats and uses the shortened duration", () 
   assert.equal(cues[1].start, 0.8);
   assert.equal(cues[1].end, 2.6);
   assert.equal(srt([]), "");
+});
+
+test("formats support exact encoder dimensions and existing vertical projects", () => {
+  assert.deepEqual(renderSize(undefined, "hd"), {
+    width: 1080,
+    height: 1920,
+    scale: 1,
+  });
+  assert.deepEqual(renderSize("landscape", "4k"), {
+    width: 3840,
+    height: 2160,
+    scale: 2,
+  });
+  assert.deepEqual(renderSize("feed", "preview"), {
+    width: 360,
+    height: 450,
+    scale: 1 / 3,
+  });
+  assert.deepEqual(renderSize("square", "hd"), {
+    width: 1080,
+    height: 1080,
+    scale: 1,
+  });
+  assert.deepEqual(instructions("Widescreen, fit entire video"), {
+    format: "landscape",
+    fit: true,
+  });
+  assert.deepEqual(instructions("square, fill frame"), {
+    format: "square",
+    fit: false,
+  });
+  assert.deepEqual(instructions("4:5 under 20 seconds"), {
+    format: "feed",
+    limit: 19,
+  });
+});
+test("fit preserves all source pixels even with a punch-in and fill covers each frame", () => {
+  for (const f of ["portrait", "square", "feed", "landscape"] as const) {
+    const frame = renderSize(f, "hd");
+    for (const image of [
+      { width: 1920, height: 1080 },
+      { width: 1080, height: 1920 },
+    ]) {
+      const fit = framing(frame, image, true, 1.09);
+      const fill = framing(frame, image, false, 1);
+      assert.ok(fit.w <= frame.width && fit.h <= frame.height);
+      assert.ok(fit.w === frame.width || fit.h === frame.height);
+      assert.ok(fill.w >= frame.width && fill.h >= frame.height);
+      for (const result of [fit, fill])
+        assert.ok(
+          Math.abs(result.w / result.h - image.width / image.height) < 0.00001,
+        );
+    }
+  }
 });

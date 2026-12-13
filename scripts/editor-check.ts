@@ -109,12 +109,23 @@ async function edit(dir: string, token: string, denied: string) {
     await click("Delete shot");
     assert.deepEqual(await words(), ["Crimson"]);
     await click("Keep before split");
+    await page.getByLabel("Output format").selectOption("landscape");
+    await page.getByRole("combobox", { name: "Framing" }).selectOption("fit");
+    assert.ok(await page.getByLabel("Follow movement and detail").isDisabled());
     await click("Save on device");
     await page.getByText("Device copy saved").waitFor();
     await page.reload({ waitUntil: "networkidle" });
     await click("Open saved cut");
     await page.getByText("Opened the device copy").waitFor();
     assert.equal(await brief.inputValue(), "Focus on red and blue");
+    assert.equal(
+      await page.getByLabel("Output format").inputValue(),
+      "landscape",
+    );
+    assert.equal(
+      await page.getByRole("combobox", { name: "Framing" }).inputValue(),
+      "fit",
+    );
     await page.setViewportSize({ width: 390, height: 850 });
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -128,34 +139,47 @@ async function edit(dir: string, token: string, denied: string) {
       ]);
       return file.path();
     }
-    const file = await download("Render HD");
-    const report = JSON.parse(
-      execFileSync(
-        "ffprobe",
-        [
-          "-v",
-          "error",
-          "-show_entries",
-          "stream=codec_name,width,height:format=duration",
-          "-of",
-          "json",
-          file,
-        ],
-        { encoding: "utf8" },
-      ),
-    );
-    assert.ok(
-      report.streams.some(
-        (s: { width: number; height: number }) =>
-          s.width === 1080 && s.height === 1920,
-      ),
-    );
-    assert.ok(
-      report.streams.some(
-        (s: { codec_name: string }) => s.codec_name === "opus",
-      ),
-    );
-    assert.ok(Math.abs(Number(report.format.duration) - 2) < 0.1);
+    for (const [format, width, height] of [
+      ["landscape", 1920, 1080],
+      ["feed", 1080, 1350],
+      ["square", 1080, 1080],
+      ["portrait", 1080, 1920],
+    ] as const) {
+      await page.getByLabel("Output format").selectOption(format);
+      if (format === "square")
+        await page
+          .getByRole("combobox", { name: "Framing" })
+          .selectOption("fill");
+      const file = await download("Render HD");
+      const report = JSON.parse(
+        execFileSync(
+          "ffprobe",
+          [
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_name,width,height:format=duration",
+            "-of",
+            "json",
+            file,
+          ],
+          { encoding: "utf8" },
+        ),
+      );
+      assert.ok(
+        report.streams.some(
+          (s: { width: number; height: number }) =>
+            s.width === width && s.height === height,
+        ),
+      );
+      assert.ok(
+        report.streams.some(
+          (s: { codec_name: string }) => s.codec_name === "opus",
+        ),
+      );
+      assert.ok(Math.abs(Number(report.format.duration) - 2) < 0.1);
+      console.log("Verified", format, width, height);
+    }
     const srt = await download("Download edited SRT");
     const { readFile } = await import("node:fs/promises");
     assert.match(

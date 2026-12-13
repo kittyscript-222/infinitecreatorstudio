@@ -3,7 +3,40 @@ import type { Draft } from "./ai/model";
 
 export type Range = { start: number; end: number };
 export type Word = Range & { word: string; decision?: "keep" | "cut" };
+export const formats = {
+  portrait: { width: 1080, height: 1920, label: "Vertical · 9:16" },
+  feed: { width: 1080, height: 1350, label: "Feed · 4:5" },
+  square: { width: 1080, height: 1080, label: "Square · 1:1" },
+  landscape: { width: 1920, height: 1080, label: "Widescreen · 16:9" },
+};
+export type Format = keyof typeof formats;
+export function renderSize(
+  format: Format | undefined,
+  action: "hd" | "4k" | "preview",
+) {
+  const { width, height } = formats[format ?? "portrait"];
+  const scale = action === "preview" ? 1 / 3 : action === "4k" ? 2 : 1;
+  return {
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+    scale,
+  };
+}
+
+export function framing(
+  frame: { width: number; height: number },
+  image: { width: number; height: number },
+  fit: boolean,
+  zoom: number,
+) {
+  const x = frame.width / image.width,
+    y = frame.height / image.height;
+  const scale = fit ? Math.min(x, y) : Math.max(x, y) * zoom;
+  return { w: image.width * scale, h: image.height * scale };
+}
 export type Settings = {
+  format?: Format;
+  fit?: boolean;
   silence: boolean;
   fillers: boolean;
   highlight: boolean;
@@ -17,6 +50,8 @@ export type Settings = {
   limit: number;
 };
 export const defaults: Settings = {
+  format: "portrait",
+  fit: false,
   silence: false,
   fillers: false,
   highlight: true,
@@ -47,6 +82,13 @@ export const rate = 48000;
 export function instructions(text: string): Partial<Settings> {
   const s = text.toLowerCase();
   const changes: Partial<Settings> = {};
+  if (/\b(widescreen|landscape|16:9)\b/.test(s)) changes.format = "landscape";
+  else if (/\b(square|1:1)\b/.test(s)) changes.format = "square";
+  else if (/\b4:5\b/.test(s)) changes.format = "feed";
+  else if (/\b(vertical|portrait|9:16)\b/.test(s)) changes.format = "portrait";
+  if (/fit (the )?(whole |entire )?(image|frame|video)|no crop/.test(s))
+    changes.fit = true;
+  else if (/fill (the )?frame/.test(s)) changes.fit = false;
   if (/cinematic|film look/.test(s)) {
     changes.grade = "cinematic";
     changes.transition = "fade";

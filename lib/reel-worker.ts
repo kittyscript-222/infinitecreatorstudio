@@ -17,6 +17,9 @@ import {
 } from "mediabunny";
 import {
   attacks,
+  formats,
+  framing,
+  renderSize,
   rate,
   timeline,
   syncCuts,
@@ -93,6 +96,11 @@ function captions(
     : Math.min(line.length - 1, Math.floor(portion * line.length));
   const family =
     fonts === "Sans" ? "sans-serif" : fonts === "Mono" ? "monospace" : "serif";
+  const { width: frameWidth, height: frameHeight } =
+    formats[job.settings.format ?? "portrait"];
+  const boxWidth = Math.round(frameWidth * 0.84);
+  const padding = 32;
+  const maxText = boxWidth - 2 * padding;
   let n = size;
   const rows: { i: number; w: number }[][] = [];
   function layout() {
@@ -100,8 +108,8 @@ function captions(
     rows.length = 0;
     let width = 0;
     for (const [i, text] of line.entries()) {
-      const w = Math.min(820, c.measureText(text).width) + n * 0.28;
-      if (!rows.length || width + w > 850) {
+      const w = Math.min(maxText, c.measureText(text).width + n * 0.28);
+      if (!rows.length || width + w > maxText) {
         rows.push([]);
         width = 0;
       }
@@ -110,20 +118,29 @@ function captions(
     }
   }
   layout();
-  while (rows.length * n * 1.28 > 920 && n > 22) {
+  while (rows.length * n * 1.28 > frameHeight * 0.57 && n > 18) {
     n -= 4;
     layout();
   }
-  const top = 1580 - rows.length * n * 1.28;
+  const bottom = Math.round(
+    frameHeight * (frameHeight > frameWidth ? 0.84 : 0.91),
+  );
+  const top = bottom - 36 - rows.length * n * 1.28;
   c.fillStyle = palette[1] + "e6";
   c.beginPath();
-  c.roundRect(85, top - 24, 910, 1620 - top, 26);
+  c.roundRect(
+    (frameWidth - boxWidth) / 2,
+    top - 24,
+    boxWidth,
+    bottom - top + 24,
+    26,
+  );
   c.fill();
   for (const [j, row] of rows.entries()) {
     let x =
       alignment === "left"
-        ? 120
-        : 540 - row.reduce((sum, p) => sum + p.w, 0) / 2;
+        ? (frameWidth - boxWidth) / 2 + padding
+        : frameWidth / 2 - row.reduce((sum, p) => sum + p.w, 0) / 2;
     const y = top + n * (1 + j * 1.28);
     for (const { i, w } of row) {
       const lit = job.settings.highlight && i === current;
@@ -134,13 +151,13 @@ function captions(
         c.fill();
       }
       c.fillStyle = lit ? "#161925" : palette[0];
-      c.fillText(line[i], x + n * 0.08, y, Math.min(w, 820));
+      c.fillText(line[i], x + n * 0.08, y, w - n * 0.16);
       x += w;
     }
   }
 }
 
-// Follow moving detail with a damped horizontal crop, falling back to manual focus on flat scenes.
+// Follow moving detail with a damped crop, falling back to manual focus on flat scenes.
 function analyzer() {
   const meter = new OffscreenCanvas(64, 36).getContext("2d", {
     willReadFrequently: true,
@@ -151,6 +168,7 @@ function analyzer() {
     const data = meter.getImageData(0, 0, 64, 36).data;
     let total = 0,
       weighted = 0,
+      vertical = 0,
       light = 0;
     for (let i = 0; i < data.length; i += 4) {
       const x = (i / 4) % 64;
@@ -161,9 +179,11 @@ function analyzer() {
       const weight = detail + motion * 3;
       total += weight;
       weighted += x * weight;
+      vertical += (Math.floor(i / 256) + 0.5) * weight;
     }
     prior = data;
     return {
+      y: total > 2500 ? vertical / total / 36 : null,
       x: total > 2500 ? weighted / total / 64 : null,
       brightness: Math.min(
         1.3,
@@ -211,14 +231,19 @@ async function render(job: Job, inputs: Input[]) {
       music.dispose();
     }
   }
-  const width =
-      job.action === "preview" ? 360 : job.action === "4k" ? 2160 : 1080,
-    height = (width * 16) / 9;
+  const frameSize = formats[settings.format ?? "portrait"];
+  const { width: fw, height: fh } = frameSize;
+  const {
+    width,
+    height,
+    scale: resolution,
+  } = renderSize(settings.format, job.action);
   const fps = job.action === "preview" ? 15 : 30;
   const mp4 = job.mp4 && job.action !== "preview";
   const codec = mp4 ? "avc" : "vp9",
     audioCodec = mp4 ? "aac" : "opus";
-  const bitrate = width === 2160 ? 24000000 : width === 1080 ? 8000000 : 900000;
+  const bitrate =
+    resolution === 2 ? 24000000 : resolution === 1 ? 8000000 : 900000;
   if (
     !(await canEncodeVideo(codec, {
       width,
@@ -241,7 +266,7 @@ async function render(job: Job, inputs: Input[]) {
   });
   const canvas = new OffscreenCanvas(width, height),
     c = canvas.getContext("2d")!;
-  c.scale(width / 1080, width / 1080);
+  c.scale(resolution, resolution);
   const video = new CanvasSource(canvas, { codec, bitrate });
   const audioOut = new AudioSampleSource({ codec: audioCodec, bitrate: 96000 });
   output.addVideoTrack(video, { frameRate: fps });
@@ -275,6 +300,7 @@ async function render(job: Job, inputs: Input[]) {
         : settings.transition;
 
     let focus = job.focus / 100,
+      vertical = 0.5,
       light = 1,
       first = true;
     const origin = await track.getFirstTimestamp();
@@ -285,9 +311,7 @@ async function render(job: Job, inputs: Input[]) {
       const image = result.canvas,
         t = frame / fps;
       const zoom = job.punch && (clip.beat === 1 || clip.beat === 3) ? 1.09 : 1;
-      const scale = Math.max(1080 / image.width, 1920 / image.height) * zoom;
-      const w = image.width * scale,
-        h = image.height * scale;
+      const { w, h } = framing(frameSize, image, !!settings.fit, zoom);
       if (first || frame % 3 === 0) {
         const info = meter(image);
         const subject = clip.direction?.subject;
@@ -297,13 +321,24 @@ async function render(job: Job, inputs: Input[]) {
             : first || info.x === null
               ? subject / 100
               : (0.4 * subject) / 100 + 0.6 * info.x;
-        if (settings.track && x !== null && w > 1081) {
-          const aim = Math.max(0, Math.min(1, (x * w - 540) / (w - 1080)));
+        if (settings.track && x !== null && w > fw + 1) {
+          const aim = Math.max(0, Math.min(1, (x * w - fw / 2) / (w - fw)));
           focus += (aim - focus) * (first ? 1 : 0.22);
+        }
+        if (settings.track && info.y !== null && h > fh + 1) {
+          const aim = Math.max(
+            0,
+            Math.min(1, (info.y * h - fh / 2) / (h - fh)),
+          );
+          vertical += (aim - vertical) * (first ? 1 : 0.22);
         }
         light += (info.brightness - light) * (first ? 1 : 0.15);
       }
       first = false;
+      if (settings.fit) {
+        c.fillStyle = "#111318";
+        c.fillRect(0, 0, fw, fh);
+      }
       c.filter =
         grade === "natural"
           ? "none"
@@ -312,7 +347,13 @@ async function render(job: Job, inputs: Input[]) {
             : grade === "cinematic"
               ? "contrast(1.14) saturate(0.82) sepia(0.1)"
               : "brightness(" + light + ") contrast(1.04)";
-      c.drawImage(image, (1080 - w) * focus, (1920 - h) / 2, w, h);
+      c.drawImage(
+        image,
+        (fw - w) * (settings.fit ? 0.5 : focus),
+        (fh - h) * (settings.fit ? 0.5 : vertical),
+        w,
+        h,
+      );
       c.filter = "none";
       const fade =
         transition === "fade" ||
@@ -320,7 +361,7 @@ async function render(job: Job, inputs: Input[]) {
       if (fade && clip.at > 0 && t - clip.at < 0.18) {
         c.fillStyle =
           "rgba(0,0,0," + Math.min(1, 1 - (t - clip.at) / 0.18) + ")";
-        c.fillRect(0, 0, 1080, 1920);
+        c.fillRect(0, 0, fw, fh);
       }
       const b = script[clip.beat];
       const portion = (t - clip.at) / (clip.until - clip.at);

@@ -11,7 +11,7 @@ const payload = z.object({
 });
 const headers = { "Cache-Control": "no-store" };
 export async function POST(req: Request) {
-  const key = process.env.META_APP_SECRET,
+  const key = process.env.META_APP_SECRET?.trim(),
     url = process.env.APP_URL;
   if (!key || !url?.startsWith("https://"))
     return new Response(null, { status: 503 });

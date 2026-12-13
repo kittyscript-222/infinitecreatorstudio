@@ -19,8 +19,12 @@ const messages: Record<string, string> = {
   denied: "Access declined. No account was added.",
   taken:
     "This account already belongs to another studio. Disconnect it there first.",
+  grant:
+    "Meta declined the login code. Start a new connection and share the diagnostic number with support if this repeats.",
+  token_response:
+    "Meta responded without a usable access token. Check the Unified Login configuration.",
   exchange:
-    "Meta couldn’t exchange the login code. Check the app credentials and registered redirect URL, then try again.",
+    "The studio could not reach Meta to complete sign-in. Start a fresh connection.",
   profile:
     "Meta returned a token, but the studio couldn’t verify an Instagram professional account. Check the selected Instagram asset and permissions.",
   personal:
@@ -35,12 +39,17 @@ const messages: Record<string, string> = {
 export default async function Instagram({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; count?: string; skipped?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    reason?: string;
+    count?: string;
+    skipped?: string;
+  }>;
 }) {
   const s = await context(),
     id = s.id,
     rows = await social(s.userId, id).list(),
-    { status, count, skipped } = await searchParams;
+    { status, reason, count, skipped } = await searchParams;
   return (
     <Shell active="/settings/instagram">
       <div className="eyebrow">Setup</div>
@@ -56,7 +65,13 @@ export default async function Instagram({
           " Publishing permission is requested for queued posts."}
       </p>
       {status && Object.hasOwn(messages, status) && (
-        <p role="status">{messages[status]}</p>
+        <p role="status">
+          {messages[status]}
+          {status === "grant" &&
+            typeof reason === "string" &&
+            /^\d{3}-\d{1,10}-\d{1,10}$/.test(reason) &&
+            " Diagnostic " + reason}
+        </p>
       )}
       {(status === "history" || status === "partial") && (
         <p role="status">

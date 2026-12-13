@@ -46,6 +46,46 @@ async function checkDatabase() {
 async function run() {
   const checks = vercelChecks();
   if (process.env.VERCEL === "1" && matchesDeployment(process.env)) {
+    if (
+      process.env.APP_URL ===
+        "https://infinitecreatorstudio-staging.vercel.app" &&
+      process.env.META_CHECK_CREDENTIALS === "true"
+    ) {
+      const id = process.env.META_APP_ID,
+        secret = process.env.META_APP_SECRET?.trim(),
+        version = process.env.META_GRAPH_VERSION;
+      if (id && secret && version && /^v\d+\.0$/.test(version)) {
+        try {
+          const response = await fetch(
+            "https://graph.facebook.com/" + version + "/oauth/access_token",
+            {
+              method: "POST",
+              redirect: "error",
+              cache: "no-store",
+              signal: AbortSignal.timeout(10000),
+              body: new URLSearchParams({
+                client_id: id,
+                client_secret: secret,
+                grant_type: "client_credentials",
+              }),
+            },
+          );
+          const data = await response.json();
+          console.log(
+            "Meta staging credential check",
+            response.status,
+            response.ok &&
+              typeof data?.access_token === "string" &&
+              data.access_token.length > 0
+              ? "accepted"
+              : "unconfirmed",
+            Number.isSafeInteger(data?.error?.code) ? data.error.code : 0,
+          );
+        } catch {
+          console.log("Meta staging credential check unavailable");
+        }
+      }
+    }
     // Compare the public OAuth client ID across deployments without logging credentials.
     const googleId = process.env.AUTH_GOOGLE_ID;
     if (googleId) {

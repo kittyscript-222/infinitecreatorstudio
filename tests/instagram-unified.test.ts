@@ -83,3 +83,60 @@ test("Unified Login rejects unverified identities and hides provider errors", as
     );
   }
 });
+
+const profile = { user_id: "123", username: "writer", account_type: "CREATOR" };
+test("Business grants without an explicit expiry go directly to profile verification with a bounded lifetime", async () => {
+  for (const expires_in of [undefined, 0, null, "0"]) {
+    const before = Date.now();
+    let calls = 0;
+    const result = await exchange(c, "fixture", async (url) => {
+      calls++;
+      if (calls === 1)
+        return Response.json({ access_token: "business", expires_in });
+      assert.equal(new URL(String(url)).hostname, "graph.instagram.com");
+      return Response.json(profile);
+    });
+    assert.equal(calls, 2);
+    assert.ok(
+      result.expires.getTime() >= before + 3600000 &&
+        result.expires.getTime() <= Date.now() + 3600000,
+    );
+  }
+});
+test("Optional extension failure preserves the verified original grant and lifetime", async () => {
+  const responses = [
+    Response.json({ access_token: "initial", expires_in: "1200" }),
+    new Response(null, { status: 400 }),
+    Response.json(profile),
+  ];
+  const before = Date.now();
+  const result = await exchange(c, "fixture", async () => responses.shift()!);
+  assert.equal(result.token, "initial");
+  assert.ok(
+    result.expires.getTime() >= before + 1200000 &&
+      result.expires.getTime() <= Date.now() + 1200000,
+  );
+});
+test("Provider rejection diagnostics expose only numeric error fields", async () => {
+  await assert.rejects(
+    exchange(c, "fixture", async () =>
+      Response.json(
+        { error: { message: "private", code: 100, error_subcode: 36008 } },
+        { status: 400 },
+      ),
+    ),
+    (e: Error) => {
+      assert.deepEqual(JSON.parse(JSON.stringify(e)), {
+        status: 400,
+        providerCode: 100,
+        subcode: 36008,
+      });
+      assert.equal(e.message, "exchange");
+      return true;
+    },
+  );
+  await assert.rejects(
+    exchange(c, "fixture", async () => Response.json({ access_token: "" })),
+    /token_response/,
+  );
+});

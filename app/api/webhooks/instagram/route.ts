@@ -17,7 +17,7 @@ export function GET(req: Request) {
   });
 }
 export async function POST(req: Request) {
-  const key = process.env.META_APP_SECRET;
+  const key = process.env.META_APP_SECRET?.trim();
   if (!key || process.env.INSTAGRAM_INBOX !== "true")
     return new Response(null, { status: 503 });
   if (!req.body) return new Response(null, { status: 400 });

@@ -1,6 +1,6 @@
 import { context } from "@/lib/context";
 import { social } from "@/lib/db/social";
-import { exchange, seal, config } from "@/lib/instagram";
+import { MetaGrantError, exchange, seal, config } from "@/lib/instagram";
 export async function GET(req: Request) {
   const c = config();
   if (!c) return new Response(null, { status: 503 });
@@ -29,9 +29,16 @@ export async function GET(req: Request) {
     });
     return back(ok ? "connected" : "taken");
   } catch (e) {
+    if (e instanceof MetaGrantError) {
+      // No provider messages, request URLs, authorization codes or tokens.
+      console.warn("Meta login rejected", e.status, e.providerCode, e.subcode);
+      return back(
+        "grant&reason=" + e.status + "-" + e.providerCode + "-" + e.subcode,
+      );
+    }
     if (
       e instanceof Error &&
-      ["personal", "exchange", "profile"].includes(e.message)
+      ["personal", "exchange", "profile", "token_response"].includes(e.message)
     )
       return back(e.message);
     return back("failed");

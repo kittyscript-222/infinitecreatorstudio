@@ -14,7 +14,7 @@ export function config() {
     !client_id ||
     (loginConfig &&
       (!/^\d{1,32}$/.test(loginConfig) || !/^\d{1,32}$/.test(client_id))) ||
-    !secret ||
+    !secret?.trim() ||
     !version ||
     !/^v\d+\.0$/.test(version) ||
     !url?.startsWith("https://") ||
@@ -26,7 +26,7 @@ export function config() {
   return {
     client_id,
     ...(loginConfig ? { loginConfig } : {}),
-    secret,
+    secret: secret.trim(),
     version,
     redirect_uri,
     key: Buffer.from(key, "base64"),
@@ -143,44 +143,86 @@ export async function exchange(
   }
 }
 
+// Unified Login can issue a business token without a reported lifetime.
+// Bound local use and always verify the professional profile before storage.
+const unifiedResponse = z.object({
+  access_token: z.string().trim().min(1),
+  expires_in: z.preprocess(
+    (v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v),
+    z.number().int().nonnegative().nullish(),
+  ),
+});
+export class MetaGrantError extends Error {
+  constructor(
+    readonly status: number,
+    readonly providerCode: number,
+    readonly subcode: number,
+  ) {
+    super("exchange");
+  }
+}
 async function unifiedToken(c: Config, code: string, send: typeof fetch) {
-  const token = z.object({
-    access_token: z.string().min(1),
-    expires_in: z
-      .number()
-      .int()
-      .positive()
-      .max(90 * 86400)
-      .optional(),
-  });
-  // Keep the authorization code and app secret out of URLs and redirect logs.
-  const grant = async (fields: Record<string, string>) =>
-    token.parse(
-      await read(
-        send,
-        "https://graph.facebook.com/" + c.version + "/oauth/access_token",
-        {
-          method: "POST",
-          body: new URLSearchParams({
-            client_id: c.client_id,
-            client_secret: c.secret,
-            ...fields,
-          }),
-        },
-      ),
+  const grant = async (fields: Record<string, string>) => {
+    const response = await send(
+      "https://graph.facebook.com/" + c.version + "/oauth/access_token",
+      {
+        method: "POST",
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000),
+        body: new URLSearchParams({
+          client_id: c.client_id,
+          client_secret: c.secret,
+          ...fields,
+        }),
+      },
     );
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const failure = z
+        .object({
+          error: z.object({
+            code: z.number().int().positive(),
+            error_subcode: z.number().int().positive().optional(),
+          }),
+        })
+        .safeParse(body);
+      throw new MetaGrantError(
+        response.status,
+        failure.data?.error.code ?? 0,
+        failure.data?.error.error_subcode ?? 0,
+      );
+    }
+    const result = unifiedResponse.safeParse(body);
+    if (!result.success) throw Error("token_response");
+    return result.data;
+  };
   try {
-    const first = await grant({ redirect_uri: c.redirect_uri, code });
-    const result =
-      first.expires_in && first.expires_in >= 86400
-        ? first
-        : await grant({
-            grant_type: "fb_exchange_token",
-            fb_exchange_token: first.access_token,
-          });
-    if (!result.expires_in) throw Error();
-    return { ...result, expires_in: result.expires_in };
-  } catch {
+    const first = await grant({
+      grant_type: "authorization_code",
+      redirect_uri: c.redirect_uri,
+      code,
+    });
+    let selected = first;
+    if (first.expires_in && first.expires_in < 86400) {
+      // The initial grant remains usable if the optional extension is unavailable.
+      const extension = await grant({
+        grant_type: "fb_exchange_token",
+        fb_exchange_token: first.access_token,
+      }).catch(() => null);
+      if (extension?.expires_in && extension.expires_in > first.expires_in)
+        selected = extension;
+    }
+    return {
+      access_token: selected.access_token,
+      expires_in: Math.min(selected.expires_in || 3600, 90 * 86400),
+    };
+  } catch (error) {
+    if (
+      error instanceof MetaGrantError ||
+      (error instanceof Error && error.message === "token_response")
+    )
+      throw error;
     throw Error("exchange");
   }
 }

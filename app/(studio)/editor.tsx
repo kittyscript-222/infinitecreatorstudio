@@ -1,6 +1,7 @@
 "use client";
 import { IntentChip } from "@/app/intent-chip";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import RoughCut from "./rough-cut";
 import Link from "next/link";
 import { beats, paths, score, editable, check } from "@/lib/ai/model";
@@ -31,6 +32,8 @@ export default function Editor({
   transcription: boolean;
   images: { id: string; label: string }[];
 }) {
+  const router = useRouter();
+  const [refreshing, refresh] = useTransition();
   const [cutBusy, setCutBusy] = useState(false);
   const [auto, automatic] = useState(true);
   const [history, record] = useState(() =>
@@ -641,9 +644,24 @@ export default function Editor({
                       ))}
                     </select>
                   </label>
-                  <Link href="/library" className="blue" target="_blank">
-                    Open Image Library ↗
-                  </Link>
+                  <div className="actions-inline">
+                    <Link
+                      href="/library"
+                      className="blue"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Open Image Library ↗
+                    </Link>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={busy || refreshing}
+                      onClick={() => refresh(() => router.refresh())}
+                    >
+                      {refreshing ? "Refreshing…" : "Refresh photos"}
+                    </button>
+                  </div>
                 </>
               )}
             </div>

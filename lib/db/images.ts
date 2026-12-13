@@ -52,13 +52,20 @@ export function library(user: string, id: string) {
             );
         }
       }),
-    add: (label: string, folder: string, pixels: Buffer) =>
+    add: (label: string, folder: string, pixels: Buffer, imageId?: string) =>
       run(async (tx) => {
         await tx
           .select({ id: profiles.id })
           .from(profiles)
           .where(eq(profiles.workspaceId, id))
           .for("update");
+        if (imageId) {
+          const [existing] = await tx
+            .select({ id: images.id })
+            .from(images)
+            .where(one(imageId));
+          if (existing) return true;
+        }
         const [total] = await tx
           .select({ count: sql<number>`count(*)::int` })
           .from(images)
@@ -66,7 +73,7 @@ export function library(user: string, id: string) {
         if (total.count >= 100) return false;
         await tx
           .insert(images)
-          .values({ workspaceId: id, label, folder, pixels });
+          .values({ id: imageId, workspaceId: id, label, folder, pixels });
         return true;
       }),
   };

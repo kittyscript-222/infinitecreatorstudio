@@ -131,7 +131,9 @@ export function vercelChecks(
         (env.STRIPE_ENABLED !== "true" ||
           !!(
             env.STRIPE_SECRET_KEY &&
-            (env.STRIPE_WEBHOOK_SECRET || env.STRIPE_CONNECT_WEBHOOK_SECRET)
+            /^(sk|rk)_(test|live)_/.test(env.STRIPE_SECRET_KEY) &&
+            (env.STRIPE_WEBHOOK_SECRET || env.STRIPE_CONNECT_WEBHOOK_SECRET) &&
+            env.STRIPE_WEBHOOK_SECRET !== env.STRIPE_CONNECT_WEBHOOK_SECRET
           )),
     },
     {
@@ -140,8 +142,12 @@ export function vercelChecks(
       ok: matchesDeployment(env),
     },
     {
-      label: "Stored uploads blocked without a private scanner",
-      ok: env.STORED_UPLOADS === "disabled" || env.VERCEL === "1",
+      label:
+        "Original file storage disabled and canvas rendering restricted to invited workspaces",
+      ok:
+        env.STORED_UPLOADS === "disabled" ||
+        (env.STORED_UPLOADS === "canvas" &&
+          accessPolicy(env).mode === "invite"),
     },
     { label: "Explicit registration mode", ok: !!env.STUDIO_ACCESS },
     {

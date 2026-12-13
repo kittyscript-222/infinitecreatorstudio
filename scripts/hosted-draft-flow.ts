@@ -1,3 +1,4 @@
+import { backgroundFlow } from "./background-flow";
 import assert from "node:assert/strict";
 import type { BrowserContext, Page } from "playwright-core";
 
@@ -69,6 +70,7 @@ export async function hostedDraftFlow(context: BrowserContext, origin: string) {
     console.log(
       "Two-tab merge, conflict review and unsaved navigation protection passed",
     );
+    await backgroundFlow(a, b, origin);
   } finally {
     await Promise.all([a.close(), b.close()]);
   }

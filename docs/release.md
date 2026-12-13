@@ -30,6 +30,12 @@ Follow [the container and recovery runbook](production.md) for production config
 4. Complete Meta permissions review and staging tests with tester accounts. Verify webhook signatures, consent, owner handoff, time zones, cancellation and deletion. Verify Stripe test events, email suppression, refunds and provider spending limits. Schedule the jobs in docs/commerce.md and the DNS job below. Monitor queue age and provider errors.
 5. Before general access, test rate limits, upload scanning, backups, accessibility, private storage, privacy and retention procedures, tenant isolation and sustained load on the deployment infrastructure. Keep external delivery off until approvals and tests are complete.
 
+## Commercial launch verification
+
+Run `npm run release:check -- --public` from the protected runtime when assessing all hosted features for general access. This adds checks for open registration, a working private scanner, separate live Stripe signing secrets, the configured Stripe catalog and recent successful job runs. It makes read-only price lookups when payments are configured. It never starts workers, opens access, changes billing or sends mail. Use the ordinary check for an isolated rehearsal. A green availability probe verifies the deployed site and can coexist with commercial features that are still disabled.
+
+The job checks use the built-in scheduler history. Verify externally scheduled jobs in their own console. Confirm Meta approval and test with a real account, verify email delivery and confirm that administrator access requires MFA before opening access. The report cannot establish those facts from settings alone.
+
 ## Custom storefronts
 
 Set STOREFRONT_CNAME to a dedicated lowercase DNS target such as stores.example.org. Your edge provider must serve TLS for each customer hostname, preserve the original Host, discard client forwarding headers and disable shared caching of storefront HTML. Allow only onboarded domains. The app does not issue certificates.

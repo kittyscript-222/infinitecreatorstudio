@@ -4,7 +4,7 @@ import { stripe } from "./payments";
 import { resolve } from "./store";
 import { scopedDb } from "../db/scoped";
 export function plans() {
-  return Object.entries({
+  const choices = Object.entries({
     STUDIO_MONTH: "Studio · $99 monthly",
     STUDIO_YEAR: "Studio · annual",
     PRO_MONTH: "Pro · $249 monthly",
@@ -29,12 +29,47 @@ export function plans() {
       credits,
       configured:
         !!price &&
+        /^price_[a-zA-Z0-9_]+$/.test(price) &&
         Number.isSafeInteger(credits) &&
         credits > 0 &&
         credits <= 1000000,
     };
   });
+  return choices.map((plan) => ({
+    ...plan,
+    configured:
+      plan.configured &&
+      choices.filter((other) => other.price === plan.price).length === 1,
+  }));
 }
+
+export function matchesPrice(key: string, price: Stripe.Price) {
+  const plan = plans().find((p) => p.key === key && p.configured);
+  if (
+    !plan ||
+    plan.price !== price.id ||
+    !price.active ||
+    price.billing_scheme !== "per_unit" ||
+    price.transform_quantity ||
+    !Number.isSafeInteger(price.unit_amount) ||
+    (price.unit_amount ?? 0) <= 0 ||
+    (price.unit_amount_decimal != null &&
+      Number(price.unit_amount_decimal) !== price.unit_amount)
+  )
+    return false;
+  if (plan.pack) return price.type === "one_time" && !price.recurring;
+  const monthly = key.endsWith("_MONTH");
+  return (
+    price.type === "recurring" &&
+    price.recurring?.interval === (monthly ? "month" : "year") &&
+    price.recurring.interval_count === 1 &&
+    price.recurring.usage_type === "licensed" &&
+    (!monthly ||
+      (price.currency === "usd" &&
+        price.unit_amount === (key === "STUDIO_MONTH" ? 9900 : 24900)))
+  );
+}
+
 type Billing = {
   customer: string | null;
   subscription: string | null;
@@ -81,7 +116,9 @@ export async function purchasePlan(
       })
     ).url;
   const plan = plans().find((p) => p.key === key && p.configured);
-  if (!plan) return;
+  // Verify the actual provider price before creating a customer or taking a checkout lock.
+  if (!plan?.price || !matchesPrice(key, await api.prices.retrieve(plan.price)))
+    return;
   const metadata = { workspace_id: id, plan: key, affiliate_code: partner };
   let customer = info.customer;
   if (!customer) {
@@ -184,6 +221,8 @@ export async function billingEvent(event: Stripe.Event, api = stripe()) {
       obj.object !== "invoice" ||
       event.type !== "invoice.paid" ||
       obj.status !== "paid" ||
+      !Number.isSafeInteger(obj.amount_paid) ||
+      obj.amount_paid <= 0 ||
       !obj.id
     )
       return;
@@ -201,9 +240,10 @@ export async function billingEvent(event: Stripe.Event, api = stripe()) {
       grant.pack
         ? obj.metadata?.workspace_id !== id ||
           obj.metadata.plan !== grant.key ||
-          !obj.amount_paid ||
           subscription
         : !current ||
+          current.customer !== customer ||
+          current.id !== subscription ||
           plan?.key !== grant.key ||
           current.metadata.workspace_id !== id ||
           !["subscription_cycle", "subscription_create"].includes(

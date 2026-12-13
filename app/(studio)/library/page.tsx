@@ -1,4 +1,9 @@
-import { cleanUpload, storedUploadsDisabled } from "@/lib/scanner";
+import Background from "./background";
+import {
+  cleanUpload,
+  storedUploadsDisabled,
+  canvasEnabled,
+} from "@/lib/scanner";
 import { reserve } from "@/lib/db/limits";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -16,7 +21,10 @@ export default async function Library({
   const s = await context(),
     id = s.id,
     items = await library(s.userId, id).list(),
-    { folder, error } = await searchParams;
+    { folder: requested, error } = await searchParams;
+  const folder = items.some((item) => item.folder === requested)
+    ? requested
+    : undefined;
   async function upload(form: FormData) {
     "use server";
     const store = await context(id),
@@ -59,10 +67,18 @@ export default async function Library({
     <Shell active="/library">
       <div className="eyebrow">02 · Create</div>
       <h1>Image Library</h1>
-      {storedUploadsDisabled() ? (
+      {canvasEnabled() ? (
         <p>
-          Image uploads are disabled on this deployment. You can still edit
-          local videos in Reel Studio.
+          Use your saved photos in carousel drafts. {items.length} of 100 spaces
+          used.
+        </p>
+      ) : storedUploadsDisabled() ? (
+        <p>
+          You can add a photo on your device in{" "}
+          <a className="blue" href="/carousel">
+            Carousel Studio
+          </a>
+          . Saving images to this workspace is off.
         </p>
       ) : (
         <p>
@@ -89,6 +105,14 @@ export default async function Library({
           ))}
         </div>
         <section>
+          {canvasEnabled() && (
+            <Background
+              key={id}
+              workspace={id}
+              folder={folder}
+              savedIds={items.map((item) => item.id)}
+            />
+          )}
           {!storedUploadsDisabled() && (
             <form className="panel fields" action={upload}>
               <label>

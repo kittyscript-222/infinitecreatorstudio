@@ -461,6 +461,18 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       const image = (await lib.list())[0].id;
       assert.equal(await otherLib.read(image), undefined);
       assert.equal((await lib.read(image))?.toString(), "photo");
+      const keyImage = randomUUID();
+      const addCrop = () =>
+        lib.add("Sunset", "Landscapes", Buffer.from("crop"), keyImage);
+      assert.deepEqual(await Promise.all([addCrop(), addCrop()]), [true, true]);
+      assert.equal(
+        (await lib.list()).filter((item) => item.id === keyImage).length,
+        1,
+      );
+      assert.equal(await otherLib.read(keyImage), undefined);
+      await otherLib.remove(keyImage);
+      assert.equal((await lib.read(keyImage))?.toString(), "crop");
+      await lib.remove(keyImage);
       const team = editorial(a.person.id, a.id);
       const outsider = editorial(b.person.id, b.id);
       const detail = async () => {
@@ -601,6 +613,17 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.deepEqual(await act("approve"), { id });
       await cal.move(id, 4, null, new Date(), "UTC");
       await lib.remove(image);
+      assert.ok(
+        (
+          await x.edit(
+            id,
+            4,
+            { ...d, style: { ...d.style, photo: image } },
+            null,
+          )
+        ).error,
+      );
+      assert.equal((await x.item(id)).version, 4);
       assert.equal((await detail()).piece.review, "draft");
       assert.equal((await detail()).piece.scheduledFor, null);
       assert.ok("error" in (await act("submit")));

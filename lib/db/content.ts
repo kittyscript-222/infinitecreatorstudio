@@ -1,6 +1,6 @@
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { scopedDb } from "./scoped";
-import { pieces, history, credits, jobs, profiles } from "./schema";
+import { pieces, history, credits, jobs, profiles, images } from "./schema";
 import {
   check,
   draftSchema,
@@ -273,6 +273,13 @@ export function content(user: string, id: string) {
       expectedDate: Date | null,
     ) =>
       run(async (tx) => {
+        // Use the same lock order as library removal to avoid losing a
+        // newly selected background between validation and saving the draft.
+        const [p] = await tx
+          .select({ learn: profiles.learnEdits })
+          .from(profiles)
+          .where(eq(profiles.workspaceId, id))
+          .for("share");
         const [old] = await tx
           .select()
           .from(pieces)
@@ -306,10 +313,19 @@ export function content(user: string, id: string) {
         };
         const error = check(data);
         if (error) return { error };
-        const [p] = await tx
-          .select({ learn: profiles.learnEdits })
-          .from(profiles)
-          .where(eq(profiles.workspaceId, id));
+        if (data.style.photo) {
+          const [background] = await tx
+            .select({ id: images.id })
+            .from(images)
+            .where(
+              and(eq(images.id, data.style.photo), eq(images.workspaceId, id)),
+            );
+          if (!background || data.kind !== "carousel")
+            return {
+              error:
+                "This background is no longer available. Choose another photo or a solid color.",
+            };
+        }
         const learn =
           p.learn &&
           (old.data.caption !== data.caption ||

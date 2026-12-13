@@ -650,6 +650,7 @@ async function main() {
           STUDIO_ACCESS: "invite",
           STUDIO_INVITE_EMAILS: included.email,
           VERCEL: "1",
+          STORED_UPLOADS: "canvas",
           NODE_ENV: "production",
           NEXT_TELEMETRY_DISABLED: "1",
         },

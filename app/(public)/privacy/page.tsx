@@ -41,6 +41,13 @@ export default function Page() {
         Supabase to operate and protect workspaces. Workspace collaborators can
         see shared content according to their role.
       </p>
+      <p>
+        In the signed-in Image Library, choosing a photo creates a local
+        preview. Saving sends the visible crop, name and folder to the
+        workspace. We create a new WebP image and store it in Supabase until a
+        workspace member removes it. Other members can use it in shared drafts.
+        The original file and its metadata stay on your device.
+      </p>
       <h2>Optional cloud tools</h2>
       <p>
         Invited users choosing Claude features can send selected frames, briefs,

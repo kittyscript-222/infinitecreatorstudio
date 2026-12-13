@@ -2,7 +2,7 @@
 
 Use Vercel for Next.js and a dedicated Supabase project for PostgreSQL. Studio uses its own Auth.js sessions and tenant policies. You do not need Supabase Auth, Storage or API keys. Use separate projects and credentials for staging and production. Start with staging.
 
-This configuration supports local video editing, device saves, browser rendering, workspace scripts and optional AI. Vercel functions cannot mount the private scanner socket. The app therefore blocks stored image, product PDF and publication video uploads on Vercel. Downloads, local footage, music and SRT imports still work. The optional AI endpoints accept bounded frame samples or audio after an explicit action. Leave scheduled delivery and publishing disabled unless a separate worker is deployed following [the production guide](production.md).
+This configuration supports local video editing, device saves, browser rendering, workspace scripts and optional AI. Vercel functions cannot mount the private scanner socket. The app therefore blocks original image, product PDF and publication video uploads on Vercel. Invited workspaces can save rendered backgrounds as described below. Downloads, local footage, music and SRT imports still work. The optional AI endpoints accept bounded frame samples or audio after an explicit action. Leave scheduled delivery and publishing disabled unless a separate worker is deployed following [the production guide](production.md).
 
 ## Project selection
 
@@ -42,7 +42,7 @@ Import the updated repository as a Next.js project with Node 24. Use the build c
 | LOCAL_MAILBOX                                            | `false`                                                                                                                                                                                   |
 | STUDIO_ACCESS                                            | `invite` during the private beta                                                                                                                                                          |
 | STUDIO_INVITE_EMAILS                                     | Comma-separated exact addresses of the owner and testers, stored as a private environment variable                                                                                        |
-| STORED_UPLOADS                                           | `disabled`                                                                                                                                                                                |
+| STORED_UPLOADS                                           | `canvas` for invited workspace backgrounds or `disabled` to block all new image storage                                                                                                   |
 | RESEND_API_KEY, EMAIL_FROM, EMAIL_DOMAIN_VERIFIED        | Resend secret, sender on a verified domain and `true` after verification                                                                                                                  |
 | ANTHROPIC_API_KEY, REEL_SCENE_MATCHING, REEL_SCENE_MODEL | Enable scene editing with a server-only Anthropic key and REEL_SCENE_MATCHING=true. The default model is claude-sonnet-4-6.                                                               |
 | OPENAI_API_KEY, REEL_TRANSCRIPTION                       | Separate optional audio transcription only. Leave unset for on-device captions, pasted transcripts and subtitle imports.                                                                  |
@@ -73,6 +73,12 @@ After DNS and TLS are active, run `APP_URL=https://www.infinitecreatorstudio.io 
 The Studio availability workflow checks the production homepage, login security, health and owner isolation by default in the original GitHub repository. Set the repository variable `STUDIO_MONITOR_ORIGIN` to override the HTTPS origin or enable monitoring in a fork. Run it manually once and confirm failure notifications reach the operator. Select **Check the staging deployment** for a separate staging run in the original repository. Its nominal interval is 15 minutes. GitHub may delay scheduled jobs. Monitor database backups, delivery failures and service-provider quotas separately.
 
 Run **Public editor verification** from GitHub Actions on main after both aliases serve the release. Each job uses a fresh browser and synthetic media, blocks off-site requests and permits only GET requests. It checks HD export and re-download, conflicting saves across tabs, slide export and project restore, script rehearsal and subtitle compatibility. The scheduled availability check probes all three routes independently.
+
+## Workspace image storage
+
+With `STUDIO_ACCESS=invite` and `STORED_UPLOADS=canvas`, members can preview a photo and explicitly save its visible crop. The browser draws a fixed 1080 × 1350 canvas. The application sends exactly 4,374,000 RGB bytes plus the chosen name and folder in request headers. Keep request bodies and custom headers out of logs. A same-origin authenticated route verifies workspace membership, size, metadata and rate limits. It passes fixed dimensions and three channels directly to the WebP encoder. It never passes the supplied buffer to a file decoder. Only the generated WebP, capped at 1.5 MB, is stored. The limit is 100 images per workspace. Downloads require workspace membership and disable caching.
+
+Verify in an invited workspace using a test photo. Choose a crop, save it, refresh photos in an open carousel, export the PNGs and confirm the framing. Removing a background clears approvals and scheduled slots on affected drafts. Set `STORED_UPLOADS=disabled` and redeploy to suspend new saves while preserving existing drafts. Use this setting before switching to open registration. The public carousel tool stays local in either mode. PDF and video publishing still require the private scanner deployment.
 
 ## Local verification
 

@@ -27,7 +27,11 @@ import {
   proof,
 } from "../lib/commerce/mail";
 import { connectEvent, checkout, receive } from "../lib/commerce/payments";
-import { billingEvent } from "../lib/commerce/plans";
+import {
+  billingEvent,
+  matchesPrice,
+  purchasePlan,
+} from "../lib/commerce/plans";
 import { content } from "../lib/db/content";
 test("isolated storefront, confirmed signup, Stripe settlement, single-use delivery and billing", async (t) => {
   for (const value of [
@@ -597,6 +601,95 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       subApi,
     );
   await updated(1);
+  await t.test(
+    "checkout checks mode, cadence, listed monthly amounts and duplicate price IDs",
+    async () => {
+      const price = {
+        id: "price_month",
+        active: true,
+        billing_scheme: "per_unit",
+        type: "recurring",
+        currency: "usd",
+        unit_amount: 9900,
+        recurring: {
+          interval: "month",
+          interval_count: 1,
+          usage_type: "licensed",
+        },
+      } as Stripe.Price;
+      assert.equal(matchesPrice("STUDIO_MONTH", price), true);
+      for (const invalid of [
+        { ...price, unit_amount: 99000 },
+        { ...price, currency: "eur" },
+        { ...price, active: false },
+        {
+          ...price,
+          recurring: { ...price.recurring!, interval: "year" as const },
+        },
+        { ...price, recurring: { ...price.recurring!, interval_count: 2 } },
+        { ...price, recurring: null, type: "one_time" as const },
+      ])
+        assert.equal(matchesPrice("STUDIO_MONTH", invalid), false);
+      process.env.STRIPE_PRICE_PRO_MONTH = "price_month";
+      assert.equal(matchesPrice("STUDIO_MONTH", price), false);
+      delete process.env.STRIPE_PRICE_PRO_MONTH;
+      process.env.STRIPE_WEBHOOK_SECRET = "whsec_fixture";
+      const badPrice = {
+        prices: { retrieve: async () => ({ ...price, unit_amount: 99999 }) },
+      } as unknown as Stripe;
+      assert.equal(
+        await purchasePlan(a.person.id, w, "STUDIO_MONTH", badPrice),
+        undefined,
+      );
+      delete process.env.STRIPE_WEBHOOK_SECRET;
+    },
+  );
+  await t.test(
+    "zero-dollar trials do not grant paid allocations, renewals grant exactly once",
+    async () => {
+      const payment = (objectId: string, amount: number, api = subApi) =>
+        billingEvent(
+          {
+            type: "invoice.paid",
+            created: 1,
+            id: randomUUID(),
+            data: {
+              object: {
+                object: "invoice",
+                customer: "cus_test",
+                id: objectId,
+                status: "paid",
+                amount_paid: amount,
+                currency: "usd",
+                billing_reason: amount
+                  ? "subscription_cycle"
+                  : "subscription_create",
+                parent: { subscription_details: { subscription: sub.id } },
+                lines: {
+                  data: [
+                    {
+                      quantity: 1,
+                      pricing: { price_details: { price: "price_month" } },
+                    },
+                  ],
+                },
+              },
+            },
+          } as unknown as Stripe.Event,
+          api,
+        );
+      await payment("in_trial", 0);
+      const wrong = {
+        subscriptions: {
+          retrieve: async () => ({ ...sub, customer: "different" }),
+        },
+      } as unknown as Stripe;
+      await payment("in_wrong", 9900, wrong);
+      assert.equal((await ledger.ledger()).balance, 50);
+      await Promise.all([payment("in_month", 9900), payment("in_month", 9900)]);
+      assert.equal((await ledger.ledger()).balance, 300);
+    },
+  );
   const key2 = randomUUID();
   assert.ok((await ledger.reserve(key2, "reply", true)).ready);
   await ledger.finish(key2);

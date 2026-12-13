@@ -7,6 +7,7 @@ import { deliveryReady, proof } from "./mail";
 export function stripe() {
   if (
     !process.env.STRIPE_SECRET_KEY ||
+    !/^(sk|rk)_(test|live)_/.test(process.env.STRIPE_SECRET_KEY) ||
     process.env.STRIPE_ENABLED !== "true" ||
     !process.env.APP_URL?.startsWith("https://")
   )
@@ -256,7 +257,7 @@ export async function receive(
     );
     if (
       event.livemode !==
-        process.env.STRIPE_SECRET_KEY!.startsWith("sk_live_") ||
+        /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY!) ||
       !!event.account !== connect
     )
       throw Error();

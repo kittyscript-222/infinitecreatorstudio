@@ -241,6 +241,7 @@ test("Vercel isolates payment modes, callback hosts and provider secrets", () =>
     { STRIPE_SECRET_KEY: "sk_live_fixture" },
     { STRIPE_SECRET_KEY: "rk_live_fixture" },
     { STRIPE_WEBHOOK_SECRET: "" },
+    { STRIPE_CONNECT_WEBHOOK_SECRET: settings.STRIPE_WEBHOOK_SECRET },
     { TOKEN_ENCRYPTION_KEY: "invalid" },
     { INSTAGRAM_REDIRECT_URI: env.APP_URL + "/api/instagram/callback" },
     { META_WEBHOOK_VERIFY_TOKEN: "" },

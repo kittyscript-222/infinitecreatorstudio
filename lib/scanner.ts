@@ -1,10 +1,19 @@
 import { createConnection } from "node:net";
 import { once } from "node:events";
+import { accessPolicy } from "./auth/access";
+
+export function canvasEnabled(
+  env: Record<string, string | undefined> = process.env,
+) {
+  return env.STORED_UPLOADS === "canvas" && accessPolicy(env).mode === "invite";
+}
 
 // Vercel functions cannot mount our private scanner socket.
 export function storedUploadsDisabled() {
   return (
-    process.env.VERCEL === "1" || process.env.STORED_UPLOADS === "disabled"
+    process.env.VERCEL === "1" ||
+    process.env.STORED_UPLOADS === "disabled" ||
+    process.env.STORED_UPLOADS === "canvas"
   );
 }
 

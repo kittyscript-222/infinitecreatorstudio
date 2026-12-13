@@ -118,6 +118,31 @@ test("Billing and Connect handlers accept only the intended account scope, key a
   }
 });
 
+test("restricted Stripe keys distinguish live and test events for platform and Connect", async (t) => {
+  const key = process.env.STRIPE_SECRET_KEY!;
+  t.after(() => {
+    process.env.STRIPE_SECRET_KEY = key;
+  });
+  for (const live of [true, false]) {
+    process.env.STRIPE_SECRET_KEY =
+      (live ? "rk_live_" : "rk_test_") + randomUUID();
+    for (const connect of [false, true]) {
+      let handled = 0;
+      const handler = async () => {
+        handled++;
+      };
+      assert.equal(
+        (await receive(payment(connect, live), connect, handler)).status,
+        200,
+      );
+      assert.equal(
+        (await receive(payment(connect, !live), connect, handler)).status,
+        400,
+      );
+      assert.equal(handled, 1);
+    }
+  }
+});
 test("Payment delivery signals retry on processing failure and bounds request size", async () => {
   const failed = await receive(payment(false), false, async () => {
     throw Error("Fixture interruption");

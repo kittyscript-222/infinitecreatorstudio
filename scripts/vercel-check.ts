@@ -1,5 +1,5 @@
 import { connectionOptions } from "../lib/db/connection";
-import { X509Certificate } from "node:crypto";
+import { createHash, X509Certificate } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import pg from "pg";
 import { vercelChecks } from "../lib/deployment";
@@ -45,6 +45,17 @@ async function checkDatabase() {
 async function run() {
   const checks = vercelChecks();
   if (process.env.VERCEL === "1" && matchesDeployment(process.env)) {
+    // Compare the public OAuth client ID across deployments without logging credentials.
+    const googleId = process.env.AUTH_GOOGLE_ID;
+    if (
+      googleId &&
+      /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(googleId)
+    ) {
+      console.log(
+        "Google OAuth client fingerprint",
+        createHash("sha256").update(googleId).digest("hex").slice(0, 16),
+      );
+    }
     let reason = "role permissions";
     const ok = await checkDatabase().catch((err: unknown) => {
       const code = (err as { code?: string } | null)?.code;

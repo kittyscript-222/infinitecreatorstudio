@@ -26,6 +26,7 @@ export function runtimeChecks(
     env.DELIVERY_SECRET,
     env.MEDIA_SIGNING_KEY,
     env.TOKEN_ENCRYPTION_KEY,
+    env.META_WEBHOOK_VERIFY_TOKEN,
   ].filter(Boolean);
   const policy = accessPolicy(env);
   return [
@@ -69,8 +70,62 @@ export function runtimeChecks(
 export function vercelChecks(
   env: Record<string, string | undefined> = process.env,
 ) {
+  const instagram = [
+    "INSIGHTS",
+    "PUBLISH",
+    "INBOX",
+    "SEND",
+    "AUTOMATIC",
+    "PUBLIC_REPLIES",
+  ].some((feature) => env["INSTAGRAM_" + feature] === "true");
+  const inbox = env.INSTAGRAM_INBOX === "true";
+  const send = env.INSTAGRAM_SEND === "true";
+  const automatic = env.INSTAGRAM_AUTOMATIC === "true";
+  const staging = env.APP_URL !== "https://www.infinitecreatorstudio.io";
   return [
     ...runtimeChecks(env),
+    {
+      label: "Integration keys and Instagram callback match this deployment",
+      ok:
+        (!env.INSTAGRAM_REDIRECT_URI ||
+          env.INSTAGRAM_REDIRECT_URI ===
+            env.APP_URL + "/api/instagram/callback") &&
+        (!env.TOKEN_ENCRYPTION_KEY ||
+          /^[A-Za-z0-9+/]{43}=$/.test(env.TOKEN_ENCRYPTION_KEY)) &&
+        [env.DELIVERY_SECRET, env.MEDIA_SIGNING_KEY].every(
+          (key) => !key || key.length >= 32,
+        ),
+    },
+    {
+      label: "Enabled Instagram features have their required configuration",
+      ok:
+        !instagram ||
+        !!(
+          env.META_APP_ID &&
+          env.META_APP_SECRET &&
+          /^v[0-9]+[.]0$/.test(env.META_GRAPH_VERSION ?? "") &&
+          env.INSTAGRAM_REDIRECT_URI &&
+          env.TOKEN_ENCRYPTION_KEY &&
+          (!inbox || env.META_WEBHOOK_VERIFY_TOKEN) &&
+          (!send || inbox) &&
+          (!automatic ||
+            (send && env.ANTHROPIC_API_KEY && env.ANTHROPIC_MODEL)) &&
+          (env.INSTAGRAM_PUBLIC_REPLIES !== "true" || automatic) &&
+          (env.INSTAGRAM_PUBLISH !== "true" || env.MEDIA_SIGNING_KEY)
+        ),
+    },
+    {
+      label: "Stripe credentials match the environment and enabled webhooks",
+      ok:
+        (!staging ||
+          !env.STRIPE_SECRET_KEY ||
+          /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY)) &&
+        (env.STRIPE_ENABLED !== "true" ||
+          !!(
+            env.STRIPE_SECRET_KEY &&
+            (env.STRIPE_WEBHOOK_SECRET || env.STRIPE_CONNECT_WEBHOOK_SECRET)
+          )),
+    },
     {
       label:
         "Supabase session pooler for this Vercel environment with restricted role and verified TLS",

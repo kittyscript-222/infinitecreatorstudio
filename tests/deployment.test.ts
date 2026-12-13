@@ -205,3 +205,44 @@ test("Google client fingerprints cannot cross studio domains", () => {
   assert.ok(!matchesGoogleClient(stage, liveId));
   assert.ok(!matchesGoogleClient(undefined, liveId));
 });
+
+test("Vercel isolates payment modes, callback hosts and provider secrets", () => {
+  const staging = {
+    ...env,
+    APP_URL: "https://infinitecreatorstudio-staging.vercel.app",
+    DATABASE_URL: env.DATABASE_URL.replace(
+      "rqpjxbajjkpjxyruoska",
+      "wkuxjkcsiymolquqlwvx",
+    ),
+  };
+  const settings = {
+    ...staging,
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 3).toString("base64"),
+    INSTAGRAM_REDIRECT_URI: staging.APP_URL + "/api/instagram/callback",
+    META_APP_ID: "fixture",
+    META_APP_SECRET: "fixture",
+    META_GRAPH_VERSION: "v23.0",
+    INSTAGRAM_INBOX: "true",
+    META_WEBHOOK_VERIFY_TOKEN: "verify-fixture",
+    STRIPE_SECRET_KEY: "sk_test_fixture",
+    STRIPE_ENABLED: "true",
+    STRIPE_WEBHOOK_SECRET: "whsec_fixture",
+  };
+  assert.ok(vercelChecks(settings).every((c) => c.ok));
+  for (const partial of [
+    { STRIPE_SECRET_KEY: "sk_live_fixture" },
+    { STRIPE_SECRET_KEY: "rk_live_fixture" },
+    { STRIPE_WEBHOOK_SECRET: "" },
+    { TOKEN_ENCRYPTION_KEY: "invalid" },
+    { INSTAGRAM_REDIRECT_URI: env.APP_URL + "/api/instagram/callback" },
+    { META_WEBHOOK_VERIFY_TOKEN: "" },
+    { META_WEBHOOK_VERIFY_TOKEN: env.AUTH_SECRET },
+    { INSTAGRAM_PUBLISH: "true" },
+    { INSTAGRAM_AUTOMATIC: "true" },
+    { INSTAGRAM_PUBLIC_REPLIES: "true" },
+  ]) {
+    const checks = vercelChecks({ ...settings, ...partial });
+    assert.ok(checks.some((c) => !c.ok));
+    assert.doesNotMatch(JSON.stringify(checks), /fixture|synthetic/);
+  }
+});

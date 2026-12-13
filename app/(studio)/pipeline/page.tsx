@@ -62,11 +62,11 @@ export default async function Page({
                     {l.lastInbound.toISOString().slice(0, 10)}
                   </p>
                   {l.paused ? (
-                    <span className="badge Sell">
+                    <span className="chip chip-amber">
                       {l.blocked ? "Opted out" : "Paused"}
                     </span>
                   ) : Date.now() - +l.lastInbound > 172800000 ? (
-                    <span className="badge">Quiet for 2+ days</span>
+                    <span className="chip chip-accent">Quiet for 2+ days</span>
                   ) : null}
                 </Link>
               ))}

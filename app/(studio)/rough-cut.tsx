@@ -401,6 +401,19 @@ export default function RoughCut({
   }
   async function play(exporting: boolean) {
     if (controller.current || rendering || storageBusy) return;
+    if (
+      exporting &&
+      mp4 &&
+      (typeof MediaRecorder === "undefined" ||
+        !MediaRecorder.isTypeSupported(
+          "video/mp4;codecs=avc1.42E028,mp4a.40.2",
+        ))
+    ) {
+      fail(
+        "For MP4 on this device, use Render HD under Finish your edit. For basic export, uncheck Export MP4.",
+      );
+      return;
+    }
     const signal = begin(exporting ? "Export" : "Preview");
     const sequence = shots.map((s) => ({ ...s, url: sources[s.source].url }));
     try {
@@ -897,19 +910,14 @@ export default function RoughCut({
               />{" "}
               Punch in on beats 2 and 4
             </label>
-            {typeof MediaRecorder !== "undefined" &&
-              MediaRecorder.isTypeSupported(
-                "video/mp4;codecs=avc1.42E028,mp4a.40.2",
-              ) && (
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={mp4}
-                    onChange={(e) => format(e.target.checked)}
-                  />{" "}
-                  Export MP4
-                </label>
-              )}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={mp4}
+                onChange={(e) => format(e.target.checked)}
+              />{" "}
+              Export MP4 (requires H.264)
+            </label>
             <details>
               <summary>Basic vertical export without finishing edits</summary>
               <div className="actions-inline">

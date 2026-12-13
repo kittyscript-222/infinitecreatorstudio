@@ -265,7 +265,7 @@ export default async function Page({
           <section className="panel fields">
             <div className="row">
               <h2>@{lead.handle}</h2>
-              <span className="badge">
+              <span className="chip chip-accent">
                 {practice ? "Practice · " : ""}
                 {lead.stage}
               </span>

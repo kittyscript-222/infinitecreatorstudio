@@ -1,4 +1,5 @@
 "use client";
+import { IntentChip } from "@/app/intent-chip";
 import { useEffect, useRef, useState } from "react";
 import RoughCut from "./rough-cut";
 import Link from "next/link";
@@ -173,7 +174,7 @@ export default function Editor({
         <section className="panel fields">
           <div className="row">
             <span className="eyebrow">Sequence</span>
-            <span className={"badge " + d.intent}>{d.intent}</span>
+            <IntentChip intent={d.intent} />
           </div>
           {reel && (
             <label>

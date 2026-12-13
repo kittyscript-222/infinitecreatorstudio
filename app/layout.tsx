@@ -1,4 +1,6 @@
 import "@fontsource-variable/inter/index.css";
+import "./studio-fonts.css";
+import "./index-0NaOvL1X.css";
 import "./style.css";
 export const dynamic = "force-dynamic";
 export const metadata = {

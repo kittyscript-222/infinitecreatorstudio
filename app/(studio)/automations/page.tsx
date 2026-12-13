@@ -155,7 +155,9 @@ export default async function Page({
           {products.map((o) => (
             <div key={o.id} className="row">
               <strong>{o.name}</strong>
-              <span className="badge">{o.keyword || "No keyword"}</span>
+              <span className="chip chip-accent">
+                {o.keyword || "No keyword"}
+              </span>
             </div>
           ))}
           <Link className="blue" href="/offers">

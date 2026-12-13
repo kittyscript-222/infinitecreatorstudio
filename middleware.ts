@@ -42,7 +42,12 @@ export function middleware(req: NextRequest) {
     target.pathname !== path
       ? NextResponse.rewrite(target, { request: { headers } })
       : NextResponse.next({ request: { headers } });
-  res.headers.set("Content-Security-Policy", policy);
+  res.headers.set(
+    "Content-Security-Policy",
+    path === "/api/aac-worker" && !admin
+      ? "default-src 'none'; script-src 'wasm-unsafe-eval'; frame-ancestors 'none'"
+      : policy,
+  );
   if (custom || !path.startsWith("/api/"))
     res.headers.set("Cache-Control", "private, no-store");
   if (base.protocol === "https:")

@@ -1,3 +1,4 @@
+import { IntentChip } from "@/app/intent-chip";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { planning } from "@/lib/db/planning";
@@ -173,8 +174,7 @@ export default async function Performance({
           {rows.map((r) => (
             <section key={r.id} className="row py-5 border-b">
               <div>
-                <span className={"badge " + r.intent}>{r.intent}</span>{" "}
-                {r.external ? "Synced · " : ""}
+                <IntentChip intent={r.intent} /> {r.external ? "Synced · " : ""}
                 {r.platform} · {r.format} ·{" "}
                 {r.published.toISOString().slice(0, 10)}
                 <h3>{r.title}</h3>

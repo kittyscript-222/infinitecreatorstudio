@@ -1,3 +1,4 @@
+import { IntentChip } from "@/app/intent-chip";
 import Link from "next/link";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -94,7 +95,7 @@ export default async function Content({
             )}
           </div>
           <div className="actions-inline">
-            <span className={"badge " + r.intent}>{r.intent}</span>
+            <IntentChip intent={r.intent} />
             {state === "archived" ? "Archived" : labels[r.review]}
             <ArrowRight size={16} />
           </div>

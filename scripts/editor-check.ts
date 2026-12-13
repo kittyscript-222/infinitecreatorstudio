@@ -10,6 +10,7 @@ import { adapter } from "../lib/auth/adapter";
 import { pool, provision } from "../lib/db/scoped";
 import { localBenchmark } from "./local-benchmark";
 
+const stress = process.env.EDITOR_STRESS === "1";
 const host = "127.0.0.1:3192",
   origin = "http://" + host;
 // The edited fixture retains only the red take. Its caption is visible
@@ -81,7 +82,7 @@ async function edit(dir: string, token: string, denied: string) {
       "-i",
       "sine=frequency=440:sample_rate=48000",
       "-t",
-      "4",
+      stress && color === "red" ? "61" : "4",
       "-c:v",
       "libvpx-vp9",
       "-threads",
@@ -132,6 +133,71 @@ async function edit(dir: string, token: string, denied: string) {
       console.log((await page.locator(".quick-cut").innerText()).slice(0, 850));
       throw error;
     });
+    async function download(name: string) {
+      const [file] = await Promise.all([
+        Promise.race([
+          page.waitForEvent("download", { timeout: stress ? 900000 : 120000 }),
+          page
+            .getByRole("alert")
+            .filter({ hasText: /./ })
+            .first()
+            .waitFor({ timeout: stress ? 900000 : 120000 })
+            .then(async () => {
+              throw Error(
+                (await page.getByRole("alert").allInnerTexts()).join(" "),
+              );
+            }),
+        ]),
+        click(name),
+      ]);
+      return file.path();
+    }
+    if (stress) {
+      await click("Use file order");
+      await page.getByLabel("Export MP4").check();
+      await page
+        .getByRole("combobox", { name: "Look" })
+        .selectOption("natural");
+      console.log("Rendering one minute of portrait 4K MP4");
+      const start = Date.now();
+      const file = await download("Render 4K");
+      const report = JSON.parse(
+        execFileSync(
+          "ffprobe",
+          [
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_name,width,height,nb_frames,duration",
+            "-of",
+            "json",
+            file,
+          ],
+          { encoding: "utf8" },
+        ),
+      );
+      for (const codec of ["h264", "aac"]) {
+        const stream = report.streams.find(
+          (s: { codec_name: string }) => s.codec_name === codec,
+        );
+        assert.ok(
+          stream && Math.abs(Number(stream.duration) - 60) < 0.1,
+          codec + " duration",
+        );
+        if (codec === "h264") {
+          assert.equal(stream.width, 2160);
+          assert.equal(stream.height, 3840);
+          assert.equal(Number(stream.nb_frames), 1800);
+        }
+      }
+      assert.deepEqual(errors, []);
+      console.log(
+        "Verified 60s MP4 with 1800 portrait 4K frames and AAC in",
+        Math.round((Date.now() - start) / 1000),
+        "seconds",
+      );
+      return;
+    }
     const actual = Number(
       (await summary.innerText()).split("·")[1].trim().slice(0, -1),
     );
@@ -186,19 +252,14 @@ async function edit(dir: string, token: string, denied: string) {
       390,
     );
     await page.setViewportSize({ width: 1280, height: 900 });
-    async function download(name: string) {
-      const [file] = await Promise.all([
-        page.waitForEvent("download", { timeout: 90000 }),
-        click(name),
-      ]);
-      return file.path();
-    }
-    for (const [format, baseWidth, baseHeight] of [
+    for (const [format, baseWidth, baseHeight, mp4] of [
+      ["landscape", 1920, 1080, true],
       ["landscape", 1920, 1080],
       ["feed", 1080, 1350],
       ["square", 1080, 1080],
       ["portrait", 1080, 1920],
     ] as const) {
+      await page.getByLabel("Export MP4").setChecked(!!mp4);
       await page.getByLabel("Output format").selectOption(format);
       if (format === "square")
         await page
@@ -231,18 +292,21 @@ async function edit(dir: string, token: string, denied: string) {
         );
         assert.ok(
           report.streams.some(
-            (s: { width: number; height: number }) =>
-              s.width === width && s.height === height,
+            (s: { width: number; height: number; codec_name: string }) =>
+              s.codec_name === (mp4 ? "h264" : "vp9") &&
+              s.width === width &&
+              s.height === height,
           ),
         );
         assert.ok(
           report.streams.some(
-            (s: { codec_name: string }) => s.codec_name === "opus",
+            (s: { codec_name: string }) =>
+              s.codec_name === (mp4 ? "aac" : "opus"),
           ),
         );
         assert.ok(Math.abs(Number(report.format.duration) - 2) < 0.1);
         verifyMedia(file, format === "landscape" || format === "feed");
-        console.log("Verified", format, width, height);
+        console.log("Verified", mp4 ? "MP4" : "WebM", format, width, height);
       }
     }
     const srt = await download("Download edited SRT");

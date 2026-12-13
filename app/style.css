@@ -1,21 +1,15 @@
-@tailwind base;
-@tailwind components;
 @tailwind utilities;
+/* The uploaded stylesheet supplies the reset, theme and utilities. */
 :root {
-  --blue: #3459df;
-  --ink: #202532;
-  --muted: #606f8e;
-  --line: #d6e1f4;
-  --paper: #fafbfd;
-  --night: #0b0f18;
-  --wash: #eff3ff;
+  --blue: hsl(var(--primary));
+  --ink: hsl(var(--foreground));
+  --line: hsl(var(--border));
+  --paper: hsl(var(--background));
+  --night: hsl(var(--rail));
+  --wash: hsl(var(--secondary));
 }
 body {
-  background: var(--paper);
-  color: var(--ink);
-  font:
-    16px/1.55 "Inter Variable",
-    sans-serif;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 h1,
@@ -39,7 +33,7 @@ h3 {
   letter-spacing: -0.025em;
 }
 p {
-  color: var(--muted);
+  color: hsl(var(--muted-foreground));
   margin: 10px 0 18px;
 }
 hr {
@@ -49,12 +43,10 @@ hr {
 .eyebrow,
 .marketing nav,
 .mix {
-  font:
-    12px/1.5 ui-monospace,
-    monospace;
+  font: 12px/1.5 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--muted);
+  color: hsl(var(--muted-foreground));
 }
 .blue {
   color: var(--blue);
@@ -64,7 +56,7 @@ a:hover {
   text-underline-offset: 4px;
 }
 :focus-visible {
-  outline: 3px solid #7196ff;
+  outline: 3px solid hsl(var(--ring));
   outline-offset: 4px;
 }
 button,
@@ -79,7 +71,7 @@ input {
   min-height: 44px;
   padding: 11px 19px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius);
   font-size: 15px;
   font-weight: 500;
   box-shadow: 0 2px 4px #1b315312;
@@ -112,10 +104,11 @@ label {
   font-weight: 500;
 }
 .panel {
-  background: white;
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
   border: 1px solid var(--line);
   padding: clamp(20px, 2vw, 34px);
-  border-radius: 18px;
+  border-radius: calc(var(--radius) + 4px);
 }
 .panel form {
   display: grid;
@@ -164,8 +157,12 @@ label {
   top: -10vw;
   right: -13vw;
   width: 50vw;
-  color: #3459df30;
-  background: radial-gradient(circle at 54% 44%, #3459df23, transparent 65%);
+  color: hsl(var(--primary) / 0.19);
+  background: radial-gradient(
+    circle at 54% 44%,
+    hsl(var(--primary) / 0.14),
+    transparent 65%
+  );
 }
 .hero h1 {
   font-size: 5.15vw;
@@ -301,31 +298,31 @@ aside .brand {
   gap: 13px;
   padding: 11px 12px;
   align-items: center;
-  color: #c7cbd4;
-  border-radius: 9px;
+  color: hsl(var(--rail-foreground));
+  border-radius: var(--radius);
 }
 .rail nav svg {
   width: 19px;
   height: 19px;
-  color: #969fb2;
+  color: hsl(var(--rail-muted));
 }
 .rail nav .current {
-  background: #131e3d;
+  background: hsl(var(--primary) / 0.18);
   color: white;
   box-shadow: inset 3px 0 var(--blue);
 }
 .current svg {
-  color: #6380ff !important;
+  color: hsl(var(--chart-2)) !important;
 }
 .rail .eyebrow {
   margin: 18px 12px 8px;
   font-size: 11px;
-  color: #969fb2;
+  color: hsl(var(--rail-muted));
 }
 .picker,
 footer {
-  background: #ffffff0b;
-  border: 1px solid #ffffff20;
+  background: hsl(var(--rail-raised));
+  border: 1px solid hsl(var(--rail-border));
   border-radius: 12px;
   margin: 0 0 12px;
 }
@@ -519,7 +516,7 @@ progress {
   height: 7px;
   flex: 1;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius);
   overflow: hidden;
   accent-color: var(--blue);
 }
@@ -534,7 +531,7 @@ select {
   width: 100%;
   min-width: 0;
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--line);
   background: #fff;
   color: var(--ink);
@@ -572,7 +569,7 @@ input[type="color"] {
 .hint,
 .trainer .hint {
   font-size: 14px;
-  color: var(--muted);
+  color: hsl(var(--muted-foreground));
 }
 .small,
 .tabs button {
@@ -646,24 +643,15 @@ input[type="color"] {
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 12px;
 }
-.badge {
-  display: inline-flex;
-  background: var(--wash);
-  color: var(--blue);
-  font-size: 13px;
-  border: 1px solid #b7c5ff;
-  padding: 3px 12px;
-  border-radius: 8px;
+.chip {
+  min-height: 22px;
+  height: auto;
+  max-width: 100%;
 }
-.Sell {
-  color: #a84317;
-  background: #ffefe4;
-  border-color: #edc3ae;
-}
-.Brand {
-  background: #ecf9f5;
-  color: #186d59;
-  border-color: #b2dcd0;
+.chip-sage {
+  background: hsl(var(--sage-soft));
+  color: hsl(var(--sage));
+  border-color: hsl(var(--sage) / 0.3);
 }
 .result h2 {
   font-size: 25px;
@@ -678,7 +666,7 @@ input[type="color"] {
   margin: 16px 0;
 }
 [role="alert"] {
-  color: #9b321a;
+  color: hsl(var(--destructive));
 }
 .media-layout {
   display: grid;
@@ -750,7 +738,7 @@ input[type="color"] {
   padding: 5px;
 }
 .day:hover {
-  background: #eff3ff;
+  background: var(--wash);
 }
 .day .small {
   min-height: 30px;
@@ -787,7 +775,7 @@ input[type="color"] {
   color: var(--ink);
 }
 .outside .bare {
-  color: var(--muted);
+  color: hsl(var(--muted-foreground));
 }
 .library-search {
   display: grid;
@@ -936,7 +924,7 @@ input[type="color"] {
   gap: 6px;
   align-items: center;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 12px;
   font-size: 14px;
   cursor: pointer;
@@ -999,7 +987,7 @@ button.cut-drop:hover {
   flex: none;
   width: 106px;
   padding: 4px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   font-size: 12px;
   background: var(--paper);
   color: var(--ink);

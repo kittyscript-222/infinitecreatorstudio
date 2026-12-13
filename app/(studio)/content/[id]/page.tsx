@@ -1,3 +1,4 @@
+import { IntentChip } from "@/app/intent-chip";
 import Release from "./release";
 import Preview from "./preview";
 import Shell from "@/app/shell";
@@ -67,7 +68,7 @@ export default async function Review({
       <h1 className="break-words">{p.title}</h1>
       <div className="row">
         <div className="actions-inline">
-          <span className={"badge " + d.intent}>{d.intent}</span>
+          <IntentChip intent={d.intent} />
           {d.platform} · {d.kind} · v{p.version} ·{" "}
           {p.archived ? "Archived" : labels[p.review]}
         </div>

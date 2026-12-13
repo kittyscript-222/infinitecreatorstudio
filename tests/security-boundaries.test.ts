@@ -189,3 +189,21 @@ test("Studio and operator pages enforce separate routing and HTTPS response poli
       assert.ok(csp.includes(rule));
   }
 });
+
+test("Only the isolated AAC worker can compile WebAssembly", () => {
+  const path = "/api/aac-worker";
+  const policy = page(studio, path).headers.get("Content-Security-Policy");
+  assert.equal(
+    policy,
+    "default-src 'none'; script-src 'wasm-unsafe-eval'; frame-ancestors 'none'",
+  );
+  for (const [host, url] of [
+    [studio, "/reels"],
+    [studio, path + "-other"],
+    [admin, path],
+  ]) {
+    const pagePolicy = page(host, url).headers.get("Content-Security-Policy");
+    assert.ok(pagePolicy && !pagePolicy.includes("wasm-unsafe-eval"));
+  }
+  assert.equal(page(custom, path).status, 404);
+});

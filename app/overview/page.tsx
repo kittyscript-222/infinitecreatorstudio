@@ -1,3 +1,4 @@
+import { IntentChip } from "@/app/intent-chip";
 import Shell from "../shell";
 import Link from "next/link";
 import { context } from "@/lib/context";
@@ -118,7 +119,7 @@ export default async function Overview() {
                       " UTC"}
                 </p>
               </div>
-              <span className={"badge " + o.intent}>{o.intent}</span>
+              <IntentChip intent={o.intent} />
             </Link>
           ))}
           {!list.length && (

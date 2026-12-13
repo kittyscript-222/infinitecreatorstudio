@@ -1,4 +1,5 @@
 "use client";
+import { IntentChip } from "@/app/intent-chip";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -269,7 +270,7 @@ export default function Shelf({
             <article className="panel result" key={row.id}>
               <div className="row">
                 <div className="actions-inline">
-                  <span className={"badge " + d.intent}>{d.intent}</span>
+                  <IntentChip intent={d.intent} />
                   {d.platform}
                 </div>
                 <span className="hint">

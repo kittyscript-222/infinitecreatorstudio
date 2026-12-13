@@ -190,3 +190,16 @@ test("Google-only login hides unconfigured email links", () => {
     }).email,
   );
 });
+
+import { matchesGoogleClient } from "../lib/auth/google-deployment";
+test("Google client fingerprints cannot cross studio domains", () => {
+  const prod = env.APP_URL,
+    stage = "https://infinitecreatorstudio-staging.vercel.app";
+  const liveId = "bdb379467cdfb2cc",
+    stageId = "6462c1a8319bd0ff";
+  assert.ok(matchesGoogleClient(prod, liveId));
+  assert.ok(matchesGoogleClient(stage, stageId));
+  assert.ok(!matchesGoogleClient(prod, stageId));
+  assert.ok(!matchesGoogleClient(stage, liveId));
+  assert.ok(!matchesGoogleClient(undefined, liveId));
+});

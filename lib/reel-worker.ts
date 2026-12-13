@@ -242,6 +242,22 @@ async function render(job: Job, inputs: Input[]) {
   const mp4 = job.mp4 && job.action !== "preview";
   const codec = mp4 ? "avc" : "vp9",
     audioCodec = mp4 ? "aac" : "opus";
+  if (
+    mp4 &&
+    !(await canEncodeAudio("aac", {
+      sampleRate: rate,
+      numberOfChannels: 1,
+      bitrate: 96000,
+    }))
+  ) {
+    Reflect.set(
+      globalThis,
+      Symbol.for("@mediabunny/aac-encoder:workerUrl"),
+      "/api/aac-worker",
+    );
+    const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
+    registerAacEncoder();
+  }
   const bitrate =
     resolution === 2 ? 24000000 : resolution === 1 ? 8000000 : 900000;
   if (

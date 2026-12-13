@@ -1,3 +1,4 @@
+import { matchesGoogleClient } from "../lib/auth/google-deployment";
 import { connectionOptions } from "../lib/db/connection";
 import { createHash, X509Certificate } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -47,14 +48,16 @@ async function run() {
   if (process.env.VERCEL === "1" && matchesDeployment(process.env)) {
     // Compare the public OAuth client ID across deployments without logging credentials.
     const googleId = process.env.AUTH_GOOGLE_ID;
-    if (
-      googleId &&
-      /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(googleId)
-    ) {
-      console.log(
-        "Google OAuth client fingerprint",
-        createHash("sha256").update(googleId).digest("hex").slice(0, 16),
-      );
+    if (googleId) {
+      const fingerprint = createHash("sha256")
+        .update(googleId)
+        .digest("hex")
+        .slice(0, 16);
+      console.log("Google OAuth client fingerprint", fingerprint);
+      checks.push({
+        label: "Google OAuth client matches studio domain",
+        ok: matchesGoogleClient(process.env.APP_URL, fingerprint),
+      });
     }
     let reason = "role permissions";
     const ok = await checkDatabase().catch((err: unknown) => {

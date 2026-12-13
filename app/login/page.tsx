@@ -1,4 +1,4 @@
-import { loginOptions } from "@/lib/auth/access";
+import { accessPolicy, loginOptions } from "@/lib/auth/access";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn } from "@/lib/auth";
@@ -14,6 +14,7 @@ export default async function Login({
   const options = loginOptions();
   const { sent: requested, error } = await searchParams;
   const sent = options.email && requested;
+  const invite = accessPolicy().mode === "invite";
   const admin = (await headers()).get("host") === process.env.ADMIN_HOST;
   return (
     <main className="login">
@@ -48,11 +49,13 @@ export default async function Login({
               <p>
                 {admin
                   ? "Only the platform owner can manage customers."
-                  : !options.email
-                    ? options.google
-                      ? "Sign in with your Google account."
-                      : "Sign-in is temporarily unavailable."
-                    : "Sign in or create a workspace with a secure email link."}
+                  : invite
+                    ? "Hosted workspaces are invitation only. Use the address on your invitation."
+                    : !options.email
+                      ? options.google
+                        ? "Sign in with your Google account."
+                        : "Sign-in is temporarily unavailable."
+                      : "Sign in or create a workspace with a secure email link."}
               </p>
               {error && (
                 <p role="alert">
@@ -108,7 +111,18 @@ export default async function Login({
                   </button>
                 </form>
               )}
-              {!admin && <Link href="/">Back to home</Link>}
+              {!admin && (
+                <>
+                  <a className="blue" href="/editor">
+                    Use the free editor without signing in →
+                  </a>
+                  <p>
+                    <Link href="/terms">Terms</Link> ·{" "}
+                    <Link href="/privacy">Privacy</Link> ·{" "}
+                    <Link href="/">Home</Link>
+                  </p>
+                </>
+              )}
             </>
           )}
         </div>

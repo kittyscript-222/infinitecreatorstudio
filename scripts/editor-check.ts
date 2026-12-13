@@ -1,3 +1,4 @@
+import { guestFlow } from "./guest-flow";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
@@ -142,6 +143,12 @@ async function edit(dir: string, token: string, denied: string) {
       console.log(
         "Homepage layout, setup colors, interactive demo and waitlist passed",
       );
+      await guestFlow(page, origin, files[0]);
+      await page.getByLabel("Email address").fill(signupEmail);
+      await page.getByLabel("Request type").selectOption("waitlist");
+      await page.getByRole("button", { name: "Submit request" }).click();
+      await page.getByText(/Request received for manual review/).waitFor();
+      console.log("Public information links and privacy request passed");
     }
     const login = async (value: string) => {
       await page
@@ -152,6 +159,12 @@ async function edit(dir: string, token: string, denied: string) {
     await login(denied);
     assert.equal(new URL(page.url()).pathname, "/login");
     await login(token);
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Open saved cut", exact: true })
+        .count(),
+      0,
+    );
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).click();
     // A browser with stalled AI discovery must still produce an offline cut.
@@ -659,6 +672,9 @@ async function main() {
     }
   } finally {
     try {
+      await root.query("delete from studio_privacy_requests where email=$1", [
+        signupEmail,
+      ]);
       await root.query("delete from studio_waitlist where email=$1", [
         signupEmail,
       ]);

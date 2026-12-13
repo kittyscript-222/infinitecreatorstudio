@@ -198,6 +198,15 @@ export default function RoughCut({
     if (busy) return;
     if (
       action === "write" &&
+      !exists &&
+      userId === "guest" &&
+      !window.confirm(
+        "Save the original footage and edits in this browser? Anyone using this browser profile can open the guest copy.",
+      )
+    )
+      return;
+    if (
+      action === "write" &&
       exists &&
       !window.confirm("Replace the saved copy of this reel on this device?")
     )

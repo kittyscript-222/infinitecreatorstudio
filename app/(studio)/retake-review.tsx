@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { localRetakes } from "@/lib/local-retakes";
 import type { Word } from "@/lib/edit";
 import type { parseRetakes } from "@/lib/retakes";
 
@@ -7,10 +8,12 @@ type Suggestion = ReturnType<typeof parseRetakes>[number];
 export function RetakeReview({
   words,
   workspace,
+  cloud,
   apply,
 }: {
   words: Word[];
   workspace: string;
+  cloud: boolean;
   apply: (next: Word[]) => void;
 }) {
   const [cuts, show] = useState<Suggestion[]>([]);
@@ -21,7 +24,7 @@ export function RetakeReview({
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   async function suggest() {
-    if (request.current) return;
+    if (request.current || !cloud) return;
     const abort = new AbortController();
     request.current = abort;
     setBusy(true);
@@ -73,23 +76,43 @@ export function RetakeReview({
   return (
     <div className="fields">
       <p className="hint">
-        Review false starts, repeated takes and fillers. Only transcript text
-        goes to Claude. Usage may incur charges. Your manual word choices stay
-        in place.
+        Find repeated phrases on this device. Review the first take of each pair
+        before cutting. Manual word choices stay in place.
+        {cloud &&
+          " Claude can also check false starts and fillers. Only transcript text goes to Claude. Usage may incur charges."}
       </p>
-      {busy ? (
+      {!busy && (
         <button
           type="button"
           className="secondary"
-          onClick={() => request.current?.abort()}
+          onClick={() => {
+            const options = localRetakes(words);
+            show(options);
+            exclude([]);
+            tell(
+              options.length
+                ? "Review the selected phrases before applying cuts."
+                : "No adjacent repeated phrases found.",
+            );
+          }}
         >
-          Cancel review
-        </button>
-      ) : (
-        <button type="button" className="secondary" onClick={suggest}>
-          Review retakes with Claude
+          Find repeated phrases
         </button>
       )}
+      {cloud &&
+        (busy ? (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => request.current?.abort()}
+          >
+            Cancel review
+          </button>
+        ) : (
+          <button type="button" className="secondary" onClick={suggest}>
+            Review retakes with Claude
+          </button>
+        ))}
       {notice && <p role="status">{notice}</p>}
       {cuts.map((c) => (
         <label key={c.first}>
@@ -107,7 +130,7 @@ export function RetakeReview({
           </span>
           <input
             type="checkbox"
-            defaultChecked
+            checked={!excluded.includes(c.first)}
             aria-label={"Include suggestion at word " + (c.first + 1)}
             onChange={(e) => {
               exclude(

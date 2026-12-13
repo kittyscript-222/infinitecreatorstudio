@@ -1,0 +1,62 @@
+export const metadata = { title: "Privacy | Infinite Creator Studio" };
+export default function Page() {
+  return (
+    <article>
+      <div className="eyebrow blue">Infinite Creator Studio</div>
+      <h1>Privacy notice</h1>
+      <p>Updated December 13, 2026</p>
+      <h2>Public video editor</h2>
+      <p>
+        The <a href="/editor">browser editor</a> processes clips, audio,
+        captions and editing briefs on your device. It can use compatible
+        installed browser models for matching scenes and transcribing speech. It
+        does not send your footage to our servers or to Claude.
+      </p>
+      <p>
+        Choosing Save on device stores a copy in this browser’s local database
+        until you delete it, replace it or the browser clears it. Other people
+        using the same browser profile can open a guest copy. Backups are
+        unencrypted and include the original clips, even the portions you cut.
+      </p>
+      <h2>Site visits and sign-in</h2>
+      <p>
+        Vercel hosts the site and processes network information such as IP
+        address, browser information and requested URLs for delivery, security
+        and logs. Some example images load from media.base44.com, which receives
+        network requests for those images. We use cookies for sign-in and
+        security. If you accept a referral, a cookie can remember that referral
+        for 30 days.
+      </p>
+      <p>
+        For the hosted workspace, Google supplies an account identifier,
+        verified email and profile information when you sign in. We store
+        account details, sessions, settings, drafts and activity records in
+        Supabase to operate and protect workspaces. Workspace collaborators can
+        see shared content according to their role.
+      </p>
+      <h2>Optional cloud tools</h2>
+      <p>
+        Invited users choosing Claude features can send selected frames, briefs,
+        transcript text, prompts, brand details or writing samples to Anthropic
+        for processing. Research can use web searches. Review the prompt before
+        sending and leave out confidential information. Connected Instagram test
+        accounts can supply profile information, captions, comments and messages
+        when those functions are enabled.
+      </p>
+      <h2>Waitlist and requests</h2>
+      <p>
+        We store your waitlist email for invitations. If you previously provided
+        a phone number it may also be on your entry. A privacy request records
+        your email, request type and date. These records stay in Supabase until
+        the operator removes them. We use rate limits to reduce abuse.
+      </p>
+      <p>
+        You can{" "}
+        <a href="/data-deletion">request access, correction or deletion</a> and
+        ask the operator to contact you. We need to verify identity before
+        acting. Shared records, security logs and provider backups may persist
+        separately after deletion.
+      </p>
+    </article>
+  );
+}

@@ -116,7 +116,7 @@
     font-size: 9px;
     letter-spacing: 0.04em;
   }
-  .landing > header a[href="/overview"] {
+  .landing > header a[href="/editor"] {
     padding-inline: 10px;
     font-size: 11px;
   }

@@ -80,6 +80,27 @@ try {
   await assert.rejects(client.query("SELECT public.reserve_request('x',1,1)"), {
     code: "42501",
   });
+  const submit = "SELECT public.submit_studio_privacy_request($1,$2)";
+  const contact = "visitor@example.test";
+  await assert.rejects(client.query(submit, [contact, "delete"]), {
+    code: "42501",
+  });
+  await assert.rejects(runtime.query("select * from studio_privacy_requests"), {
+    code: "42501",
+  });
+  await assert.rejects(runtime.query("delete from studio_privacy_requests"), {
+    code: "42501",
+  });
+  await assert.rejects(runtime.query(submit, [contact, "unknown"]), {
+    code: "23514",
+  });
+  await runtime.query(submit, [contact.toUpperCase(), "delete"]);
+  await runtime.query(submit, [contact, "delete"]);
+  assert.deepEqual(
+    (await admin.query("select email,purpose from studio_privacy_requests"))
+      .rows,
+    [{ email: contact, purpose: "delete" }],
+  );
   const signup = "SELECT public.join_studio_waitlist($1,$2)";
   const email = "waitlist@example.test";
   await assert.rejects(client.query(signup, [email, null]), { code: "42501" });

@@ -27,7 +27,7 @@ psql "$DIRECT_DATABASE_URL" -X -c '\password studio_app'
 npm run db:migrate
 ```
 
-The bootstrap runs once and refuses existing tables or an existing studio_app role. It removes schema access for Supabase API roles. If it fails, investigate the project and permissions before proceeding. For subsequent releases back up the database and run only the migration command, once per release. The current last migration is 0027. The migration runner requires an explicit owner URL, acquires a session lock and compares the recorded timestamps and checksums to the local migration journal. If another migration is active, allow it to finish before retrying. For a history mismatch, compare the deployment artifact with the original migration files. Do not edit production checksums to force a release.
+The bootstrap runs once and refuses existing tables or an existing studio_app role. It removes schema access for Supabase API roles. If it fails, investigate the project and permissions before proceeding. For subsequent releases back up the database and run only the migration command, once per release. The current last migration is 0028. The migration runner requires an explicit owner URL, acquires a session lock and compares the recorded timestamps and checksums to the local migration journal. If another migration is active, allow it to finish before retrying. For a history mismatch, compare the deployment artifact with the original migration files. Do not edit production checksums to force a release.
 
 ## 2. Configure Vercel
 

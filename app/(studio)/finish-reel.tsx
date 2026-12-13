@@ -591,23 +591,25 @@ export default function FinishReel({
           </p>
           {words.length > 0 && (
             <>
-              {cloudScenes &&
-                words.length > 1 &&
-                words.length <= 500 &&
-                words.every((w) => w.word.trim()) &&
-                words.map((w) => w.word).join(" ").length <= 5000 && (
-                  <RetakeReview
-                    key={JSON.stringify([speechKey, words])}
-                    words={words}
-                    workspace={workspace}
-                    apply={(next) => {
-                      rememberCuts({ before: words, after: next });
-                      save({ ...anchor, words: next });
-                      tell("Suggested cuts applied. Preview before exporting.");
-                      fail("");
-                    }}
-                  />
-                )}
+              {words.length > 1 && (
+                <RetakeReview
+                  cloud={
+                    cloudScenes &&
+                    words.length <= 500 &&
+                    words.every((w) => w.word.trim()) &&
+                    words.map((w) => w.word).join(" ").length <= 5000
+                  }
+                  key={JSON.stringify([speechKey, words])}
+                  words={words}
+                  workspace={workspace}
+                  apply={(next) => {
+                    rememberCuts({ before: words, after: next });
+                    save({ ...anchor, words: next });
+                    tell("Suggested cuts applied. Preview before exporting.");
+                    fail("");
+                  }}
+                />
+              )}
               {previousCuts?.after === words && (
                 <button
                   type="button"

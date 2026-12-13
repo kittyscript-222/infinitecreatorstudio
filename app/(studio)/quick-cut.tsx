@@ -31,11 +31,13 @@ export default function QuickCut({
   userId,
   cloudScenes,
   transcription,
+  guest = false,
 }: {
   workspace: string;
   userId: string;
   cloudScenes: boolean;
   transcription: boolean;
+  guest?: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -99,8 +101,9 @@ export default function QuickCut({
         quick
       />
       <p className="hint">
-        One quick cut can be saved in this browser per workspace and account.
-        For a separate project with a script, start below.
+        {guest
+          ? "Anyone using this browser profile can open the guest copy. Use Download backup instead on shared devices. Clearing browser storage deletes the guest copy."
+          : "One quick cut can be saved in this browser per workspace and account. For a separate project with a script, start below."}
       </p>
     </section>
   );

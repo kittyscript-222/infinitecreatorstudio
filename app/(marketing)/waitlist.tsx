@@ -13,11 +13,14 @@ export function Waitlist() {
         Early access
       </p>
       <h2 className="mt-2.5 font-display text-xl leading-tight tracking-[-0.02em] sm:text-2xl">
-        Want first access? Save your spot.
+        Want access to the full workspace?
       </h2>
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-        Leave your email for an early access invitation. Phone is optional.
-        Joining the list does not create an account.
+        Leave your email for an invitation. Joining the list does not create an
+        account.{" "}
+        <a href="/privacy" className="underline">
+          Privacy notice
+        </a>
       </p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <input
@@ -29,15 +32,6 @@ export function Waitlist() {
           autoComplete="email"
           name="email"
           maxLength={254}
-        />
-        <input
-          type="tel"
-          className="flex w-full border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm h-11 rounded-full sm:max-w-[190px]"
-          aria-label="Phone number"
-          placeholder="Phone (optional)"
-          autoComplete="tel"
-          name="phone"
-          maxLength={30}
         />
         <button
           className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground shadow hover:bg-primary/90 py-2 h-11 shrink-0 rounded-full px-5"

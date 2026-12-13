@@ -22,7 +22,7 @@ Read docs/creator-workflows.md for the creator flow, docs/instagram-operations.m
 
 Follow [the container and recovery runbook](production.md) for production configuration. Uploads require a private ClamAV socket outside local mailbox development.
 
-1. Back up the database and test restoration. Apply migrations through 0027 with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
+1. Back up the database and test restoration. Apply migrations through 0028 with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
 2. Configure separate HTTPS studio and admin hosts, host-only cookies, private signing keys and verified sign-in email. Disable LOCAL_MAILBOX. Restrict access to the admin origin at the edge. Review tenant boundaries and owner access before accepting customers.
 3. Run `npm run release:check` in the runtime environment. It prints fixed labels and pass or check results. A nonzero exit indicates missing full-suite settings or a database check failure. Leave unapproved features disabled. The owner portal displays the configuration subset. Neither check contacts providers or certifies compliance.
 4. Complete Meta permissions review and staging tests with tester accounts. Verify webhook signatures, consent, owner handoff, time zones, cancellation and deletion. Verify Stripe test events, email suppression, refunds and provider spending limits. Schedule the jobs in docs/commerce.md and the DNS job below. Monitor queue age and provider errors.
@@ -75,3 +75,21 @@ Use `npm run worker` for continuous operation. Use `npm run worker -- --once` fo
 The local database benchmark executed 5,000 simulated workspace visits with 25 concurrent clients and 10 drafts per workspace. The measured 95th percentile was about 81 ms for membership, profile and backlog reads combined. It excludes browser rendering, external APIs, uploads and real customer traffic. Browser checks covered a synthetic creator and storefront. Tests used mocked Instagram, DNS and payment providers. No production accounts were connected.
 
 The local webhook benchmark sent 550 signed requests in ten batches. All 500 unique messages were recorded for 25 synthetic contacts. Fifty duplicates were ignored. The 95th percentile handler duration was approximately 55 ms. This exercised the handler and database directly on the same machine.
+
+## Public editor release
+
+The homepage links to `/editor`. Visitors can edit locally without a workspace. Leave hosted access in invitation mode unless registration, service budgets, and identity and retention controls have been reviewed. Guest project saves belong to the browser profile and are distinct from signed-in saves. Local captions require an installed audio model. Repeated-phrase detection also works with pasted or imported transcripts.
+
+Run the **Public editor verification** workflow after promotion. It opens each deployment in a new anonymous browser, blocks off-site and non-GET requests, produces a local test clip and verifies the HD export with ffprobe. It does not submit forms. The recurring availability job tests the public editor and privacy endpoints as well as the studio and login.
+
+## Operator privacy queue
+
+Migration 0028 adds the operator-only `public.studio_privacy_requests` table. Website submissions are deduplicated by address and request category. The web role may submit through a dedicated function and cannot list, edit or delete requests. The form sends no automatic email. Check the queue daily on each project using the restricted-access Supabase SQL Editor. Keep the rows private.
+
+```sql
+select id, requested_at, purpose, email
+from public.studio_privacy_requests
+order by requested_at;
+```
+
+Use a verified business channel to establish ownership before disclosing or changing anything. The request alone proves no identity. For waitlist removal, verify the address before removing the matching entry. For workspace requests, check shared content and membership, connected providers, billing and any applicable retention requirements before taking action. Device copies are under the visitor’s control. After responding, remove the resolved request by ID when retention permits. Never export this list to a public issue, workflow log or chat. Review the public notices with the operator as the service and providers change.

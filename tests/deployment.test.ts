@@ -79,7 +79,9 @@ test("site monitor requires healthy responses, separate admin access and fresh l
             : 404
           : path === "/" && broken
             ? 500
-            : path === "/login" || path === "/"
+            : ["/login", "/", "/editor", "/privacy", "/data-deletion"].includes(
+                  path,
+                )
               ? 200
               : broken && path.endsWith("/ready")
                 ? 503

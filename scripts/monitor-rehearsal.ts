@@ -124,6 +124,9 @@ async function run() {
             ![
               "/",
               "/login",
+              "/editor",
+              "/privacy",
+              "/data-deletion",
               "/ops",
               "/api/health/ready",
               "/api/health/live",

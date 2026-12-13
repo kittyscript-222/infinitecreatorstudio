@@ -5,6 +5,12 @@ import { Waitlist } from "./waitlist";
 import "./landing.css";
 import { cookies } from "next/headers";
 import { codeSchema } from "@/lib/commerce/partners";
+export const metadata = {
+  title: "Infinite Creator Studio | Free browser video editor",
+  description:
+    "Cut short videos, time captions and export from your browser. Explore the creator workspace and join the waitlist for hosted tools.",
+  alternates: { canonical: "https://www.infinitecreatorstudio.io/" },
+};
 export default async function Home({
   searchParams,
 }: {
@@ -62,9 +68,9 @@ export default async function Home({
             <div className="ml-auto flex items-center gap-1.5">
               <a
                 className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-8 text-xs rounded-full px-4"
-                href="/overview"
+                href="/editor"
               >
-                Open studio
+                Open editor
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   width="24"
@@ -284,23 +290,22 @@ export default async function Home({
                 Create · Publish · Convert
               </p>
               <h1 className="fx fx-1 mt-6 max-w-[18ch] text-balance font-display text-[clamp(2.6rem,6.6vw,4.6rem)] font-medium leading-[0.97] tracking-[-0.035em]">
-                From a trend on Instagram to a closed sale.
+                Turn raw clips into a finished reel.
               </h1>
               <p className="fx fx-2 mt-6 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-base">
-                Infinite Creator Studio finds what is working in your niche,
-                helps you write in your voice, plan posts, and follow up on
-                sales conversations in your DMs.
+                Drop in your footage. Reel Studio picks highlights and assembles
+                a first cut. Trim pauses, fix captions and export right in your
+                browser.
               </p>
               <p className="fx fx-2 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-base">
-                Early access · Preview the workflow below. Automated publishing
-                and replies are in development.
+                Free to use. No sign-in or video upload required.
               </p>
               <div className="fx fx-2 mt-9 flex flex-wrap items-center gap-2.5">
                 <a
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-11 rounded-full px-6 text-[13.5px]"
-                  href="#waitlist"
+                  href="/editor"
                 >
-                  Join the waitlist
+                  Edit a video
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="24"
@@ -325,11 +330,20 @@ export default async function Home({
                 </a>
               </div>
               <p className="fx fx-3 mt-4 font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted-foreground">
-                The ultimate all-in-one tool for content creators
+                <a href="/login" className="text-primary">
+                  Invited to the workspace? Sign in →
+                </a>
               </p>
               <div className="fx fx-3 mt-8">
                 <Waitlist />
               </div>
+              <p className="mt-8 mb-3 text-sm text-muted-foreground">
+                <strong>Workspace preview</strong> · The tour uses sample data
+                and includes upcoming tools.{" "}
+                <a className="text-primary" href="/disclaimer">
+                  See what’s available today →
+                </a>
+              </p>
               <StudioDemo />
             </div>
             <div className="border-y border-border bg-secondary/50">
@@ -1430,13 +1444,13 @@ export default async function Home({
                       <span className="h-px w-8 bg-primary/60"></span>The math
                     </p>
                     <h2 className="mt-4 text-balance font-display text-[clamp(1.9rem,3.6vw,2.9rem)] font-medium leading-[1.04] tracking-[-0.03em]">
-                      Cancel the stack.
+                      What could one workspace replace?
                     </h2>
                     <p className="mt-3 max-w-[58ch] text-[14.5px] leading-relaxed text-muted-foreground">
-                      Most creators run eight subscriptions to do four jobs,
-                      then lose the hours in between moving work from one tab to
-                      the next. The studio does the same work inside one login,
-                      for less than the pile costs.
+                      This example compares a hypothetical $99 workspace plan
+                      with eight sample subscriptions. The public editor is
+                      free. Paid plans and automated publishing are unavailable
+                      today.
                     </p>
                   </div>
                   <div className="mt-8 flex items-end gap-4">
@@ -1445,7 +1459,7 @@ export default async function Home({
                     </p>
                     <div className="pb-1">
                       <p className="text-[13px] font-medium">
-                        back every month
+                        monthly difference
                       </p>
                       <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         $2844 a year
@@ -1453,9 +1467,8 @@ export default async function Home({
                     </div>
                   </div>
                   <p className="mt-5 max-w-[46ch] text-[12.5px] leading-relaxed text-muted-foreground">
-                    On top of the money, you stop paying in the other currency:
-                    the copy paste, the export, the two versions of the same
-                    caption in two tools.
+                    Your costs depend on the plans you use and which tools you
+                    keep.
                   </p>
                 </div>
                 <div className="rounded-xl border border-border bg-card">
@@ -1597,7 +1610,7 @@ export default async function Home({
                 Each price is that tool&apos;s professional plan, billed month
                 to month, at the vendor&apos;s published rate. Annual billing
                 runs lower, so this is the top of what a working creator pays.
-                The studio replaces all eight jobs from one login.
+                Example only. Prices and savings are illustrative.
               </p>
             </div>
           </section>
@@ -1739,8 +1752,8 @@ export default async function Home({
                     It researches and drafts
                   </h3>
                   <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                    The radar runs every morning. Ideas land in the bank already
-                    written as hooks and outlines, scored for your niche.
+                    Research trends in your niche and save promising ideas with
+                    their hooks and outlines.
                   </p>
                 </div>
                 <div className="border-t border-foreground/75 pt-4">
@@ -1748,13 +1761,11 @@ export default async function Home({
                     03
                   </p>
                   <h3 className="mt-2 text-[15px] font-medium tracking-[-0.01em]">
-                    You approve, it drives offers and makes conversions
+                    Review and plan your posts
                   </h3>
                   <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                    Fill a week in one sitting. It posts on schedule, reads the
-                    numbers, answers the DMs with your offer and your
-                    objections, replies to comments, and follows up once when
-                    someone goes quiet.
+                    Plan your week and approve drafts. Scheduled publishing and
+                    automatic replies are still in development.
                   </p>
                 </div>
               </div>
@@ -1774,8 +1785,8 @@ export default async function Home({
                     Post like a team of five. Sell like you mean it.
                   </h2>
                   <p className="mt-4 max-w-[46ch] text-[14px] leading-relaxed text-rail-muted">
-                    Research, writing, scheduling and the DMs in one login.
-                    Built for the practitioner who sells what they know.
+                    Start editing today or join the waitlist for the hosted
+                    creator workspace.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -1830,31 +1841,31 @@ export default async function Home({
                 </a>
                 <a
                   className="font-mono text-[9px] uppercase tracking-[0.16em] text-rail-muted transition-colors hover:text-white"
-                  href="https://infinite-creator-studio.com/join"
+                  href="/editor"
                 >
-                  Get the letter
+                  Free editor
                 </a>
                 <a
                   className="font-mono text-[9px] uppercase tracking-[0.16em] text-rail-muted transition-colors hover:text-white"
-                  href="https://infinite-creator-studio.com/terms"
+                  href="/terms"
                 >
                   Terms
                 </a>
                 <a
                   className="font-mono text-[9px] uppercase tracking-[0.16em] text-rail-muted transition-colors hover:text-white"
-                  href="https://infinite-creator-studio.com/privacy"
+                  href="/privacy"
                 >
                   Privacy
                 </a>
                 <a
                   className="font-mono text-[9px] uppercase tracking-[0.16em] text-rail-muted transition-colors hover:text-white"
-                  href="https://infinite-creator-studio.com/disclaimer"
+                  href="/disclaimer"
                 >
                   Disclaimer
                 </a>
                 <a
                   className="font-mono text-[9px] uppercase tracking-[0.16em] text-rail-muted transition-colors hover:text-white"
-                  href="https://infinite-creator-studio.com/data-deletion"
+                  href="/data-deletion"
                 >
                   Delete your data
                 </a>

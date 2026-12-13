@@ -12,6 +12,8 @@ const limits = {
   sceneTotal: [100, 3600],
   transcription: [8, 3600],
   transcriptionTotal: [100, 3600],
+  waitlist: [5, 900],
+  waitlistTotal: [120, 60],
   checkout: [120, 60],
 } as const;
 export async function reserve(kind: keyof typeof limits, identity: string) {

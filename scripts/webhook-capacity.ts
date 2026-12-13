@@ -1,3 +1,4 @@
+import { localBenchmark } from "./local-benchmark";
 import { createHmac, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -7,13 +8,7 @@ import { provision, pool } from "../lib/db/scoped";
 import { social } from "../lib/db/social";
 
 async function main() {
-  const connectionString = process.env.DIRECT_DATABASE_URL!;
-  for (const url of [connectionString, process.env.DATABASE_URL!])
-    if (
-      process.env.LOCAL_MAILBOX !== "true" ||
-      new URL(url).host !== "127.0.0.1:55432"
-    )
-      throw Error("Local database only");
+  const { admin: connectionString } = localBenchmark();
   const secret = randomUUID(),
     id = String(Date.now());
   process.env.META_APP_SECRET = secret;

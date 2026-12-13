@@ -1,3 +1,4 @@
+import { readLimited } from "@/lib/body";
 import { enabled } from "@/lib/publication";
 import { queue } from "@/lib/db/releases";
 import { context } from "@/lib/context";
@@ -26,7 +27,8 @@ export async function POST(req: Request) {
   const { workspace, piece, version, connection, due } = data.data;
   const s = await context(workspace);
   if (s.role === "member") return new Response(null, { status: 403 });
-  const clip = Buffer.from(await req.arrayBuffer());
+  const clip = await readLimited(req, size);
+  if (!clip) return new Response(null, { status: 413 });
   const ok =
     size === clip.length &&
     (await queue(s.userId, workspace).enqueue(

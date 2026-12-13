@@ -1,3 +1,4 @@
+import { readLimited } from "../../../../lib/body";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, digest } from "../../../../lib/db/scoped";
@@ -20,23 +21,10 @@ export async function POST(req: Request) {
     !req.body
   )
     return new Response(null, { status: 415 });
-  const reader = req.body.getReader(),
-    parts: Buffer[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > 16384) {
-      await reader.cancel();
-      return new Response(null, { status: 413 });
-    }
-    parts.push(Buffer.from(value));
-  }
+  const raw = await readLimited(req, 16384);
+  if (!raw) return new Response(null, { status: 413 });
   const request =
-    new URLSearchParams(Buffer.concat(parts).toString()).get(
-      "signed_request",
-    ) || "";
+    new URLSearchParams(raw.toString()).get("signed_request") || "";
   const denied = () => new Response(null, { status: 403 });
   if (!/^[\w-]{43}\.[\w-]+$/.test(request)) return denied();
   const [sig, encoded] = request.split(".");

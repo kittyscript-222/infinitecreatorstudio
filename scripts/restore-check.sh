@@ -14,7 +14,11 @@ done
 db(){
  docker exec -i "$name" psql -qAt -U postgres -v ON_ERROR_STOP=1 "$@"
 }
-db -c 'create role studio_app login nosuperuser nocreatedb nocreaterole nobypassrls'
+runtime_password=$(openssl rand -hex 32)
+export DATABASE_URL="postgres://studio_app:$runtime_password@127.0.0.1:5432/restored"
+db <<SQL
+create role studio_app login nosuperuser nocreatedb nocreaterole nobypassrls password '$runtime_password';
+SQL
 docker run --rm --network "container:$name" -e DIRECT_DATABASE_URL "$image" node --import tsx scripts/migrate.ts
 db <<'SQL'
 insert into users(email) values ('recovery@example.test');
@@ -35,4 +39,17 @@ set app.user_id=:'u';
 select body from campaigns;
 SQL
 )" = 'Synthetic message'
-echo 'Isolated migration, restore and workspace isolation checks passed'
+runtime(){
+ docker run --rm --network "container:$name" --read-only --tmpfs /tmp -e DATABASE_URL -e STUDIO_WORKERS=agents "$image" node --import tsx "$@"
+}
+runtime -e 'require("./lib/db/runtime.ts").databaseAccess().then(a=>process.exit(a.migrated && a.restricted ? 0 : 1))'
+db -d restored -c "insert into worker_schedule(task,started,completed,due) values ('agents',now(),now(),now()+interval '15 seconds')"
+runtime scripts/worker-health.ts
+db -d restored -c "update worker_schedule set due=now()-interval '5 minutes'"
+if runtime scripts/worker-health.ts 2>/dev/null; then
+ echo 'Expected overdue scheduler to fail health check' >&2
+ exit 1
+fi
+db -d restored -c "create table policy_fixture(workspace_id uuid)"
+runtime -e 'require("./lib/db/runtime.ts").databaseAccess().then(a=>process.exit(a.restricted === false ? 0 : 1))'
+echo 'Isolated migration, recovery, tenant policy and scheduler checks passed'

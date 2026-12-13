@@ -20,7 +20,10 @@ jobs:
       - run: npm run check
       - run: npx prettier --check .
       - run: npm test
+      - run: npm run capacity
+      - run: npm run capacity:webhooks
       - run: npm run build
+      - run: npm run stress
       - run: npx drizzle-kit check
       - run: docker build -t ics:release .
       - run: sh scripts/container-check.sh

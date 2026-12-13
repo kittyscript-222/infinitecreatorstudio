@@ -1,4 +1,4 @@
-import { readLimited } from "@/lib/mail-events";
+import { readLimited } from "@/lib/body";
 import { respond } from "@/lib/commerce/mail";
 export async function POST(req: Request) {
   const q = new URL(req.url).searchParams;

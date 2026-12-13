@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import { selected, runDue, workerStatus } from "../lib/db/worker";
+import {
+  schedulerHealthy,
+  selected,
+  runDue,
+  workerStatus,
+} from "../lib/db/worker";
 import { pool } from "../lib/db/scoped";
 test("Scheduler rejects unknown tasks and leases each due job once", async (t) => {
   for (const url of [process.env.DATABASE_URL, process.env.DIRECT_DATABASE_URL])
@@ -44,4 +49,20 @@ test("Scheduler rejects unknown tasks and leases each due job once", async (t) =
   await runDue(task, run);
   assert.equal((await status()).failures, 0);
   assert.equal(count, 2);
+});
+
+test("Scheduler health checks only enabled jobs and tolerates transient retries", () => {
+  const tasks = selected("agents");
+  const check = (status: string, failures = 0) =>
+    schedulerHealthy(tasks, [
+      { task: "agents", status, failures },
+      { task: "mail", status: "Overdue", failures: 4 },
+    ]);
+  assert.ok(!schedulerHealthy(tasks, []));
+  assert.ok(check("Running"));
+  assert.ok(check("Last run succeeded"));
+  assert.ok(check("Retry pending", 2));
+  assert.ok(!check("Retry pending", 3));
+  assert.ok(!check("Lease expired"));
+  assert.ok(!check("Overdue"));
 });

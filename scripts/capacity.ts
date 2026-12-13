@@ -1,3 +1,4 @@
+import { localBenchmark } from "./local-benchmark";
 import { planning } from "../lib/db/planning";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
@@ -5,12 +6,7 @@ import { Client } from "pg";
 import { pool, scopedDb, studios } from "../lib/db/scoped";
 import { customers } from "../lib/db/ops";
 async function main() {
-  const connectionString = process.env.DIRECT_DATABASE_URL!;
-  if (
-    process.env.LOCAL_MAILBOX !== "true" ||
-    new URL(connectionString).host !== "127.0.0.1:55432"
-  )
-    throw Error("Local database only");
+  const { admin: connectionString } = localBenchmark();
   const client = new Client({ connectionString });
   await client.connect();
   const prefix = randomUUID();

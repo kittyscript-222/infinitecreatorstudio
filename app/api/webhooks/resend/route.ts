@@ -1,4 +1,5 @@
-import { readLimited, verifiedMailEvent, suppress } from "@/lib/mail-events";
+import { readLimited } from "@/lib/body";
+import { verifiedMailEvent, suppress } from "@/lib/mail-events";
 export async function POST(req: Request) {
   const key = process.env.RESEND_WEBHOOK_SECRET;
   if (!key) return new Response(null, { status: 503 });

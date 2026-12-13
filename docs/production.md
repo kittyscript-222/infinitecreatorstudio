@@ -38,3 +38,30 @@ Monitor database pool saturation, disk usage, queue age, worker failures, reject
 ## Rollback
 
 Stop new worker claims, drain in-flight work and retain provider IDs. Route traffic to the previous tested image only after checking schema compatibility. Keep backups and encryption keys available. Never restore production over an active database. Restore to a separate instance, run isolation checks, verify data and reconcile payments, posts and messages with the providers before resuming work. Do not replay uncertain sends. Measure recovery time and data loss against agreed objectives. The synthetic rehearsal does not demonstrate recovery of a production-sized backup.
+
+## Local load tests
+
+Use a clean checkout with Node 24 and the generated local PostgreSQL configuration. Run the tests sequentially. Stop the development server before building. The three benchmarks accept only the local helper's database connection format and require local mailbox mode.
+
+```sh
+npm run db:local
+npm run db:migrate
+npm test
+npm run capacity
+npm run capacity:webhooks
+npm run build
+npm run stress
+npm run stress -- --extended
+```
+
+The database test exercises 5,000 workspaces with 50,000 drafts and checks the last page of the owner directory. The webhook test calls the Instagram handler directly with 550 signed synthetic deliveries and verifies that 500 unique messages remain across 25 contacts.
+
+The HTTP benchmark starts its own production server on loopback port 3187 in a temporary directory with a fresh session secret and no provider credentials. Each synthetic creator has 20 drafts. The test rotates authenticated requests across Overview, Planner, Performance and Idea Bank. It checks status, session identity, planner draft ownership, cache controls and script policy. After four warm-up requests it runs at 4, 16 and 32 concurrent clients, then returns to 4. Extended mode adds 4,096 requests at 64 concurrent clients. Each client waits for its response before sending another request. The output contains aggregate JSON lines. Any failed check fails the run. Fixtures are removed on normal completion or a caught test failure. Use a disposable database in case of forced interruption.
+
+Record latency percentiles on equivalent hardware before setting deployment thresholds. These tests exclude browser asset downloads, login delivery, real integrations, transcoding and production network latency. Before launch, validate the intended traffic mix and sustained job backlog on isolated staging infrastructure.
+
+## Health alarms
+
+The Compose worker probe reads the shared schedule every 30 seconds. Alert on unhealthy status. A missing enabled job, an expired lease, a job overdue by more than two minutes or three consecutive failures fails the probe. Inspect the owner portal and provider delivery records before retrying jobs. The schedule reflects the worker fleet. Monitor process restarts and individual replica availability separately.
+
+Web readiness checks that the runtime login has no role memberships or replication privileges. Public application tables need row security, a policy and a separate owner by default. The narrow exception list in lib/db/runtime.ts covers shared authentication and operational tables. A workspace_id column always requires protection. Keep extension tables outside public. The restore rehearsal verifies both a healthy schema and rejection of a new unprotected fixture table.

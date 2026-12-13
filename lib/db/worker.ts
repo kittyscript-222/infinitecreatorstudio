@@ -65,3 +65,20 @@ export async function workerStatus() {
  from worker_schedule order by task`)
   ).rows;
 }
+
+export function schedulerHealthy(
+  tasks: readonly { name: string }[],
+  rows: readonly { task: string; status: string; failures: number }[],
+) {
+  return (
+    tasks.length > 0 &&
+    tasks.every(({ name }) => {
+      const row = rows.find((r) => r.task === name);
+      return (
+        row &&
+        row.failures < 3 &&
+        ["Running", "Last run succeeded", "Retry pending"].includes(row.status)
+      );
+    })
+  );
+}

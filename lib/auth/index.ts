@@ -1,3 +1,4 @@
+import { cache } from "react";
 import NextAuth from "next-auth";
 import Resend from "next-auth/providers/resend";
 import Google from "next-auth/providers/google";
@@ -89,11 +90,12 @@ export async function requireSession() {
   if (!user?.id) redirect("/login");
   return { ...user, id: user.id };
 }
-export async function requireWorkspace() {
+// React memoizes only within this render. Actions still validate the selected workspace.
+export const requireWorkspace = cache(async function requireWorkspace() {
   const user = await requireSession(),
     list = await studios(user.id),
     selected = (await cookies()).get("studio")?.value;
   const workspace = list.find((w) => w.id === selected) ?? list[0];
   if (!workspace) throw Error("No workspace access");
   return { user, list, workspace };
-}
+});

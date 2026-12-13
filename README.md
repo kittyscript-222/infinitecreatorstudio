@@ -29,7 +29,9 @@ Sign in by email on the creator host before granting ownership. In a private pro
 npm run check
 npm test
 npm run capacity
+npm run capacity:webhooks
 npm run build
+npm run stress
 ```
 
 Use the generated local database for tests. Optional npm run seed adds two example workspaces. Run npm run format before a PR. Use npx drizzle-kit generate for schema changes and add explicit SQL policies before granting runtime access.

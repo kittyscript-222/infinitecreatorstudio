@@ -24,7 +24,7 @@ const get=path=>new Promise((resolve,reject)=>{
 })
 async function check(){
  assert.notEqual(process.getuid(),0)
- for(const file of [".env",".local",".git","/run/secrets/ca_bundle"])assert.equal(fs.existsSync(file),false)
+ for(const file of [".env",".local",".git","scripts/stress.ts","scripts/seed.ts","scripts/local.mjs","/run/secrets/ca_bundle"])assert.equal(fs.existsSync(file),false)
  assert.equal((await get("/api/health/live")).statusCode,204)
  assert.equal((await get("/api/health/ready")).statusCode,503)
  const page=await get("/login")

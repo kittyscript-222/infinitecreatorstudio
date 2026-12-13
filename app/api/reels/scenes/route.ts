@@ -1,3 +1,4 @@
+import { sceneKey } from "@/lib/scene-config";
 import { context } from "@/lib/context";
 import { readLimited } from "@/lib/body";
 import { reserve } from "@/lib/db/limits";
@@ -13,9 +14,8 @@ export async function POST(req: Request) {
   const s = await context();
   if (s.role === "member" || s.id !== req.headers.get("x-workspace"))
     return new Response(null, { status: 403 });
-  const key = process.env.OPENAI_API_KEY;
-  if (!key || process.env.REEL_SCENE_MATCHING !== "true")
-    return new Response(null, { status: 503 });
+  const key = sceneKey();
+  if (!key) return new Response(null, { status: 503 });
   const sheet = parseSheet(await readLimited(req, sheetLimit));
   if (!sheet) return new Response(null, { status: 400 });
   if (

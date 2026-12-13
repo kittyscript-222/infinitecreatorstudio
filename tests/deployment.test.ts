@@ -246,3 +246,29 @@ test("Vercel isolates payment modes, callback hosts and provider secrets", () =>
     assert.doesNotMatch(JSON.stringify(checks), /fixture|synthetic/);
   }
 });
+
+test("Claude edits and audio transcription require independent opt-in and credentials", () => {
+  const scenes = {
+    ...env,
+    REEL_SCENE_MATCHING: "true",
+    ANTHROPIC_API_KEY: "claude-fixture",
+  };
+  const ready = (config: Record<string, string>) =>
+    vercelChecks(config).every((c) => c.ok);
+  assert.ok(ready(scenes));
+  assert.ok(
+    !ready({
+      ...scenes,
+      ANTHROPIC_API_KEY: " ",
+      OPENAI_API_KEY: "audio-fixture",
+    }),
+  );
+  assert.ok(!ready({ ...scenes, REEL_TRANSCRIPTION: "true" }));
+  assert.ok(
+    ready({
+      ...env,
+      REEL_TRANSCRIPTION: "true",
+      OPENAI_API_KEY: "audio-fixture",
+    }),
+  );
+});

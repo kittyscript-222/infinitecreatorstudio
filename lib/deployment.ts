@@ -1,3 +1,4 @@
+import { sceneKey } from "./scene-config";
 import { matchesDeployment } from "./db/targets";
 export { poolerReady } from "./db/targets";
 import { accessPolicy } from "./auth/access";
@@ -58,12 +59,12 @@ export function runtimeChecks(
       ok: policy.mode !== "invalid",
     },
     {
-      label: "Credentials for enabled reel AI features",
-      ok:
-        !(
-          env.REEL_SCENE_MATCHING === "true" ||
-          env.REEL_TRANSCRIPTION === "true"
-        ) || !!env.OPENAI_API_KEY?.trim(),
+      label: "Claude credentials for enabled scene editing",
+      ok: env.REEL_SCENE_MATCHING !== "true" || !!sceneKey(env),
+    },
+    {
+      label: "Credentials for optional audio transcription",
+      ok: env.REEL_TRANSCRIPTION !== "true" || !!env.OPENAI_API_KEY?.trim(),
     },
   ];
 }

@@ -358,7 +358,7 @@ export default function RoughCut({
       signal.throwIfAborted();
       if (cloud && !picks) {
         fail(
-          "Cloud matching failed. Your cut is unchanged. Check the script and try again later.",
+          "Claude couldn’t match the scenes. Your cut is unchanged. Check the script and try again later.",
         );
         return;
       }
@@ -378,13 +378,15 @@ export default function RoughCut({
       urls.length = 0;
       tell(
         picks
-          ? (cloud ? "Cloud" : "On-device") +
-              " AI matched scenes and suggested framing, color and transitions."
+          ? (cloud ? "Claude" : "On-device AI") +
+              " matched scenes and suggested framing, color and transitions."
           : quick
             ? next.length === 1 && !brief
               ? "Single take in recording order."
               : brief
-                ? "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
+                ? cloudScenes
+                  ? "Local cut ready. Choose Edit with Claude to apply your brief."
+                  : "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
                 : "Montage based on clarity, exposure and variety."
             : "Visual cut based on clarity, exposure and variety. On-device AI matching unavailable.",
       );
@@ -604,19 +606,19 @@ export default function RoughCut({
           </p>
           {cloudScenes && (
             <details>
-              <summary>Cloud scene matching</summary>
+              <summary>Edit with Claude</summary>
               <p className="hint">
                 Send three small frames per clip and{" "}
-                {quick ? "the editing brief" : "five script lines"} to OpenAI.
-                Provider charges may apply. A successful match replaces manual
-                trims. Full videos stay on this device.
+                {quick ? "the editing brief" : "five script lines"} to Claude
+                (Anthropic). Provider charges may apply. A successful match
+                replaces manual trims. Full videos stay on this device.
               </p>
               <button
                 className="secondary"
                 disabled={busy}
                 onClick={() => arrange(undefined, true)}
               >
-                Send frames &amp; match scenes
+                Send frames to Claude
               </button>
             </details>
           )}

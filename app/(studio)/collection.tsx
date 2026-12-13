@@ -1,3 +1,4 @@
+import { sceneKey } from "@/lib/scene-config";
 import QuickCut from "./quick-cut";
 import { planning } from "@/lib/db/planning";
 import { context } from "@/lib/context";
@@ -66,11 +67,7 @@ export default async function Collection({
             key={s.userId + s.id}
             workspace={s.id}
             userId={s.userId}
-            cloudScenes={
-              s.role !== "member" &&
-              process.env.REEL_SCENE_MATCHING === "true" &&
-              !!process.env.OPENAI_API_KEY
-            }
+            cloudScenes={s.role !== "member" && !!sceneKey()}
             transcription={
               s.role !== "member" &&
               process.env.REEL_TRANSCRIPTION === "true" &&

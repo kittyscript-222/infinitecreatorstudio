@@ -91,31 +91,55 @@ test("cloud matching bounds raw pixel rows, script and model choices", async () 
   assert.equal(parseSheet(pack(5, 11)), undefined);
   assert.equal(parseSheet(pack(5, 1).subarray(0, -1)), undefined);
   const sheet = parseSheet(pack(5, 1))!;
-  const mock = (frame: number) => async (_url: unknown, init?: RequestInit) => {
-    const request = JSON.parse(String(init?.body));
-    assert.match(
-      request.messages[1].content[1].image_url.url,
-      /^data:image\/jpeg;base64,/,
-    );
-    return Response.json({
-      choices: [
-        {
-          message: {
-            content: JSON.stringify(
-              Array(5).fill({
+  const mock =
+    (frame: number, count = 5, stop = "tool_use") =>
+    async (url: unknown, init?: RequestInit) => {
+      assert.equal(url, "https://api.anthropic.com/v1/messages");
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get("x-api-key"), "mock");
+      assert.equal(headers.get("anthropic-version"), "2023-06-01");
+      assert.equal(headers.has("authorization"), false);
+      assert.equal(init?.redirect, "error");
+      const request = JSON.parse(String(init?.body));
+      assert.equal(request.tool_choice.name, "plan_cut");
+      assert.equal(
+        request.tools[0].input_schema.properties.shots.items.properties.frame
+          .maximum,
+        2,
+      );
+      const [image, script] = request.messages[0].content;
+      assert.equal(image.source.media_type, "image/jpeg");
+      assert.equal(image.source.type, "base64");
+      assert.match(image.source.data, /^\/9j\//);
+      assert.deepEqual(JSON.parse(script.text), sheet.lines);
+      return Response.json({
+        stop_reason: stop,
+        content: [
+          {
+            type: "tool_use",
+            name: "plan_cut",
+            input: {
+              shots: Array(count).fill({
                 frame,
                 subject: 35,
                 look: "auto",
                 transition: "cut",
               }),
-            ),
+            },
           },
-        },
-      ],
-    });
-  };
+        ],
+      });
+    };
   assert.equal((await matchSheet(sheet, "mock", mock(2)))[0].subject, 35);
   await assert.rejects(matchSheet(sheet, "mock", mock(3)));
+  await assert.rejects(matchSheet(sheet, "mock", mock(0, 4)));
+  await assert.rejects(matchSheet(sheet, "mock", mock(0, 5, "max_tokens")));
+  await assert.rejects(
+    matchSheet(sheet, "mock", async () =>
+      Response.json({ error: "rate limited" }, { status: 429 }),
+    ),
+    /unavailable/,
+  );
 });
 
 test("quick edits move whole unequal shots and close deleted gaps", () => {

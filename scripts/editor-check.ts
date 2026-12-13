@@ -160,6 +160,24 @@ async function edit(dir: string, token: string, denied: string) {
           value: { availability: () => new Promise(() => {}) },
         }); true`);
     const brief = page.getByLabel("Editing brief (optional)");
+    let sceneRequests = 0;
+    await page.route(origin + "/api/reels/scenes", async (route) => {
+      sceneRequests++;
+      const body = route.request().postDataBuffer()!;
+      const length = body.readUInt32LE();
+      const lines = JSON.parse(body.toString("utf8", 4, 4 + length));
+      assert.equal(lines.length, 5);
+      assert.match(lines[0], /Focus on red and blue/);
+      assert.equal(body.length, 4 + length + files.length * 480 * 144 * 4);
+      await route.fulfill({
+        json: [3, 0, 4, 1, 5].map((frame) => ({
+          frame,
+          subject: 35,
+          look: "bright",
+          transition: "cut",
+        })),
+      });
+    });
     await brief.fill("Focus on red and blue");
     await page.getByLabel("Select footage").setInputFiles(files);
 
@@ -242,6 +260,18 @@ async function edit(dir: string, token: string, denied: string) {
     assert.ok(
       Math.abs(actual - 8) < 0.1,
       "Unexpected montage length " + actual,
+    );
+    assert.equal(sceneRequests, 0);
+    await page.getByText("Edit with Claude", { exact: true }).click();
+    page.once("dialog", async (dialog) => {
+      assert.match(dialog.message(), /Rebuild the cut/);
+      await dialog.accept();
+    });
+    await click("Send frames to Claude");
+    await page.getByText(/Claude matched scenes/).waitFor({ timeout: 8000 });
+    assert.equal(sceneRequests, 1);
+    console.log(
+      "Claude opt-in and sampled-frame editing passed with simulated decisions",
     );
     await click("Use file order");
     const cards = page.locator(".cut-strip button");
@@ -407,6 +437,8 @@ async function main() {
         env: {
           PATH: process.env.PATH,
           APP_URL: origin,
+          ANTHROPIC_API_KEY: "browser-test-only",
+          REEL_SCENE_MATCHING: "true",
           ADMIN_HOST: "admin.localhost:3192",
           DATABASE_URL: db,
           AUTH_SECRET: randomBytes(32).toString("hex"),

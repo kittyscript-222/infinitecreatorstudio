@@ -80,9 +80,9 @@ export default function QuickCut({
         />
       </label>
       <p className="hint">
-        The brief guides scene selection on browsers with image AI. Otherwise,
-        the editor uses visual quality and variety. Rebuild after changing the
-        brief.
+        {cloudScenes
+          ? "Drop clips for a local rough cut. Choose Edit with Claude below the preview to match shots to your brief."
+          : "The brief guides scene selection on browsers with image AI. Otherwise, the editor uses visual quality and variety. Rebuild after changing the brief."}
       </p>
       <RoughCut
         key={workspace + userId}

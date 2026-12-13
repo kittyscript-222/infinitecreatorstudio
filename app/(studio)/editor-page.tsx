@@ -1,3 +1,4 @@
+import { sceneKey } from "@/lib/scene-config";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
 import { library } from "@/lib/db/images";
@@ -28,11 +29,7 @@ export default async function EditPage({
         key={s.id + id}
         id={s.id}
         userId={s.userId}
-        cloudScenes={
-          s.role !== "member" &&
-          process.env.REEL_SCENE_MATCHING === "true" &&
-          !!process.env.OPENAI_API_KEY
-        }
+        cloudScenes={s.role !== "member" && !!sceneKey()}
         transcription={
           s.role !== "member" &&
           process.env.REEL_TRANSCRIPTION === "true" &&

@@ -5,7 +5,7 @@
 .landing #waitlist {
   scroll-margin-top: 5rem;
 }
-.landing figure {
+.landing #auto-edit figure {
   background: linear-gradient(150deg, #b6a798, #594538);
 }
 .landing button {

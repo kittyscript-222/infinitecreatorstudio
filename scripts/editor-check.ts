@@ -326,6 +326,50 @@ async function edit(dir: string, token: string, denied: string) {
       audioRequests++;
       return route.abort();
     });
+    await page.evaluate(`Object.defineProperty(window,"LanguageModel",{configurable:true,value:{
+ availability:async opts=>opts.expectedInputs.some(x=>x.type==="audio")?"available":"unavailable",
+ create:async()=>({prompt:async messages=>{
+ const track=messages[0].content[1].value;
+ if(!(track instanceof AudioBuffer)||track.sampleRate!==16000||!track.length) throw Error();
+ return JSON.stringify({transcript:"Red red blue"});
+ },destroy:()=>{}})
+ }});true`);
+    await click("Auto-caption on this device");
+    await page
+      .getByText(/Timed 3 words on this device/)
+      .waitFor({ timeout: 15000 });
+    assert.equal(audioRequests, 0);
+    await page.route(origin + "/api/reels/retakes", async (route) => {
+      assert.deepEqual(route.request().postDataJSON(), ["Red", "red", "blue"]);
+      await route.fulfill({
+        json: [{ first: 0, last: 0, reason: "false start" }],
+      });
+    });
+    await click("Review retakes with Claude");
+    const applyCuts = page.getByRole("button", {
+      name: "Apply suggested cuts",
+    });
+    await applyCuts.waitFor({ timeout: 6000 });
+    const include = page.getByLabel("Include suggestion at word 1");
+    await include.uncheck();
+    assert.equal(await applyCuts.isDisabled(), true);
+    await include.check();
+    await click("Apply suggested cuts");
+    assert.deepEqual(await page.locator(".transcript del").allInnerTexts(), [
+      "Red",
+    ]);
+    await click("Undo suggested cuts");
+    assert.equal(await page.locator(".transcript del").count(), 0);
+    await page.evaluate(
+      'Object.defineProperty(window,"LanguageModel",{configurable:true,value:undefined});true',
+    );
+    await click("Auto-caption on this device");
+    await page.getByText(/This browser needs an installed/).waitFor();
+    assert.equal(await page.locator(".transcript button").count(), 3);
+    assert.equal(audioRequests, 0);
+    console.log(
+      "Local audio handoff, unsupported browser fallback, Claude text review and undo passed",
+    );
     await page.getByLabel("Paste transcript").fill("Red Blue");
     await click("Time words to audio");
     await page

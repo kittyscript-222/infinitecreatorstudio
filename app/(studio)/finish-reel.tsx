@@ -6,6 +6,8 @@ import {
   useImperativeHandle,
   type Ref,
 } from "react";
+import { localCaptions } from "@/lib/local-captions";
+import { RetakeReview } from "./retake-review";
 import { Film, Sparkles, Download } from "lucide-react";
 import { beats, type Draft } from "@/lib/ai/model";
 import { cutDuration } from "@/lib/reel-timeline";
@@ -49,6 +51,7 @@ type Props = {
   mp4: boolean;
   disabled: boolean;
   onBusy: (value: boolean) => void;
+  cloudScenes: boolean;
   transcription: boolean;
 };
 type Result = {
@@ -102,6 +105,7 @@ export default function FinishReel({
   mp4,
   disabled,
   onBusy,
+  cloudScenes,
   transcription,
 }: Props) {
   const [settings, configure] = useState(snapshot?.settings ?? defaults);
@@ -116,7 +120,7 @@ export default function FinishReel({
   const [progress, update] = useState(0);
   const [status, tell] = useState("");
   const [error, fail] = useState("");
-  const [active, run] = useState<Job["action"] | "align">();
+  const [active, run] = useState<Job["action"] | "align" | "captions">();
 
   const [result, show] = useState<{
     url: string;
@@ -155,6 +159,10 @@ export default function FinishReel({
   const words =
     transcript?.key === speechKey ? transcript.words : (remapped ?? []);
   useImperativeHandle(snapshotRef, () => ({ settings, music, words }));
+  const [previousCuts, rememberCuts] = useState<{
+    before: Word[];
+    after: Word[];
+  }>();
   const [wordIndex, choose] = useState(0);
   const selected = words[wordIndex] ?? words[0];
   function correct(patch: Partial<Word>) {
@@ -232,8 +240,8 @@ export default function FinishReel({
     if (ready?.srt) downloadCaptions(ready.srt, format);
     else void start(format);
   }
-  async function start(mode: Job["action"] | "align") {
-    const action = mode === "align" ? "speech" : mode;
+  async function start(mode: Job["action"] | "align" | "captions") {
+    const action = mode === "align" || mode === "captions" ? "speech" : mode;
     if (controller.current) return;
     const abort = new AbortController();
     controller.current = abort;
@@ -276,9 +284,12 @@ export default function FinishReel({
         update,
       );
       abort.signal.throwIfAborted();
-      if (mode === "align") {
+      if (mode === "align" || mode === "captions") {
         if (!data.pcm) throw Error("Could not read audio from this cut.");
-        const timed = alignTranscript(pasted, new Int16Array(data.pcm));
+        const timed =
+          mode === "captions"
+            ? await localCaptions(new Int16Array(data.pcm), abort.signal)
+            : alignTranscript(pasted, new Int16Array(data.pcm));
         choose(0);
         save({ ...anchor, words: timed });
         tell(
@@ -503,6 +514,18 @@ export default function FinishReel({
         )}
         <details>
           <summary>Speech captions & filler removal</summary>
+          <p className="hint">
+            English auto-captions use an installed browser audio model. Audio
+            stays here. Check the words and timing before exporting. Starting
+            replaces the current captions.
+          </p>
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => start("captions")}
+          >
+            Auto-caption on this device
+          </button>
           <label>
             Paste transcript
             <textarea
@@ -566,6 +589,36 @@ export default function FinishReel({
           </p>
           {words.length > 0 && (
             <>
+              {cloudScenes &&
+                words.length > 1 &&
+                words.length <= 500 &&
+                words.every((w) => w.word.trim()) &&
+                words.map((w) => w.word).join(" ").length <= 5000 && (
+                  <RetakeReview
+                    key={JSON.stringify([speechKey, words])}
+                    words={words}
+                    workspace={workspace}
+                    apply={(next) => {
+                      rememberCuts({ before: words, after: next });
+                      save({ ...anchor, words: next });
+                      tell("Suggested cuts applied. Preview before exporting.");
+                      fail("");
+                    }}
+                  />
+                )}
+              {previousCuts?.after === words && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    save({ ...anchor, words: previousCuts.before });
+                    rememberCuts(undefined);
+                    tell("Restored your previous word choices.");
+                  }}
+                >
+                  Undo suggested cuts
+                </button>
+              )}
               <div className="transcript" aria-label="Timed words">
                 {words.map((w, i) => (
                   <button

@@ -959,6 +959,7 @@ export default function RoughCut({
             draft={draft}
             workspace={workspace}
             transcription={transcription}
+            cloudScenes={cloudScenes}
             mp4={mp4}
             focus={focus}
             punch={punch}

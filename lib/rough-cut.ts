@@ -283,7 +283,7 @@ export async function scan(
 }
 
 // Browser Prompt API. Only use an installed local model with image support.
-type LocalModel = {
+export type LocalModel = {
   availability: (options: object) => Promise<string>;
   create: (options: object) => Promise<{
     prompt: (messages: unknown[], options: object) => Promise<string>;

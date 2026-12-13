@@ -52,7 +52,12 @@ export default async function Instagram({
 }) {
   const s = await context(),
     id = s.id,
-    rows = s.role === "member" ? [] : await social(s.userId, id).list(),
+    connections = social(s.userId, id),
+    rows = s.role === "member" ? [] : await connections.list(),
+    pending =
+      s.role !== "member" && config()
+        ? await connections.pendingUntil()
+        : undefined,
     { status, reason, count, skipped } = await searchParams;
   return (
     <Shell active="/settings/instagram">
@@ -101,7 +106,7 @@ export default async function Instagram({
         {s.role === "member" ? (
           <p>Ask a workspace admin to connect an account.</p>
         ) : config() ? (
-          <Connect workspace={id} />
+          <Connect workspace={id} pendingUntil={pending?.getTime()} />
         ) : (
           <p>
             Instagram access is unavailable until the operator configures Meta.

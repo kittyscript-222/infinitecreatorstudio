@@ -445,6 +445,8 @@ async function edit(dir: string, token: string, denied: string) {
     await page.getByLabel("Output format").selectOption("landscape");
     await page.getByRole("combobox", { name: "Framing" }).selectOption("fit");
     assert.ok(await page.getByLabel("Follow movement and detail").isDisabled());
+    await page.getByText("Project backup", { exact: true }).click();
+    const backup = await download("Download backup");
     await click("Save on device");
     await page.getByText("Device copy saved").waitFor();
     await page.reload({ waitUntil: "networkidle" });
@@ -459,6 +461,38 @@ async function edit(dir: string, token: string, denied: string) {
       await page.getByRole("combobox", { name: "Framing" }).inputValue(),
       "fit",
     );
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByText("Project backup", { exact: true }).click();
+    const inputBackup = page.locator('input[accept=".icsreel"]');
+    await inputBackup.setInputFiles(backup);
+    await page.getByText(/Backup opened/).waitFor({ timeout: 15000 });
+    assert.equal(await brief.inputValue(), "Focus on red and blue");
+    assert.equal(
+      await page.getByLabel("Output format").inputValue(),
+      "landscape",
+    );
+    await page
+      .getByText("Speech captions & filler removal", { exact: true })
+      .click();
+    assert.deepEqual(await words(), ["Crimson"]);
+    page.once("dialog", async (dialog) => {
+      assert.match(dialog.message(), /this backup/);
+      await dialog.accept();
+    });
+    await inputBackup.setInputFiles({
+      name: "broken.icsreel",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("invalid"),
+    });
+    await page.getByText(/Could not open this backup/).waitFor();
+    assert.deepEqual(await words(), ["Crimson"]);
+    page.once("dialog", async (dialog) => {
+      assert.match(dialog.message(), /Replace the saved copy/);
+      await dialog.accept();
+    });
+    await click("Save on device");
+    await page.getByText("Device copy saved").waitFor();
+    console.log("Portable backup restore and invalid file handling passed");
     await page.setViewportSize({ width: 390, height: 850 });
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),

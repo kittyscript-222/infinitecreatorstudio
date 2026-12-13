@@ -20,6 +20,8 @@ import {
   type Shot,
 } from "@/lib/rough-cut";
 import FinishReel from "./finish-reel";
+import { download } from "@/lib/render";
+import { openBackup, packReel } from "@/lib/reel-backup";
 import { encode } from "@/lib/reel";
 
 export default function RoughCut({
@@ -95,6 +97,7 @@ export default function RoughCut({
   const [mp4, format] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const backupInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const times = beats(draft);
   const brief =
@@ -188,7 +191,10 @@ export default function RoughCut({
       document.removeEventListener("submit", navigate, true);
     };
   });
-  async function device(action: "write" | "restore" | "remove") {
+  async function device(
+    action: "write" | "restore" | "remove" | "backup" | "import",
+    file?: File,
+  ) {
     if (busy) return;
     if (
       action === "write" &&
@@ -197,9 +203,13 @@ export default function RoughCut({
     )
       return;
     if (
-      action === "restore" &&
+      (action === "restore" || action === "import") &&
       (sources.length || draftDirty) &&
-      !window.confirm("Replace the open edit and script with this device copy?")
+      !window.confirm(
+        action === "import"
+          ? "Replace the open edit and script with this backup? The saved device copy will stay unchanged."
+          : "Replace the open edit and script with this device copy?",
+      )
     )
       return;
     if (
@@ -213,7 +223,7 @@ export default function RoughCut({
     fail("");
     notify("");
     try {
-      if (action === "write") {
+      if (action === "write" || action === "backup") {
         if (!finish.current || stale) throw Error();
         const baseline = {
           sources,
@@ -221,8 +231,8 @@ export default function RoughCut({
           cut: signature(finish.current, shots, focus, punch, mp4),
           music: finish.current.music,
         };
-        await localProject(storageKey, "write", {
-          version: 1,
+        const project = {
+          version: 1 as const,
           saved: Date.now(),
           draft: editable.parse(draft),
           shots,
@@ -236,7 +246,20 @@ export default function RoughCut({
             duration,
             samples,
           })),
-        });
+        };
+        if (action === "backup") {
+          download(
+            packReel(project, quick),
+            (quick ? "quick-cut-" : "scripted-reel-") +
+              project.saved +
+              ".icsreel",
+          );
+          notify(
+            "Backup download started. Check your downloads before leaving.",
+          );
+          return;
+        }
+        await localProject(storageKey, "write", project);
         saved.current = baseline;
         setExists(true);
         notify(
@@ -250,27 +273,29 @@ export default function RoughCut({
         setExists(false);
         notify("Device copy deleted.");
       } else {
-        const { data, draft: restored } = await restoreProject(
-          storageKey,
-          draft,
-          quick,
-        );
+        const { data, draft: restored } =
+          action === "import" && file
+            ? await openBackup(file, draft, quick, begin("Checking backup"))
+            : await restoreProject(storageKey, draft, quick);
         const reopened = data.sources.map((s) => ({
           ...s,
           url: URL.createObjectURL(s.file!),
         }));
-        saved.current = {
-          sources: reopened,
-          draft: JSON.stringify(restored),
-          cut: signature(
-            data.finish,
-            data.shots,
-            data.focus,
-            data.punch,
-            data.mp4,
-          ),
-          music: data.finish.music,
-        };
+        saved.current =
+          action === "import"
+            ? undefined
+            : {
+                sources: reopened,
+                draft: JSON.stringify(restored),
+                cut: signature(
+                  data.finish,
+                  data.shots,
+                  data.focus,
+                  data.punch,
+                  data.mp4,
+                ),
+                music: data.finish.music,
+              };
         setSources(reopened);
         setSnapshot(data.finish);
         frame(data.focus);
@@ -284,24 +309,39 @@ export default function RoughCut({
               .map((b) => b.end)
               .join(","),
             script: "",
-            message: "Restored from this browser.",
+            message:
+              action === "import"
+                ? "Restored from a backup."
+                : "Restored from this browser.",
           },
         });
         split(undefined);
         restoreDraft(restored);
         notify(
-          "Opened the device copy from " +
-            new Date(data.saved).toLocaleString() +
-            ".",
+          action === "import"
+            ? "Backup opened. Save on device to keep a browser copy."
+            : "Opened the device copy from " +
+                new Date(data.saved).toLocaleString() +
+                ".",
         );
       }
     } catch {
       fail(
-        action === "write"
-          ? "Could not save. Check browser storage space and draft fields."
-          : "Could not access the device copy. Your open edit is unchanged.",
+        action === "import"
+          ? controller.current?.signal.aborted
+            ? "Restore canceled."
+            : "Could not open this backup. Check the file and use the same editor it came from. Your edit is unchanged."
+          : action === "backup"
+            ? "Could not create a backup. Check the script, captions and media."
+            : action === "write"
+              ? "Could not save. Check browser storage space and draft fields."
+              : "Could not access the device copy. Your open edit is unchanged.",
       );
     } finally {
+      if (action === "import") {
+        controller.current = null;
+        run("");
+      }
       storing(false);
     }
   }
@@ -569,6 +609,48 @@ export default function RoughCut({
           </p>
         </div>
       )}
+      <details className="device-copy">
+        <summary>Project backup</summary>
+        <p className="hint">
+          The unencrypted .icsreel file includes all original footage, even
+          scenes you cut, plus music, script, captions and edits. Keep it
+          private. Open it in {quick ? "Quick cut" : "a scripted reel"} on this
+          or another device. Files stay local.
+        </p>
+        <div className="actions-inline">
+          {shot && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || disabled || stale}
+              onClick={() => device("backup")}
+            >
+              Download backup
+            </button>
+          )}
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy || disabled}
+            onClick={() => backupInput.current?.click()}
+          >
+            Open backup
+          </button>
+          <input
+            ref={backupInput}
+            hidden
+            type="file"
+            accept=".icsreel"
+            aria-label="Choose reel backup"
+            disabled={busy || disabled}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void device("import", file);
+            }}
+          />
+        </div>
+      </details>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       {task && (

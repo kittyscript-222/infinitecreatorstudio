@@ -10,6 +10,15 @@ export function social(userId: string, workspaceId: string) {
   );
   const owned = eq(instagram.workspaceId, workspaceId);
   return {
+    pendingUntil: () =>
+      run(async (tx) => {
+        const [attempt] = await tx
+          .select({ expires: oauthStates.expires })
+          .from(oauthStates)
+          .where(and(self, gt(oauthStates.expires, new Date())))
+          .limit(1);
+        return attempt?.expires;
+      }),
     issue: () =>
       run(async (tx) => {
         const state = randomBytes(32).toString("hex");

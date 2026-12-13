@@ -73,6 +73,22 @@ export async function rehearseInstagram(
           "",
         );
       assert.equal((await connect(randomUUID())).status, 403);
+      const first = await connect(id);
+      assert.equal(first.status, 200);
+      const oldState = new URL(JSON.parse(first.text).url).searchParams.get(
+        "state",
+      );
+      const pending = await call("/settings/instagram", session);
+      assert.ok(pending.text.includes("Waiting for Meta"));
+      await connect(id);
+      const superseded = await call(
+        "/api/instagram/callback?state=" + oldState + "&code=approved",
+        session,
+      );
+      assert.equal(
+        superseded.location,
+        url + "/settings/instagram?status=state",
+      );
       for (const [code, status] of [
         ["rejected", "grant&reason=400-100-0"],
         ["missing", "profile&reason=100-100-100-100-100-100"],
@@ -119,6 +135,7 @@ export async function rehearseInstagram(
         session,
       );
       assert.equal(settings.status, 200);
+      assert.ok(!settings.text.includes("Waiting for Meta"));
       assert.ok(
         settings.text.includes("studio_fixture") &&
           settings.text.includes("Studio access until"),

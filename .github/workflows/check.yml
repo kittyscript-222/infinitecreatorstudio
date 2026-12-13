@@ -17,12 +17,16 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run db:local && npm run db:migrate
+      - run: npm run db:rehearse-supabase
       - run: npm run check
       - run: npx prettier --check .
       - run: npm test
       - run: npm run capacity
       - run: npm run capacity:webhooks
       - run: npm run build
+      - run: npm run test:monitor
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: CHROME_BIN="$(command -v google-chrome)" npm run test:editor
       - run: npm run stress
       - run: npx drizzle-kit check
       - run: docker build -t ics:release .

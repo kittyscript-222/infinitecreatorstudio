@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { sql } from "drizzle-orm";
-import { adapter, mayLogin } from "../lib/auth/adapter";
+import {
+  adapter,
+  mayLogin,
+  verifiedGoogleIdentity,
+  recordGoogleVerification,
+} from "../lib/auth/adapter";
 import {
   pool,
   provision,
@@ -268,4 +273,65 @@ test("A late completion cannot overwrite a replacement worker's lease or failure
   assert.equal(final.lease, null);
   assert.equal(final.failures, 0);
   assert.ok(final.completed);
+});
+
+test("removing a beta invite blocks active sessions and subsequent login", async (t) => {
+  const { person } = await account();
+  const cfg = ["STUDIO_ACCESS", "STUDIO_INVITE_EMAILS"];
+  for (const name of cfg) {
+    const old = process.env[name];
+    t.after(() => {
+      if (old === undefined) delete process.env[name];
+      else process.env[name] = old;
+    });
+  }
+  process.env.STUDIO_ACCESS = "invite";
+  process.env.STUDIO_INVITE_EMAILS = person.email;
+  const session = {
+    userId: person.id,
+    sessionToken: randomUUID(),
+    expires: expires(),
+  };
+  assert.ok(await mayLogin(person.email, false, false));
+  await auth.createSession!(session);
+  assert.ok(await auth.getSessionAndUser!(session.sessionToken));
+  process.env.STUDIO_INVITE_EMAILS = "different@example.test";
+  assert.equal(await auth.getSessionAndUser!(session.sessionToken), null);
+  assert.equal(await mayLogin(person.email, false, false), false);
+  await assert.rejects(
+    async () => auth.createSession!({ ...session, sessionToken: randomUUID() }),
+    /Access denied/,
+  );
+});
+
+test("Google verification requires the linked subject and exact verified address and never grants admin", async () => {
+  const email = randomUUID() + "@example.test";
+  const { person } = await provision(email);
+  ids.push(person.id);
+  const sub = randomUUID();
+  const profile = { sub, email: email.toUpperCase(), email_verified: true };
+  const read = () => auth.getUser!(person.id);
+  assert.ok(verifiedGoogleIdentity(email, sub, profile));
+  assert.ok(!verifiedGoogleIdentity("other@example.test", sub, profile));
+  assert.ok(!verifiedGoogleIdentity(email, randomUUID(), profile));
+  await recordGoogleVerification(person.id, sub, profile);
+  assert.equal((await read())?.emailVerified, null);
+  await root.query(
+    "INSERT INTO accounts (user_id,provider,provider_account_id) VALUES ($1,'google',$2)",
+    [person.id, sub],
+  );
+  for (const bad of [
+    { email_verified: false },
+    { email: "other@example.test" },
+    { sub: randomUUID() },
+  ]) {
+    await recordGoogleVerification(person.id, sub, { ...profile, ...bad });
+    assert.equal((await read())?.emailVerified, null);
+  }
+  await recordGoogleVerification(person.id, sub, profile);
+  const verified = (await read())?.emailVerified;
+  assert.ok(verified);
+  await recordGoogleVerification(person.id, sub, profile);
+  assert.deepEqual((await read())?.emailVerified, verified);
+  assert.equal(await mayLogin(email, true, false), false);
 });

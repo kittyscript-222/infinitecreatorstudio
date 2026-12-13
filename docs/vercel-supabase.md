@@ -1,0 +1,76 @@
+# Deploy Reel Studio on Vercel and Supabase
+
+Use Vercel for Next.js and a dedicated Supabase project for PostgreSQL. Studio uses its own Auth.js sessions and tenant policies. You do not need Supabase Auth, Storage or API keys. Use separate projects and credentials for staging and production. Start with staging.
+
+This configuration supports local video editing, device saves, browser rendering, workspace scripts and optional AI. Vercel functions cannot mount the private scanner socket. The app therefore blocks stored image, product PDF and publication video uploads on Vercel. Downloads, local footage, music and SRT imports still work. The optional AI endpoints accept bounded frame samples or audio after an explicit action. Leave scheduled delivery and publishing disabled unless a separate worker is deployed following [the production guide](production.md).
+
+## Project selection
+
+Use separate Vercel projects with system variables enabled. Both main branches use the Production scope. Set APP_URL to https://infinitecreatorstudio-staging.vercel.app for infinitecreatorstudio-staging and https://www.infinitecreatorstudio.io for infinitecreatorstudio. Scope secrets to trusted deployments only. The build and database pool check the session username against the deployment environment.
+
+| Vercel environment                                    | Supabase API URL                         | Session pooler username           |
+| ----------------------------------------------------- | ---------------------------------------- | --------------------------------- |
+| infinitecreatorstudio-staging main or trusted preview | https://wkuxjkcsiymolquqlwvx.supabase.co | `studio_app.wkuxjkcsiymolquqlwvx` |
+| infinitecreatorstudio main                            | https://rqpjxbajjkpjxyruoska.supabase.co | `studio_app.rqpjxbajjkpjxyruoska` |
+
+Use the PostgreSQL session URI from Connect for DATABASE_URL. The HTTPS URLs identify the projects only. For a local preflight, run `VERCEL_ENV=preview npm run vercel:check` with staging settings. Check the project manually before running owner commands below since they bypass Vercel checks.
+
+## 1. Prepare the database
+
+1. Create a **new dedicated** Supabase project near your Vercel functions. Disable the Data API and enable SSL enforcement. Keep other applications out of this database. Studio uses the public schema and changes its permissions. Never run the bootstrap on a shared project.
+2. From a trusted admin environment use Node 24, install the locked dependencies with `npm ci` and set `DIRECT_DATABASE_URL` to the project's PostgreSQL owner connection with certificate verification. Use the direct endpoint or session pooler on port 5432. Avoid the transaction pooler for migrations. Use the same owner for every migration. Keep this credential out of Vercel and source control.
+3. Run the following commands in a clean checkout without a local development environment file. The password prompt is for a new random runtime password. Store it in your secret manager.
+
+```sh
+psql "$DIRECT_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/supabase-bootstrap.sql
+psql "$DIRECT_DATABASE_URL" -X -c '\password studio_app'
+npm run db:migrate
+```
+
+The bootstrap runs once and refuses existing tables or an existing studio_app role. It removes schema access for Supabase API roles. If it fails, investigate the project and permissions before proceeding. For subsequent releases back up the database and run only the migration command, once per release. The current last migration is 0025. The migration runner requires an explicit owner URL, acquires a session lock and compares the recorded timestamps and checksums to the local migration journal. If another migration is active, allow it to finish before retrying. For a history mismatch, compare the deployment artifact with the original migration files. Do not edit production checksums to force a release.
+
+## 2. Configure Vercel
+
+Import the updated repository as a Next.js project with Node 24. Use the build command defined in vercel.json. It runs `npm run vercel:check` before building. The check reads injected settings, prints fixed labels only and stops the build if configuration is incomplete. It checks the documented Supabase session pooler format. On Vercel it connects to the session pooler and checks the runtime role and permissions. Sign-in still requires a browser test. Keep secrets out of untrusted previews. Use the regular Git or CLI production deployment flow after setting the environment variables. Do not include production secrets in preview deployments. Assign both domains to the same deployment and configure DNS as shown by Vercel. The apex redirects to www. Keep the www origin in APP_URL and Google OAuth settings to avoid losing callback cookies. Review existing records and redirects before changing traffic. Protect admin access with an MFA gate.
+
+| infinitecreatorstudio main variable                     | Value                                                                                                                                                                                     |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| APP_URL                                                 | `https://www.infinitecreatorstudio.io` without a trailing slash                                                                                                                           |
+| ADMIN_HOST                                              | `admin.infinitecreatorstudio.io` without a scheme                                                                                                                                         |
+| DATABASE_URL                                            | Supabase session pooler URI on port 5432 with username `studio_app.<project-ref>`, the URL-encoded runtime password and `sslmode=verify-full`. Use the pooler hostname shown by Supabase. |
+| AUTH_SECRET                                             | A unique random secret, generated privately with `openssl rand -hex 32`                                                                                                                   |
+| LOCAL_MAILBOX                                           | `false`                                                                                                                                                                                   |
+| STUDIO_ACCESS                                           | `invite` during the private beta                                                                                                                                                          |
+| STUDIO_INVITE_EMAILS                                    | Comma-separated exact addresses of the owner and testers, stored as a private environment variable                                                                                        |
+| STORED_UPLOADS                                          | `disabled`                                                                                                                                                                                |
+| RESEND_API_KEY, EMAIL_FROM, EMAIL_DOMAIN_VERIFIED       | Resend secret, sender on a verified domain and `true` after verification                                                                                                                  |
+| OPENAI_API_KEY, REEL_SCENE_MATCHING, REEL_TRANSCRIPTION | Optional server-only key. Set each desired feature to `true` after reviewing provider costs and privacy.                                                                                  |
+
+For Google-only sign-in, omit the Resend variables and set AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET with a Web application client for each environment. Register `https://infinitecreatorstudio-staging.vercel.app/api/auth/callback/google` for staging and `https://www.infinitecreatorstudio.io/api/auth/callback/google` for production. Add the invited account as a test user when the Google consent screen is in Testing. Use a verified Google address on the invitation list. Register the admin callback separately only after protecting the admin domain.
+
+Leave DIRECT_DATABASE_URL unset on the web service. Keep Vercel system environment variables enabled so VERCEL=1 selects a three-connection pool per instance. Monitor database limits as instance counts grow. Configure the function region close to the pooler. Set up rate limits, backup retention, alerts and log redaction before inviting users. Avoid logging sign-in links, tokens and request bodies.
+
+### Access to the beta
+
+In invitation mode, sign-in requests, session creation and existing sessions are checked against the list. Include the owner before activation. The list does not grant administrator privileges or workspace memberships and sends no mail. Malformed settings block sign-in. Removing an address blocks the next server-side session check after redeployment. For permanent suspension use the owner portal, which revokes sessions. A local project may remain in the user's browser.
+
+For public registration, deliberately set `STUDIO_ACCESS=open` and clear `STUDIO_INVITE_EMAILS` together. Outside the Vercel check, omitting both retains the original open-registration behavior.
+
+## 3. Verify before launch
+
+- On the studio host, expect HTTP 204 for both `/api/health/live` and `/api/health/ready`. Readiness checks the runtime role, tenant policies, migration markers, host configuration, login settings and upload policy. It cannot verify actual email delivery. An unconfigured deployment URL may return 421 because the host is restricted.
+- Test sign-in with the invited Google account on the studio host. A successful Google login records the verification timestamp only when the verified address and linked Google identity match. Existing accounts with an empty timestamp must sign in again before owner setup. In the protected admin environment run `npm run owner -- owner@example.com` with the actual verified address. This revokes the account's current sessions. Sign in again on the admin host and verify that a non-owner cannot enter.
+- Create a reel, drop clips, preview, save on device, reload, reopen and export. Check an independent workspace for isolation. Verify that stored uploads are unavailable. Test each enabled AI feature with non-sensitive material.
+- For rollback, restore the previous Vercel deployment only if its schema is compatible. Keep database backups separate. Rehearse recovery before accepting live data.
+
+## 4. Monitor availability
+
+After DNS and TLS are active, run `APP_URL=https://www.infinitecreatorstudio.io npm run site:check`. Confirm the two 204 responses, login security headers, changing login nonces, and 404 for the owner route on the studio host. Client redirects and timeouts fail the check. No sign-in credentials are used. A protected preview may need separate internal monitoring.
+
+In GitHub Actions set the repository variable `STUDIO_MONITOR_ORIGIN` to the exact HTTPS origin to enable the Studio availability workflow. Run it manually once and confirm failure notifications reach the operator. Its nominal interval is 15 minutes. GitHub may delay scheduled jobs. Monitor database backups, delivery failures and service-provider quotas separately.
+
+## Local verification
+
+With the local database running and migrated, build with `npm run build`, then run `npm run test:monitor` and `npm run test:editor`. The monitor test uses OpenSSL to create a temporary local certificate, then checks that a simulated 503 causes an alert. The editor test requires Chromium, FFmpeg and FFprobe. Set `CHROME_BIN` if Chromium is outside /usr/bin/chromium. Both tests create isolated local servers with synthetic configuration. The editor test creates disposable accounts and uses the production session adapter without sending emails.
+
+Run `npm run db:rehearse-supabase` on Linux x64 as an unprivileged user. It starts a temporary PostgreSQL cluster on a private socket, simulates API grants, checks the fresh database guard, applies all migrations and verifies runtime and anonymous access. It never connects to a hosted project. This rehearsal cannot verify managed Supabase permissions or pooler behavior.

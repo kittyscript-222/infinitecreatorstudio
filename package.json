@@ -8,6 +8,7 @@
     "check": "tsc --noEmit && eslint .",
     "format": "prettier --write .",
     "db:local": "node scripts/local.mjs",
+    "db:rehearse-supabase": "node scripts/supabase-rehearsal.mjs",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "test": "NODE_ENV=test node --env-file-if-exists=.env --import tsx --import ./tests/setup.ts --test tests/*.test.ts",
     "owner": "tsx --env-file-if-exists=.env scripts/owner.ts",
@@ -23,9 +24,13 @@
     "retention": "tsx --env-file-if-exists=.env scripts/lifecycle.ts --retention",
     "agents:followup": "tsx --env-file-if-exists=.env scripts/lifecycle.ts --followup",
     "domains:verify": "tsx --env-file-if-exists=.env scripts/domains.ts",
+    "vercel:check": "tsx scripts/vercel-check.ts",
+    "site:check": "node scripts/check-site.mjs",
     "release:check": "tsx --env-file-if-exists=.env scripts/readiness.ts",
     "worker": "tsx --env-file-if-exists=.env scripts/worker.ts",
     "stress": "tsx --env-file-if-exists=.env scripts/stress.ts",
+    "test:editor": "tsx --env-file-if-exists=.env scripts/editor-check.ts",
+    "test:monitor": "tsx --env-file-if-exists=.env scripts/monitor-rehearsal.ts",
     "test:security": "NODE_ENV=test node --env-file-if-exists=.env --import tsx --import ./tests/setup.ts --test tests/security*.test.ts tests/body.test.ts tests/isolation.test.ts tests/production.test.ts tests/worker.test.ts"
   },
   "dependencies": {
@@ -36,6 +41,7 @@
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.4",
     "lucide-react": "1.91.0",
+    "mediabunny": "1.66.7",
     "next": "15.5.29",
     "next-auth": "5.0.0-beta.32",
     "pg": "8.23.1",
@@ -58,6 +64,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.29",
+    "playwright-core": "1.56.1",
     "prettier": "3.10.2",
     "typescript": "5.9.3"
   },

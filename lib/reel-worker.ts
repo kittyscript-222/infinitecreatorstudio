@@ -1,0 +1,387 @@
+import { cutDuration } from "./reel-timeline";
+import {
+  ALL_FORMATS,
+  Input,
+  BlobSource,
+  AudioSampleSink,
+  AudioSampleSource,
+  AudioSample,
+  BufferTarget,
+  CanvasSink,
+  CanvasSource,
+  Output,
+  Mp4OutputFormat,
+  WebMOutputFormat,
+  canEncodeAudio,
+  canEncodeVideo,
+} from "mediabunny";
+import {
+  attacks,
+  rate,
+  timeline,
+  syncCuts,
+  srt,
+  type Job,
+  type Word,
+} from "./edit";
+import { scriptCues } from "./edit";
+import { beats } from "./ai/model";
+
+function open(file: File) {
+  return new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+}
+
+async function audio(input: Input, start: number, length: number) {
+  const track = await input.getPrimaryAudioTrack();
+  const result = new Float32Array(Math.round(length * rate));
+  if (!track) return result;
+  const sink = new AudioSampleSink(track);
+  for await (const sample of sink.samples(start, start + length)) {
+    try {
+      const data = new Float32Array(sample.numberOfFrames);
+      const offset = Math.round((sample.timestamp - start) * rate);
+      const last = Math.min(
+        result.length,
+        offset + Math.round(sample.duration * rate),
+      );
+      for (let channel = 0; channel < sample.numberOfChannels; channel++) {
+        sample.copyTo(data, { planeIndex: channel, format: "f32-planar" });
+        for (let i = Math.max(offset, 0); i < last; i++) {
+          const k = Math.floor(((i - offset) * sample.sampleRate) / rate);
+          result[i] += (data[k] || 0) / sample.numberOfChannels;
+        }
+      }
+    } finally {
+      sample.close();
+    }
+  }
+  return result;
+}
+async function soundtrack(job: Job, inputs: Input[]) {
+  const duration = cutDuration(job.shots);
+  // In cutaway mode the first take supplies uninterrupted narration.
+  if (job.settings.broll) return audio(inputs[0], 0, duration);
+  const pcm = new Float32Array(Math.round(rate * duration));
+  let offset = 0;
+  for (const shot of job.shots) {
+    const part = await audio(inputs[shot.source], shot.start, shot.length);
+    const first = Math.round(offset * rate);
+    pcm.set(part.subarray(0, pcm.length - first), first);
+    offset += shot.length;
+  }
+  return pcm;
+}
+
+function captions(
+  c: OffscreenCanvasRenderingContext2D,
+  job: Job,
+  words: Word[],
+  t: number,
+  beat: number,
+  portion: number,
+) {
+  if (job.scriptless && !job.words.length) return;
+  const { alignment, fonts, size, palette } = job.draft.style;
+  const active = words.findIndex((w) => w.start <= t && w.end > t);
+  if (job.words.length && active < 0) return;
+  const group = Math.floor(active / 4) * 4;
+  const line = job.words.length
+    ? words.slice(group, group + 4).map((w) => w.word)
+    : job.draft.lines[beat].trim().split(/\s+/);
+  const current = job.words.length
+    ? active - group
+    : Math.min(line.length - 1, Math.floor(portion * line.length));
+  const family =
+    fonts === "Sans" ? "sans-serif" : fonts === "Mono" ? "monospace" : "serif";
+  let n = size;
+  const rows: { i: number; w: number }[][] = [];
+  function layout() {
+    c.font = "bold " + n + "px " + family;
+    rows.length = 0;
+    let width = 0;
+    for (const [i, text] of line.entries()) {
+      const w = Math.min(820, c.measureText(text).width) + n * 0.28;
+      if (!rows.length || width + w > 850) {
+        rows.push([]);
+        width = 0;
+      }
+      rows[rows.length - 1].push({ i, w });
+      width += w;
+    }
+  }
+  layout();
+  while (rows.length * n * 1.28 > 920 && n > 22) {
+    n -= 4;
+    layout();
+  }
+  const top = 1580 - rows.length * n * 1.28;
+  c.fillStyle = palette[1] + "e6";
+  c.beginPath();
+  c.roundRect(85, top - 24, 910, 1620 - top, 26);
+  c.fill();
+  for (const [j, row] of rows.entries()) {
+    let x =
+      alignment === "left"
+        ? 120
+        : 540 - row.reduce((sum, p) => sum + p.w, 0) / 2;
+    const y = top + n * (1 + j * 1.28);
+    for (const { i, w } of row) {
+      const lit = job.settings.highlight && i === current;
+      if (lit) {
+        c.fillStyle = "#fded75";
+        c.beginPath();
+        c.roundRect(x - 3, y - n * 0.94, w, n * 1.17, 10);
+        c.fill();
+      }
+      c.fillStyle = lit ? "#161925" : palette[0];
+      c.fillText(line[i], x + n * 0.08, y, Math.min(w, 820));
+      x += w;
+    }
+  }
+}
+
+// Follow moving detail with a damped horizontal crop, falling back to manual focus on flat scenes.
+function analyzer() {
+  const meter = new OffscreenCanvas(64, 36).getContext("2d", {
+    willReadFrequently: true,
+  })!;
+  let prior: Uint8ClampedArray | undefined;
+  return (image: CanvasImageSource) => {
+    meter.drawImage(image, 0, 0, 64, 36);
+    const data = meter.getImageData(0, 0, 64, 36).data;
+    let total = 0,
+      weighted = 0,
+      light = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const x = (i / 4) % 64;
+      light += (data[i] + data[i + 1] * 2 + data[i + 2]) / 4;
+      if (x === 0) continue;
+      const detail = Math.abs(data[i + 1] - data[i - 3]);
+      const motion = prior ? Math.abs(data[i + 1] - prior[i + 1]) : 0;
+      const weight = detail + motion * 3;
+      total += weight;
+      weighted += x * weight;
+    }
+    prior = data;
+    return {
+      x: total > 2500 ? weighted / total / 64 : null,
+      brightness: Math.min(
+        1.3,
+        Math.max(0.85, 130 / Math.max(1, light / 2304)),
+      ),
+    };
+  };
+}
+async function render(job: Job, inputs: Input[]) {
+  const pcm = await soundtrack(job, inputs);
+  if (job.action === "speech") {
+    const data = new Int16Array(Math.floor(pcm.length / 3));
+    for (let i = 0; i < data.length; i++)
+      data[i] = Math.round(
+        Math.max(
+          -1,
+          Math.min(1, (pcm[3 * i] + pcm[3 * i + 1] + pcm[3 * i + 2]) / 3),
+        ) * 32767,
+      );
+    if (!data.some((x) => Math.abs(x) > 100))
+      throw Error("No audible speech track found.");
+    postMessage({ pcm: data.buffer });
+    return;
+  }
+  const { clips, sound, captions: words, duration } = timeline(job, pcm);
+  const settings = job.settings;
+  if (job.music) {
+    const music = open(job.music);
+    try {
+      const bed = await audio(music, 0, duration);
+      if (!bed.some((v) => Math.abs(v) > 0.001))
+        throw Error("Music track is empty or unsupported.");
+      if (settings.musicSync) syncCuts(clips, attacks(bed));
+      for (let i = 0; i < sound.length; i++)
+        sound[i] = Math.max(
+          -1,
+          Math.min(
+            1,
+            sound[i] +
+              ((bed[i] * settings.volume) / 100) *
+                Math.min(1, ((sound.length - i) / rate) * 2),
+          ),
+        );
+    } finally {
+      music.dispose();
+    }
+  }
+  const width =
+      job.action === "preview" ? 360 : job.action === "4k" ? 2160 : 1080,
+    height = (width * 16) / 9;
+  const fps = job.action === "preview" ? 15 : 30;
+  const mp4 = job.mp4 && job.action !== "preview";
+  const codec = mp4 ? "avc" : "vp9",
+    audioCodec = mp4 ? "aac" : "opus";
+  const bitrate = width === 2160 ? 24000000 : width === 1080 ? 8000000 : 900000;
+  if (
+    !(await canEncodeVideo(codec, {
+      width,
+      height,
+      bitrate,
+      frameRate: fps,
+    })) ||
+    !(await canEncodeAudio(audioCodec, {
+      sampleRate: rate,
+      numberOfChannels: 1,
+    }))
+  )
+    throw Error(
+      "This device cannot encode this format. Try WebM or a smaller size.",
+    );
+  const target = new BufferTarget();
+  const output = new Output({
+    target,
+    format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat(),
+  });
+  const canvas = new OffscreenCanvas(width, height),
+    c = canvas.getContext("2d")!;
+  c.scale(width / 1080, width / 1080);
+  const video = new CanvasSource(canvas, { codec, bitrate });
+  const audioOut = new AudioSampleSource({ codec: audioCodec, bitrate: 96000 });
+  output.addVideoTrack(video, { frameRate: fps });
+  output.addAudioTrack(audioOut);
+  await output.start();
+  const script = beats(job.draft);
+  let frame = 0,
+    audioIndex = 0;
+  const frameCount = Math.round(duration * fps);
+  for (const clip of clips) {
+    const track = await inputs[clip.source].getPrimaryVideoTrack();
+    if (!track) throw Error("Video track missing.");
+    const sink = new CanvasSink(track, { poolSize: 2 });
+    const last = Math.min(frameCount, Math.round(clip.until * fps));
+    const stamps = Array.from(
+      { length: last - frame },
+      (_, i) =>
+        clip.start +
+        Math.max(0, ((frame + i) / fps - clip.at) / (clip.until - clip.at)) *
+          clip.length,
+    );
+    if (!stamps.length) continue;
+    const meter = analyzer();
+    const grade =
+      settings.grade === "auto"
+        ? (clip.direction?.look ?? "auto")
+        : settings.grade;
+    const transition =
+      settings.transition === "auto"
+        ? (clip.direction?.transition ?? "auto")
+        : settings.transition;
+
+    let focus = job.focus / 100,
+      light = 1,
+      first = true;
+    const origin = await track.getFirstTimestamp();
+    for await (const result of sink.canvasesAtTimestamps(
+      stamps.map((t) => Math.max(t, origin)),
+    )) {
+      if (!result) throw Error("A frame could not be decoded.");
+      const image = result.canvas,
+        t = frame / fps;
+      const zoom = job.punch && (clip.beat === 1 || clip.beat === 3) ? 1.09 : 1;
+      const scale = Math.max(1080 / image.width, 1920 / image.height) * zoom;
+      const w = image.width * scale,
+        h = image.height * scale;
+      if (first || frame % 3 === 0) {
+        const info = meter(image);
+        const subject = clip.direction?.subject;
+        const x =
+          subject === undefined
+            ? info.x
+            : first || info.x === null
+              ? subject / 100
+              : (0.4 * subject) / 100 + 0.6 * info.x;
+        if (settings.track && x !== null && w > 1081) {
+          const aim = Math.max(0, Math.min(1, (x * w - 540) / (w - 1080)));
+          focus += (aim - focus) * (first ? 1 : 0.22);
+        }
+        light += (info.brightness - light) * (first ? 1 : 0.15);
+      }
+      first = false;
+      c.filter =
+        grade === "natural"
+          ? "none"
+          : grade === "bright"
+            ? "brightness(1.13) saturate(1.15)"
+            : grade === "cinematic"
+              ? "contrast(1.14) saturate(0.82) sepia(0.1)"
+              : "brightness(" + light + ") contrast(1.04)";
+      c.drawImage(image, (1080 - w) * focus, (1920 - h) / 2, w, h);
+      c.filter = "none";
+      const fade =
+        transition === "fade" ||
+        (transition === "auto" && clip.length > 2.5 && clip.beat > 0);
+      if (fade && clip.at > 0 && t - clip.at < 0.18) {
+        c.fillStyle =
+          "rgba(0,0,0," + Math.min(1, 1 - (t - clip.at) / 0.18) + ")";
+        c.fillRect(0, 0, 1080, 1920);
+      }
+      const b = script[clip.beat];
+      const portion = (t - clip.at) / (clip.until - clip.at);
+      captions(
+        c,
+        job,
+        words,
+        t,
+        clip.beat,
+        Math.max(
+          0,
+          Math.min(
+            1,
+            (clip.originalStart - b.start + portion * clip.length) /
+              (b.end - b.start),
+          ),
+        ),
+      );
+      await video.add(t, 1 / fps);
+      frame++;
+      const until = Math.min(sound.length, Math.round((frame * rate) / fps));
+      if (until > audioIndex) {
+        const sample = new AudioSample({
+          format: "f32",
+          numberOfChannels: 1,
+          sampleRate: rate,
+          timestamp: audioIndex / rate,
+          data: sound.slice(audioIndex, until),
+        });
+        try {
+          await audioOut.add(sample);
+        } finally {
+          sample.close();
+        }
+        audioIndex = until;
+      }
+      if (frame % 5 === 0)
+        postMessage({ progress: Math.round((frame / frameCount) * 100) });
+    }
+    if (frame !== last) throw Error("Incomplete video track.");
+  }
+  if (frame !== frameCount) throw Error("Incomplete timeline.");
+  await output.finalize();
+  postMessage({
+    file: new Blob([target.buffer!], {
+      type: mp4 ? "video/mp4" : "video/webm",
+    }),
+    srt:
+      job.scriptless && !job.words.length
+        ? undefined
+        : srt(job.words.length ? words : scriptCues(clips, job.draft.lines)),
+    duration,
+  });
+}
+self.onmessage = async ({ data }: MessageEvent<Job>) => {
+  const inputs = data.files.map(open);
+  try {
+    await render(data, inputs);
+  } catch (e) {
+    postMessage({ error: e instanceof Error ? e.message : "Render failed." });
+  } finally {
+    inputs.forEach((i) => i.dispose());
+  }
+};

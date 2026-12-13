@@ -1,8 +1,21 @@
 import { createConnection } from "node:net";
 import { once } from "node:events";
 
+// Vercel functions cannot mount our private scanner socket.
+export function storedUploadsDisabled() {
+  return (
+    process.env.VERCEL === "1" || process.env.STORED_UPLOADS === "disabled"
+  );
+}
+
+export async function uploadPolicyReady() {
+  return storedUploadsDisabled() || scannerHealthy();
+}
+
 export function scanConfigured() {
-  return !!process.env.CLAMD_SOCKET?.startsWith("/");
+  return (
+    !storedUploadsDisabled() && !!process.env.CLAMD_SOCKET?.startsWith("/")
+  );
 }
 // Only a private Unix socket is supported. No filenames or tenant metadata are sent.
 async function clamd(bytes?: Buffer) {
@@ -51,7 +64,8 @@ async function clamd(bytes?: Buffer) {
 }
 export const scannerHealthy = () => clamd();
 export async function cleanUpload(bytes: Buffer) {
-  if (!bytes.length || bytes.length > 25000000) return false;
+  if (storedUploadsDisabled() || !bytes.length || bytes.length > 25000000)
+    return false;
   if (
     !process.env.CLAMD_SOCKET &&
     process.env.NODE_ENV !== "production" &&

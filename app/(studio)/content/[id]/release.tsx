@@ -1,3 +1,4 @@
+import { storedUploadsDisabled } from "@/lib/scanner";
 import ReelUpload from "./upload";
 import { context } from "@/lib/context";
 import { queue } from "@/lib/db/releases";
@@ -86,6 +87,8 @@ export default async function Release({
           <Link href={"/planner?piece=" + piece}>Plan a future time →</Link>
         ) : !accounts.length ? (
           <Link href="/settings/instagram">Connect Instagram →</Link>
+        ) : reel && storedUploadsDisabled() ? (
+          <p>Reel uploads are disabled. Export the video and post manually.</p>
         ) : reel ? (
           <ReelUpload
             workspace={workspace}

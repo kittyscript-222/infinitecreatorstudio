@@ -5,6 +5,7 @@ export async function databaseAccess() {
   } = await pool.query(`select
  current_user='studio_app' and not rolsuper and not rolbypassrls and not rolcreaterole and not rolcreatedb
  and not has_schema_privilege(current_user,'public','CREATE')
+ and not exists (select from pg_roles where rolname in ('anon','authenticated','service_role') and has_schema_privilege(oid,'public','USAGE,CREATE'))
  and not rolreplication and not exists(select from pg_auth_members where member=r.oid)
  and not exists (
    select from pg_class c where c.relnamespace='public'::regnamespace and c.relkind in ('r','p')

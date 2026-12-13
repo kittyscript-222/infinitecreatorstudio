@@ -1,4 +1,5 @@
 const config = {
+  outputFileTracingIncludes: { "/*": ["./supabase-ca.crt"] },
   serverExternalPackages: ["@napi-rs/canvas"],
   logging: {
     incomingRequests: {

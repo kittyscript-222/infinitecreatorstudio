@@ -1,0 +1,638 @@
+"use client";
+import {
+  useEffect,
+  useState,
+  useRef,
+  useImperativeHandle,
+  type Ref,
+} from "react";
+import { Film, Sparkles, Download } from "lucide-react";
+import { beats, type Draft } from "@/lib/ai/model";
+import { cutDuration } from "@/lib/reel-timeline";
+import {
+  quickCutaways,
+  cutaways,
+  type Source,
+  type Shot,
+} from "@/lib/rough-cut";
+import {
+  defaults,
+  instructions,
+  omitWord,
+  type Job,
+  type Word,
+  type Settings,
+} from "@/lib/edit";
+import { audioSequence, importSrt, retimeWords } from "@/lib/reel-subtitles";
+import type { FinishState } from "@/lib/reel-project";
+import { download } from "@/lib/render";
+
+type Props = {
+  quick: boolean;
+  snapshot?: FinishState;
+  snapshotRef: Ref<FinishState>;
+  sources: Source[];
+  shots: Shot[];
+  draft: Draft;
+  workspace: string;
+  focus: number;
+  punch: boolean;
+  mp4: boolean;
+  disabled: boolean;
+  onBusy: (value: boolean) => void;
+  transcription: boolean;
+};
+type Result = {
+  progress?: number;
+  error?: string;
+  file?: Blob;
+  duration?: number;
+  srt?: string;
+  pcm?: ArrayBuffer;
+};
+function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
+  return new Promise<Result>((resolve, reject) => {
+    const worker = new Worker(
+      new URL("../../lib/reel-worker.ts", import.meta.url),
+    );
+    function stop() {
+      worker.terminate();
+      signal.removeEventListener("abort", abort);
+    }
+    function abort() {
+      stop();
+      reject(Error("Cancelled"));
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    worker.onerror = () => {
+      stop();
+      reject(Error("Render worker unavailable. Try the real-time export."));
+    };
+    worker.onmessage = ({ data }: MessageEvent<Result>) => {
+      if (data.progress !== undefined) {
+        progress(data.progress);
+        return;
+      }
+      stop();
+      if (data.error) reject(Error(data.error));
+      else resolve(data);
+    };
+    worker.postMessage(job);
+  });
+}
+export default function FinishReel({
+  quick,
+  snapshot,
+  snapshotRef,
+  sources,
+  shots,
+  draft,
+  workspace,
+  focus,
+  punch,
+  mp4,
+  disabled,
+  onBusy,
+  transcription,
+}: Props) {
+  const [settings, configure] = useState(snapshot?.settings ?? defaults);
+  const [command, type] = useState("");
+  const [music, load] = useState<File | undefined>(snapshot?.music);
+  const musicInput = useRef<HTMLInputElement>(null);
+  const [progress, update] = useState(0);
+  const [status, tell] = useState("");
+  const [error, fail] = useState("");
+  const [active, run] = useState<Job["action"]>();
+
+  const [result, show] = useState<{
+    url: string;
+    key: string;
+    srt?: string;
+    duration: number;
+  }>();
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
+  const duration = cutDuration(shots);
+  const speechKey = JSON.stringify([
+    sources.map((s) => s.url),
+    settings.broll ? "narration" : audioSequence(shots),
+    duration,
+  ]);
+  const anchor = { key: speechKey, shots, broll: settings.broll };
+  const [transcript, save] = useState<
+    (typeof anchor & { words: Word[] }) | undefined
+  >(() =>
+    snapshot?.words.length ? { ...anchor, words: snapshot.words } : undefined,
+  );
+  const remapped =
+    quick &&
+    transcript &&
+    transcript.key !== speechKey &&
+    !transcript.broll &&
+    !settings.broll
+      ? retimeWords(transcript.shots, shots, transcript.words)
+      : undefined;
+  const words =
+    transcript?.key === speechKey ? transcript.words : (remapped ?? []);
+  useImperativeHandle(snapshotRef, () => ({ settings, music, words }));
+  const [wordIndex, choose] = useState(0);
+  const selected = words[wordIndex] ?? words[0];
+  function correct(patch: Partial<Word>) {
+    save({
+      ...anchor,
+      words: words.map((w) => (w === selected ? { ...w, ...patch } : w)),
+    });
+  }
+  async function readCaptions(file: File) {
+    fail("");
+    tell("");
+    try {
+      if (file.size > 256000) throw Error("Choose an SRT file under 256 KB.");
+      const imported = importSrt(await file.text(), duration);
+      choose(0);
+      save({ ...anchor, words: imported });
+      tell("Imported captions. Word timing is estimated within each cue.");
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Could not read captions.");
+    }
+  }
+  const key = JSON.stringify([
+    speechKey,
+    shots,
+    draft.lines,
+    draft.cuts,
+    draft.style,
+    settings,
+    punch,
+    focus,
+    music?.name,
+    music?.lastModified,
+    words,
+  ]);
+  const ready = result?.key === key ? result : null;
+  const eligible = sources.length >= 2 && sources[0].duration >= duration;
+  function adjust(change: Partial<Settings>) {
+    configure({ ...settings, ...change });
+    fail("");
+    tell("");
+  }
+  function apply() {
+    const change = instructions(command);
+    if (change.fillers && !words.length) {
+      fail("Import SRT or transcribe the cut before removing fillers.");
+      return;
+    }
+    if (!Object.keys(change).length) {
+      fail(
+        "Try faster, cinematic, remove pauses, highlight, add B-roll or under 30 seconds.",
+      );
+      return;
+    }
+    adjust(change);
+    tell(
+      "Applied " +
+        Object.entries(change)
+          .map(([name, value]) => name + " " + value)
+          .join(" · "),
+    );
+  }
+  async function start(action: Job["action"]) {
+    if (controller.current) return;
+    const abort = new AbortController();
+    controller.current = abort;
+    onBusy(true);
+    run(action);
+    fail("");
+    tell("");
+    update(0);
+    try {
+      if (action !== "speech" && words.some((w) => !w.word.trim()))
+        throw Error("Fill in each word before rendering.");
+      if (action !== "speech" && settings.fillers && !words.length)
+        throw Error(
+          "Import SRT or transcribe the current cut first, or turn off filler removal.",
+        );
+      const sequence = settings.broll
+        ? quick
+          ? quickCutaways(sources, shots)
+          : cutaways(sources, shots, beats(draft))
+        : shots;
+      const files = sources.map((s) => {
+        if (!s.file) throw Error("Drop your clips again.");
+        return s.file;
+      });
+      const data = await render(
+        {
+          action,
+          scriptless: quick,
+          settings,
+          music,
+          shots: sequence,
+          files,
+          words,
+          focus,
+          punch,
+          mp4,
+          draft,
+        },
+        abort.signal,
+        update,
+      );
+      abort.signal.throwIfAborted();
+      if (action === "speech" && data.pcm) {
+        const response = await fetch("/api/reels/transcribe", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "X-Workspace": workspace,
+          },
+          body: data.pcm,
+          signal: abort.signal,
+        });
+        if (!response.ok)
+          throw Error(
+            response.status === 429
+              ? "Transcription limit reached. Try again later."
+              : "Transcription unavailable. Check your workspace permissions and provider settings.",
+          );
+        const timed: Word[] = await response.json();
+        if (!timed.length)
+          throw Error("No words detected. Try a clearer recording.");
+        choose(0);
+        save({ ...anchor, words: timed });
+        tell("Speech captions ready. Preview to check the timing.");
+      } else if (data.file && data.duration) {
+        show({
+          url: URL.createObjectURL(data.file),
+          key,
+          srt: data.srt,
+          duration: data.duration,
+        });
+        if (action !== "preview")
+          download(data.file, mp4 ? "reel.mp4" : "reel.webm");
+      }
+    } catch (e) {
+      if (!abort.signal.aborted)
+        fail(e instanceof Error ? e.message : "Render failed.");
+    } finally {
+      controller.current = null;
+      run(undefined);
+      onBusy(false);
+    }
+  }
+  return (
+    <section className="finish-reel fields" aria-label="Finishing tools">
+      <div className="row">
+        <strong>
+          <Sparkles size={16} /> Finish your edit
+        </strong>
+        <button
+          className="secondary"
+          disabled={!!active}
+          onClick={() => {
+            if (
+              !window.confirm(
+                "Reset finishing settings and remove music and captions from this edit?",
+              )
+            )
+              return;
+            adjust(defaults);
+            load(undefined);
+            if (musicInput.current) musicInput.current.value = "";
+            type("");
+            save(undefined);
+            show(undefined);
+          }}
+        >
+          Reset edits
+        </button>
+      </div>
+      {!!remapped?.length && (
+        <p role="status">
+          Captions followed the edited footage. Review words at cut points.
+        </p>
+      )}
+      {transcript && !words.length && (
+        <p role="status">
+          Audio changed. Undo the cut to recover your captions, or import a new
+          transcript. Only active captions are saved.
+        </p>
+      )}
+      <fieldset className="fields" disabled={!!active || disabled}>
+        <label>
+          Edit with text
+          <input
+            value={command}
+            placeholder="Faster, cinematic, under 30 seconds"
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                apply();
+              }
+            }}
+          />
+        </label>
+        <button
+          className="secondary"
+          disabled={!command.trim()}
+          onClick={apply}
+        >
+          Apply instructions
+        </button>
+        <div className="cut-pair">
+          <label>
+            Look
+            <select
+              value={settings.grade}
+              onChange={(e) =>
+                adjust({ grade: e.target.value as Settings["grade"] })
+              }
+            >
+              {["auto", "natural", "cinematic", "bright"].map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Transitions
+            <select
+              value={settings.transition}
+              onChange={(e) =>
+                adjust({ transition: e.target.value as Settings["transition"] })
+              }
+            >
+              {["auto", "cut", "fade"].map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Playback speed
+            <select
+              value={settings.speed}
+              onChange={(e) => adjust({ speed: +e.target.value })}
+            >
+              {[0.8, 1, 1.1, 1.2, 1.5].map((n) => (
+                <option key={n} value={n}>
+                  {n}×
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Limit · {settings.limit}s
+            <input
+              type="range"
+              min="1"
+              max="60"
+              value={settings.limit}
+              onChange={(e) => adjust({ limit: +e.target.value })}
+            />
+          </label>
+        </div>
+        {(
+          [
+            ["track", "Follow movement and detail"],
+            ["highlight", "Highlight words as they play"],
+            ["silence", "Trim quiet pauses"],
+            ["broll", "Auto B-roll over first take narration"],
+          ] as const
+        ).map(([k, label]) => (
+          <label key={k} className="check">
+            <input
+              type="checkbox"
+              checked={settings[k]}
+              onChange={(e) => adjust({ [k]: e.target.checked })}
+            />
+            {label}
+          </label>
+        ))}
+        {settings.broll && (
+          <p className="hint">
+            {eligible
+              ? quick
+                ? "The first clip supplies continuous narration. Every second shot uses a cutaway."
+                : "The first clip supplies the voice. Setup and Example use cutaways."
+              : "Drop a first take at least " +
+                duration +
+                " seconds long and one or more extra clips."}
+          </p>
+        )}
+        <details>
+          <summary>Speech captions & filler removal</summary>
+          {transcription ? (
+            <>
+              <p className="hint">
+                Transcribe sends up to 60 seconds of unmixed cut audio to
+                OpenAI. Usage may incur charges. Only send audio you have
+                permission to share.
+              </p>
+              <button className="secondary" onClick={() => start("speech")}>
+                Send audio & transcribe
+              </button>
+            </>
+          ) : (
+            <p className="hint">
+              Speech recognition requires workspace transcription to be enabled.
+              Script captions use estimated timing.
+            </p>
+          )}
+          <label>
+            Import SRT from this device
+            <input
+              type="file"
+              accept=".srt"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void readCaptions(file);
+              }}
+            />
+          </label>
+          <p className="hint">
+            Use timestamps for the original cut before cleanup. Review estimated
+            word timing before trimming audio.
+          </p>
+          {words.length > 0 && (
+            <>
+              <div className="transcript" aria-label="Timed words">
+                {words.map((w, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    aria-pressed={w === selected}
+                    title={w.start.toFixed(2) + "s"}
+                    onClick={() => choose(i)}
+                  >
+                    {omitWord(w, settings.fillers) ? (
+                      <del>{w.word || "…"}</del>
+                    ) : (
+                      w.word || "…"
+                    )}
+                  </button>
+                ))}
+              </div>
+              <label>
+                Correct word · {selected.start.toFixed(2)}–
+                {selected.end.toFixed(2)}s
+                <input
+                  maxLength={100}
+                  value={selected.word}
+                  onChange={(e) =>
+                    correct({ word: e.target.value.replace(/\s+/g, " ") })
+                  }
+                />
+              </label>
+              <label>
+                Audio and picture
+                <select
+                  value={selected.decision ?? "auto"}
+                  onChange={(e) =>
+                    correct({
+                      decision:
+                        e.target.value === "auto"
+                          ? undefined
+                          : (e.target.value as Word["decision"]),
+                    })
+                  }
+                >
+                  <option value="auto">Follow cleanup settings</option>
+                  <option value="keep">Keep this word</option>
+                  <option value="cut">Cut this word</option>
+                </select>
+              </label>
+              <p className="hint">
+                Crossed-out words are removed from audio, picture and captions.
+                The original footage stays intact.
+              </p>
+              <button
+                className="secondary"
+                onClick={() => {
+                  save(undefined);
+                  adjust({ fillers: false });
+                }}
+              >
+                {quick ? "Remove speech captions" : "Use script captions"}
+              </button>
+            </>
+          )}
+          <label className="check">
+            <input
+              type="checkbox"
+              disabled={!words.length && !settings.fillers}
+              checked={settings.fillers}
+              onChange={(e) => adjust({ fillers: e.target.checked })}
+            />
+            Remove detected English fillers
+          </label>
+        </details>
+        <details>
+          <summary>Music & beat sync</summary>
+          <label>
+            Music file
+            <input
+              type="file"
+              accept="audio/*"
+              ref={musicInput}
+              onChange={(e) => {
+                load(e.target.files?.[0]);
+                show(undefined);
+              }}
+            />
+          </label>
+          {music && (
+            <>
+              <label>
+                {music.name} · Music volume · {settings.volume}%
+                <input
+                  type="range"
+                  value={settings.volume}
+                  onChange={(e) => adjust({ volume: +e.target.value })}
+                />
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.musicSync}
+                  onChange={(e) => adjust({ musicSync: e.target.checked })}
+                />
+                Align nearby cuts to music
+              </label>
+              <button
+                className="secondary"
+                onClick={() => {
+                  load(undefined);
+                  if (musicInput.current) musicInput.current.value = "";
+                  show(undefined);
+                }}
+              >
+                Remove music
+              </button>
+            </>
+          )}
+        </details>
+        <div className="actions-inline">
+          <button className="secondary" onClick={() => start("preview")}>
+            <Film size={16} />
+            Preview edits
+          </button>
+          <button onClick={() => start("hd")}>Render HD</button>
+          <button onClick={() => start("4k")}>
+            <Download size={16} />
+            Render 4K
+          </button>
+        </div>
+      </fieldset>
+      <p className="hint">
+        Background rendering uses this device. Keep the tab open.{" "}
+        {words.length
+          ? "Speech captions"
+          : quick
+            ? "No captions"
+            : "Script captions"}{" "}
+        · {mp4 ? "MP4" : "WebM"} · Speed changes affect pitch.
+      </p>
+      {active && (
+        <div role="status">
+          <progress max={100} value={progress} />
+          <button
+            className="secondary"
+            onClick={() => controller.current?.abort()}
+          >
+            Cancel {active} · {progress}%
+          </button>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {status && <p role="status">{status}</p>}
+      {ready && (
+        <>
+          <video
+            className="footage cut-source"
+            src={ready.url}
+            controls
+            playsInline
+          />
+          <span>{ready.duration.toFixed(2)}s · Edited cut</span>
+          {ready.srt && (
+            <button
+              className="secondary"
+              onClick={() =>
+                download(new Blob([ready.srt!]), "edited-captions.srt")
+              }
+            >
+              Download edited SRT
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

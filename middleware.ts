@@ -25,7 +25,7 @@ export function middleware(req: NextRequest) {
     process.env.NODE_ENV === "development"
       ? "'self' 'unsafe-inline' 'unsafe-eval'"
       : `'self' 'nonce-${nonce}' 'strict-dynamic'`;
-  const policy = `default-src 'self'; script-src ${script}; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com https://connect.stripe.com https://billing.stripe.com`;
+  const policy = `default-src 'self'; script-src ${script}; style-src 'self' 'unsafe-inline'; worker-src 'self'; media-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com https://connect.stripe.com https://billing.stripe.com`;
   headers.set("Content-Security-Policy", policy);
   const target = req.nextUrl.clone();
   if (custom) {

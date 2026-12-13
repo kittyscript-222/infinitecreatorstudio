@@ -1,3 +1,4 @@
+import { connectionOptions } from "./connection";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { and, eq, sql, gt, isNull } from "drizzle-orm";
@@ -5,8 +6,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { memberships, profiles, workspaces, invites, sessions } from "./schema";
 const cache = globalThis as typeof globalThis & { studioPool?: Pool };
 export const pool = (cache.studioPool ??= new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 10,
+  ...connectionOptions(),
+  max: process.env.VERCEL === "1" ? 3 : 10,
   connectionTimeoutMillis: 5000,
   statement_timeout: 8000,
 }));

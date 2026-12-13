@@ -1,0 +1,949 @@
+"use client";
+import { useEffect, useRef, useState, useReducer } from "react";
+import { Film, Scissors, Upload } from "lucide-react";
+import { cutDuration, history, historyFor } from "@/lib/reel-timeline";
+import {
+  localProject,
+  projectKey,
+  restoreProject,
+  type FinishState,
+} from "@/lib/reel-project";
+import { beats, editable, type Draft } from "@/lib/ai/model";
+import {
+  matchScenes,
+  montageBeats,
+  quickPlan,
+  plan,
+  scan,
+  type Source,
+  type Shot,
+} from "@/lib/rough-cut";
+import FinishReel from "./finish-reel";
+import { encode } from "@/lib/reel";
+
+export default function RoughCut({
+  quick = false,
+  draft,
+  userId,
+  reelId,
+  restoreDraft,
+  draftDirty,
+  disabled,
+  workspace,
+  cloudScenes,
+  transcription,
+  onBusy,
+}: {
+  quick?: boolean;
+  draftDirty: boolean;
+  userId: string;
+  reelId: string;
+  restoreDraft: (d: Draft) => void;
+  workspace: string;
+  cloudScenes: boolean;
+  transcription: boolean;
+  onBusy: (value: boolean) => void;
+  draft: Draft;
+  disabled: boolean;
+}) {
+  const [sources, setSources] = useState<Source[]>([]);
+  const [timeline, edit] = useReducer(history, [], historyFor);
+  const { shots, selected } = timeline.current;
+  const duration = cutDuration(shots);
+  const dragged = useRef<number | null>(null);
+  const [dropIndex, markDrop] = useState<number>();
+  const sourcePlayer = useRef<HTMLVideoElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = strip.current;
+    const item = row?.children[selected];
+    if (!row || !item) return;
+    const bounds = row.getBoundingClientRect(),
+      card = item.getBoundingClientRect();
+    if (card.left < bounds.left || card.right > bounds.right)
+      row.scrollLeft +=
+        card.left - bounds.left - (bounds.width - card.width) / 2;
+  }, [selected]);
+  const [splitAt, split] = useState<number>();
+  const [snapshot, setSnapshot] = useState<FinishState>();
+  const finish = useRef<FinishState | null>(null);
+  const storageKey = projectKey(userId, workspace, reelId);
+  const [exists, setExists] = useState(false);
+  const [notice, notify] = useState("");
+  const [storageBusy, storing] = useState(false);
+  useEffect(() => {
+    let live = true;
+    localProject(storageKey, "exists")
+      .then((found) => {
+        if (live) setExists(!!found);
+      })
+      .catch(() => {
+        if (live) notify("Device storage unavailable. Export before leaving.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [storageKey]);
+  const [task, run] = useState("");
+  const [message, tell] = useState("");
+  const [error, fail] = useState("");
+  const [drag, highlight] = useState(false);
+  const [timing, remember] = useState("");
+  const [script, setScript] = useState("");
+  const [progress, update] = useState(0);
+  const [focus, frame] = useState(50);
+  const [punch, zoom] = useState(false);
+  const [mp4, format] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const times = beats(draft);
+  const brief =
+    quick && draft.caption.startsWith("Brief:")
+      ? draft.caption.slice(6).trim()
+      : "";
+  const sceneKey = quick ? brief : JSON.stringify(draft.lines);
+  const key = times.map((b) => b.end).join(",");
+  const stale = timing !== key;
+  const shot = shots[selected];
+  const clip = shot && sources[shot.source];
+  const [rendering, setRendering] = useState(false);
+  const busy = !!task || rendering || storageBusy;
+  const playing = task === "Preview" || task === "Export";
+  useEffect(() => onBusy(busy), [busy, onBusy]);
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(
+    () => () => sources.forEach((s) => URL.revokeObjectURL(s.url)),
+    [sources],
+  );
+  const saved = useRef<
+    { sources: Source[]; draft: string; cut: string; music?: File } | undefined
+  >(undefined);
+  function signature(
+    state: FinishState | null,
+    sequence: Shot[],
+    x: number,
+    zoom: boolean,
+    mp4: boolean,
+  ) {
+    return JSON.stringify([
+      sequence,
+      x,
+      zoom,
+      mp4,
+      state?.settings,
+      state?.words,
+    ]);
+  }
+  function unsaved() {
+    if (!sources.length) return false;
+    const last = saved.current;
+    return (
+      !last ||
+      sources !== last.sources ||
+      last.music !== finish.current?.music ||
+      last.draft !== JSON.stringify(draft) ||
+      last.cut !== signature(finish.current, shots, focus, punch, mp4)
+    );
+  }
+  useEffect(() => {
+    if (!sources.length) return;
+    function leave(e: BeforeUnloadEvent) {
+      if (!unsaved()) return;
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    function navigate(e: Event) {
+      if (e.defaultPrevented || !(e.target instanceof Element)) return;
+      if (e instanceof MouseEvent) {
+        const a = e.target.closest("a");
+        if (
+          !a ||
+          a.hasAttribute("download") ||
+          a.target === "_blank" ||
+          a.origin !== location.origin ||
+          a.pathname === location.pathname ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.shiftKey ||
+          e.altKey
+        )
+          return;
+      } else if (!quick || !e.target.matches("form.composer")) return;
+      if (
+        unsaved() &&
+        !window.confirm(
+          "Leave without saving this video edit? Choose Cancel to save on this device first.",
+        )
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+    window.addEventListener("beforeunload", leave);
+    document.addEventListener("click", navigate, true);
+    document.addEventListener("submit", navigate, true);
+    return () => {
+      window.removeEventListener("beforeunload", leave);
+      document.removeEventListener("click", navigate, true);
+      document.removeEventListener("submit", navigate, true);
+    };
+  });
+  async function device(action: "write" | "restore" | "remove") {
+    if (busy) return;
+    if (
+      action === "write" &&
+      exists &&
+      !window.confirm("Replace the saved copy of this reel on this device?")
+    )
+      return;
+    if (
+      action === "restore" &&
+      (sources.length || draftDirty) &&
+      !window.confirm("Replace the open edit and script with this device copy?")
+    )
+      return;
+    if (
+      action === "remove" &&
+      !window.confirm(
+        "Delete the saved copy from this browser? The open edit will stay in this tab.",
+      )
+    )
+      return;
+    storing(true);
+    fail("");
+    notify("");
+    try {
+      if (action === "write") {
+        if (!finish.current || stale) throw Error();
+        const baseline = {
+          sources,
+          draft: JSON.stringify(draft),
+          cut: signature(finish.current, shots, focus, punch, mp4),
+          music: finish.current.music,
+        };
+        await localProject(storageKey, "write", {
+          version: 1,
+          saved: Date.now(),
+          draft: editable.parse(draft),
+          shots,
+          focus,
+          punch,
+          mp4,
+          finish: finish.current,
+          sources: sources.map(({ name, file, duration, samples }) => ({
+            name,
+            file,
+            duration,
+            samples,
+          })),
+        });
+        saved.current = baseline;
+        setExists(true);
+        notify(
+          "Device copy saved at " +
+            new Date().toLocaleTimeString() +
+            ". Save again after further edits.",
+        );
+      } else if (action === "remove") {
+        await localProject(storageKey, "remove");
+        saved.current = undefined;
+        setExists(false);
+        notify("Device copy deleted.");
+      } else {
+        const { data, draft: restored } = await restoreProject(
+          storageKey,
+          draft,
+          quick,
+        );
+        const reopened = data.sources.map((s) => ({
+          ...s,
+          url: URL.createObjectURL(s.file!),
+        }));
+        saved.current = {
+          sources: reopened,
+          draft: JSON.stringify(restored),
+          cut: signature(
+            data.finish,
+            data.shots,
+            data.focus,
+            data.punch,
+            data.mp4,
+          ),
+          music: data.finish.music,
+        };
+        setSources(reopened);
+        setSnapshot(data.finish);
+        frame(data.focus);
+        zoom(data.punch);
+        format(data.mp4);
+        edit({ type: "load", shots: data.shots });
+        split(undefined);
+        restoreDraft(restored);
+        remember(
+          beats(restored)
+            .map((b) => b.end)
+            .join(","),
+        );
+        setScript("");
+        tell("Restored from this browser.");
+        notify(
+          "Opened the device copy from " +
+            new Date(data.saved).toLocaleString() +
+            ".",
+        );
+      }
+    } catch {
+      fail(
+        action === "write"
+          ? "Could not save. Check browser storage space and draft fields."
+          : "Could not access the device copy. Your open edit is unchanged.",
+      );
+    } finally {
+      storing(false);
+    }
+  }
+  function begin(label: string) {
+    const abort = new AbortController();
+    controller.current = abort;
+    run(label);
+    fail("");
+    update(0);
+    return abort.signal;
+  }
+  async function arrange(files?: File[], cloud = false) {
+    if (controller.current || rendering || storageBusy) return;
+    if (
+      files &&
+      (!files.length ||
+        files.length > 10 ||
+        files.some((f) => !f.type.startsWith("video/")))
+    ) {
+      fail("Choose 1 to 10 video files.");
+      return;
+    }
+    if (
+      unsaved() &&
+      !window.confirm(
+        files
+          ? "Replace the current footage and unsaved edits?"
+          : "Rebuild the cut? Manual trims and captions tied to changed audio may be lost.",
+      )
+    )
+      return;
+    const signal = begin("Scanning");
+    const urls: string[] = [];
+    try {
+      const next = files ? [] : sources;
+      for (const file of files ?? []) {
+        run("Scanning clip " + (next.length + 1) + " of " + files!.length);
+        const url = URL.createObjectURL(file);
+        urls.push(url);
+        next.push({ ...(await scan(url, file.name, signal)), file });
+      }
+      signal.throwIfAborted();
+      run(quick ? "Arranging footage" : "Matching scenes");
+      const picks =
+        quick && !cloud && !brief && next.length === 1
+          ? undefined
+          : await matchScenes(
+              next,
+              quick ? montageBeats(times, brief) : times,
+              AbortSignal.any([
+                signal,
+                AbortSignal.timeout(cloud ? 50000 : 20000),
+              ]),
+              cloud ? workspace : undefined,
+            ).catch(() => undefined);
+      signal.throwIfAborted();
+      if (cloud && !picks) {
+        fail(
+          "Cloud matching failed. Your cut is unchanged. Check the script and try again later.",
+        );
+        return;
+      }
+      const cut = quick
+        ? quickPlan(next, times, picks?.picks, picks?.directions, !!brief)
+        : plan(next, times, picks?.picks, picks?.directions);
+      setSources(next);
+      edit({ type: "load", shots: cut });
+      split(undefined);
+      notify("");
+      if (files) {
+        saved.current = undefined;
+        setSnapshot(undefined);
+      }
+      remember(key);
+      setScript(picks ? sceneKey : "");
+      urls.length = 0;
+      tell(
+        picks
+          ? (cloud ? "Cloud" : "On-device") +
+              " AI matched scenes and suggested framing, color and transitions."
+          : quick
+            ? next.length === 1 && !brief
+              ? "Single take in recording order."
+              : brief
+                ? "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
+                : "Montage based on clarity, exposure and variety."
+            : "Visual cut based on clarity, exposure and variety. On-device AI matching unavailable.",
+      );
+    } catch {
+      if (!signal.aborted)
+        fail(
+          "Could not read the footage. Try a playable MP4 or WebM at least half a second long.",
+        );
+    } finally {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      controller.current = null;
+      run("");
+    }
+  }
+  async function play(exporting: boolean) {
+    if (controller.current || rendering || storageBusy) return;
+    const signal = begin(exporting ? "Export" : "Preview");
+    const sequence = shots.map((s) => ({ ...s, url: sources[s.source].url }));
+    try {
+      await encode(
+        sequence[0].url,
+        draft,
+        sequence[0].start,
+        update,
+        signal,
+        focus,
+        punch,
+        mp4,
+        sequence,
+        exporting ? undefined : canvas.current!,
+        quick,
+      );
+    } catch {
+      if (!signal.aborted)
+        fail(
+          "Playback failed. Keep this tab visible and use a browser that can play your clips and record WebM.",
+        );
+    } finally {
+      controller.current = null;
+      run("");
+    }
+  }
+  function change(
+    patch: Partial<Pick<Shot, "start" | "source">>,
+    drag = false,
+  ) {
+    edit({ type: "change", patch, drag });
+  }
+  function move(from: number, to: number) {
+    edit({ type: "move", from, to });
+    split(undefined);
+    fail("");
+  }
+  function swap(index: number) {
+    if (quick) return move(selected, index);
+    if (!shots[index]) return;
+    if (
+      sources[shot.source].duration < shots[index].length ||
+      sources[shots[index].source].duration < shot.length
+    ) {
+      fail(
+        "One clip is too short for the other slot. Split the longer shot first.",
+      );
+      return;
+    }
+    fail("");
+    edit({ type: "swap", index, durations: sources.map((s) => s.duration) });
+    split(undefined);
+  }
+  const repeats = shots.some((s, i) =>
+    shots
+      .slice(0, i)
+      .some(
+        (p) =>
+          p.source === s.source &&
+          Math.min(s.start + s.length, p.start + p.length) -
+            Math.max(s.start, p.start) >
+            0.01,
+      ),
+  );
+  return (
+    <div className="fields">
+      <input
+        ref={input}
+        hidden
+        type="file"
+        accept="video/*"
+        multiple
+        aria-label="Select footage"
+        disabled={busy}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (files.length) void arrange(files);
+        }}
+      />
+      <button
+        type="button"
+        className={"cut-drop" + (drag ? " over" : "")}
+        aria-disabled={busy}
+        onClick={() => {
+          if (!busy) input.current?.click();
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!busy) highlight(true);
+        }}
+        onDragLeave={() => highlight(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          highlight(false);
+          void arrange(Array.from(e.dataTransfer.files));
+        }}
+      >
+        <Upload size={22} />
+        <strong>
+          {sources.length
+            ? "Replace footage"
+            : "Drop videos here or choose files"}
+        </strong>
+        <small>Up to 10 clips · Automatic rough cut · On this device</small>
+      </button>
+      {(exists || shot) && (
+        <div className="device-copy">
+          <div className="actions-inline">
+            {shot && (
+              <button
+                className="secondary"
+                disabled={busy || disabled || stale}
+                onClick={() => device("write")}
+              >
+                Save on device
+              </button>
+            )}
+            {exists && (
+              <>
+                <button
+                  disabled={busy}
+                  className="secondary"
+                  onClick={() => device("restore")}
+                >
+                  Open saved cut
+                </button>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => device("remove")}
+                >
+                  Delete local copy
+                </button>
+              </>
+            )}
+          </div>
+          <p className="hint">
+            Stores footage, edits, captions and music in this browser. Avoid
+            shared devices. Clearing site data removes the saved copy.
+          </p>
+        </div>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      {task && (
+        <div className="row">
+          <span role="status">
+            {task} {playing ? progress + "%" : ""}
+          </span>
+          <button
+            className="secondary"
+            onClick={() => controller.current?.abort()}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+      <canvas
+        className="footage cut-player"
+        hidden={!playing}
+        ref={canvas}
+        aria-label="Reel playback"
+      />
+      {shot && (
+        <>
+          <div className="row">
+            <strong>
+              <Scissors size={16} /> {shots.length}{" "}
+              {shots.length === 1 ? "shot" : "shots"} · {duration.toFixed(2)}s
+            </strong>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => arrange()}
+            >
+              Rebuild cut
+            </button>
+          </div>
+          <p className="hint">
+            {script && script !== sceneKey
+              ? quick
+                ? "Brief changed. Rebuild to match it."
+                : "Script changed. Rebuild to match the new lines."
+              : message}{" "}
+            {repeats ? "Some footage repeats. " : ""}Rebuilding replaces manual
+            trims. Save on device before leaving.
+          </p>
+          {cloudScenes && (
+            <details>
+              <summary>Cloud scene matching</summary>
+              <p className="hint">
+                Send three small frames per clip and{" "}
+                {quick ? "the editing brief" : "five script lines"} to OpenAI.
+                Provider charges may apply. A successful match replaces manual
+                trims. Full videos stay on this device.
+              </p>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => arrange(undefined, true)}
+              >
+                Send frames &amp; match scenes
+              </button>
+            </details>
+          )}
+          {stale && (
+            <p role="alert">
+              Timing changed. Rebuild the cut to sync your shots.
+            </p>
+          )}
+          {quick && (
+            <div className="actions-inline">
+              <button
+                className="secondary"
+                disabled={busy || stale}
+                onClick={() => {
+                  edit({
+                    type: "order",
+                    durations: sources.map((s) => s.duration),
+                  });
+                  split(undefined);
+                  fail("");
+                }}
+              >
+                Use file order
+              </button>
+              <span className="hint">
+                Use each clip once, up to 60s. Drag a shot to move it or use the
+                buttons below.
+              </span>
+            </div>
+          )}
+          <div
+            ref={strip}
+            className="cut-strip"
+            aria-label="Shots in playback order"
+          >
+            {shots.map((s, i) => {
+              const source = sources[s.source];
+              const sample = source.samples.reduce((a, b) =>
+                Math.abs(a.time - s.start - s.length / 2) <
+                Math.abs(b.time - s.start - s.length / 2)
+                  ? a
+                  : b,
+              );
+              return (
+                <button
+                  key={i}
+                  aria-pressed={selected === i}
+                  draggable={quick && !busy}
+                  className={dropIndex === i ? "drop-target" : undefined}
+                  onDragStart={(e) => {
+                    if (!quick || busy) return;
+                    dragged.current = i;
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", String(i + 1));
+                  }}
+                  onDragOver={(e) => {
+                    if (dragged.current === null || busy) return;
+                    e.preventDefault();
+                    markDrop(i);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragged.current !== null && !busy)
+                      move(dragged.current, i);
+                    dragged.current = null;
+                    markDrop(undefined);
+                  }}
+                  onDragEnd={() => {
+                    dragged.current = null;
+                    markDrop(undefined);
+                  }}
+                  disabled={busy}
+                  onClick={() => {
+                    edit({ type: "select", index: i });
+                    split(undefined);
+                  }}
+                  title={source.name}
+                >
+                  <span
+                    style={{ backgroundImage: "url(" + sample.image + ")" }}
+                  />
+                  {quick ? "#" + (i + 1) : times[s.beat].name} ·{" "}
+                  {+s.length.toFixed(2)}s
+                </button>
+              );
+            })}
+          </div>
+          <div className="actions-inline">
+            <button
+              className="secondary"
+              disabled={busy || !timeline.past.length}
+              onClick={() => {
+                edit({ type: "undo" });
+                split(undefined);
+              }}
+            >
+              Undo cut
+            </button>
+            <button
+              className="secondary"
+              disabled={busy || !timeline.future.length}
+              onClick={() => {
+                edit({ type: "redo" });
+                split(undefined);
+              }}
+            >
+              Redo cut
+            </button>
+            <button
+              className="secondary"
+              disabled={busy || !selected}
+              onClick={() => swap(selected - 1)}
+            >
+              {quick ? "Move earlier" : "Swap earlier"}
+            </button>
+            <button
+              className="secondary"
+              disabled={busy || selected === shots.length - 1}
+              onClick={() => swap(selected + 1)}
+            >
+              {quick ? "Move later" : "Swap later"}
+            </button>
+            {quick && (
+              <>
+                <button
+                  className="secondary"
+                  disabled={
+                    busy ||
+                    shots.length >= 256 ||
+                    duration + shot.length > 60.0000001
+                  }
+                  onClick={() => {
+                    edit({ type: "duplicate" });
+                    split(undefined);
+                  }}
+                >
+                  Duplicate shot
+                </button>
+                <button
+                  className="secondary"
+                  disabled={busy || duration - shot.length < 0.249999}
+                  onClick={() => {
+                    edit({ type: "delete" });
+                    split(undefined);
+                  }}
+                >
+                  Delete shot
+                </button>
+              </>
+            )}
+          </div>
+          {quick && (
+            <p className="hint" aria-live="polite">
+              Shot {selected + 1} of {shots.length} ·{" "}
+              {cutDuration(shots.slice(0, selected)).toFixed(2)}–
+              {cutDuration(shots.slice(0, selected + 1)).toFixed(2)}s ·{" "}
+              {clip.name}
+            </p>
+          )}
+          {!playing && (
+            <video
+              className="footage cut-source"
+              ref={sourcePlayer}
+              playsInline
+              controls
+              src={clip.url}
+              key={clip.url + ":" + shot.start + ":" + selected}
+              onLoadedMetadata={(e) => {
+                e.currentTarget.currentTime = shot.start;
+              }}
+              onPlay={(e) => {
+                if (
+                  e.currentTarget.currentTime >= shot.start + shot.length ||
+                  e.currentTarget.currentTime < shot.start
+                )
+                  e.currentTarget.currentTime = shot.start;
+              }}
+              onTimeUpdate={(e) => {
+                if (e.currentTarget.currentTime >= shot.start + shot.length)
+                  e.currentTarget.pause();
+              }}
+              style={{ objectPosition: focus + "% center" }}
+            />
+          )}
+          <fieldset disabled={busy} className="fields">
+            <label>
+              {quick
+                ? "Source for shot " + (selected + 1)
+                : "Shot " + (selected + 1) + " · " + times[shot.beat].text}
+              <select
+                value={shot.source}
+                onChange={(e) => change({ source: +e.target.value, start: 0 })}
+              >
+                {sources.map((s, i) => (
+                  <option key={i} value={i} disabled={s.duration < shot.length}>
+                    {i + 1}. {s.name} ({s.duration.toFixed(1)}s)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Trim start · {shot.start.toFixed(2)}s
+              <input
+                type="range"
+                min={0}
+                step="any"
+                max={Math.max(0, clip.duration - shot.length)}
+                value={shot.start}
+                onChange={(e) => change({ start: +e.target.value }, true)}
+                onPointerUp={() => edit({ type: "release" })}
+                onPointerCancel={() => edit({ type: "release" })}
+                onKeyUp={() => edit({ type: "release" })}
+                onBlur={() => edit({ type: "release" })}
+              />
+            </label>
+            {shot.length >= 0.5 && shots.length < 256 && (
+              <div className="cut-pair">
+                <label>
+                  Split at {(splitAt ?? shot.length / 2).toFixed(2)}s
+                  <input
+                    type="range"
+                    min=".25"
+                    max={shot.length - 0.25}
+                    step="any"
+                    value={splitAt ?? shot.length / 2}
+                    onChange={(e) => {
+                      const at = +e.target.value;
+                      split(at);
+                      const video = sourcePlayer.current;
+                      if (video) {
+                        video.pause();
+                        video.currentTime = shot.start + at;
+                      }
+                    }}
+                  />
+                </label>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    edit({ type: "split", at: splitAt ?? shot.length / 2 });
+                    split(undefined);
+                  }}
+                >
+                  Split shot
+                </button>
+                {quick && (
+                  <>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        edit({
+                          type: "split",
+                          at: splitAt ?? shot.length / 2,
+                          keep: "before",
+                        });
+                        split(undefined);
+                      }}
+                    >
+                      Keep before split
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        edit({
+                          type: "split",
+                          at: splitAt ?? shot.length / 2,
+                          keep: "after",
+                        });
+                        split(undefined);
+                      }}
+                    >
+                      Keep after split
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            <label>
+              Horizontal focus · {focus}%
+              <input
+                type="range"
+                value={focus}
+                onChange={(e) => frame(+e.target.value)}
+              />
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={punch}
+                onChange={(e) => zoom(e.target.checked)}
+              />{" "}
+              Punch in on beats 2 and 4
+            </label>
+            {typeof MediaRecorder !== "undefined" &&
+              MediaRecorder.isTypeSupported(
+                "video/mp4;codecs=avc1.42E028,mp4a.40.2",
+              ) && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={mp4}
+                    onChange={(e) => format(e.target.checked)}
+                  />{" "}
+                  Export MP4
+                </label>
+              )}
+            <details>
+              <summary>Basic real-time export without finishing edits</summary>
+              <div className="actions-inline">
+                <button
+                  className="secondary"
+                  disabled={stale || disabled}
+                  onClick={() => play(false)}
+                >
+                  <Film size={16} /> Preview cut
+                </button>
+                <button disabled={stale || disabled} onClick={() => play(true)}>
+                  Export {+duration.toFixed(2)}s reel
+                </button>
+              </div>
+            </details>
+          </fieldset>
+          <FinishReel
+            quick={quick}
+            key={sources[0]?.url}
+            snapshot={snapshot}
+            snapshotRef={finish}
+            sources={sources}
+            shots={shots}
+            draft={draft}
+            workspace={workspace}
+            transcription={transcription}
+            mp4={mp4}
+            focus={focus}
+            punch={punch}
+            disabled={!!task || stale || disabled}
+            onBusy={setRendering}
+          />
+        </>
+      )}
+    </div>
+  );
+}

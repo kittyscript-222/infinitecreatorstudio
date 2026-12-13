@@ -1,3 +1,4 @@
+import { storedUploadsDisabled } from "@/lib/scanner";
 import { readLimited } from "@/lib/body";
 import { enabled } from "@/lib/publication";
 import { queue } from "@/lib/db/releases";
@@ -6,6 +7,7 @@ import { z } from "zod";
 export async function POST(req: Request) {
   const size = Number(req.headers.get("content-length"));
   if (
+    storedUploadsDisabled() ||
     !enabled() ||
     req.headers.get("origin") !== process.env.APP_URL ||
     req.headers.get("content-type") !== "video/mp4" ||

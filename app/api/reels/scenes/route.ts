@@ -1,0 +1,33 @@
+import { context } from "@/lib/context";
+import { readLimited } from "@/lib/body";
+import { reserve } from "@/lib/db/limits";
+import { parseSheet, matchSheet, sheetLimit } from "@/lib/scene-provider";
+export const maxDuration = 60;
+export async function POST(req: Request) {
+  if (
+    !process.env.APP_URL ||
+    req.headers.get("origin") !== process.env.APP_URL ||
+    req.headers.get("content-type") !== "application/octet-stream"
+  )
+    return new Response(null, { status: 403 });
+  const s = await context();
+  if (s.role === "member" || s.id !== req.headers.get("x-workspace"))
+    return new Response(null, { status: 403 });
+  const key = process.env.OPENAI_API_KEY;
+  if (!key || process.env.REEL_SCENE_MATCHING !== "true")
+    return new Response(null, { status: 503 });
+  const sheet = parseSheet(await readLimited(req, sheetLimit));
+  if (!sheet) return new Response(null, { status: 400 });
+  if (
+    !(await reserve("scene", s.id)) ||
+    !(await reserve("sceneTotal", "studio"))
+  )
+    return new Response(null, { status: 429 });
+  try {
+    return Response.json(await matchSheet(sheet, key), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
+}

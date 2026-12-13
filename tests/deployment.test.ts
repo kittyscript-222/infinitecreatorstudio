@@ -1,0 +1,192 @@
+import { checkSite } from "../lib/site-monitor.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { accessPolicy, allowed, loginOptions } from "../lib/auth/access";
+import { vercelChecks, poolerReady } from "../lib/deployment";
+
+const env = {
+  VERCEL_ENV: "production",
+  APP_URL: "https://www.infinitecreatorstudio.io",
+  ADMIN_HOST: "admin.infinitecreatorstudio.io",
+  STUDIO_ACCESS: "invite",
+  STUDIO_INVITE_EMAILS: "Test@example.test, owner@example.test",
+  AUTH_SECRET: "synthetic".repeat(5),
+  AUTH_GOOGLE_ID: "fixture",
+  AUTH_GOOGLE_SECRET: "fixture",
+  DATABASE_URL:
+    "postgres://studio_app.rqpjxbajjkpjxyruoska:synthetic@aws-0-us-west-1.pooler.supabase.com:5432/postgres?sslmode=verify-full",
+  STORED_UPLOADS: "disabled",
+};
+test("invite access is exact, case insensitive and closed on malformed settings", () => {
+  assert.ok(allowed("TEST@example.test", accessPolicy(env)));
+  assert.ok(!allowed("test+other@example.test", accessPolicy(env)));
+  assert.ok(allowed("any@example.test", accessPolicy({})));
+  for (const bad of [
+    { STUDIO_ACCESS: "open" },
+    { STUDIO_ACCESS: "invites" },
+    { STUDIO_INVITE_EMAILS: "" },
+    { STUDIO_INVITE_EMAILS: "test@example.test,*" },
+  ]) {
+    const p = accessPolicy({ ...env, ...bad });
+    assert.equal(p.mode, "invalid");
+    assert.equal(allowed("test@example.test", p), false);
+  }
+});
+test("serverless checks reject unsafe combinations and never return credentials", () => {
+  const good = vercelChecks(env);
+  assert.ok(good.every((c) => c.ok));
+  assert.doesNotMatch(JSON.stringify(good), /synthetic|example.test|fixture/);
+  for (const bad of [
+    { ADMIN_HOST: "infinitecreatorstudio.io" },
+    { APP_URL: env.APP_URL + "/" },
+    { APP_URL: "http://studio.example.test" },
+    { LOCAL_MAILBOX: "true" },
+    { DIRECT_DATABASE_URL: "owner" },
+    { DELIVERY_SECRET: env.AUTH_SECRET },
+    { STUDIO_WORKERS: "agents" },
+    { REEL_SCENE_MATCHING: "true" },
+    { REEL_TRANSCRIPTION: "true" },
+    { AUTH_GOOGLE_ID: "" },
+    { STORED_UPLOADS: "" },
+  ])
+    assert.ok(vercelChecks({ ...env, ...bad }).some((c) => !c.ok));
+});
+test("database preflight verifies the restricted Supabase session URI", () => {
+  for (const value of [
+    undefined,
+    "invalid",
+    env.DATABASE_URL.replace("studio_app", "postgres"),
+    env.DATABASE_URL.replace("5432", "6543"),
+    env.DATABASE_URL.replace("verify-full", "require"),
+    env.DATABASE_URL + "&sslmode=disable",
+    env.DATABASE_URL.replace("supabase.com", "supabase.com.invalid"),
+  ])
+    assert.equal(poolerReady(value), false);
+});
+
+test("site monitor requires healthy responses, separate admin access and fresh login policies", async () => {
+  const origin = "https://studio.example.test";
+  let count = 0;
+  function simulate(broken: boolean) {
+    return async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      assert.equal(init?.redirect, "manual");
+      assert.equal(init?.credentials, "omit");
+      const status =
+        path === "/ops"
+          ? broken
+            ? 200
+            : 404
+          : path === "/login"
+            ? 200
+            : broken && path.endsWith("/ready")
+              ? 503
+              : 204;
+      return new Response(null, {
+        status,
+        headers: {
+          "strict-transport-security": "max-age=31536000",
+          "content-security-policy":
+            "script-src 'nonce-secret" +
+            (broken ? 0 : ++count) +
+            "' 'strict-dynamic'; frame-ancestors 'none'",
+          "cache-control": "private, no-store",
+        },
+      });
+    };
+  }
+  const good = await checkSite(origin, simulate(false));
+  assert.ok(good.every((c) => c.ok));
+  assert.doesNotMatch(JSON.stringify(good), /secret/);
+  const bad = await checkSite(origin, simulate(true));
+  assert.deepEqual(
+    bad.filter((c) => !c.ok).map((c) => c.label),
+    ["Readiness", "Owner route isolated", "Fresh login policy"],
+  );
+  await assert.rejects(checkSite("http://studio.example.test"));
+  await assert.rejects(checkSite(origin + "/private"));
+});
+
+test("Vercel checks bind each deployment to its own Supabase project", () => {
+  const staging = env.DATABASE_URL.replace(
+    "rqpjxbajjkpjxyruoska",
+    "wkuxjkcsiymolquqlwvx",
+  );
+  const passes = (
+    VERCEL_ENV?: string,
+    DATABASE_URL = env.DATABASE_URL,
+    VERCEL_TARGET_ENV?: string,
+  ) =>
+    vercelChecks({ ...env, VERCEL_ENV, DATABASE_URL, VERCEL_TARGET_ENV }).every(
+      (c) => c.ok,
+    );
+  assert.ok(passes("preview", staging));
+  assert.ok(passes("preview", staging, "staging"));
+  assert.ok(!passes("production", staging));
+  assert.ok(!passes("preview"));
+  assert.ok(!passes("preview", env.DATABASE_URL, "production"));
+  assert.ok(!passes("preview", staging, "unknown"));
+  assert.ok(!passes());
+});
+
+test("main deployments of the separate Vercel projects cannot swap databases or hosts", () => {
+  const stage = {
+    ...env,
+    VERCEL_PROJECT_ID: "prj_Z99cSsH6lT51qPcLotVZmqIpe8AG",
+    APP_URL: "https://infinitecreatorstudio-staging.vercel.app",
+    DATABASE_URL: env.DATABASE_URL.replace(
+      "rqpjxbajjkpjxyruoska",
+      "wkuxjkcsiymolquqlwvx",
+    ),
+  };
+  const prod = {
+    ...env,
+    VERCEL_PROJECT_ID: "prj_FioAWe3yC9BnoztCBTpaCAeUMJbd",
+  };
+  assert.ok(
+    vercelChecks({ ...prod, APP_URL: "https://infinitecreatorstudio.io" }).some(
+      (c) => !c.ok,
+    ),
+  );
+  for (const [a, b] of [
+    [stage, prod],
+    [prod, stage],
+  ]) {
+    assert.ok(vercelChecks(a).every((c) => c.ok));
+    for (const bad of [
+      { APP_URL: b.APP_URL },
+      { DATABASE_URL: b.DATABASE_URL },
+      { VERCEL_PROJECT_ID: b.VERCEL_PROJECT_ID },
+    ])
+      assert.ok(vercelChecks({ ...a, ...bad }).some((c) => !c.ok));
+  }
+});
+
+test("Google-only login hides unconfigured email links", () => {
+  assert.deepEqual(loginOptions(env), {
+    google: true,
+    email: false,
+    local: false,
+  });
+  assert.equal(loginOptions({ ...env, AUTH_GOOGLE_SECRET: "" }).google, false);
+  assert.equal(
+    loginOptions({ ...env, LOCAL_MAILBOX: "true", NODE_ENV: "production" })
+      .email,
+    false,
+  );
+  assert.ok(
+    loginOptions({
+      ...env,
+      EMAIL_DOMAIN_VERIFIED: "true",
+      EMAIL_FROM: "sender@example.com",
+      RESEND_API_KEY: "test",
+    }).email,
+  );
+  assert.ok(
+    loginOptions({
+      APP_URL: "http://localhost:3000",
+      LOCAL_MAILBOX: "true",
+      NODE_ENV: "development",
+    }).email,
+  );
+});

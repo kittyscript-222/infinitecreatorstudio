@@ -8,6 +8,10 @@ const limits = {
   image: [60, 600],
   document: [25, 600],
   video: [12, 600],
+  scene: [8, 3600],
+  sceneTotal: [100, 3600],
+  transcription: [8, 3600],
+  transcriptionTotal: [100, 3600],
   checkout: [120, 60],
 } as const;
 export async function reserve(kind: keyof typeof limits, identity: string) {

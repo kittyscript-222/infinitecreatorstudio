@@ -116,7 +116,7 @@ export function beats(d: Draft) {
         3,
         Math.round(d.duration * 0.31),
         Math.round(d.duration * 0.64),
-        d.duration - 5,
+        d.duration - Math.min(5, Math.floor(d.duration / 5)),
         d.duration,
       ];
   return d.lines.map((text, i) => ({

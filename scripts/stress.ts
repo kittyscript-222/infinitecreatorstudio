@@ -10,7 +10,7 @@ import { adapter } from "../lib/auth/adapter";
 
 const host = "127.0.0.1:3187",
   origin = "http://" + host;
-const routes = ["/overview", "/planner", "/performance", "/ideas"];
+const routes = ["/overview", "/planner", "/performance", "/ideas", "/reels"];
 async function main() {
   const { db, admin } = localBenchmark();
   const extended = process.argv.includes("--extended");
@@ -46,6 +46,7 @@ async function main() {
         stdio: ["ignore", "pipe", "pipe"],
         env: {
           NODE_ENV: "production",
+          VERCEL: "1",
           APP_URL: origin,
           ADMIN_HOST: "admin.localhost:3187",
           DATABASE_URL: db,

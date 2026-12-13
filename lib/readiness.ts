@@ -1,3 +1,4 @@
+import { runtimeChecks } from "./deployment";
 import { configured } from "./ai/provider";
 import { campaignReady, deliveryReady } from "./commerce/mail";
 import { canSell, stripe } from "./commerce/payments";
@@ -9,48 +10,14 @@ import { validHost } from "./hostname";
 // Return only fixed labels and booleans. Never serialize configuration values.
 export function readiness() {
   const env = process.env;
-  const validOrigin = () => {
-    try {
-      const url = new URL(env.APP_URL!);
-      return (
-        url.origin === env.APP_URL &&
-        url.protocol === "https:" &&
-        !!env.ADMIN_HOST &&
-        env.ADMIN_HOST !== url.host &&
-        validHost(env.ADMIN_HOST)
-      );
-    } catch {
-      return false;
-    }
-  };
   const inbox =
     !!config() &&
     env.INSTAGRAM_INBOX === "true" &&
     !!env.META_WEBHOOK_VERIFY_TOKEN;
   const send = inbox && env.INSTAGRAM_SEND === "true";
   const auto = send && env.INSTAGRAM_AUTOMATIC === "true" && configured();
-  const secrets = [
-    env.AUTH_SECRET,
-    env.DELIVERY_SECRET,
-    env.MEDIA_SIGNING_KEY,
-    env.TOKEN_ENCRYPTION_KEY,
-  ].filter(Boolean);
   return [
-    { label: "Separate HTTPS studio and admin hosts", ok: validOrigin() },
-    {
-      label: "Session secret and isolated signing keys",
-      ok:
-        (env.AUTH_SECRET?.length || 0) >= 32 &&
-        new Set(secrets).size === secrets.length,
-    },
-    {
-      label: "Local mailbox disabled and login email configured",
-      ok:
-        env.LOCAL_MAILBOX !== "true" &&
-        !!env.EMAIL_FROM &&
-        !!env.RESEND_API_KEY &&
-        env.EMAIL_DOMAIN_VERIFIED === "true",
-    },
+    ...runtimeChecks(),
     { label: "AI writing", ok: configured() },
     {
       label: "Instagram login and insights",

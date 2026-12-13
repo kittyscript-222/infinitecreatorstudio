@@ -1,3 +1,4 @@
+import { loginOptions } from "@/lib/auth/access";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn } from "@/lib/auth";
@@ -10,7 +11,9 @@ export default async function Login({
 }: {
   searchParams: Promise<{ sent?: string; error?: string }>;
 }) {
-  const { sent, error } = await searchParams;
+  const options = loginOptions();
+  const { sent: requested, error } = await searchParams;
+  const sent = options.email && requested;
   const admin = (await headers()).get("host") === process.env.ADMIN_HOST;
   return (
     <main className="login">
@@ -45,48 +48,53 @@ export default async function Login({
               <p>
                 {admin
                   ? "Only the platform owner can manage customers."
-                  : "Sign in or create a workspace with a secure email link."}
+                  : !options.email
+                    ? options.google
+                      ? "Sign in with your Google account."
+                      : "Sign-in is temporarily unavailable."
+                    : "Sign in or create a workspace with a secure email link."}
               </p>
               {error && (
                 <p role="alert">
-                  Sign-in failed. Check your email address or request a fresh
-                  link.
+                  Sign-in failed. Check your account and try again.
                 </p>
               )}
-              <form
-                action={async (data) => {
-                  "use server";
-                  try {
-                    await signIn("resend", {
-                      email: data.get("email"),
-                      redirectTo: admin ? "/ops" : "/overview",
-                    });
-                  } catch (err) {
-                    if (err instanceof AuthError) {
-                      if (err.type === "AccessDenied")
-                        redirect("/login?sent=1");
-                      redirect("/login?error=delivery");
+              {options.email && (
+                <form
+                  action={async (data) => {
+                    "use server";
+                    try {
+                      await signIn("resend", {
+                        email: data.get("email"),
+                        redirectTo: admin ? "/ops" : "/overview",
+                      });
+                    } catch (err) {
+                      if (err instanceof AuthError) {
+                        if (err.type === "AccessDenied")
+                          redirect("/login?sent=1");
+                        redirect("/login?error=delivery");
+                      }
+                      throw err;
                     }
-                    throw err;
-                  }
-                }}
-              >
-                <label>
-                  Email address
-                  <input
-                    required
-                    autoComplete="email"
-                    name="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    maxLength={254}
-                  />
-                </label>
-                <button>
-                  Email me a link <ArrowRight size={18} />
-                </button>
-              </form>
-              {process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET && (
+                  }}
+                >
+                  <label>
+                    Email address
+                    <input
+                      required
+                      autoComplete="email"
+                      name="email"
+                      type="email"
+                      placeholder="you@example.com"
+                      maxLength={254}
+                    />
+                  </label>
+                  <button>
+                    Email me a link <ArrowRight size={18} />
+                  </button>
+                </form>
+              )}
+              {options.google && (
                 <form
                   action={async () => {
                     "use server";
@@ -95,7 +103,9 @@ export default async function Login({
                     });
                   }}
                 >
-                  <button className="secondary">Continue with Google</button>
+                  <button className={options.email ? "secondary" : undefined}>
+                    Continue with Google
+                  </button>
                 </form>
               )}
               {!admin && <Link href="/">Back to home</Link>}

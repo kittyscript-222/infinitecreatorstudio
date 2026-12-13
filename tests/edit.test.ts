@@ -1,0 +1,147 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  attacks,
+  defaults,
+  instructions,
+  keepRanges,
+  rate,
+  silenceRanges,
+  srt,
+  syncCuts,
+  scriptCues,
+  timeline,
+  type Job,
+} from "../lib/edit";
+import { transcribe, wav } from "../lib/transcription";
+import { cutaways, decisions } from "../lib/rough-cut";
+import { beats, type Draft } from "../lib/ai/model";
+
+test("edit commands stay bounded and never trigger an upload", () => {
+  assert.deepEqual(
+    instructions("Make this faster, more cinematic and under 30 seconds"),
+    { grade: "cinematic", transition: "fade", speed: 1.2, limit: 29 },
+  );
+  assert.deepEqual(instructions("no b-roll, remove silence and fillers"), {
+    broll: false,
+    silence: true,
+    fillers: true,
+  });
+  assert.deepEqual(instructions("publish to the internet"), {});
+});
+test("silence detection preserves quiet footage, pads speech and merges overlapping trims", () => {
+  const pcm = new Float32Array(rate * 3);
+  assert.deepEqual(silenceRanges(pcm), []);
+  pcm.fill(0.25, rate, 2 * rate);
+  const cuts = silenceRanges(pcm);
+  assert.equal(cuts.length, 2);
+  assert.ok(cuts[0].end < 1 && cuts[1].start > 2);
+  assert.deepEqual(
+    keepRanges(4, [
+      { start: 1, end: 2 },
+      { start: 1.5, end: 3 },
+    ]),
+    [
+      { start: 0, end: 1 },
+      { start: 3, end: 4 },
+    ],
+  );
+});
+const job = {
+  settings: { ...defaults, fillers: true },
+  shots: [
+    { beat: 0, source: 0, start: 3, length: 1 },
+    { beat: 1, source: 1, start: 4, length: 2 },
+  ],
+  words: [
+    { word: "Um,", start: 0.8, end: 1.2 },
+    { word: "Hello", start: 1.4, end: 2 },
+  ],
+} as Job;
+test("filler edits cross source boundaries, retime speech captions, audio and video", () => {
+  const pcm = new Float32Array(rate * 3).fill(0.1);
+  const cut = timeline(job, pcm);
+  assert.equal(cut.sound.length, 2.6 * rate);
+  assert.equal(cut.clips.length, 2);
+  assert.equal(cut.clips[1].start, 4.2);
+  assert.equal(cut.captions.length, 1);
+  assert.match(srt(cut.captions), /00:00:01,000 --> 00:00:01,600\nHello/);
+  const fast = timeline(
+    { ...job, settings: { ...job.settings, speed: 1.2, limit: 1 } },
+    pcm,
+  );
+  assert.equal(fast.clips.at(-1)?.until, 1);
+  assert.equal(fast.sound.length, rate);
+});
+test("beat sync adjusts adjacent shots without changing total duration", () => {
+  const music = new Float32Array(rate * 3);
+  music.fill(0.5, rate * 0.9, rate * 0.95);
+  const cut = timeline(job, music);
+  syncCuts(cut.clips, attacks(music));
+  assert.equal(cut.clips[0].until, 0.9);
+  assert.equal(cut.clips[1].at, 0.9);
+  assert.equal(cut.clips[1].until, cut.duration);
+});
+test("B-roll reserves the first source for narration and uses extra clips for cutaways", () => {
+  const timing = beats({
+    duration: 15,
+    lines: ["a", "b", "c", "d", "e"],
+  } as Draft);
+  const source = {
+    name: "take",
+    url: "blob:take",
+    duration: 15,
+    samples: [{ time: 2, image: "", quality: 1 }],
+  };
+  const shots = cutaways([source, source], [], timing);
+  assert.deepEqual(
+    shots.map((s) => s.source),
+    [0, 1, 0, 1, 0],
+  );
+  assert.deepEqual(
+    shots.filter((s) => !s.source).map((s) => s.start),
+    [0, 5, 12],
+  );
+  assert.throws(() => cutaways([source], [], timing));
+});
+test("AI shot recommendations reject invalid crop and scene indices", () => {
+  const good = { frame: 1, subject: 20, look: "bright", transition: "cut" };
+  assert.deepEqual(decisions([good], 2, 1), [good]);
+  for (const change of [
+    { frame: 2 },
+    { subject: -5 },
+    { transition: "invalid" },
+    { look: "invalid" },
+  ])
+    assert.equal(decisions([{ ...good, ...change }], 2, 1), undefined);
+});
+test("transcription sends only mono PCM as WAV and validates word timestamps", async () => {
+  const data = new Uint8Array(32000);
+  assert.equal(new DataView(wav(data).buffer).getUint32(24, true), 16000);
+  const words = await transcribe(data, "fixture", async (url, options) => {
+    assert.equal(url, "https://api.openai.com/v1/audio/transcriptions");
+    const form = options!.body as FormData;
+    assert.equal((form.get("file") as Blob).size, 32044);
+    assert.equal(form.get("timestamp_granularities[]"), "word");
+    return Response.json({
+      words: [
+        { start: 0, end: 0.5, word: " hello" },
+        { start: 2, end: 3, word: "outside" },
+      ],
+    });
+  });
+  assert.deepEqual(words, [{ start: 0, end: 0.5, word: "hello" }]);
+  await assert.rejects(
+    transcribe(data, "fixture", async () =>
+      Response.json({ words: [{ start: -1, end: 0, word: "bad" }] }),
+    ),
+  );
+});
+
+test("edited script SRT merges split beats and uses the shortened duration", () => {
+  const cut = timeline(job, new Float32Array(3 * rate));
+  const cues = scriptCues(cut.clips, ["First", "Second"]);
+  assert.equal(cues[1].start, 0.8);
+  assert.equal(cues[1].end, 2.6);
+  assert.equal(srt([]), "");
+});

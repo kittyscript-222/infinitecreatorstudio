@@ -1,0 +1,112 @@
+// Use a private temporary socket. Never read deployment connection strings.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
+import assert from "node:assert/strict";
+import pg from "pg";
+import { applyMigrations } from "../lib/db/migrate.mjs";
+
+const dir = mkdtempSync("/tmp/studio-pg-");
+const bin = resolve("node_modules/@embedded-postgres/linux-x64/native/bin");
+const config = { host: dir, port: 5432, database: "postgres" };
+const admin = new pg.Pool({ ...config, user: "postgres", max: 1 });
+const runtime = new pg.Pool({ ...config, user: "studio_app" });
+const client = new pg.Pool({ ...config, user: "anon" });
+let running = false;
+try {
+  execFileSync(bin + "/initdb", [
+    "-D",
+    dir,
+    "-U",
+    "postgres",
+    "--auth-local=trust",
+    "--auth-host=reject",
+    "--locale=C",
+    "-E",
+    "UTF8",
+  ]);
+  execFileSync(bin + "/pg_ctl", [
+    "-D",
+    dir,
+    "-l",
+    dir + "/server.log",
+    "-o",
+    "-h '' -k " + dir + " -p 5432",
+    "-w",
+    "start",
+  ]);
+  running = true;
+  await admin.query(`
+ CREATE ROLE anon LOGIN;
+ CREATE ROLE authenticated;
+ CREATE ROLE service_role BYPASSRLS;
+ GRANT USAGE ON SCHEMA public TO anon,authenticated,service_role;
+ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon,authenticated,service_role;
+ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon,authenticated,service_role;
+ CREATE TABLE existing(id int);`);
+  const sql = readFileSync("scripts/supabase-bootstrap.sql", "utf8");
+  await assert.rejects(admin.query(sql), { code: "P0001" });
+  await admin.query("ROLLBACK; DROP TABLE existing");
+  await admin.query(sql);
+  const second = new pg.Pool({ ...config, user: "postgres" });
+  try {
+    await admin.query("select pg_advisory_lock(74512,26001)");
+    await assert.rejects(applyMigrations(second), /Migration in progress/);
+    await admin.query("select pg_advisory_unlock(74512,26001)");
+  } finally {
+    await second.end();
+  }
+  const count = await applyMigrations(admin);
+  assert.ok(count >= 26);
+  assert.equal(await applyMigrations(admin), count);
+  const {
+    rows: [first],
+  } = await admin.query(
+    "select id,hash from drizzle.__drizzle_migrations order by id limit 1",
+  );
+  await admin.query(
+    "update drizzle.__drizzle_migrations set hash='fixture' where id=$1",
+    [first.id],
+  );
+  await assert.rejects(applyMigrations(admin), /history mismatch/);
+  await admin.query(
+    "update drizzle.__drizzle_migrations set hash=$1 where id=$2",
+    [first.hash, first.id],
+  );
+  assert.equal(await applyMigrations(admin), count);
+  await assert.rejects(client.query("SELECT * FROM public.users"), {
+    code: "42501",
+  });
+  await assert.rejects(client.query("SELECT public.reserve_request('x',1,1)"), {
+    code: "42501",
+  });
+  await assert.rejects(
+    runtime.query("CREATE TABLE public.unexpected(id int)"),
+    { code: "42501" },
+  );
+  assert.equal(
+    (await runtime.query("SELECT count(*) FROM users")).rows[0].count,
+    "0",
+  );
+  assert.equal(
+    (await runtime.query("SELECT reserve_request(repeat('a',64),1,60) ok"))
+      .rows[0].ok,
+    true,
+  );
+  assert.equal(
+    (
+      await admin.query(
+        `SELECT count(*) FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role') AND has_table_privilege(oid,'public.users','SELECT')`,
+      )
+    ).rows[0].count,
+    "0",
+  );
+  console.log(
+    "Fresh database guard, migration lock, checksum verification, restricted runtime and API role isolation passed",
+  );
+} finally {
+  await Promise.all([admin.end(), runtime.end(), client.end()]);
+  if (running)
+    execFileSync(bin + "/pg_ctl", ["-D", dir, "-m", "fast", "-w", "stop"]);
+  rmSync(dir, { recursive: true, force: true });
+}

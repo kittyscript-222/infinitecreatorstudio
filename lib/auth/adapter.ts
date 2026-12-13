@@ -1,6 +1,7 @@
+import { allowed } from "./access";
 import { reserve } from "../db/limits";
 import type { Adapter } from "next-auth/adapters";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull, exists } from "drizzle-orm";
 import { db, digest, provision } from "../db/scoped";
 import { users, accounts, sessions, verification } from "../db/schema";
 const fields = {
@@ -14,6 +15,7 @@ export function adapter(host: string): Adapter {
   const hash = (token: string) => digest(host + "|" + token);
   return {
     async createUser(u) {
+      if (!allowed(u.email)) throw Error("Access denied");
       return (await provision(u.email, u.name, u.emailVerified)).person;
     },
     async getUser(id) {
@@ -66,7 +68,12 @@ export function adapter(host: string): Adapter {
           .from(users)
           .where(eq(users.id, s.userId))
           .for("update");
-        if (!u || u.disabled || (host === process.env.ADMIN_HOST && !u.admin))
+        if (
+          !u ||
+          !allowed(u.email) ||
+          u.disabled ||
+          (host === process.env.ADMIN_HOST && !u.admin)
+        )
           throw Error("Access denied");
         await tx
           .insert(sessions)
@@ -89,7 +96,7 @@ export function adapter(host: string): Adapter {
             eq(users.disabled, false),
           ),
         );
-      return row
+      return row && allowed(row.user.email)
         ? {
             user: row.user,
             session: {
@@ -135,6 +142,7 @@ export async function mayLogin(
   request: boolean,
 ) {
   const addr = email.toLowerCase();
+  if (!allowed(addr)) return false;
   const [u] = await db
     .select({ disabled: users.disabled, admin: users.admin })
     .from(users)
@@ -146,4 +154,58 @@ export async function mayLogin(
     return reserve(admin ? "adminLogin" : "studioLogin", "requests");
   }
   return true;
+}
+
+// Auth.js creates OAuth users with a null emailVerified. Only accept Google's
+// verified claim for the exact address and provider identity linked at sign-in.
+type GoogleClaims = {
+  email?: string | null;
+  email_verified?: boolean | null;
+  sub?: string | null;
+};
+export function verifiedGoogleIdentity(
+  email: string | null | undefined,
+  subject: string,
+  profile?: GoogleClaims,
+) {
+  return (
+    !!email &&
+    !!subject &&
+    profile?.email_verified === true &&
+    profile.sub === subject &&
+    typeof profile.email === "string" &&
+    profile.email.toLowerCase() === email.toLowerCase()
+  );
+}
+
+export async function recordGoogleVerification(
+  id: string,
+  subject: string,
+  profile?: GoogleClaims,
+) {
+  const email = profile?.email;
+  if (!email || !verifiedGoogleIdentity(email, subject, profile)) return;
+  await db
+    .update(users)
+    .set({ emailVerified: new Date() })
+    .where(
+      and(
+        eq(users.id, id),
+        eq(users.email, email.toLowerCase()),
+        eq(users.disabled, false),
+        isNull(users.emailVerified),
+        exists(
+          db
+            .select({ id: accounts.id })
+            .from(accounts)
+            .where(
+              and(
+                eq(accounts.userId, id),
+                eq(accounts.provider, "google"),
+                eq(accounts.providerAccountId, subject),
+              ),
+            ),
+        ),
+      ),
+    );
 }

@@ -94,3 +94,23 @@ test("Response policy has a fresh nonce and origin-specific access", () => {
   assert.equal(request(base.host, "/ops").status, 404);
   assert.equal(request("example.invalid", "/").status, 421);
 });
+
+test("disabled storage blocks files even in local mailbox mode", async (t) => {
+  const { storedUploadsDisabled, uploadPolicyReady } =
+    await import("../lib/scanner");
+  const before = { ...process.env };
+  t.after(() => {
+    for (const key of ["STORED_UPLOADS", "VERCEL", "LOCAL_MAILBOX"]) {
+      if (before[key] === undefined) delete process.env[key];
+      else process.env[key] = before[key];
+    }
+  });
+  process.env.LOCAL_MAILBOX = "true";
+  process.env.STORED_UPLOADS = "disabled";
+  assert.ok(await uploadPolicyReady());
+  assert.equal(await cleanUpload(Buffer.from("fixture")), false);
+  delete process.env.STORED_UPLOADS;
+  process.env.VERCEL = "1";
+  assert.ok(storedUploadsDisabled());
+  assert.equal(await cleanUpload(Buffer.from("fixture")), false);
+});

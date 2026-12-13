@@ -1,3 +1,4 @@
+import { loginOptions } from "./access";
 import { cache } from "react";
 import NextAuth from "next-auth";
 import Resend from "next-auth/providers/resend";
@@ -5,7 +6,12 @@ import Google from "next-auth/providers/google";
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { writeFile } from "node:fs/promises";
-import { adapter, mayLogin } from "./adapter";
+import {
+  adapter,
+  mayLogin,
+  verifiedGoogleIdentity,
+  recordGoogleVerification,
+} from "./adapter";
 import { studios } from "../db/scoped";
 import { z } from "zod";
 export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
@@ -13,10 +19,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
   const url = new URL(process.env.APP_URL!);
   const admin = host === process.env.ADMIN_HOST;
   if (!host || (!admin && host !== url.host)) throw Error("Unknown host");
-  const local =
-    process.env.LOCAL_MAILBOX === "true" &&
-    url.hostname === "localhost" &&
-    process.env.NODE_ENV === "development";
+  const { local, email, google } = loginOptions();
   const sender = Resend({
     apiKey: process.env.RESEND_API_KEY,
     from: process.env.EMAIL_FROM,
@@ -33,16 +36,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
     trustHost: true,
     adapter: adapter(host),
     session: { strategy: "database", maxAge: admin ? 3600 : 2592000 },
-    providers: [
-      sender,
-      ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
-        ? [Google]
-        : []),
-    ],
+    providers: [...(email ? [sender] : []), ...(google ? [Google] : [])],
     pages: {
       signIn: "/login",
       verifyRequest: "/login?sent=1",
       error: "/login",
+    },
+    events: {
+      async signIn({ user, account, profile }) {
+        if (account?.provider === "google" && user.id)
+          await recordGoogleVerification(
+            user.id,
+            account.providerAccountId,
+            profile,
+          );
+      },
     },
     callbacks: {
       async signIn({ user, email, account, profile }) {
@@ -56,7 +64,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
           return false;
         if (
           !z.email().max(254).safeParse(user.email).success ||
-          (account?.provider === "google" && !profile?.email_verified)
+          (account?.provider === "google" &&
+            !verifiedGoogleIdentity(
+              user.email,
+              account.providerAccountId,
+              profile,
+            ))
         )
           return false;
         return mayLogin(user.email!, admin, !!email?.verificationRequest);

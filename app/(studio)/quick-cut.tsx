@@ -1,0 +1,107 @@
+"use client";
+import { useState } from "react";
+import type { Draft } from "@/lib/ai/model";
+import RoughCut from "./rough-cut";
+
+// Timing labels are local only. They are never burned into the video.
+const initial: Draft = {
+  kind: "reel",
+  source: "Quick cut",
+  topic: "Quick cut",
+  reader: "",
+  intent: "Grow",
+  platform: "Instagram",
+  mode: "Story",
+  links: [],
+  lines: ["Opening", "Setup", "Main", "Detail", "Close"],
+  caption: "Quick cut",
+  angle: "Quick cut",
+  variants: ["Opening", "Main", "Close"],
+  duration: 15,
+  style: {
+    fonts: "Sans",
+    alignment: "center",
+    palette: ["#ffffff", "#171c2c", "#3459df"],
+    size: 76,
+  },
+};
+
+export default function QuickCut({
+  workspace,
+  userId,
+  cloudScenes,
+  transcription,
+}: {
+  workspace: string;
+  userId: string;
+  cloudScenes: boolean;
+  transcription: boolean;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <section
+      className="panel fields preview-pane quick-cut"
+      aria-label="Quick cut"
+    >
+      <div className="row">
+        <h2>Quick cut</h2>
+        <label>
+          Target length
+          <select
+            disabled={busy}
+            value={draft.duration}
+            onChange={(e) => setDraft({ ...draft, duration: +e.target.value })}
+          >
+            {[15, 30, 45, 60].map((n) => (
+              <option key={n} value={n}>
+                {n} seconds
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p>
+        Drop a single take to keep it in order, or add a brief to find
+        highlights. Multiple clips become a montage. Short footage plays once.
+      </p>
+      <label>
+        Editing brief (optional)
+        <input
+          disabled={busy}
+          maxLength={200}
+          placeholder="Open on the finish line, then show the crowd"
+          value={
+            draft.caption.startsWith("Brief:") ? draft.caption.slice(6) : ""
+          }
+          onChange={(e) =>
+            setDraft({ ...draft, caption: "Brief:" + e.target.value })
+          }
+        />
+      </label>
+      <p className="hint">
+        The brief guides scene selection on browsers with image AI. Otherwise,
+        the editor uses visual quality and variety. Rebuild after changing the
+        brief.
+      </p>
+      <RoughCut
+        key={workspace + userId}
+        draft={draft}
+        restoreDraft={setDraft}
+        draftDirty={false}
+        userId={userId}
+        workspace={workspace}
+        reelId="quick"
+        cloudScenes={cloudScenes}
+        transcription={transcription}
+        onBusy={setBusy}
+        disabled={false}
+        quick
+      />
+      <p className="hint">
+        One quick cut can be saved in this browser per workspace and account.
+        For a separate project with a script, start below.
+      </p>
+    </section>
+  );
+}

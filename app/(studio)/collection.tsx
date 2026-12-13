@@ -1,3 +1,4 @@
+import QuickCut from "./quick-cut";
 import { planning } from "@/lib/db/planning";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
@@ -26,8 +27,8 @@ const intros = {
   ],
   reel: [
     "02 · Create",
-    "Write your reel.",
-    "Create a timed script, preview your captions on local footage and download subtitles.",
+    "Reel Studio",
+    "Edit footage on your device or build a timed script for your next recording.",
   ],
 };
 export default async function Collection({
@@ -59,6 +60,26 @@ export default async function Collection({
       <div className="eyebrow">{section}</div>
       <h1>{title}</h1>
       <p>{description}</p>
+      {kind === "reel" && !source && (
+        <>
+          <QuickCut
+            key={s.userId + s.id}
+            workspace={s.id}
+            userId={s.userId}
+            cloudScenes={
+              s.role !== "member" &&
+              process.env.REEL_SCENE_MATCHING === "true" &&
+              !!process.env.OPENAI_API_KEY
+            }
+            transcription={
+              s.role !== "member" &&
+              process.env.REEL_TRANSCRIPTION === "true" &&
+              !!process.env.OPENAI_API_KEY
+            }
+          />
+          <h2>Start with a script</h2>
+        </>
+      )}
       <Shelf
         winner={winner?.title}
         key={s.id + (from || expand || "")}

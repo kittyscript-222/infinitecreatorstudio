@@ -27,6 +27,17 @@ export default async function EditPage({
       <Editor
         key={s.id + id}
         id={s.id}
+        userId={s.userId}
+        cloudScenes={
+          s.role !== "member" &&
+          process.env.REEL_SCENE_MATCHING === "true" &&
+          !!process.env.OPENAI_API_KEY
+        }
+        transcription={
+          s.role !== "member" &&
+          process.env.REEL_TRANSCRIPTION === "true" &&
+          !!process.env.OPENAI_API_KEY
+        }
         item={item}
         revisions={versions.map(({ version, data }) => ({ version, data }))}
         images={images}

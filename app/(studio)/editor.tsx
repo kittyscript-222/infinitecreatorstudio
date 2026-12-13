@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import RoughCut from "./rough-cut";
 import Link from "next/link";
 import {
   beats,
@@ -15,15 +16,23 @@ import { Download } from "lucide-react";
 type Revision = { version: number; data: Draft };
 export default function Editor({
   id,
+  userId,
   item,
   revisions,
+  cloudScenes,
+  transcription,
   images,
 }: {
   id: string;
+  userId: string;
   item: Revision & { id: string; scheduledFor: Date | null };
   revisions: Revision[];
+  cloudScenes: boolean;
+  transcription: boolean;
   images: { id: string; label: string }[];
 }) {
+  const [cutBusy, setCutBusy] = useState(false);
+  const [auto, automatic] = useState(true);
   const [history, record] = useState(revisions),
     [d, set] = useState(item.data),
     [i, go] = useState(0),
@@ -104,7 +113,7 @@ export default function Editor({
       <Link className="eyebrow blue" href={paths[d.kind]}>
         ← {reel ? "Reel Studio" : "Carousels"}
       </Link>
-      <h1>{reel ? "Time your script" : "Edit your carousel"}</h1>
+      <h1>{reel ? "Edit your reel" : "Edit your carousel"}</h1>
       <div className="row">
         <span role="status">
           {d.source} · {dirty ? "Unsaved changes" : "Saved · v" + version}
@@ -232,18 +241,24 @@ export default function Editor({
         <section className="preview-pane">
           {reel ? (
             <div className="panel fields">
-              <label>
-                Preview with your footage · stays on this device
-                <input
-                  type="file"
-                  accept="video/*"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    load(f ? URL.createObjectURL(f) : "");
-                  }}
-                />
-              </label>
+              <div className="actions-inline">
+                <button
+                  disabled={busy || cutBusy}
+                  className={auto ? "" : "secondary"}
+                  aria-pressed={auto}
+                  onClick={() => automatic(true)}
+                >
+                  Auto cut
+                </button>
+                <button
+                  disabled={busy || cutBusy}
+                  className={auto ? "secondary" : ""}
+                  aria-pressed={!auto}
+                  onClick={() => automatic(false)}
+                >
+                  Single take
+                </button>
+              </div>
               <details>
                 <summary>Caption timing</summary>
                 <p className="hint">
@@ -273,131 +288,161 @@ export default function Editor({
                   Reset timing
                 </button>
               </details>
-              <div className="footage">
-                {clip && (
-                  <video
-                    controls
-                    playsInline
-                    style={{ objectPosition: focus + "% center" }}
-                    src={clip}
-                    onTimeUpdate={(e) => {
-                      const t = e.currentTarget.currentTime - start;
-                      const index = times.findIndex((a) => a.end > t);
-                      go(index < 0 ? 4 : index);
-                    }}
-                  />
-                )}
-                <span
-                  style={{
-                    background: style.palette[1] + "e6",
-                    color: style.palette[0],
-                    fontSize: Math.round(style.size / 4),
-                    fontFamily:
-                      style.fonts === "Sans"
-                        ? "inherit"
-                        : style.fonts === "Serif"
-                          ? "serif"
-                          : "monospace",
-                    textAlign: style.alignment,
-                  }}
-                >
-                  {d.lines[i]}
-                </span>
+              <div hidden={!auto}>
+                <RoughCut
+                  draftDirty={dirty}
+                  userId={userId}
+                  reelId={item.id}
+                  restoreDraft={set}
+                  workspace={id}
+                  cloudScenes={cloudScenes}
+                  transcription={transcription}
+                  onBusy={setCutBusy}
+                  draft={d}
+                  disabled={busy || !!issue}
+                />
               </div>
-              <p className="hint">
-                Video export crops to 1080 × 1920 and burns in captions. Keep
-                this tab visible while recording. SRT contains plain text and
-                timing.
-              </p>
-              {clip && (
+              {!auto && (
                 <>
                   <label>
-                    Start at second
+                    Preview with your footage · stays on this device
                     <input
-                      type="number"
-                      min="0"
-                      step="0.1"
-                      value={start}
+                      type="file"
+                      accept="video/*"
                       disabled={busy}
-                      onChange={(e) => trim(Number(e.target.value))}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        load(f ? URL.createObjectURL(f) : "");
+                      }}
                     />
                   </label>
-                  <label>
-                    Horizontal focus · {focus}%
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={focus}
-                      onChange={(e) => frame(+e.target.value)}
-                    />
-                  </label>
-                  <label className="check consent-label">
-                    <input
-                      type="checkbox"
-                      checked={punch}
-                      onChange={(e) => zoom(e.target.checked)}
-                    />{" "}
-                    Punch in on beats 2 and 4 during export
-                  </label>
-                  {typeof MediaRecorder !== "undefined" &&
-                    MediaRecorder.isTypeSupported(
-                      "video/mp4;codecs=avc1.42E028,mp4a.40.2",
-                    ) && (
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          checked={mp4}
-                          onChange={(e) => format(e.target.checked)}
-                        />{" "}
-                        Export MP4
-                      </label>
+                  <div className="footage">
+                    {clip && (
+                      <video
+                        controls
+                        playsInline
+                        style={{ objectPosition: focus + "% center" }}
+                        src={clip}
+                        onTimeUpdate={(e) => {
+                          const t = e.currentTarget.currentTime - start;
+                          const index = times.findIndex((a) => a.end > t);
+                          go(index < 0 ? 4 : index);
+                        }}
+                      />
                     )}
-                  <p className="hint">
-                    Exports up to {d.duration} seconds from this point. Changes
-                    made during export apply to the next recording.
-                  </p>
-                  {percent === null ? (
-                    <button
-                      disabled={busy || !!issue}
-                      onClick={async () => {
-                        wait(true);
-                        say("");
-                        reportProgress(0);
-                        const abort = new AbortController();
-                        controller.current = abort;
-                        try {
-                          const { encode } = await import("@/lib/reel");
-                          await encode(
-                            clip,
-                            d,
-                            start,
-                            reportProgress,
-                            abort.signal,
-                            focus,
-                            punch,
-                            mp4,
-                          );
-                        } catch {
-                          if (!abort.signal.aborted)
-                            say(
-                              "Video export failed. Check the start time, keep this tab visible and use a browser with WebM recording.",
-                            );
-                        } finally {
-                          wait(false);
-                          reportProgress(null);
-                        }
+                    <span
+                      style={{
+                        background: style.palette[1] + "e6",
+                        color: style.palette[0],
+                        fontSize: Math.round(style.size / 4),
+                        fontFamily:
+                          style.fonts === "Sans"
+                            ? "inherit"
+                            : style.fonts === "Serif"
+                              ? "serif"
+                              : "monospace",
+                        textAlign: style.alignment,
                       }}
                     >
-                      Export video
-                    </button>
-                  ) : (
-                    <button
-                      className="secondary"
-                      onClick={() => controller.current?.abort()}
-                    >
-                      Cancel export · {percent}%
-                    </button>
+                      {d.lines[i]}
+                    </span>
+                  </div>
+                  <p className="hint">
+                    Video export crops to 1080 × 1920 and burns in captions.
+                    Keep this tab visible while recording. SRT contains plain
+                    text and timing.
+                  </p>
+                  {clip && (
+                    <>
+                      <label>
+                        Start at second
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          value={start}
+                          disabled={busy}
+                          onChange={(e) => trim(Number(e.target.value))}
+                        />
+                      </label>
+                      <label>
+                        Horizontal focus · {focus}%
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={focus}
+                          onChange={(e) => frame(+e.target.value)}
+                        />
+                      </label>
+                      <label className="check consent-label">
+                        <input
+                          type="checkbox"
+                          checked={punch}
+                          onChange={(e) => zoom(e.target.checked)}
+                        />{" "}
+                        Punch in on beats 2 and 4 during export
+                      </label>
+                      {typeof MediaRecorder !== "undefined" &&
+                        MediaRecorder.isTypeSupported(
+                          "video/mp4;codecs=avc1.42E028,mp4a.40.2",
+                        ) && (
+                          <label className="check">
+                            <input
+                              type="checkbox"
+                              checked={mp4}
+                              onChange={(e) => format(e.target.checked)}
+                            />{" "}
+                            Export MP4
+                          </label>
+                        )}
+                      <p className="hint">
+                        Exports up to {d.duration} seconds from this point.
+                        Changes made during export apply to the next recording.
+                      </p>
+                      {percent === null ? (
+                        <button
+                          disabled={busy || !!issue}
+                          onClick={async () => {
+                            wait(true);
+                            say("");
+                            reportProgress(0);
+                            const abort = new AbortController();
+                            controller.current = abort;
+                            try {
+                              const { encode } = await import("@/lib/reel");
+                              await encode(
+                                clip,
+                                d,
+                                start,
+                                reportProgress,
+                                abort.signal,
+                                focus,
+                                punch,
+                                mp4,
+                              );
+                            } catch {
+                              if (!abort.signal.aborted)
+                                say(
+                                  "Video export failed. Check the start time, keep this tab visible and use a browser with WebM recording.",
+                                );
+                            } finally {
+                              wait(false);
+                              reportProgress(null);
+                            }
+                          }}
+                        >
+                          Export video
+                        </button>
+                      ) : (
+                        <button
+                          className="secondary"
+                          onClick={() => controller.current?.abort()}
+                        >
+                          Cancel export · {percent}%
+                        </button>
+                      )}
+                    </>
                   )}
                 </>
               )}

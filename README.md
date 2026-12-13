@@ -8,6 +8,8 @@ Follow [Private staging on your own server](docs/staging.md) to run the web serv
 
 ## Production packaging
 
+For a browser-based editing deployment, see [Vercel and Supabase setup](docs/vercel-supabase.md).
+
 Use [Production deployment and recovery](docs/production.md) for the non-root Docker image, worker service, scanner and restoration checks. The current database migration is 0025. The historical entries below describe earlier builds.
 
 ## Local development

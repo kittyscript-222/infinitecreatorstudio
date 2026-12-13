@@ -1,4 +1,4 @@
-import { cleanUpload } from "@/lib/scanner";
+import { cleanUpload, storedUploadsDisabled } from "@/lib/scanner";
 import { reserve } from "@/lib/db/limits";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -59,10 +59,17 @@ export default async function Library({
     <Shell active="/library">
       <div className="eyebrow">02 · Create</div>
       <h1>Image Library</h1>
-      <p>
-        Upload your own photos for slide backgrounds. Only members of this
-        workspace can access them.
-      </p>
+      {storedUploadsDisabled() ? (
+        <p>
+          Image uploads are disabled on this deployment. You can still edit
+          local videos in Reel Studio.
+        </p>
+      ) : (
+        <p>
+          Upload your own photos for slide backgrounds. Only members of this
+          workspace can access them.
+        </p>
+      )}
       <div className="media-layout">
         <div className="panel grid gap-3">
           <div className="eyebrow">Folders</div>
@@ -82,37 +89,39 @@ export default async function Library({
           ))}
         </div>
         <section>
-          <form className="panel fields" action={upload}>
-            <label>
-              Choose an image · JPG, PNG or WEBP up to 900 KB
-              <input
-                type="file"
-                name="image"
-                accept="image/jpeg,image/png,image/webp"
-                required
-              />
-            </label>
-            <label>
-              Folder
-              <input
-                name="folder"
-                defaultValue={folder}
-                maxLength={48}
-                placeholder="Unsorted"
-              />
-            </label>
-            <button>
-              <Upload size={17} />
-              Upload image
-            </button>
-            {error && (
-              <span role="alert">
-                {error === "full"
-                  ? "Library full. Remove an image to add another."
-                  : "Check the file type, upload limit or scanner availability. Use an image below 900 KB and 20 megapixels."}
-              </span>
-            )}
-          </form>
+          {!storedUploadsDisabled() && (
+            <form className="panel fields" action={upload}>
+              <label>
+                Choose an image · JPG, PNG or WEBP up to 900 KB
+                <input
+                  type="file"
+                  name="image"
+                  accept="image/jpeg,image/png,image/webp"
+                  required
+                />
+              </label>
+              <label>
+                Folder
+                <input
+                  name="folder"
+                  defaultValue={folder}
+                  maxLength={48}
+                  placeholder="Unsorted"
+                />
+              </label>
+              <button>
+                <Upload size={17} />
+                Upload image
+              </button>
+              {error && (
+                <span role="alert">
+                  {error === "full"
+                    ? "Library full. Remove an image to add another."
+                    : "Check the file type, upload limit or scanner availability. Use an image below 900 KB and 20 megapixels."}
+                </span>
+              )}
+            </form>
+          )}
           {!items.length && <div className="empty inset">No images yet</div>}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
             {items

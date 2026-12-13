@@ -1,3 +1,4 @@
+import { storedUploadsDisabled } from "@/lib/scanner";
 import { domains } from "@/lib/commerce/domains";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -134,10 +135,15 @@ export default async function Page({
             Manage offers →
           </Link>
         </div>
-        <p>
-          Attach a PDF up to 750 KB to list a paid offer. The offer description
-          and price appear publicly. Replacing a file preserves previous orders.
-        </p>
+        {storedUploadsDisabled() ? (
+          <p>PDF uploads are disabled on this deployment.</p>
+        ) : (
+          <p>
+            Attach a PDF up to 750 KB to list a paid offer. The offer
+            description and price appear publicly. Replacing a file preserves
+            previous orders.
+          </p>
+        )}
         {offers
           .filter((o) => o.price > 0)
           .map((o) => {
@@ -156,14 +162,18 @@ export default async function Page({
                   )}
                 </div>
                 {product && <div>Listed · {product.filename}</div>}
-                <input
-                  required
-                  type="file"
-                  aria-label={"File for " + o.name}
-                  name="pdf"
-                  accept="application/pdf"
-                />
-                <button>{product ? "Replace PDF" : "List PDF"}</button>
+                {!storedUploadsDisabled() && (
+                  <>
+                    <input
+                      required
+                      type="file"
+                      aria-label={"File for " + o.name}
+                      name="pdf"
+                      accept="application/pdf"
+                    />
+                    <button>{product ? "Replace PDF" : "List PDF"}</button>
+                  </>
+                )}
               </form>
             );
           })}

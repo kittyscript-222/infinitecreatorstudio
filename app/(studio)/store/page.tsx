@@ -95,8 +95,8 @@ export default async function Page({
       {result === "saved" && <p role="status">Changes saved.</p>}
       {result === "error" && (
         <p role="alert">
-          Could not save. Check your page name, file size or account setup and
-          reload before trying again.
+          Could not save. Check your page name, file size, scanner availability
+          or account setup and reload before trying again.
         </p>
       )}
       <Editor

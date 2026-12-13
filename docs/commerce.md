@@ -1,6 +1,6 @@
 # Commerce and automation operator guide
 
-This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0024 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
+This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0025 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
 
 ## Review without credentials
 
@@ -40,6 +40,6 @@ For subscribers linked by the sync job, marketing delivery checks the Kit contac
 ## Release gates
 
 - Complete Meta review, tester publishing, actual Stripe sandbox onboarding, verified email tests, Kit testing, cross-domain redirects and staging recovery exercises. Run workers against staging data and monitor retries before enabling public routes.
-- Restrict body size, request duration and rates at the edge. Add malware scanning and private object storage before offering large public downloads. The current service checks PDF and MP4 file signatures only. It does not sanitize files. Private files are in PostgreSQL. Finished MP4 uploads are capped at 25 MB each and 20 queued files per workspace. Terminal release states remove queued bytes. Inspect stalled releases separately.
+- Restrict body size, request duration and rates at the edge. Configure the private ClamAV socket described in production.md. New image, PDF and reel uploads require a clean scan in production. Scanning does not sanitize files. Review older files separately and plan private object storage before scaling downloads. Private files are in PostgreSQL. Finished MP4 uploads are capped at 25 MB each and 20 queued files per workspace. Terminal release states remove queued bytes. Inspect stalled releases separately.
 - The local database benchmark is not a full deployment test. Test upload memory, CDN range requests, realistic concurrent sessions, queue throughput and provider quotas on the intended infrastructure.
 - Confirm privacy notice, terms, erasure of derivative data, retention and backup policies, anti-abuse controls, payment reconciliation and accessibility. TLS provisioning, unlimited historical Instagram backfill, free-form public comments, automatic recurring newsletters and automatic affiliate payouts are outside this implementation.

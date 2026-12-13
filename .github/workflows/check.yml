@@ -21,3 +21,7 @@ jobs:
       - run: npx prettier --check .
       - run: npm test
       - run: npm run build
+      - run: npx drizzle-kit check
+      - run: docker build -t ics:release .
+      - run: sh scripts/container-check.sh
+      - run: sh scripts/restore-check.sh

@@ -2,6 +2,10 @@
 
 Independent creator studio build. See the [creator walkthrough and integration details](docs/creator-workflows.md). No Base44 runtime is required. The original feature map below describes the destination. See [30 decisions](docs/decisions.md), [architecture](docs/architecture.md) and [data model](docs/data-model.md).
 
+## Production packaging
+
+Use [Production deployment and recovery](docs/production.md) for the non-root Docker image, worker service, scanner and restoration checks. The current database migration is 0025. The historical entries below describe earlier builds.
+
 ## Local development
 
 Use Node 24, npm 11 and Linux x64 for the included PostgreSQL 16 helper. Run as a regular user from the repository root.

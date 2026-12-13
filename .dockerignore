@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!*.config.*
+!middleware.ts
+!app/
+!app/**
+!lib/
+!lib/**
+!scripts/
+!scripts/**
+!drizzle/
+!drizzle/**
+!tests/
+!tests/**

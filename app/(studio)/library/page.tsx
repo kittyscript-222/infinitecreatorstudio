@@ -1,3 +1,5 @@
+import { cleanUpload } from "@/lib/scanner";
+import { reserve } from "@/lib/db/limits";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { library } from "@/lib/db/images";
@@ -30,6 +32,8 @@ export default async function Library({
         ) &&
         buf.subarray(0, 3).toString("hex") !== "ffd8ff"
       )
+        throw Error();
+      if (!(await reserve("image", id)) || !(await cleanUpload(buf)))
         throw Error();
       const image = sharp(buf, { limitInputPixels: 20000000 });
       const meta = await image.metadata();
@@ -105,7 +109,7 @@ export default async function Library({
               <span role="alert">
                 {error === "full"
                   ? "Library full. Remove an image to add another."
-                  : "Choose a valid image below 900 KB and 20 megapixels."}
+                  : "Check the file type, upload limit or scanner availability. Use an image below 900 KB and 20 megapixels."}
               </span>
             )}
           </form>

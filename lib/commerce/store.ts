@@ -1,3 +1,5 @@
+import { cleanUpload } from "../scanner";
+import { reserve } from "../db/limits";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, scopedDb, digest } from "../db/scoped";
@@ -102,8 +104,28 @@ export function store(user: string, id: string) {
             );
         return saved.rowCount === 1;
       }),
-    file: (offer: string, file?: File) =>
-      run(async (tx, role) => {
+    file: async (offer: string, file?: File) => {
+      if (!z.uuid().safeParse(offer).success) return false;
+      if (file && !(await run(async (_, role) => role !== "member")))
+        return false;
+      let bytes: Buffer | undefined;
+      if (file) {
+        if (
+          !file.size ||
+          file.size > 750000 ||
+          !/^.{1,100}\.pdf$/i.test(file.name)
+        )
+          return false;
+        bytes = Buffer.from(await file.arrayBuffer());
+        if (
+          bytes.subarray(0, 5).toString() !== "%PDF-" ||
+          !bytes.subarray(-1024).includes("%%EOF") ||
+          !(await reserve("document", id)) ||
+          !(await cleanUpload(bytes))
+        )
+          return false;
+      }
+      return run(async (tx, role) => {
         if (role === "member" || !z.uuid().safeParse(offer).success)
           return false;
         const [item] = (
@@ -112,21 +134,6 @@ export function store(user: string, id: string) {
           )
         ).rows;
         if (!item) return false;
-        let bytes;
-        if (file) {
-          if (
-            !file.size ||
-            file.size > 750000 ||
-            !/^.{1,100}\.pdf$/i.test(file.name)
-          )
-            return false;
-          bytes = Buffer.from(await file.arrayBuffer());
-          if (
-            bytes.subarray(0, 5).toString() !== "%PDF-" ||
-            !bytes.subarray(-1024).includes("%%EOF")
-          )
-            return false;
-        }
         await tx.execute(
           sql`update product_files set active=false where workspace_id=${id} and offer_id=${offer} and active`,
         );
@@ -138,7 +145,8 @@ export function store(user: string, id: string) {
           sql`delete from product_files f where workspace_id=${id} and offer_id=${offer} and not active and not exists(select from purchases p where p.file_id=f.id)`,
         );
         return true;
-      }),
+      });
+    },
     orders: () =>
       run(
         async (tx) =>

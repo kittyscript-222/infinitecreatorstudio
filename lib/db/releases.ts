@@ -1,3 +1,5 @@
+import { cleanUpload } from "../scanner";
+import { reserve } from "./limits";
 import { sql, eq, and, inArray, gt } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db, scopedDb } from "./scoped";
@@ -52,14 +54,21 @@ export function queue(actor: string, workspace: string) {
               )
           )[0],
       ),
-    enqueue: (
+    enqueue: async (
       pieceId: string,
       version: number,
       due: Date,
       connection: string,
       clip?: Buffer,
-    ) =>
-      run(async (tx, role) => {
+    ) => {
+      if (
+        clip &&
+        (!(await run(async (_, role) => role !== "member")) ||
+          !(await reserve("video", workspace)) ||
+          !(await cleanUpload(clip)))
+      )
+        return false;
+      return run(async (tx, role) => {
         if (role === "member" || due <= new Date()) return false;
         const [p] = await tx
           .select()
@@ -132,7 +141,8 @@ export function queue(actor: string, workspace: string) {
             sql`insert into reel_media(release_id,workspace_id,media) values(${releaseId},${workspace},${clip})`,
           );
         return true;
-      }),
+      });
+    },
     cancel: (id: string) =>
       run(
         async (tx) =>

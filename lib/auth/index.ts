@@ -48,7 +48,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
         if (
           account?.provider === "resend" &&
           !local &&
-          (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM)
+          (!process.env.RESEND_API_KEY ||
+            !process.env.EMAIL_FROM ||
+            process.env.EMAIL_DOMAIN_VERIFIED !== "true")
         )
           return false;
         if (

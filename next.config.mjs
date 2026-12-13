@@ -24,10 +24,6 @@ const config = {
           "X-Frame-Options": "DENY",
           "Referrer-Policy": "no-referrer",
           "Permissions-Policy": "camera=(), geolocation=(), microphone=(self)",
-          "Content-Security-Policy":
-            "default-src 'self'; script-src 'self' 'unsafe-inline' " +
-            (process.env.NODE_ENV === "development" ? "'unsafe-eval'" : "") +
-            "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com https://connect.stripe.com https://billing.stripe.com",
         }).map(([key, value]) => ({ key, value })),
       },
       ...["/", "/s/:handle"].map((source) => ({

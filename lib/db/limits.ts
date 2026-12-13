@@ -1,0 +1,25 @@
+import { createHmac } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { db } from "./scoped";
+const limits = {
+  login: [5, 900],
+  studioLogin: [120, 60],
+  adminLogin: [20, 60],
+  image: [60, 600],
+  document: [25, 600],
+  video: [12, 600],
+  checkout: [120, 60],
+} as const;
+export async function reserve(kind: keyof typeof limits, identity: string) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || !identity) return false;
+  const [quota, seconds] = limits[kind];
+  const key = createHmac("sha256", secret)
+    .update(JSON.stringify(["quota", kind, identity]))
+    .digest("hex");
+  return (
+    await db.execute<{ ok: boolean }>(
+      sql`select reserve_request(${key},${quota},${seconds}) as ok`,
+    )
+  ).rows[0].ok;
+}

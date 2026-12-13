@@ -1,5 +1,6 @@
+import { reserve } from "../db/limits";
 import type { Adapter } from "next-auth/adapters";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db, digest, provision } from "../db/scoped";
 import { users, accounts, sessions, verification } from "../db/schema";
 const fields = {
@@ -140,17 +141,9 @@ export async function mayLogin(
     .where(eq(users.email, addr));
   if (u?.disabled || (admin && !u?.admin)) return false;
   if (request) {
-    const r = await db
-      .select()
-      .from(verification)
-      .where(
-        and(
-          eq(verification.identifier, addr),
-          sql`created_at > now()-interval '15 minutes'`,
-        ),
-      )
-      .limit(5);
-    if (r.length >= 5) return false;
+    if (!(await reserve("login", (admin ? "admin:" : "studio:") + addr)))
+      return false;
+    return reserve(admin ? "adminLogin" : "studioLogin", "requests");
   }
   return true;
 }

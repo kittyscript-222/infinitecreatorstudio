@@ -1,0 +1,35 @@
+name: infinite-creator
+x-runtime: &runtime
+  image: ${STUDIO_IMAGE:-ics:release}
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:size=64m,nosuid,nodev
+  init: true
+  restart: unless-stopped
+  pids_limit: 256
+services:
+  web:
+    <<: *runtime
+    env_file: ${WEB_ENV_FILE:?Set WEB_ENV_FILE to a restricted runtime env file}
+    environment:
+      CLAMD_SOCKET: /run/clamav/clamd.sock
+      PORT: "3000"
+    volumes:
+      - type: bind
+        source: ${CLAMD_DIR:?Set CLAMD_DIR to the scanner socket directory}
+        target: /run/clamav
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:3000:3000"
+  worker:
+    <<: *runtime
+    env_file: ${WORKER_ENV_FILE:?Set WORKER_ENV_FILE to a restricted worker env file}
+    command: ["node", "--import", "tsx", "scripts/worker.ts"]
+    healthcheck:
+      disable: true
+    stop_grace_period: 19m

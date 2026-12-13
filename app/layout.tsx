@@ -1,5 +1,6 @@
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Infinite Creator Studio",
   description:

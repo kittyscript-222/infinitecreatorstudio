@@ -1,0 +1,63 @@
+.pair {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.card {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 14px 28px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 4px);
+  background: linear-gradient(#f5f8ff, white 58%);
+  text-align: center;
+}
+.pair .card {
+  margin-top: 0;
+}
+.art {
+  width: min(100%, 270px);
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  position: relative;
+  margin-bottom: 10px;
+}
+.art::before {
+  content: "";
+  position: absolute;
+  inset: -12px 0;
+  background: radial-gradient(#bed0ff 1px, transparent 1.2px) center/12px 12px;
+  mask-image: radial-gradient(ellipse, #000 20%, transparent 72%);
+}
+.art svg {
+  position: relative;
+  filter: drop-shadow(0 5px 6px #3659cb15);
+}
+.card h2 {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.card p {
+  max-width: 33ch;
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 9px 0 22px;
+  text-wrap: balance;
+}
+.actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.actions a {
+  font-size: 14px;
+  gap: 7px;
+  padding: 9px 12px;
+}

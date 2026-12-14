@@ -11,8 +11,12 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { social } from "@/lib/db/social";
+import InboxUpdates from "./inbox-updates";
 import Composer from "./composer";
 const feedback: Record<string, string> = {
+  switched:
+    "Instagram account changed. Select the conversation again before continuing.",
   invalid: "Check the fields and remove any banned phrases.",
   stale:
     "Conversation or settings changed, or delivery is unavailable. Check the latest activity and account connection.",
@@ -22,6 +26,21 @@ const feedback: Record<string, string> = {
     "Delivery is uncertain. Check Instagram before taking further action.",
   saved: "Conversation updated.",
 };
+async function latestDelivery(
+  user: string,
+  workspace: string,
+  connection?: string,
+  channel?: string,
+) {
+  const rows = await social(user, workspace).lastDeliveries(connection);
+  return Math.max(
+    0,
+    ...rows
+      .filter((r) => !channel || channel === r.channel)
+      .map((r) => r.received?.getTime() ?? 0),
+  );
+}
+
 export default async function Page({
   searchParams,
 }: {
@@ -30,29 +49,58 @@ export default async function Page({
     status?: string;
     q?: string;
     stage?: string;
+    channel?: string;
     page?: string;
   }>;
 }) {
   const s = await context(),
     id = s.id,
-    { connection } = await currentAccount(),
+    { connection, rows: accounts } = await currentAccount(),
     db = inbox(s.userId, id, connection),
-    { lead: key, status, q: raw, stage: filter, page: n } = await searchParams;
+    {
+      lead: key,
+      status,
+      q: raw,
+      stage: filter,
+      page: n,
+      channel: rawChannel,
+    } = await searchParams;
   const q = String(raw || "")
       .trim()
       .replace(/^@/, "")
       .slice(0, 64),
     stage = stages.find((x) => x === filter),
     page = pageNumber(n);
-  const params = { q, stage: stage || "" };
+  const channel =
+    rawChannel === "DM" || rawChannel === "Comment" ? rawChannel : undefined;
+  const params = { q, stage: stage || "", channel: channel || "" };
+  const filtered = !!(q || stage || channel || page > 1);
+  const handles = new Map(accounts.map((a) => [a.id, a.handle]));
+  const watch = connection !== "practice" && accounts.length > 0;
   const back =
     "/agents?" +
     new URLSearchParams({ ...params, page: String(page), lead: key || "" }) +
     "&status=";
   if (s.role === "member") redirect("/overview");
   if (key && !z.uuid().safeParse(key).success) notFound();
+  // Read before listing so a delivery during rendering still triggers a notice.
+  const since = watch
+    ? await latestDelivery(s.userId, id, connection, channel)
+    : 0;
+  async function checkUpdates() {
+    "use server";
+    const c = await context(id);
+    if (
+      c.role === "member" ||
+      (await currentAccount()).connection !== connection
+    )
+      return "changed" as const;
+    return (await latestDelivery(c.userId, id, connection, channel)) > since
+      ? ("new" as const)
+      : ("current" as const);
+  }
   const [rows, products, rule, detail] = await Promise.all([
-    db.list(stage, q, (page - 1) * pageSize, pageSize + 1),
+    db.list(stage, q, (page - 1) * pageSize, pageSize + 1, channel),
     s.offers(),
     db.policy(),
     key ? inbox(s.userId, id).detail(key) : undefined,
@@ -86,6 +134,8 @@ export default async function Page({
     const c = await context(id),
       store = inbox(c.userId, id);
     if (!key) notFound();
+    if ((await currentAccount()).connection !== connection)
+      redirect("/agents?status=switched");
     const remove = form.get("operation") === "remove";
     const ok = remove
       ? await store.remove(key, rev)
@@ -101,6 +151,8 @@ export default async function Page({
     "use server";
     if (!key) notFound();
     const c = await context(id);
+    if ((await currentAccount()).connection !== connection)
+      redirect("/agents?status=switched");
     const result = await inbox(c.userId, id).reply(
       key,
       rev,
@@ -118,6 +170,11 @@ export default async function Page({
     if (!configured() || !key) return { error: "AI is unavailable." };
     const c = await context(id),
       store = inbox(c.userId, id);
+    if (
+      c.role === "member" ||
+      (await currentAccount()).connection !== connection
+    )
+      return { error: feedback.switched };
     const [row, r, offers, p] = await Promise.all([
       store.detail(key),
       store.policy(),
@@ -178,8 +235,15 @@ export default async function Page({
               : rule.enabled
                 ? "Assisted replies on"
                 : "Replies off"}{" "}
-            · {live() ? "Live configured" : "Practice only"}
+            · {live() ? "Live sending configured" : "Live sending off"}
           </div>
+          {watch && (
+            <InboxUpdates
+              key={JSON.stringify([id, connection, channel, since])}
+              check={checkUpdates}
+              filtered={!!(q || stage || page > 1)}
+            />
+          )}
           <form action="/agents" className="fields">
             <input
               aria-label="Search handles"
@@ -188,6 +252,17 @@ export default async function Page({
               maxLength={64}
               placeholder="Search by handle"
             />
+            {(watch || channel) && (
+              <select
+                aria-label="Filter by Instagram activity"
+                name="channel"
+                defaultValue={channel || ""}
+              >
+                <option value="">All conversations</option>
+                <option value="DM">With live DMs</option>
+                <option value="Comment">With live comments</option>
+              </select>
+            )}
             <div className="flex gap-2">
               <select
                 aria-label="Filter by stage"
@@ -204,15 +279,13 @@ export default async function Page({
               </button>
             </div>
           </form>
-          {(q || stage || page > 1) && (
+          {filtered && (
             <Link className="blue" href="/agents">
               Clear filters
             </Link>
           )}
-          {!rows.length && (q || stage || page > 1) && (
-            <p>No matching conversations</p>
-          )}
-          <details open={!rows.length && !q && !stage && page === 1}>
+          {!rows.length && filtered && <p>No matching conversations</p>}
+          <details open={!rows.length && !filtered}>
             <summary>+ Practice conversation</summary>
             <form className="fields mt-4" action={create}>
               <label>
@@ -255,6 +328,9 @@ export default async function Page({
                 <strong>@{l.handle}</strong>
                 <div className="hint">
                   {l.connection === "practice" ? "Practice · " : ""}
+                  {handles.has(l.connection) && (
+                    <>For @{handles.get(l.connection)} · </>
+                  )}
                   {l.stage} · {l.lastInbound.toISOString().slice(0, 10)}
                 </div>
               </Link>
@@ -280,6 +356,9 @@ export default async function Page({
               </span>
             </div>
             <div className="eyebrow">
+              {handles.has(lead.connection) && (
+                <>For @{handles.get(lead.connection)} · </>
+              )}
               {lead.turns} of {rule.cap} replies
             </div>
             {(thread || [])

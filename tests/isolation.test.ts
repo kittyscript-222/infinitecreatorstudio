@@ -232,6 +232,22 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.ok(lead);
       assert.equal((await store.detail(lead.id))?.thread.length, 1);
       assert.equal(await other.detail(lead.id), undefined);
+      assert.deepEqual(
+        (await store.list(undefined, "", 0, 25, "DM")).map((l) => l.id),
+        [lead.id],
+      );
+      assert.deepEqual(await store.list(undefined, "", 0, 25, "Comment"), []);
+      assert.deepEqual(await other.list(undefined, "", 0, 25, "DM"), []);
+      assert.deepEqual(
+        await inbox(a.person.id, a.id, randomUUID()).list(
+          undefined,
+          "",
+          0,
+          25,
+          "DM",
+        ),
+        [],
+      );
       const receipts = await ig.lastDeliveries(lead.connection);
       assert.equal(receipts.length, 1);
       assert.equal(receipts[0].channel, "DM");
@@ -269,6 +285,7 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         (await ig.lastDeliveries()).map((d) => d.channel),
         ["DM"],
       );
+      assert.deepEqual(await store.list(undefined, "", 0, 25, "Comment"), []);
       const item = await store.detail(key);
       assert.ok(item?.incoming);
       const incoming = item.incoming;

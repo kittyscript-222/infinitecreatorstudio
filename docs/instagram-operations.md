@@ -63,3 +63,9 @@ On December 12, 2026, 25 concurrent clients ran 5,000 membership, profile and pl
 Owners and admins can select an Instagram profile under My studio on desktop or inside Menu on mobile. A single connected account is selected on first visit. All accounts restores the full workspace view. Selection filters inbox, pipeline, account settings and post results. It supplies a default destination for new posts when permitted. Existing queued destinations, drafts, brand samples, automation rules and team access stay with the workspace.
 
 Use Add account for a personal profile without Meta sign-in. The browser remembers up to 12 manual handles per user and workspace in a cookie for 180 days from the last update. This is a label only. Anyone using it posts through Instagram and records performance manually. Forgetting a handle leaves shared records in Performance. Select All accounts or add the handle again to find those records. Live operations still require a valid professional connection and the relevant permissions.
+
+## Checking the live inbox
+
+In AI agents, select the receiving handle in My studio. Filter by **With live DMs** or **With live comments** to find conversations with at least one matching inbound webhook. Imported history and practice messages alone do not qualify. Opening a match shows the full conversation.
+
+While the tab is visible, the inbox checks delivery timestamps every 30 seconds and checks again when the tab becomes visible. The alert respects the selected account and channel. It can include activity outside the current search, stage or page. Copy any unsaved edits before choosing **Refresh inbox**. Clear filters if needed. Switching accounts in another tab requires reopening the conversation before drafting with AI, changing its stage or sending a reply.

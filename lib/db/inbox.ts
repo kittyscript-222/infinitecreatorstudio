@@ -1,4 +1,4 @@
-import { and, desc, eq, sql, inArray } from "drizzle-orm";
+import { and, desc, eq, sql, inArray, exists, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -74,7 +74,13 @@ export function inbox(user: string, id: string, connection?: string) {
               .returning();
         return !!row.length;
       }),
-    list: (stage?: string, q = "", offset = 0, limit = 100) =>
+    list: (
+      stage?: string,
+      q = "",
+      offset = 0,
+      limit = 100,
+      channel?: "DM" | "Comment",
+    ) =>
       run((tx) =>
         tx
           .select()
@@ -83,6 +89,24 @@ export function inbox(user: string, id: string, connection?: string) {
             and(
               scope,
               stage ? eq(leads.stage, stage) : undefined,
+              channel
+                ? and(
+                    ne(leads.connection, "practice"),
+                    exists(
+                      tx
+                        .select({ id: messages.id })
+                        .from(messages)
+                        .where(
+                          and(
+                            eq(messages.workspaceId, id),
+                            eq(messages.lead, leads.id),
+                            eq(messages.state, "inbound"),
+                            eq(messages.channel, channel),
+                          ),
+                        ),
+                    ),
+                  )
+                : undefined,
               q ? sql`strpos(lower(${leads.handle}),lower(${q}))>0` : undefined,
             ),
           )

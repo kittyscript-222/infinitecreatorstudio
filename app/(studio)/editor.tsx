@@ -1,4 +1,5 @@
 "use client";
+import { packageText } from "@/lib/week";
 import { IntentChip } from "@/app/intent-chip";
 import { useEffect, useRef, useState, useTransition } from "react";
 import RoughCut from "./rough-cut";
@@ -300,6 +301,45 @@ export default function Editor({
               onChange={(e) => set({ ...d, caption: e.target.value })}
             />
           </label>
+          <details>
+            <summary>Repurpose for seven channels</summary>
+            <p className="hint">
+              Text layouts from your current edits. Review before posting.
+              Download to keep a copy.
+            </p>
+            <div className="fields">
+              {packageText(d.lines, d.caption).map(({ name, text }) => (
+                <label key={name}>
+                  {name}
+                  <textarea
+                    readOnly
+                    value={text}
+                    rows={3}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </label>
+              ))}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  download(
+                    new Blob(
+                      [
+                        packageText(d.lines, d.caption)
+                          .map((p) => p.name + "\n" + p.text)
+                          .join("\n\n"),
+                      ],
+                      { type: "text/plain;charset=utf-8" },
+                    ),
+                    "channel-drafts.txt",
+                  )
+                }
+              >
+                Download all text drafts
+              </button>
+            </div>
+          </details>
           <details>
             <summary>Previous versions</summary>
             {history.map((h) => (

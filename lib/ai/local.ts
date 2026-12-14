@@ -59,8 +59,65 @@ export function localDraft(
   if (source?.kind === "idea" && source.lines[0] === r.topic) {
     body.splice(0, 4, ...source.lines.slice(1, 5));
   }
+  let first = hook;
+  if (
+    r.weekIndex !== undefined &&
+    (r.kind === "reel" || r.kind === "carousel")
+  ) {
+    const [, angle, ...excerpt] = r.topic.split("\n");
+    const [prefix, step, question] = [
+      [
+        "Where to start with",
+        "Choose one thing you can finish today.",
+        "How will you know the first step worked?",
+      ],
+      [
+        "A checklist for",
+        "List what has to happen before you begin.",
+        "Which step would you forget on a busy day?",
+      ],
+      [
+        "A different way to approach",
+        "Think back to the last time you changed your mind.",
+        "What did you notice that made the difference?",
+      ],
+      [
+        "A common question about",
+        "Put the question in the words you actually use.",
+        "What would a useful answer let you do today?",
+      ],
+      [
+        "One mistake to avoid with",
+        "Find the first moment the process goes off track.",
+        "What can you change before trying again?",
+      ],
+      [
+        "Two ways to approach",
+        "Compare the time and tools each option takes.",
+        "Which option fits your week?",
+      ],
+      [
+        r.intent === "Sell" ? "Who needs help with" : "A week of",
+        "Look back at what you have tried so far.",
+        "Which part still needs attention?",
+      ],
+    ][r.weekIndex];
+    first = prefix + " " + topic;
+    const quote = excerpt.join(" ").trim();
+    body.splice(
+      0,
+      3,
+      step,
+      quote
+        ? short(quote, 28).slice(0, 220)
+        : challenge || "Pick a real example from the last seven days.",
+      question,
+    );
+    variants[0] = first;
+    if (angle) variants[1] = short(angle, 10).slice(0, 150);
+  }
   const lines = [
-    hook,
+    first,
     ...body.slice(
       0,
       r.kind === "carousel" ? r.count - 2 : r.kind === "reel" ? 3 : 4,
@@ -99,6 +156,10 @@ export function localDraft(
       " draft for " +
       reader +
       ". It connects a familiar moment to one action.",
-    caption: [hook, opening, cta].join("\n\n"),
+    caption: [
+      first,
+      r.weekIndex === undefined ? opening : body.slice(0, 3).join(" "),
+      cta,
+    ].join("\n\n"),
   };
 }

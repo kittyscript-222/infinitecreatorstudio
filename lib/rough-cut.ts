@@ -481,3 +481,45 @@ export function decisions(
   }
   return valid;
 }
+
+// Preserve five script beat indices even when splitting a beat for faster pacing.
+export function alternateCut(
+  sources: Source[],
+  timing: Beat[],
+  style: "Sequential" | "Highlights" | "Fast montage",
+) {
+  if (style === "Sequential") {
+    let source = 0,
+      start = 0;
+    const shots: Shot[] = [];
+    for (const [beat, b] of timing.entries()) {
+      let left = b.end - b.start;
+      while (left > 0.001 && source < sources.length) {
+        const length = Math.min(left, sources[source].duration - start);
+        if (length > 0.001) shots.push({ source, start, length, beat });
+        left -= length;
+        start += length;
+        if (start >= sources[source].duration - 0.001) {
+          source++;
+          start = 0;
+        }
+      }
+    }
+    return shots;
+  }
+  if (style === "Highlights") return quickPlan(sources, timing, [], [], true);
+  const parts = timing.flatMap((b, beat) => {
+    const count = Math.ceil((b.end - b.start) / 1.5);
+    const step = (b.end - b.start) / count;
+    return Array.from({ length: count }, (_, i) => ({
+      beat,
+      text: b.text,
+      start: b.start + step * i,
+      end: b.start + step * (i + 1),
+    }));
+  });
+  return quickPlan(sources, parts, [], [], true).map((s) => ({
+    ...s,
+    beat: parts[s.beat].beat,
+  }));
+}

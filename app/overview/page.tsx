@@ -45,7 +45,10 @@ export default async function Overview() {
           sales.
         </p>
         <div className="actions-inline">
-          <Link className="button" href="/planner">
+          <Link className="button" href="/week">
+            Create my week →
+          </Link>
+          <Link className="button secondary" href="/planner">
             Open planner
           </Link>
           <Link className="button secondary" href="/trends">

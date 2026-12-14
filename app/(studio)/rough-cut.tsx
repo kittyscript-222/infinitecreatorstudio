@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useReducer } from "react";
 import { draftSignature } from "@/lib/reconcile-draft";
 import { useEditExit } from "./use-edit-exit";
 import { Film, Scissors, Upload } from "lucide-react";
+import { alternateCut } from "@/lib/rough-cut";
 import { cutDuration, history, historyFor } from "@/lib/reel-timeline";
 import {
   CopyConflict,
@@ -808,6 +809,52 @@ export default function RoughCut({
               );
             })}
           </div>
+          {quick && (
+            <details>
+              <summary>Try another cut</summary>
+              <p className="hint">
+                Start again from the original footage. Sequential follows
+                recording order, Highlights selects clear frames, and Fast
+                montage changes shots at least every 1.5 seconds. Review speech
+                and caption timing. Undo restores the previous cut.
+              </p>
+              <div className="actions-inline">
+                {(["Sequential", "Highlights", "Fast montage"] as const).map(
+                  (style) => (
+                    <button
+                      type="button"
+                      key={style}
+                      disabled={busy}
+                      className="secondary"
+                      onClick={() => {
+                        const alternative = alternateCut(sources, times, style);
+                        if (!alternative.length || alternative.length > 256) {
+                          fail("Try a shorter target length.");
+                          return;
+                        }
+                        split(undefined);
+                        fail("");
+                        notify("");
+                        edit({
+                          type: "rebuild",
+                          shots: alternative,
+                          plan: {
+                            timing: key,
+                            script: "",
+                            message:
+                              style +
+                              " · Local edit. Review audio and captions.",
+                          },
+                        });
+                      }}
+                    >
+                      {style}
+                    </button>
+                  ),
+                )}
+              </div>
+            </details>
+          )}
           <div className="actions-inline">
             <button
               className="secondary"

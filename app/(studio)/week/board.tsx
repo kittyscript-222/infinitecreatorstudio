@@ -1,0 +1,662 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { download } from "@/lib/render";
+
+import Link from "next/link";
+import { platform, paths, intents } from "@/lib/ai/model";
+import { costs } from "@/lib/credits";
+import {
+  planWeek,
+  reviewCalendar,
+  voiceGuide,
+  emptyWeek,
+  planSchema,
+  type Card,
+  type Week,
+  type Post,
+  type Receipt,
+} from "@/lib/week";
+import { rate } from "@/lib/calendar";
+import { Temporal } from "@js-temporal/polyfill";
+import Outcomes from "./outcomes";
+import Capture from "./capture";
+
+type Props = {
+  storage: string;
+  generate: (
+    input: unknown,
+  ) => Promise<{ result: string } | { error: string; pending?: boolean }>;
+  insights?: () => Promise<{ topic: string; n: number }[]>;
+  simulate?: (body: string, channel: string) => Promise<string>;
+  posts: Post[];
+  receipts?: Receipt[];
+  offers: { id: string; name: string; keyword: string }[];
+  sources: { name: string; kind: string; copy: string }[];
+  ai: boolean;
+  rules?: { enabled: boolean; automatic: boolean; cap: number };
+};
+
+export default function WeekBoard({
+  storage,
+  generate,
+  insights,
+  simulate,
+  posts,
+  receipts,
+  offers,
+  sources,
+  ai,
+  rules,
+}: Props) {
+  const key = "week-v1" + storage;
+  const [week, setWeek] = useState<Week>(emptyWeek),
+    [source, setSource] = useState("");
+  const [start, setStart] = useState(""),
+    [target, setTarget] = useState<Card["platform"]>("Instagram");
+  const [notice, say] = useState(""),
+    [busy, setBusy] = useState(false);
+  const [topics, setTopics] = useState<{ topic: string; n: number }[]>();
+  const [preview, setPreview] = useState("");
+  const [remember, setRemember] = useState(false),
+    [storageError, warn] = useState("");
+  const previous = useRef<string | null>(null);
+  const locked = useRef(false);
+  useEffect(() => {
+    setStart(Temporal.Now.plainDateISO().toString());
+    try {
+      const stored = localStorage.getItem(key);
+      previous.current = stored;
+      if (stored) {
+        const loaded = planSchema.parse(JSON.parse(stored));
+        setWeek(loaded);
+        if (loaded.cards.length) {
+          setStart(loaded.cards[0].date);
+          setTarget(loaded.cards[0].platform);
+        }
+        setRemember(true);
+      }
+    } catch {
+      warn(
+        "Browser storage unavailable or saved data invalid. Keep a separate copy.",
+      );
+    }
+  }, [key]);
+  function save(value: Week, enabled = remember) {
+    setWeek(value);
+    if (!enabled) return;
+    try {
+      if (localStorage.getItem(key) !== previous.current) {
+        warn(
+          "This plan changed in another tab. Saving paused. Copy your work before reloading.",
+        );
+        return;
+      }
+      const text = JSON.stringify(planSchema.parse(value));
+      localStorage.setItem(key, text);
+      previous.current = text;
+      setRemember(true);
+      warn("");
+    } catch {
+      warn("Unable to save the plan on this browser.");
+    }
+  }
+  function erase() {
+    if (
+      !confirm(
+        "Clear this plan and voice preferences from this browser? Saved studio drafts remain.",
+      )
+    )
+      return;
+    try {
+      if (localStorage.getItem(key) !== previous.current) {
+        warn("This plan changed in another tab. Reload before clearing it.");
+        return;
+      }
+      localStorage.removeItem(key);
+      previous.current = null;
+      warn("");
+    } catch {
+      warn("Couldn’t remove the browser copy.");
+      return;
+    }
+    setRemember(false);
+    setWeek(emptyWeek);
+    setSource("");
+    say("");
+  }
+  const ranked = posts
+    .filter((p) => p.reach > 0)
+    .sort((a, b) => rate(b) - rate(a));
+  const strongest = ranked[0];
+  const missing = week.cards.filter((c) => !c.result);
+  const offer = offers.find((o) => o.id === week.offer);
+  function change(i: number, patch: Partial<Card>) {
+    save({
+      ...week,
+      cards: week.cards.map((c, n) => (n === i ? { ...c, ...patch } : c)),
+    });
+  }
+  async function draft(indices: number[], paid: boolean) {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    let next = week;
+    try {
+      for (const i of indices) {
+        const card = next.cards[i];
+        if (card.result) continue;
+        if (card.intent === "Sell" && !offer) {
+          say("Select a current offer for the sales draft.");
+          return;
+        }
+        if (card.brief.trim().length < 2) {
+          say("Add a brief for " + card.date);
+          return;
+        }
+        const request = card.key || crypto.randomUUID();
+        const update = (patch: Partial<Card>) => {
+          next = {
+            ...next,
+            cards: next.cards.map((c, n) => (n === i ? { ...c, ...patch } : c)),
+          };
+          save(next);
+        };
+        update({ key: request, paid });
+        say("Preparing " + card.date + "…");
+        const answer = await generate({
+          key: request,
+          weekIndex: i,
+          kind: card.kind,
+          platform: card.platform,
+          mode: card.mode,
+          intent: card.intent,
+          topic: [
+            card.brief.trim(),
+            paid && week.voice.trim()
+              ? "Style preferences: " + week.voice.trim()
+              : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          count: 8,
+          offerId: card.intent === "Sell" ? week.offer : undefined,
+          ai: paid,
+        });
+        if ("error" in answer) {
+          if (!answer.pending) update({ key: undefined, paid: undefined });
+          say(card.date + " · " + answer.error);
+          return;
+        }
+        update({ result: answer.result, key: undefined, paid: undefined });
+      }
+      say("Drafts saved to the workspace. Review each one before scheduling.");
+    } catch {
+      say(
+        "Connection interrupted. Retry the same request to check for a saved draft.",
+      );
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  }
+  const pending = week.cards.some((c) => c.key);
+  return (
+    <div className="fields mt-5">
+      <p>
+        Turn a recording transcript, idea or past post into seven editable
+        briefs. Drafts go to your shared studio. Nothing publishes here.
+      </p>
+      <fieldset disabled={busy} className="fields min-w-0">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="panel fields min-w-0">
+            <h2>What should we cover?</h2>
+            {strongest ? (
+              <div className="inset">
+                <div className="eyebrow">
+                  Strongest engagement · recent posts
+                </div>
+                <p>
+                  {strongest.title} · {rate(strongest).toFixed(1)}% interactions
+                  per reach across {strongest.reach} reached. Try a follow-up
+                  with a different example.
+                </p>
+                <button
+                  className="secondary"
+                  onClick={() =>
+                    save({ ...week, topic: strongest.title.slice(0, 150) })
+                  }
+                >
+                  Use as topic
+                </button>
+              </div>
+            ) : (
+              <Link className="blue" href="/performance">
+                Log results for a personalized suggestion →
+              </Link>
+            )}
+            <label>
+              Weekly topic
+              <input
+                value={week.topic}
+                maxLength={150}
+                onChange={(e) => save({ ...week, topic: e.target.value })}
+                placeholder="How to plan a first workshop"
+              />
+            </label>
+            {sources.length > 0 && (
+              <label>
+                Start from a workspace idea or trend
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      const s = sources[Number(e.target.value)];
+                      setSource(s.copy);
+                      save({ ...week, topic: s.name.slice(0, 150) });
+                    }
+                  }}
+                >
+                  <option value="">Choose a source</option>
+                  {sources.map((s, i) => (
+                    <option key={i} value={i}>
+                      {s.kind} · {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Transcript or notes (optional)
+              <textarea
+                rows={4}
+                value={source}
+                maxLength={50000}
+                onChange={(e) => setSource(e.target.value)}
+                placeholder="Paste a recording transcript to distribute excerpts across the week."
+              />
+            </label>
+            <Capture onText={setSource} />
+            <label>
+              Voice preferences for Claude
+              <textarea
+                maxLength={450}
+                value={week.voice}
+                onChange={(e) => save({ ...week, voice: e.target.value })}
+                placeholder="Short sentences. Use practical examples from workshops."
+              />
+            </label>
+            {strongest && (
+              <details>
+                <summary>Learn from strong openings</summary>
+                <p className="hint">
+                  Suggested from up to three posts ranked by interactions per
+                  reach. Edit the examples before requesting a Claude draft.
+                </p>
+                <p className="whitespace-pre-wrap">{voiceGuide(ranked)}</p>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    if (
+                      !week.voice ||
+                      confirm(
+                        "Replace your voice preferences with these examples?",
+                      )
+                    )
+                      save({ ...week, voice: voiceGuide(ranked) });
+                  }}
+                >
+                  Use this voice guide
+                </button>
+              </details>
+            )}
+            <div className="pair">
+              <label>
+                Start date
+                <input
+                  type="date"
+                  value={start}
+                  min="2000-01-01"
+                  max="2099-12-25"
+                  onChange={(e) => setStart(e.target.value)}
+                />
+              </label>
+              <label>
+                Primary platform
+                <select
+                  value={target}
+                  onChange={(e) =>
+                    setTarget(e.target.value as Card["platform"])
+                  }
+                >
+                  {platform.map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label>
+              Offer for the final day
+              <select
+                value={week.offer}
+                disabled={pending}
+                onChange={(e) => save({ ...week, offer: e.target.value })}
+              >
+                <option value="">No sales post</option>
+                {offers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              disabled={
+                pending ||
+                week.topic.trim().length < 2 ||
+                !start ||
+                start < "2000-01-01" ||
+                start > "2099-12-25"
+              }
+              onClick={() => {
+                if (
+                  week.cards.length &&
+                  !confirm(
+                    "Replace the current briefs? Existing studio drafts will remain.",
+                  )
+                )
+                  return;
+                save({
+                  ...week,
+                  cards: planWeek(start, week.topic, source, target, !!offer),
+                });
+                say("Seven briefs ready below.");
+              }}
+            >
+              {week.cards.length ? "Rebuild briefs" : "Create my week"} · Free
+            </button>
+            <p className="hint">
+              Save briefs and voice preferences for this account on this
+              browser. Source files and audio are excluded. Excerpts and Claude
+              preferences used in drafts become part of shared studio content.
+              Avoid shared devices.
+            </p>
+            <div className="actions-inline">
+              {remember ? (
+                <span>Saving in this browser</span>
+              ) : (
+                <button className="secondary" onClick={() => save(week, true)}>
+                  Remember this plan
+                </button>
+              )}
+              <button className="secondary" onClick={erase}>
+                Clear plan
+              </button>
+            </div>
+            {storageError && <p role="alert">{storageError}</p>}
+          </section>
+          <div className="fields min-w-0 self-start">
+            {insights && (
+              <section className="panel fields">
+                <h2>What people ask about</h2>
+                <p>
+                  Count English keywords in up to 1,000 live DMs and comments
+                  from the last 30 days. Only topic totals return to this page.
+                  No message text goes to Claude.
+                </p>
+                <button
+                  className="secondary"
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      setTopics(await insights());
+                    } catch {
+                      say(
+                        "Couldn’t check this inbox. Refresh and confirm the account.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Analyze this inbox
+                </button>
+                {topics?.length === 0 && <p>No matching topics yet.</p>}
+                {topics?.map((t) => (
+                  <button
+                    className="secondary"
+                    key={t.topic}
+                    onClick={() => save({ ...week, topic: t.topic })}
+                  >
+                    {t.topic} · {t.n} → Use as topic
+                  </button>
+                ))}
+              </section>
+            )}
+            {simulate && rules && (
+              <section className="panel fields">
+                <h2>Test the path to an offer</h2>
+                <p>
+                  {rules.enabled
+                    ? rules.automatic
+                      ? "Automatic rules"
+                      : "Assisted rules"
+                    : "Rules off"}{" "}
+                  · {rules.cap} reply limit. Simulate a new conversation at the
+                  current time. No message is sent.
+                </p>
+                {offer && (
+                  <strong>
+                    {offer.name} · {offer.keyword}
+                  </strong>
+                )}
+                <form
+                  className="fields"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    setBusy(true);
+                    try {
+                      setPreview(
+                        await simulate(
+                          String(f.get("sample")),
+                          String(f.get("channel")),
+                        ),
+                      );
+                    } catch {
+                      setPreview("Test unavailable. Check the account.");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <select name="channel" aria-label="Sample channel">
+                    <option>Comment</option>
+                    <option>DM</option>
+                  </select>
+                  <input
+                    name="sample"
+                    aria-label="Sample message"
+                    placeholder="Type a sample offer keyword"
+                    maxLength={500}
+                    required
+                  />
+                  <button className="secondary">Preview reply decision</button>
+                </form>
+                {preview && <p role="status">{preview}</p>}
+                <div className="actions-inline">
+                  <Link className="blue" href="/automations">
+                    Reply rules
+                  </Link>
+                  <Link className="blue" href="/audience/campaigns">
+                    Email campaigns
+                  </Link>
+                </div>
+              </section>
+            )}
+            <Outcomes posts={posts} storage={storage} receipts={receipts} />
+          </div>
+        </div>
+        {week.cards.length > 0 && (
+          <>
+            <div className="row">
+              <h2>{week.cards.length - missing.length} of 7 drafted</h2>
+              <div className="actions-inline">
+                {missing.length > 0 && (
+                  <button
+                    disabled={pending}
+                    onClick={() =>
+                      draft(
+                        week.cards.map((_, i) => i),
+                        false,
+                      )
+                    }
+                  >
+                    Create remaining templates · Free
+                  </button>
+                )}
+                <button
+                  className="secondary"
+                  onClick={() =>
+                    download(
+                      new Blob(
+                        [
+                          reviewCalendar(
+                            week.cards,
+                            new Date(),
+                            crypto.randomUUID(),
+                          ),
+                        ],
+                        { type: "text/calendar;charset=utf-8" },
+                      ),
+                      "studio-reviews.ics",
+                    )
+                  }
+                >
+                  Download review calendar
+                </button>
+                <Link className="button secondary" href="/planner">
+                  Planner →
+                </Link>
+              </div>
+            </div>
+            <p className="hint">
+              Dates are targets. Approve and schedule in Planner.{" "}
+              {ai &&
+                "Claude receives the brief, voice preferences, workspace brand context and applicable offer details. Each AI draft costs 5 credits. Templates use the workspace profile."}
+            </p>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {week.cards.map((card, i) => (
+                <section key={i} className="panel fields min-w-0">
+                  <div className="row">
+                    <h3>{card.date}</h3>
+                    <span className="eyebrow">
+                      {card.mode} · {card.kind}
+                    </span>
+                  </div>
+                  <div className="pair">
+                    <label>
+                      Goal
+                      <select
+                        disabled={!!card.result || !!card.key}
+                        value={card.intent}
+                        onChange={(e) =>
+                          change(i, {
+                            intent: e.target.value as Card["intent"],
+                          })
+                        }
+                      >
+                        {intents.map((p) => (
+                          <option key={p}>{p}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Platform
+                      <select
+                        disabled={!!card.result || !!card.key}
+                        value={card.platform}
+                        onChange={(e) =>
+                          change(i, {
+                            platform: e.target.value as Card["platform"],
+                          })
+                        }
+                      >
+                        {platform.map((p) => (
+                          <option key={p}>{p}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <textarea
+                    rows={4}
+                    aria-label={"Brief for " + card.date}
+                    value={card.brief}
+                    maxLength={900}
+                    readOnly={!!card.result || !!card.key}
+                    onChange={(e) => change(i, { brief: e.target.value })}
+                  />
+                  {card.kind === "reel" && (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={card.filmed}
+                        onChange={(e) =>
+                          change(i, { filmed: e.target.checked })
+                        }
+                      />
+                      Footage recorded
+                    </label>
+                  )}
+                  <div className="actions-inline">
+                    {card.result ? (
+                      <>
+                        <Link
+                          className="button"
+                          href={paths[card.kind] + "/" + card.result}
+                        >
+                          Review draft →
+                        </Link>
+                        {card.kind === "reel" && (
+                          <Link
+                            className="blue"
+                            href={"/teleprompter/" + card.result}
+                          >
+                            Rehearse
+                          </Link>
+                        )}
+                      </>
+                    ) : card.key ? (
+                      <button onClick={() => draft([i], !!card.paid)}>
+                        Retry{" "}
+                        {card.paid ? "Claude · up to 5 credits" : "template"}
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          className="secondary"
+                          onClick={() => draft([i], false)}
+                        >
+                          Create template
+                        </button>
+                        {ai && (
+                          <button onClick={() => draft([i], true)}>
+                            Claude · {costs[card.kind]} credits
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </fieldset>
+      {notice && (
+        <p role="status" className="panel sticky bottom-3">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { currentAccount } from "@/lib/account";
 import { Brand } from "./brand";
 import {
   LayoutDashboard,
+  CalendarRange,
   Radar,
   Lightbulb,
   LayoutGrid,
@@ -27,6 +28,7 @@ import Link from "next/link";
 import { requireWorkspace, signOut } from "@/lib/auth";
 
 const routes: Record<string, string> = {
+  "Create my week": "/week",
   "AI agents": "/agents",
   Pipeline: "/pipeline",
   Audience: "/audience",
@@ -47,7 +49,11 @@ const routes: Record<string, string> = {
   Store: "/store",
 };
 const sections = [
-  ["Research", ["Trend Radar", "Idea Bank"], [Radar, Lightbulb]],
+  [
+    "Research",
+    ["Create my week", "Trend Radar", "Idea Bank"],
+    [CalendarRange, Radar, Lightbulb],
+  ],
   [
     "Create",
     ["Carousels", "Image Library", "Reel Studio"],

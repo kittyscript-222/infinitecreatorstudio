@@ -1,3 +1,4 @@
+import { weekFlow } from "./week-flow";
 import { accountFlow } from "./account-flow";
 import { social } from "../lib/db/social";
 import { hostedDraftFlow } from "./hosted-draft-flow";
@@ -112,6 +113,13 @@ async function edit(dir: string, token: string, denied: string) {
         ? route.continue()
         : route.abort(),
     );
+    if (process.argv.includes("--week-only")) {
+      await context.addCookies([
+        { name: "authjs.session-token", value: token, url: origin },
+      ]);
+      await weekFlow(context, origin);
+      return;
+    }
     if (!stress) {
       await page.goto(origin, { waitUntil: "networkidle" });
       for (const width of [320, 390, 768, 1280]) {
@@ -166,6 +174,7 @@ async function edit(dir: string, token: string, denied: string) {
     if (!stress) {
       await accountFlow(context, origin);
       await hostedDraftFlow(context, origin);
+      await weekFlow(context, origin);
     }
     assert.equal(
       await page

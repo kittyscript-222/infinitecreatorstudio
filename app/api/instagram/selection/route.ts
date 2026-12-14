@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     await remember(c.userId, c.id, chosen);
     const path = form.get("page") ?? "";
     return back(
-      ["/agents", "/pipeline", "/performance", settings].includes(path)
+      ["/agents", "/pipeline", "/performance", "/week", settings].includes(path)
         ? path
         : settings,
     );

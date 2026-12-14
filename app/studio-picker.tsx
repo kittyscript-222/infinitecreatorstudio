@@ -28,6 +28,7 @@ export default function StudioPicker({
     "/agents",
     "/pipeline",
     "/performance",
+    "/week",
     "/settings/instagram",
   ].includes(active);
   return (

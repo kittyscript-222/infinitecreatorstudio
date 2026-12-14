@@ -6,6 +6,7 @@ export const platform = ["Instagram", "TikTok", "YouTube"] as const;
 export const requestSchema = z.object({
   key: z.uuid(),
   sourceId: z.uuid().optional(),
+  weekIndex: z.number().int().min(0).max(6).optional(),
   kind: z.enum(kinds),
   topic: z.string().trim().min(2).max(1800),
   intent: z.enum(intents),

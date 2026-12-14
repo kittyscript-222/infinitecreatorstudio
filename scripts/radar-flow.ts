@@ -137,6 +137,40 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await ideas.nth(2).waitFor({ state: "detached", timeout: 10000 });
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await ideas.count(), 2);
+    // Keep the previous view on screen even on a slow mobile navigation.
+    await page.route(
+      (url) => url.origin === origin && url.pathname === "/planner",
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.continue();
+      },
+    );
+    const transition = await page.evaluateHandle(() => {
+      let blank = false;
+      const observer = new MutationObserver(() => {
+        if (
+          !document.querySelector(".shell aside")?.getClientRects().length ||
+          !document.querySelector("#main h1")?.getClientRects().length
+        )
+          blank = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      return () => {
+        observer.disconnect();
+        return blank;
+      };
+    });
+    await page.locator('.studio-dock a[href="/planner"]').click();
+    await page.waitForURL("**/planner");
+    await page
+      .getByRole("heading", { name: "Your month, blocked out" })
+      .waitFor({ timeout: 10000 });
+    assert.equal(
+      await transition.evaluate((stop) => stop()),
+      false,
+      "Studio disappeared during navigation",
+    );
+    await transition.dispose();
     console.log(
       "Trend Radar search, dismissal recovery, simulated web research, Idea Bank saves, filters, recovery, archive and both editor handoffs passed",
     );

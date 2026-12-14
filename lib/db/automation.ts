@@ -5,7 +5,7 @@ import { content } from "./content";
 import { studio } from "./studio";
 import { replyPlan, writeReply, matchOffer } from "../agent";
 import { configured } from "../ai/provider";
-import { syncInsights } from "./health";
+
 type Work = {
   actor: string;
   workspace: string;
@@ -128,19 +128,4 @@ export async function runJob(job: Work, send: typeof fetch = fetch) {
       tx.execute(sql`delete from reply_work where message=${job.message_id}`),
     );
   return result;
-}
-export async function syncDaily() {
-  if (process.env.INSTAGRAM_INSIGHTS !== "true") return;
-  const list = await db.execute<{
-    workspace: string;
-    actor: string;
-    account_id: string;
-  }>(sql`select * from daily_insights()`);
-  for (const a of list.rows)
-    try {
-      await syncInsights(a.actor, a.workspace, a.account_id);
-    } catch {
-      console.warn("Account sync deferred");
-      process.exitCode = 1;
-    }
 }

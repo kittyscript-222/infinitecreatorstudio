@@ -118,7 +118,11 @@ export default async function Performance({
                       last.toISOString().slice(0, 16).replace("T", " ") +
                       " UTC. "
                     : "") +
-                  "Checks up to 200 recent posts on open, once an hour. Only complete results with reach are ranked."
+                  (process.env.CRON_SECRET &&
+                  process.env.VERCEL_ENV === "production"
+                    ? "Daily background sync. "
+                    : "") +
+                  "Checks up to 200 recent posts when you open Analytics, at most once an hour."
                 : !manager
                   ? "Workspace managers can refresh connected accounts."
                   : active?.manual

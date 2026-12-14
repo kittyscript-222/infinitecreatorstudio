@@ -1,4 +1,5 @@
-import { claim, runJob, syncDaily } from "../lib/db/automation";
+import { syncDaily } from "../lib/db/insights";
+import { claim, runJob } from "../lib/db/automation";
 import { pool } from "../lib/db/scoped";
 async function main() {
   if (process.argv.includes("--sync")) return syncDaily();

@@ -116,7 +116,7 @@ export default async function Shell({
   ].includes(active)
     ? { method: "post", action: "/api/instagram/selection" }
     : { action: choose };
-  const picker = (
+  const picker = () => (
     <details className="picker">
       <summary>
         <span>
@@ -201,7 +201,7 @@ export default async function Shell({
           <summary>
             <Menu /> Menu
           </summary>
-          {picker}
+          {picker()}
           <Link href="/overview">Overview</Link>
           {Object.entries(routes)
             .filter(([title]) => visible(title))
@@ -214,7 +214,7 @@ export default async function Shell({
           <Logout />
         </details>
         <div className="rail">
-          {picker}
+          {picker()}
           <nav>
             <Link
               className={!team && active === "/overview" ? "current" : ""}

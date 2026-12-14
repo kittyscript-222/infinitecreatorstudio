@@ -713,4 +713,14 @@ async function main() {
     }
   }
 }
-main().finally(() => pool.end());
+main()
+  .catch((error: unknown) => {
+    // Keep the failing fixture and line visible in CI without logging any request data.
+    const location =
+      error instanceof Error &&
+      error.stack?.match(/scripts\/[a-z-]+\.ts:\d+/)?.[0];
+    if (process.env.GITHUB_ACTIONS === "true" && location)
+      console.error("::error::Browser check failed in " + location);
+    throw error;
+  })
+  .finally(() => pool.end());

@@ -19,13 +19,29 @@ export default function Background({
   const [zoom, setZoom] = useState(100);
   const [x, moveX] = useState(50),
     [y, moveY] = useState(50);
-  const [recent, tell] = useState<{ id: string; message: string }>(),
+  const [recent, tell] = useState<{
+      id: string;
+      message: string;
+      destination: string;
+    }>(),
     [error, fail] = useState("");
   const status = recent && savedIds.includes(recent.id) ? recent.message : "";
   const [busy, wait] = useState(false);
   const job = useRef("");
   const picking = useRef(false);
   useEditExit(() => !!photo);
+  const lastShown = useRef("");
+  // A successful upload can outlive a dropped or stale router refresh.
+  // Only retry navigation. Never resubmit a crop or interrupt a new edit.
+  useEffect(() => {
+    if (recent && status) lastShown.current = recent.id;
+    if (!recent || lastShown.current === recent.id || photo || busy) return;
+    const timer = window.setTimeout(() => {
+      if (!picking.current && location.pathname === "/library")
+        location.replace(recent.destination);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [recent, status, photo, busy]);
   useEffect(() => () => photo?.close(), [photo]);
   useEffect(() => {
     if (photo && canvas.current) drawCrop(canvas.current, photo, zoom, x, y);
@@ -105,6 +121,9 @@ export default function Background({
       choose(undefined);
       tell({
         id: result.id,
+        destination: folder
+          ? "/library?folder=" + encodeURIComponent(group)
+          : "/library",
         message:
           "Saved " +
           label +

@@ -208,7 +208,7 @@ export default async function Page({
   return (
     <Shell active="/agents">
       <div className="eyebrow">04 · Convert</div>
-      <h1>AI agents</h1>
+      <h1>Conversations</h1>
       <div className="row">
         <p>
           Review DMs and private replies to keyword comments. Practice
@@ -285,7 +285,7 @@ export default async function Page({
             </Link>
           )}
           {!rows.length && filtered && <p>No matching conversations</p>}
-          <details open={!rows.length && !filtered}>
+          <details id="practice" open={!rows.length && !filtered}>
             <summary>+ Practice conversation</summary>
             <form className="fields mt-4" action={create}>
               <label>

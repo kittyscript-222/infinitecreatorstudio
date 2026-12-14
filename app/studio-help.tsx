@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowRight, BookOpen, ChevronDown, Search, X } from "lucide-react";
@@ -148,10 +149,10 @@ export default function StudioHelp({
               {last && (
                 <div className="help-starts">
                   {starts.map(([label, url]) => (
-                    <a key={url} href={url} onClick={remember}>
+                    <Link key={url} href={url} onClick={close}>
                       {label}
                       <ArrowRight size={16} />
-                    </a>
+                    </Link>
                   ))}
                 </div>
               )}
@@ -241,7 +242,8 @@ export default function StudioHelp({
                               </small>
                             ) : (
                               url !== route && (
-                                <a
+                                <Link
+                                  onClick={close}
                                   className="blue"
                                   href={login ? "/login" : url}
                                 >
@@ -249,7 +251,7 @@ export default function StudioHelp({
                                     ? "Sign in to the studio"
                                     : "Open tool"}{" "}
                                   →
-                                </a>
+                                </Link>
                               )
                             )}
                           </details>

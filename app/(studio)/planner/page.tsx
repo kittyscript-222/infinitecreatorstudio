@@ -11,6 +11,7 @@ export default async function Planner({
 }: {
   searchParams: Promise<{ piece?: string }>;
 }) {
+  const { piece } = await searchParams;
   const s = await context(),
     id = s.id,
     account = (await currentAccount()).active?.id,
@@ -62,8 +63,8 @@ export default async function Planner({
         publishing is enabled. Other posts require manual publishing.
       </p>
       <Calendar
-        initial={(await searchParams).piece}
-        key={id + account}
+        initial={piece}
+        key={id + (account ?? "all") + (piece ?? "")}
         items={items}
         rows={rows}
         move={move}

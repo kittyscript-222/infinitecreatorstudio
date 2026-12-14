@@ -25,8 +25,23 @@ export async function voiceFlow(context: BrowserContext, origin: string) {
     await page.goto(origin + "/carousels", { waitUntil: "networkidle" });
     if (await button("Skip guide").isVisible())
       await button("Skip guide").click();
+    await page.keyboard.press("Control+k");
+    const finder = page.getByRole("dialog", { name: "Find a tool" });
+    await finder.getByRole("searchbox").fill("calendar");
+    await finder.getByRole("link", { name: /Planner/ }).click();
+    await page
+      .getByRole("heading", { name: "Your month, blocked out" })
+      .waitFor();
+    await button("Find a tool").click();
+    await finder.getByRole("searchbox").fill("dictate");
+    await page.keyboard.press("Enter");
+    await page.waitForURL("**/carousels");
     const topic = page.locator("textarea[name=topic]:visible");
     await topic.fill("Original idea");
+    await page
+      .getByRole("region", { name: "Carousel style preview" })
+      .getByText("Original idea")
+      .waitFor();
     await button("Speak your carousel").click();
     await button("Start dictation").click();
     await button("Stop listening").waitFor();

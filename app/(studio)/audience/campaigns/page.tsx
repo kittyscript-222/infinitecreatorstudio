@@ -37,7 +37,7 @@ export default async function Page({
     redirect("/audience/campaigns?result=" + result);
   }
   return (
-    <Shell active="/audience">
+    <Shell active="/audience/campaigns">
       <div className="eyebrow">04 · Convert</div>
       <div className="row">
         <h1>Email campaigns</h1>

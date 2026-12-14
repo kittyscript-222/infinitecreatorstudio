@@ -50,7 +50,7 @@ export default async function Page({
             checkout to expire.
           </p>
         )}
-        {s.role === "owner" && (
+        {s.role === "owner" && enabled && (
           <form action={buy} className="fields">
             {info?.customer && (
               <button name="key" value="manage" disabled={!enabled}>

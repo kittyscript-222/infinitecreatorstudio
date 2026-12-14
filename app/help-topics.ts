@@ -4,7 +4,7 @@ export const topics = [
     "/overview",
     "Home",
     "Find your next task",
-    "Check Today’s priorities for work awaiting review. Open a saved campaign from Create my week or use Calendar to fill an empty day.",
+    "Check Today’s priorities for work awaiting review. Use Find a tool (Ctrl or ⌘ + K) to search by task, like slides or calendar. The links beside it take you to related tools.",
   ],
   [
     "/overview",

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Plus, Sparkles, X, ArrowUpRight } from "lucide-react";
-import { usePathname } from "next/navigation";
+
 import { createDraft } from "./(studio)/create";
 import { costs } from "@/lib/credits";
 
@@ -11,6 +11,11 @@ const choices = [
   ["Capture a voice note", "/week#capture", "Record locally or import notes"],
   ["Upload footage", "/reels", "Build a cut from up to ten clips"],
   ["Write a reel", "/reels#script", "Draft, rehearse and edit a script"],
+  [
+    "Speak a carousel",
+    "/carousels#voice",
+    "Dictate your ideas and review the slides",
+  ],
   ["Design a carousel", "/carousels", "Write and export a slide deck"],
   [
     "Start with an idea",
@@ -44,19 +49,21 @@ export default function StudioTools({
   account,
   active,
   ai,
+  advice,
 }: {
   mode: "create" | "assist" | "mobile";
   workspace: string;
   account?: string;
   active: string;
   ai?: boolean;
+  advice?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [busy, wait] = useState(false),
     [message, say] = useState(""),
     [result, show] = useState("");
   const [pending, keep] = useState<{ key: string; topic: string }>();
-  const path = usePathname();
+
   const assist = mode === "assist";
   const Icon = assist ? Sparkles : Plus;
   return (
@@ -89,6 +96,7 @@ export default function StudioTools({
           <div className="fields">
             <p>
               {guidance[active] ||
+                advice ||
                 "Choose a specific audience, one goal and one next step for your content."}
             </p>
             <form
@@ -123,7 +131,7 @@ export default function StudioTools({
                     topic:
                       request.topic +
                       "\nContext: " +
-                      (guidance[active] || "Plan the next post."),
+                      (guidance[active] || advice || "Plan the next post."),
                   });
                   if ("error" in reply) {
                     say(reply.error);
@@ -179,7 +187,7 @@ export default function StudioTools({
                 key={name}
                 className="panel"
                 onClick={() => {
-                  if (path === href.split("#")[0]) ref.current?.close();
+                  ref.current?.close();
                 }}
                 href={href}
               >

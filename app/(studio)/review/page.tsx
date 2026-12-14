@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import Link from "next/link";
 import Shell from "@/app/shell";
 import { currentAccount } from "@/lib/account";
@@ -65,16 +66,18 @@ export default async function ReviewQueue({
         Open calendar →
       </Link>
       {!total ? (
-        <section className="panel fields">
-          <h2>All caught up</h2>
-          <p>
-            Submit a draft from the editor’s Review & history page to see it
-            here.
-          </p>
-          <Link className="blue" href="/content?state=draft">
-            Review drafts →
-          </Link>
-        </section>
+        <StudioEmpty
+          icon="review"
+          title="All caught up"
+          actions={
+            <Link className="blue" href="/content?state=draft">
+              Review drafts →
+            </Link>
+          }
+        >
+          Open a saved draft and submit it from Review &amp; history to bring it
+          into the queue.
+        </StudioEmpty>
       ) : !piece ||
         piece.review !== "review" ||
         piece.archived ||

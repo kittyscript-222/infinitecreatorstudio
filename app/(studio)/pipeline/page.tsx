@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import { currentAccount } from "@/lib/account";
 import Pager, { pageNumber, pageSize } from "../pager";
 import Shell from "@/app/shell";
@@ -33,47 +34,64 @@ export default async function Page({
           Open inbox
         </Link>
       </div>
-      <div
-        className="sales-board"
-        role="region"
-        aria-label="Lead stages"
-        tabIndex={0}
-      >
-        {stages.map((stage) => {
-          const rows = leads.filter((l) => l.stage === stage);
-          return (
-            <section key={stage}>
-              <div className="row eyebrow">
-                {stage}
-                <span>{rows.length}</span>
-              </div>
-              {!rows.length && (
-                <div className="inset text-center hint">Empty</div>
-              )}
-              {rows.map((l) => (
-                <Link
-                  key={l.id}
-                  href={"/agents?lead=" + l.id}
-                  className="panel block mt-4"
-                >
-                  <strong>@{l.handle}</strong>
-                  <p className="hint">
-                    {l.connection === "practice" ? "Practice · " : ""}
-                    {l.lastInbound.toISOString().slice(0, 10)}
-                  </p>
-                  {l.paused ? (
-                    <span className="chip chip-amber">
-                      {l.blocked ? "Opted out" : "Paused"}
-                    </span>
-                  ) : Date.now() - +l.lastInbound > 172800000 ? (
-                    <span className="chip chip-accent">Quiet for 2+ days</span>
-                  ) : null}
-                </Link>
-              ))}
-            </section>
-          );
-        })}
-      </div>
+      {!leads.length && page === 1 ? (
+        <StudioEmpty
+          icon="inbox"
+          title="Your first lead starts in the inbox"
+          actions={
+            <Link className="button" href="/agents#practice">
+              Practice a conversation →
+            </Link>
+          }
+        >
+          Try a sample message, then open the conversation to assign a stage and
+          add a note.
+        </StudioEmpty>
+      ) : (
+        <div
+          className="sales-board"
+          role="region"
+          aria-label="Lead stages"
+          tabIndex={0}
+        >
+          {stages.map((stage) => {
+            const rows = leads.filter((l) => l.stage === stage);
+            return (
+              <section key={stage}>
+                <div className="row eyebrow">
+                  {stage}
+                  <span>{rows.length}</span>
+                </div>
+                {!rows.length && (
+                  <div className="inset text-center hint">Empty</div>
+                )}
+                {rows.map((l) => (
+                  <Link
+                    key={l.id}
+                    href={"/agents?lead=" + l.id}
+                    className="panel block mt-4"
+                  >
+                    <strong>@{l.handle}</strong>
+                    <p className="hint">
+                      {l.connection === "practice" ? "Practice · " : ""}
+                      {l.lastInbound.toISOString().slice(0, 10)}
+                    </p>
+                    {l.paused ? (
+                      <span className="chip chip-amber">
+                        {l.blocked ? "Opted out" : "Paused"}
+                      </span>
+                    ) : Date.now() - +l.lastInbound > 172800000 ? (
+                      <span className="chip chip-accent">
+                        Quiet for 2+ days
+                      </span>
+                    ) : null}
+                  </Link>
+                ))}
+              </section>
+            );
+          })}
+        </div>
+      )}
       <Pager path="/pipeline" page={page} more={rows.length > pageSize} />
     </Shell>
   );

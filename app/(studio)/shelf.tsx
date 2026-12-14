@@ -1,4 +1,7 @@
 "use client";
+import StudioEmpty from "../studio-empty";
+import type { Design } from "@/lib/design";
+import css from "./builder.module.css";
 import VoiceNote from "./voice-note";
 import RadarIndex, { Research } from "./trends/radar";
 import { IntentChip } from "@/app/intent-chip";
@@ -24,6 +27,7 @@ const names = {
   reel: "Write reel script",
 };
 export default function Shelf({
+  design,
   saved,
   account,
   brief,
@@ -40,6 +44,7 @@ export default function Shelf({
   balance,
   ai,
 }: {
+  design?: Design;
   saved: string[];
   account?: string;
   userId: string;
@@ -63,6 +68,7 @@ export default function Shelf({
   balance: number;
   ai: boolean;
 }) {
+  const [slides, resize] = useState(7);
   const [topic, write] = useState(
       brief?.topic || winner || seed?.lines[0] || "",
     ),
@@ -153,292 +159,341 @@ export default function Shelf({
   const rows = items.filter((i) => filter === "All" || i.intent === filter);
   return (
     <>
-      <form
-        className={
-          kind === "trend"
-            ? "panel fields composer radar-form"
-            : "panel fields composer"
-        }
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (busy || pending !== null || inFlight.current) return;
-          const data = new FormData(e.currentTarget);
-          const key = crypto.randomUUID();
-          inFlight.current = true;
-          remember(key);
-          found("");
-          setBusy(true);
-          say("");
-          try {
-            const result = await createDraft(id, {
-              key,
-              account,
-              sourceId,
-              formatId: spoken ? undefined : brief?.formatId,
-              spoken,
-              kind,
-              topic:
-                kind === "trend"
-                  ? topic.trim() || "Creator businesses and personal brands"
-                  : topic,
-              intent,
-              offerId: intent === "Sell" ? offer || undefined : undefined,
-              platform: channel,
-              mode,
-              count: Number(data.get("count") || 7),
-              ai: paid,
-            });
-            if ("error" in result) {
-              if (!result.pending) remember(null);
-              say(result.error);
-              return;
-            }
-            remember(null);
-            if (short) {
-              show("All");
-              mark(result.result);
-              router.refresh();
-            } else router.push(paths[kind] + "/" + result.result);
-          } catch {
-            say(
-              "Connection interrupted. Check the original request before creating another draft.",
-            );
-          } finally {
-            setBusy(false);
-            inFlight.current = false;
+      <div className={design ? css.deck : undefined}>
+        <form
+          className={
+            kind === "trend"
+              ? "panel fields composer radar-form"
+              : "panel fields composer"
           }
-        }}
-      >
-        {kind === "trend" ? (
-          <Research
-            topic={topic}
-            write={write}
-            channel={channel}
-            choose={setChannel}
-            paid={paid}
-            setPaid={setPaid}
-            balance={balance}
-            ai={ai}
-            disabled={busy || pending !== null || (intent === "Sell" && !offer)}
-            busy={busy}
-            intent={intent}
-            aim={aim}
-            offers={offers}
-            offer={offer}
-            select={select}
-          />
-        ) : (
-          <>
-            {brief && <div className="inset">{brief.description}</div>}
-            <div className="row">
-              <div className="eyebrow blue">
-                {winner
-                  ? "Expand a top post"
-                  : brief
-                    ? "From Trend Radar"
-                    : seed
-                      ? "From your idea"
-                      : "From a prompt"}
-              </div>
-              <Link className="blue text-sm" href="/onboarding">
-                {reader ? reader.slice(0, 65) : "Define your reader →"}
-              </Link>
-            </div>
-            {kind === "carousel" && (
-              <div id="voice" className="actions-inline">
-                <VoiceNote
-                  value={topic}
-                  disabled={busy || pending !== null}
-                  apply={(text) => {
-                    write(text);
-                    setSpoken(true);
-                    say("");
-                  }}
-                />
-                {spoken && (
-                  <button
-                    type="button"
-                    className="secondary small"
-                    onClick={() => setSpoken(false)}
-                  >
-                    Use as a regular topic
-                  </button>
-                )}
-              </div>
-            )}
-            <label>
-              What do you want to say?
-              <textarea
-                name="topic"
-                required
-                minLength={2}
-                rows={short ? 2 : 4}
-                maxLength={1800}
-                value={topic}
-                onChange={(e) => write(e.target.value)}
-                placeholder="For example, a ten-minute Sunday reset for busy team leads"
-              />
-            </label>
-            {spoken && (
-              <div className="hint">
-                {paid
-                  ? "Claude will adapt your transcript into slides."
-                  : "Your words will be split into slides for free. Use AI for a rewrite."}{" "}
-                Review the text, then choose Build carousel.
-              </div>
-            )}
-            {pillars.length > 0 && (
-              <div className="actions-inline">
-                {pillars.slice(0, 6).map((a, i) => (
-                  <button
-                    className="secondary small"
-                    key={i}
-                    type="button"
-                    onClick={() => {
-                      write(a);
-                      setSpoken(false);
-                    }}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="choices">
-              <label>
-                Job
-                <select
-                  value={intent}
-                  onChange={(e) => aim(e.target.value as Draft["intent"])}
-                >
-                  {intents.map((a) => (
-                    <option key={a}>{a}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Platform
-                <select
-                  value={channel}
-                  onChange={(e) =>
-                    setChannel(e.target.value as Draft["platform"])
-                  }
-                >
-                  {platform.map((a) => (
-                    <option key={a}>{a}</option>
-                  ))}
-                </select>
-              </label>
-              {
-                <label>
-                  Format
-                  <select
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value as Draft["mode"])}
-                  >
-                    {["Teach", "Story", "List"].map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
-                  </select>
-                </label>
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (busy || pending !== null || inFlight.current) return;
+            const data = new FormData(e.currentTarget);
+            const key = crypto.randomUUID();
+            inFlight.current = true;
+            remember(key);
+            found("");
+            setBusy(true);
+            say("");
+            try {
+              const result = await createDraft(id, {
+                key,
+                account,
+                sourceId,
+                formatId: spoken ? undefined : brief?.formatId,
+                spoken,
+                kind,
+                topic:
+                  kind === "trend"
+                    ? topic.trim() || "Creator businesses and personal brands"
+                    : topic,
+                intent,
+                offerId: intent === "Sell" ? offer || undefined : undefined,
+                platform: channel,
+                mode,
+                count: Number(data.get("count") || 7),
+                ai: paid,
+              });
+              if ("error" in result) {
+                if (!result.pending) remember(null);
+                say(result.error);
+                return;
               }
+              remember(null);
+              if (short) {
+                show("All");
+                mark(result.result);
+                router.refresh();
+              } else router.push(paths[kind] + "/" + result.result);
+            } catch {
+              say(
+                "Connection interrupted. Check the original request before creating another draft.",
+              );
+            } finally {
+              setBusy(false);
+              inFlight.current = false;
+            }
+          }}
+        >
+          {kind === "trend" ? (
+            <Research
+              topic={topic}
+              write={write}
+              channel={channel}
+              choose={setChannel}
+              paid={paid}
+              setPaid={setPaid}
+              balance={balance}
+              ai={ai}
+              disabled={
+                busy || pending !== null || (intent === "Sell" && !offer)
+              }
+              busy={busy}
+              intent={intent}
+              aim={aim}
+              offers={offers}
+              offer={offer}
+              select={select}
+            />
+          ) : (
+            <>
+              {brief && <div className="inset">{brief.description}</div>}
+              <div className="row">
+                <div className="eyebrow blue">
+                  {winner
+                    ? "Expand a top post"
+                    : brief
+                      ? "From Trend Radar"
+                      : seed
+                        ? "From your idea"
+                        : "From a prompt"}
+                </div>
+                <Link className="blue text-sm" href="/onboarding">
+                  {reader ? reader.slice(0, 65) : "Define your reader →"}
+                </Link>
+              </div>
               {kind === "carousel" && (
+                <div id="voice" className="actions-inline">
+                  <VoiceNote
+                    value={topic}
+                    disabled={busy || pending !== null}
+                    apply={(text) => {
+                      write(text);
+                      setSpoken(true);
+                      say("");
+                    }}
+                  />
+                  {spoken && (
+                    <button
+                      type="button"
+                      className="secondary small"
+                      onClick={() => setSpoken(false)}
+                    >
+                      Use as a regular topic
+                    </button>
+                  )}
+                </div>
+              )}
+              <label>
+                What do you want to say?
+                <textarea
+                  name="topic"
+                  required
+                  minLength={2}
+                  rows={short ? 2 : 4}
+                  maxLength={1800}
+                  value={topic}
+                  onChange={(e) => write(e.target.value)}
+                  placeholder="For example, a ten-minute Sunday reset for busy team leads"
+                />
+              </label>
+              {spoken && (
+                <div className="hint">
+                  {paid
+                    ? "Claude will adapt your transcript into slides."
+                    : "Your words will be split into slides for free. Use AI for a rewrite."}{" "}
+                  Review the text, then choose Build carousel.
+                </div>
+              )}
+              {pillars.length > 0 && (
+                <div className="actions-inline">
+                  {pillars.slice(0, 6).map((a, i) => (
+                    <button
+                      className="secondary small"
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        write(a);
+                        setSpoken(false);
+                      }}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="choices">
                 <label>
-                  Slides
-                  <select name="count" defaultValue={7}>
-                    {[6, 7, 8, 9, 10].map((a) => (
+                  Job
+                  <select
+                    value={intent}
+                    onChange={(e) => aim(e.target.value as Draft["intent"])}
+                  >
+                    {intents.map((a) => (
                       <option key={a}>{a}</option>
                     ))}
                   </select>
                 </label>
-              )}
-              {intent === "Sell" && (
                 <label>
-                  Offer
+                  Platform
                   <select
-                    value={offer}
-                    required
-                    onChange={(e) => select(e.target.value)}
+                    value={channel}
+                    onChange={(e) =>
+                      setChannel(e.target.value as Draft["platform"])
+                    }
                   >
-                    <option value="">Choose offer</option>
-                    {offers.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}
-                      </option>
+                    {platform.map((a) => (
+                      <option key={a}>{a}</option>
                     ))}
                   </select>
                 </label>
-              )}
-            </div>
-            {intent === "Sell" && !offers.length && (
-              <Link className="blue" href="/offers">
-                Add an offer first →
-              </Link>
-            )}
-            <div className="row">
-              <div className="hint">
-                {ai ? (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={paid}
-                      onChange={(e) => setPaid(e.target.checked)}
-                    />
-                    Use AI · {costs[kind]} credits · {balance} available
+                {
+                  <label>
+                    Format
+                    <select
+                      value={mode}
+                      onChange={(e) => setMode(e.target.value as Draft["mode"])}
+                    >
+                      {["Teach", "Story", "List"].map((a) => (
+                        <option key={a}>{a}</option>
+                      ))}
+                    </select>
                   </label>
-                ) : (
-                  "Guided template · Free · AI is off"
+                }
+                {kind === "carousel" && (
+                  <label>
+                    Slides
+                    <select
+                      name="count"
+                      value={slides}
+                      onChange={(e) => resize(Number(e.target.value))}
+                    >
+                      {[6, 7, 8, 9, 10].map((a) => (
+                        <option key={a}>{a}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {intent === "Sell" && (
+                  <label>
+                    Offer
+                    <select
+                      value={offer}
+                      required
+                      onChange={(e) => select(e.target.value)}
+                    >
+                      <option value="">Choose offer</option>
+                      {offers.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
               </div>
-              <button disabled={busy || pending !== null}>
-                <Sparkles size={19} />
-                {busy ? "Working…" : names[kind]}
-              </button>
-            </div>
-            {paid && (
-              <span className="hint">
-                Shares your brief, profile, selected offer and enabled examples
-                with Anthropic.
+              {intent === "Sell" && !offers.length && (
+                <Link className="blue" href="/offers">
+                  Add an offer first →
+                </Link>
+              )}
+              <div className="row">
+                <div className="hint">
+                  {ai ? (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={paid}
+                        onChange={(e) => setPaid(e.target.checked)}
+                      />
+                      Use AI · {costs[kind]} credits · {balance} available
+                    </label>
+                  ) : (
+                    "Guided template · Free · AI is off"
+                  )}
+                </div>
+                <button disabled={busy || pending !== null}>
+                  <Sparkles size={19} />
+                  {busy ? "Working…" : names[kind]}
+                </button>
+              </div>
+              {paid && (
+                <span className="hint">
+                  Shares your brief, profile, selected offer and enabled
+                  examples with Anthropic.
+                </span>
+              )}
+            </>
+          )}
+          {pending && !busy && (
+            <div className="inset fields">
+              <span role="status">
+                Check your last request without spending more credits.
               </span>
-            )}
-          </>
-        )}
-        {pending && !busy && (
-          <div className="inset fields">
-            <span role="status">
-              Check your last request without spending more credits.
-            </span>
-            <div className="actions-inline">
-              <button type="button" onClick={recover}>
-                Check request
-              </button>
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Dismiss this check? Any running request can still finish and use its original credits.",
-                    )
-                  ) {
-                    remember(null);
-                    say("");
-                  }
-                }}
-              >
-                Dismiss
-              </button>
+              <div className="actions-inline">
+                <button type="button" onClick={recover}>
+                  Check request
+                </button>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Dismiss this check? Any running request can still finish and use its original credits.",
+                      )
+                    ) {
+                      remember(null);
+                      say("");
+                    }
+                  }}
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
-          </div>
+          )}
+          {recovered && (
+            // Load the committed version independently of the interrupted router request.
+            <a className="blue" href={paths[kind] + "/" + recovered}>
+              Open recovered draft →
+            </a>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </form>
+        {design && (
+          <section className={css.preview} aria-label="Carousel style preview">
+            <div
+              className={css.poster}
+              style={{
+                background: design.palette[0],
+                color: design.palette[1],
+                fontFamily:
+                  design.fonts === "Serif"
+                    ? "Georgia,serif"
+                    : design.fonts === "Mono"
+                      ? "monospace"
+                      : "inherit",
+              }}
+            >
+              <small>
+                {channel} · {intent}
+              </small>
+              <div>
+                <i style={{ background: design.palette[2] }} />
+                <b>
+                  {topic.trim().split(/\s+/).slice(0, 11).join(" ") ||
+                    "Your opening line goes here."}
+                </b>
+              </div>
+              <small>01 / {String(slides).padStart(2, "0")}</small>
+            </div>
+            <span className="eyebrow">Cover preview</span>
+            <Link
+              title="Open design settings in a new tab"
+              target="_blank"
+              rel="noopener"
+              href="/settings/design"
+            >
+              {design.palette.map((color, i) => (
+                <i key={i} style={{ background: color }} />
+              ))}
+              {design.name} ↗
+            </Link>
+          </section>
         )}
-        {recovered && (
-          // Load the committed version independently of the interrupted router request.
-          <a className="blue" href={paths[kind] + "/" + recovered}>
-            Open recovered draft →
-          </a>
-        )}
-        {error && <p role="alert">{error}</p>}
-      </form>
+      </div>
       {kind === "trend" ? (
         <RadarIndex
           workspace={id}
@@ -451,10 +506,11 @@ export default function Shelf({
         />
       ) : (
         <>
-          <div className="tabs">
+          <div id="recent" className="tabs">
             {["All", ...intents].map((a) => (
               <button
                 className={filter === a ? "" : "secondary"}
+                aria-pressed={filter === a}
                 onClick={() => show(a)}
                 key={a}
               >
@@ -463,18 +519,45 @@ export default function Shelf({
             ))}
             <span className="eyebrow ml-auto">{rows.length} recent</span>
           </div>
-          {!rows.length && (
-            <section className="empty">
-              <h2>
-                {filter === "All" ? "Start with a topic" : "No matches yet"}
-              </h2>
-              <p>
-                {filter === "All"
-                  ? "Your saved work will appear here."
-                  : "Choose another job to see more."}
-              </p>
-            </section>
-          )}
+          {!rows.length &&
+            (filter === "All" ? (
+              <StudioEmpty
+                icon={kind}
+                title={
+                  kind === "carousel"
+                    ? "Your carousel drafts"
+                    : kind === "reel"
+                      ? "Your reel scripts"
+                      : "Your idea drafts"
+                }
+                actions={
+                  <Link
+                    href={kind === "idea" ? "/trends" : "/ideas"}
+                    className="blue"
+                  >
+                    {kind === "idea"
+                      ? "Explore Trend Radar"
+                      : "Browse saved ideas"}{" "}
+                    →
+                  </Link>
+                }
+              >
+                Build a draft above to save it here. You can reopen it from the
+                Content library.
+              </StudioEmpty>
+            ) : (
+              <StudioEmpty
+                icon="search"
+                title={"No " + filter + " drafts"}
+                actions={
+                  <button className="secondary" onClick={() => show("All")}>
+                    Show all drafts
+                  </button>
+                }
+              >
+                Try another goal or create a new draft.
+              </StudioEmpty>
+            ))}
           <div className="columns">
             {rows.map((row) => {
               const d = row.data;

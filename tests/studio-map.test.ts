@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { studioMap, findTools } from "../app/studio-map";
+
+test("Every studio destination explains a task and links to tools available to that role", () => {
+  for (const member of [true, false]) {
+    const tools = studioMap(member);
+    const paths = new Set(tools.map((t) => t.href));
+    assert.equal(paths.size, tools.length);
+    for (const tool of tools) {
+      assert.ok(tool.description.trim().length > 0);
+      assert.ok(tool.related.length > 0);
+      for (const url of tool.related) {
+        assert.notEqual(url, tool.href);
+        assert.ok(paths.has(url), tool.name + " → " + url);
+      }
+    }
+  }
+});
+test("Member navigation excludes private inbox, contacts and management tools", () => {
+  const restricted = studioMap(false).filter(
+    (t) => !studioMap(true).some((v) => v.href === t.href),
+  );
+  assert.deepEqual(restricted.map((t) => t.href).sort(), [
+    "/agents",
+    "/audience",
+    "/audience/campaigns",
+    "/automations",
+    "/pipeline",
+    "/settings/instagram",
+    "/store",
+  ]);
+});
+
+test("Search prioritizes the tool itself over references in other descriptions", () => {
+  const all = studioMap(false);
+  for (const [query, href] of Object.entries({
+    slides: "/carousels",
+    video: "/reels",
+    calendar: "/planner",
+    carousel: "/carousels",
+    "idea bank": "/ideas",
+    design: "/settings/design",
+    voice: "/onboarding",
+    analytics: "/performance",
+  })) {
+    assert.equal(findTools(all, query)[0]?.href, href, query);
+  }
+  assert.deepEqual(findTools(studioMap(true), "dms"), []);
+});

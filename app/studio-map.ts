@@ -1,0 +1,216 @@
+// The same destinations power the rail, tool finder and contextual shortcuts.
+export const studioGroups = [
+  ["Home", ["overview", "review"]],
+  [
+    "Create",
+    ["week", "trends", "ideas", "carousels", "reels", "library", "content"],
+  ],
+  ["Calendar", ["planner"]],
+  ["Inbox", ["agents", "pipeline"]],
+  ["Grow", ["performance", "audience", "campaigns"]],
+  ["Business", ["offers", "store", "automations"]],
+  ["Settings", ["instagram", "onboarding", "design", "team", "billing"]],
+] as const;
+type Key = (typeof studioGroups)[number][1][number];
+type Entry = [string, string, string, Key[], boolean?];
+// Name, destination, task description, related destinations, restricted to managers.
+const tools: Record<Key, Entry> = {
+  overview: [
+    "Overview",
+    "/overview",
+    "Resume a draft, check deadlines and see what needs your attention.",
+    ["week", "review", "planner"],
+  ],
+  week: [
+    "Create my week",
+    "/week",
+    "Turn one topic or voice note into seven briefs, then choose which drafts to build.",
+    ["trends", "content", "planner"],
+  ],
+  trends: [
+    "Trend Radar",
+    "/trends",
+    "Find a format, select a hook and save it to Idea Bank or start a carousel.",
+    ["ideas", "carousels"],
+  ],
+  ideas: [
+    "Idea Bank",
+    "/ideas",
+    "Filter saved hooks by goal. Turn a favorite into a carousel or reel script.",
+    ["trends", "carousels", "reels"],
+  ],
+  carousels: [
+    "Carousels",
+    "/carousels",
+    "Type or dictate your idea, choose a slide count and edit the deck before exporting PNGs.",
+    ["ideas", "design", "library"],
+  ],
+  reels: [
+    "Reel Studio",
+    "/reels",
+    "Upload video for a quick cut or write a script to rehearse with the teleprompter.",
+    ["ideas", "content", "planner"],
+  ],
+  library: [
+    "Image Library",
+    "/library",
+    "Organize background photos in folders. In the carousel editor, refresh photos to use them.",
+    ["carousels", "design"],
+  ],
+  content: [
+    "Content library",
+    "/content",
+    "Search drafts, compare versions and submit a saved post for feedback.",
+    ["review", "planner"],
+  ],
+  review: [
+    "Review queue",
+    "/review",
+    "Check the saved version and request changes or approve it. Plan a date separately.",
+    ["content", "planner"],
+  ],
+  planner: [
+    "Planner",
+    "/planner",
+    "Choose a post and date for your calendar. Planning alone leaves publishing to you.",
+    ["content", "review", "performance"],
+  ],
+  performance: [
+    "Performance",
+    "/performance",
+    "Log results, compare engagement by reach and use your strongest opening for a new idea.",
+    ["ideas", "week", "instagram"],
+  ],
+  agents: [
+    "Conversations",
+    "/agents",
+    "Practice a DM or comment reply, then review inbox messages and move leads through the pipeline.",
+    ["pipeline", "offers", "automations"],
+    true,
+  ],
+  pipeline: [
+    "Pipeline",
+    "/pipeline",
+    "Track leads by stage. Open a conversation to add notes, change its stage or take over.",
+    ["agents", "offers"],
+    true,
+  ],
+  audience: [
+    "Audience",
+    "/audience",
+    "Record email consent and manage subscriber status before preparing a newsletter.",
+    ["campaigns", "store"],
+    true,
+  ],
+  campaigns: [
+    "Email campaigns",
+    "/audience/campaigns",
+    "Draft a newsletter and review recipients before scheduling delivery.",
+    ["audience", "store"],
+    true,
+  ],
+  offers: [
+    "Offers",
+    "/offers",
+    "Define a product or service, set its price and use it in sales posts and replies.",
+    ["store", "carousels", "automations"],
+  ],
+  store: [
+    "Store",
+    "/store",
+    "Customize your storefront and attach PDFs to paid offers. Check checkout readiness before sharing.",
+    ["offers", "audience"],
+    true,
+  ],
+  automations: [
+    "Automations",
+    "/automations",
+    "Configure reply hours, keywords and handoffs. Try a practice conversation before enabling replies.",
+    ["agents", "offers"],
+    true,
+  ],
+  instagram: [
+    "Instagram",
+    "/settings/instagram",
+    "Add a manual profile or connect a professional account for supported Meta features.",
+    ["onboarding", "performance", "agents"],
+    true,
+  ],
+  onboarding: [
+    "Train your voice",
+    "/onboarding",
+    "Describe your reader and import writing samples to personalize AI drafts.",
+    ["design", "offers", "week"],
+  ],
+  design: [
+    "Design system",
+    "/settings/design",
+    "Customize a template, generate a variation and save your colors and fonts for future drafts.",
+    ["carousels", "library"],
+  ],
+  team: [
+    "Team",
+    "/team",
+    "Invite collaborators or join a workspace. Review shared drafts together.",
+    ["review", "content"],
+  ],
+  billing: [
+    "Plan",
+    "/billing",
+    "Check credit usage, subscription availability and workspace preferences.",
+    ["overview", "team"],
+  ],
+};
+export function studioMap(member: boolean) {
+  return studioGroups.flatMap(([group, keys]) =>
+    keys.flatMap((key) => {
+      const [name, href, description, related, restricted] = tools[key];
+      return member && restricted
+        ? []
+        : [
+            {
+              group,
+              name,
+              href,
+              description,
+              related: related
+                .filter((k) => !member || !tools[k][4])
+                .map((k) => tools[k][1]),
+            },
+          ];
+    }),
+  );
+}
+
+const aliases: Record<string, string> = {
+  "/carousels": "slides deck voice dictation microphone png",
+  "/reels": "video clips edit captions subtitles trim",
+  "/settings/design": "branding templates colors palette fonts",
+  "/planner": "calendar schedule date time",
+  "/agents": "inbox messages dms comments",
+  "/billing": "credits subscription billing",
+  "/performance": "analytics metrics insights",
+  "/onboarding": "brand voice training",
+  "/content": "history versions drafts",
+  "/audience/campaigns": "newsletter email",
+  "/settings/instagram": "connect instagram profile meta",
+};
+export function findTools(all: ReturnType<typeof studioMap>, query: string) {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  if (!words[0]) return all;
+  const matches = (value: string) =>
+    words.every((word) => value.toLowerCase().includes(word));
+  const priority = (tool: (typeof all)[number]) =>
+    matches(tool.name)
+      ? 2
+      : matches(tool.name + " " + (aliases[tool.href] ?? ""))
+        ? 1
+        : 0;
+  return all
+    .filter((t) =>
+      matches(
+        [t.name, aliases[t.href], t.description, t.group, t.href].join(" "),
+      ),
+    )
+    .sort((a, b) => priority(b) - priority(a));
+}

@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import { kit, kitReady } from "@/lib/commerce/kit";
 import { deliveryReady } from "@/lib/commerce/mail";
 import Link from "next/link";
@@ -43,7 +44,7 @@ export default async function Page({
     <Shell active="/audience">
       <div className="eyebrow">04 · Convert</div>
       <div className="row">
-        <h1>The list</h1>
+        <h1>Audience</h1>
         <Link className="button" href="/audience/campaigns">
           Email campaigns →
         </Link>
@@ -105,7 +106,24 @@ export default async function Page({
             />
             <button className="secondary">Search</button>
           </form>
-          {!rows.length && <p>No addresses found</p>}
+          {!rows.length && (
+            <StudioEmpty
+              compact
+              icon="audience"
+              title={q ? "No addresses found" : "Build your audience"}
+              actions={
+                q ? (
+                  <Link className="blue" href="/audience">
+                    Clear search →
+                  </Link>
+                ) : null
+              }
+            >
+              {q
+                ? "Try a different email address."
+                : "Add a subscriber who opted in. Record their consent before preparing a campaign."}
+            </StudioEmpty>
+          )}
           {rows.slice(0, pageSize).map((r) => (
             <article key={r.id} className="review-event">
               <strong>{r.name || r.email}</strong>

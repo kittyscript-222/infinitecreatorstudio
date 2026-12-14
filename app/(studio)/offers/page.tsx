@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import { context } from "@/lib/context";
 import Shell from "@/app/shell";
 import { offerAction } from "../actions";
@@ -107,10 +108,11 @@ export default async function Offers() {
       <div className="columns">
         <section>
           {!items.length && (
-            <div className="empty">
-              <h2>No offers yet</h2>
-              <p>Add your first product or service to use it in a draft.</p>
-            </div>
+            <StudioEmpty compact icon="offers" title="No offers yet">
+              {s.role === "member"
+                ? "Ask a workspace manager to add a product or service."
+                : "Add a product or service, its price and the action you want readers to take."}
+            </StudioEmpty>
           )}
           {items.map((o) => (
             <article

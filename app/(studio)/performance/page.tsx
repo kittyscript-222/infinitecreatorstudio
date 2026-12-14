@@ -32,9 +32,11 @@ export default async function Performance({
         Log published posts and compare interactions as a percentage of reach.
         Expand your strongest posts into new ideas.
       </p>
-      <Link className="blue" href="/settings/instagram">
-        Instagram sync settings →
-      </Link>
+      {s.role !== "member" && (
+        <Link className="blue" href="/settings/instagram">
+          Instagram sync settings →
+        </Link>
+      )}
       <details open={!!invalid || !rows.length} className="panel my-6">
         <summary>+ Add past post</summary>
         <form action="/api/performance" method="post" className="fields mt-5">

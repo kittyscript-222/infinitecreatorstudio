@@ -1,4 +1,5 @@
 "use client";
+import StudioEmpty from "@/app/studio-empty";
 import { useState } from "react";
 import { Temporal } from "@js-temporal/polyfill";
 import { peak, local } from "@/lib/calendar";
@@ -26,20 +27,46 @@ export default function Calendar({
   ) => Promise<string>;
   today: Date;
 }) {
+  const starting = initial ? items.find((a) => a.id === initial) : items[0];
+  const slot = starting?.scheduledFor
+    ? local(starting.scheduledFor, "UTC")
+    : "";
   const [zone, setZone] = useState("UTC"),
     [month, view] = useState(
-      Temporal.PlainDate.from(local(today, "UTC").slice(0, 10)).with({
+      Temporal.PlainDate.from((slot || local(today, "UTC")).slice(0, 10)).with({
         day: 1,
       }),
     ),
-    [selected, pick] = useState(
-      items.find((a) => a.id === initial)?.id ?? items[0]?.id,
-    ),
-    [time, setTime] = useState(""),
-    [date, setDate] = useState(""),
+    [selected, pick] = useState(starting?.id),
+    [time, setTime] = useState(slot.slice(11, 16)),
+    [date, setDate] = useState(slot.slice(0, 10)),
     [notice, say] = useState(""),
     [busy, wait] = useState(false);
-  const current = items.find((a) => a.id === selected) ?? items[0];
+  const current = items.find((a) => a.id === selected);
+  if (initial && !starting)
+    return (
+      <StudioEmpty
+        icon="planner"
+        title="This draft is unavailable"
+        actions={
+          <Link className="blue" href="/planner">
+            Show my calendar →
+          </Link>
+        }
+      >
+        Check the selected account or choose another saved draft.
+      </StudioEmpty>
+    );
+  function choose(id: string) {
+    const item = items.find((a) => a.id === id);
+    const value = item?.scheduledFor ? local(item.scheduledFor, zone) : "";
+    pick(id);
+    say("");
+    setDate(value.slice(0, 10));
+    setTime(value.slice(11, 16));
+    if (value)
+      view(Temporal.PlainDate.from(value.slice(0, 10)).with({ day: 1 }));
+  }
   const best = current && peak(rows, zone, current.platform);
   const days = new Map<string, Item[]>();
   for (const a of items)
@@ -68,7 +95,11 @@ export default function Calendar({
             ? "Planned for " + d + " at " + hour + " · " + zone
             : "Returned to unscheduled"),
       );
-      if (!result && d) view(Temporal.PlainDate.from(d).with({ day: 1 }));
+      if (!result) {
+        setDate(d);
+        setTime(d ? hour : "");
+        if (d) view(Temporal.PlainDate.from(d).with({ day: 1 }));
+      }
     } catch {
       say("Could not save. Reload to check your calendar.");
     } finally {
@@ -79,13 +110,15 @@ export default function Calendar({
     <button
       type="button"
       className={"slot " + (a.id === current?.id ? "selected" : "")}
+      aria-pressed={a.id === selected}
+      disabled={busy}
       draggable
       key={a.id}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", a.id);
-        pick(a.id);
+        if (a.id !== selected) choose(a.id);
       }}
-      onClick={() => pick(a.id)}
+      onClick={() => choose(a.id)}
     >
       <span className="hint">
         {a.scheduledFor ? local(a.scheduledFor, zone).slice(11) : a.kind} ·{" "}
@@ -139,6 +172,7 @@ export default function Calendar({
       </div>
       {current && (
         <form
+          id="plan-post"
           className="panel fields"
           onSubmit={(e) => {
             e.preventDefault();
@@ -148,7 +182,11 @@ export default function Calendar({
           <div className="choices">
             <label>
               Draft
-              <select value={current.id} onChange={(e) => pick(e.target.value)}>
+              <select
+                disabled={busy}
+                value={current.id}
+                onChange={(e) => choose(e.target.value)}
+              >
                 {items.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.title}
@@ -232,7 +270,25 @@ export default function Calendar({
         <div className="eyebrow">Unscheduled · latest 500 drafts</div>
         <div className="flex gap-2 overflow-x-auto py-3">
           {items.filter((a) => !a.scheduledFor).map(card)}
-          {!items.some((a) => !a.scheduledFor) && <p>No drafts waiting</p>}
+          {!items.some((a) => !a.scheduledFor) && (
+            <StudioEmpty
+              compact
+              icon="planner"
+              title="No drafts waiting"
+              actions={
+                <>
+                  <Link className="blue" href="/carousels">
+                    Create a carousel →
+                  </Link>
+                  <Link className="blue" href="/reels">
+                    Make a reel →
+                  </Link>
+                </>
+              }
+            >
+              Save a post to choose its date and time here.
+            </StudioEmpty>
+          )}
         </div>
       </section>
       <div className="overflow-x-auto">
@@ -259,7 +315,14 @@ export default function Calendar({
                 >
                   <button
                     aria-label={"Choose " + iso}
-                    onClick={() => setDate(iso)}
+                    onClick={() => {
+                      setDate(iso);
+                      say("");
+                      if (window.innerWidth < 768)
+                        document
+                          .getElementById("plan-post")
+                          ?.scrollIntoView({ block: "center" });
+                    }}
                     className={
                       date === iso ||
                       (!date && iso === local(today, zone).slice(0, 10))

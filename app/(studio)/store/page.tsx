@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import { storedUploadsDisabled } from "@/lib/scanner";
 import { domains } from "@/lib/commerce/domains";
 import Shell from "@/app/shell";
@@ -143,6 +144,20 @@ export default async function Page({
             description and price appear publicly. Replacing a file preserves
             previous orders.
           </p>
+        )}
+        {!offers.some((o) => o.price > 0) && (
+          <StudioEmpty
+            compact
+            icon="store"
+            title="List your first download"
+            actions={
+              <Link className="blue" href="/offers">
+                Set up a paid offer →
+              </Link>
+            }
+          >
+            Set a price in Offers, then return here to attach your PDF.
+          </StudioEmpty>
         )}
         {offers
           .filter((o) => o.price > 0)

@@ -18,66 +18,17 @@ import { requireWorkspace, signOut } from "@/lib/auth";
 import { configured } from "@/lib/ai/provider";
 import StudioTools from "./studio-tools";
 
-const groups = [
-  [
-    "Home",
-    LayoutDashboard,
-    [
-      ["Overview", "/overview"],
-      ["Review queue", "/review"],
-    ],
-  ],
-  [
-    "Create",
-    SquarePen,
-    [
-      ["Create my week", "/week"],
-      ["Trend Radar", "/trends"],
-      ["Idea Bank", "/ideas"],
-      ["Reel Studio", "/reels"],
-      ["Carousels", "/carousels"],
-      ["Image Library", "/library"],
-      ["Content library", "/content"],
-    ],
-  ],
-  ["Calendar", CalendarDays, [["Planner", "/planner"]]],
-  [
-    "Inbox",
-    MessageSquare,
-    [
-      ["Conversations", "/agents"],
-      ["Pipeline", "/pipeline"],
-    ],
-  ],
-  [
-    "Grow",
-    ChartColumn,
-    [
-      ["Performance", "/performance"],
-      ["Audience", "/audience"],
-    ],
-  ],
-  [
-    "Business",
-    Store,
-    [
-      ["Offers", "/offers"],
-      ["Store", "/store"],
-      ["Automations", "/automations"],
-    ],
-  ],
-  [
-    "Settings",
-    Settings,
-    [
-      ["Instagram", "/settings/instagram"],
-      ["Train your voice", "/onboarding"],
-      ["Design system", "/settings/design"],
-      ["Team", "/team"],
-      ["Plan", "/billing"],
-    ],
-  ],
-] as const;
+import { studioGroups, studioMap } from "./studio-map";
+import ToolFinder from "./tool-finder";
+const icons = {
+  Home: LayoutDashboard,
+  Create: SquarePen,
+  Calendar: CalendarDays,
+  Inbox: MessageSquare,
+  Grow: ChartColumn,
+  Business: Store,
+  Settings,
+};
 export function Logout() {
   return (
     <form
@@ -105,40 +56,34 @@ export default async function Shell({
   const { active: chosen, options } = await currentAccount();
   const picker = { workspace, list, options, selected: chosen?.id, active };
   const member = workspace.role === "member";
+  const directory = studioMap(member);
+  const route = team ? "/team" : active;
   const tool = {
     workspace: workspace.id,
     account: chosen?.id,
-    active,
+    active: route,
+    advice: directory.find((t) => t.href === route)?.description,
     ai: configured(),
   };
   const nav = (
     <nav aria-label="Studio navigation">
-      {groups.map(([label, Icon, items]) => {
-        const links = items.filter(
-          ([, url]) =>
-            !member ||
-            ![
-              "/agents",
-              "/pipeline",
-              "/audience",
-              "/automations",
-              "/settings/instagram",
-              "/store",
-            ].includes(url),
-        );
+      {studioGroups.map(([label]) => {
+        const Icon = icons[label];
+        const links = directory
+          .filter((t) => t.group === label)
+          .map((t) => [t.name, t.href]);
         if (!links.length) return null;
-        const selected = links.some(
-          ([, url]) => url === (team ? "/team" : active),
-        );
+        const selected = links.some(([, url]) => url === route);
         if (links.length === 1)
           return (
             <Link
               key={label}
               className={selected ? "current" : ""}
+              aria-current={selected ? "page" : undefined}
               href={links[0][1]}
             >
               <Icon />
-              {label === "Business" ? "Offers" : label}
+              {links[0][0]}
             </Link>
           );
         return (
@@ -151,9 +96,7 @@ export default async function Shell({
               <Link
                 href={url}
                 key={url}
-                aria-current={
-                  url === (team ? "/team" : active) ? "page" : undefined
-                }
+                aria-current={url === route ? "page" : undefined}
               >
                 {name}
               </Link>
@@ -197,9 +140,7 @@ export default async function Shell({
         className={active !== "/overview" ? "workspace wide" : "workspace"}
       >
         <div className="row studio-tools">
-          <Link className="blue" href="/review">
-            Review queue
-          </Link>
+          <ToolFinder member={member} active={route} />
           <StudioTools mode="assist" {...tool} />
         </div>
         {chosen?.expired && active !== "/settings/instagram" && (
@@ -214,22 +155,36 @@ export default async function Shell({
       </main>
       <StudioHelp userId={user.id} member={member} />
       <nav className="studio-dock" aria-label="Quick navigation">
-        <Link href="/overview">
+        <Link
+          aria-current={route === "/overview" ? "page" : undefined}
+          href="/overview"
+        >
           <LayoutDashboard />
           Home
         </Link>
-        <Link href="/planner">
+        <Link
+          aria-current={route === "/planner" ? "page" : undefined}
+          href="/planner"
+        >
           <CalendarDays />
-          Calendar
+          Planner
         </Link>
         <StudioTools mode="mobile" {...tool} />
-        <Link href={member ? "/review" : "/agents"}>
+        <Link
+          aria-current={
+            route === (member ? "/review" : "/agents") ? "page" : undefined
+          }
+          href={member ? "/review" : "/agents"}
+        >
           <MessageSquare />
           {member ? "Review" : "Inbox"}
         </Link>
-        <Link href="/performance">
+        <Link
+          aria-current={route === "/performance" ? "page" : undefined}
+          href="/performance"
+        >
           <ChartColumn />
-          Grow
+          Results
         </Link>
       </nav>
     </div>

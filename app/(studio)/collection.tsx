@@ -1,3 +1,4 @@
+import { designSchema, templates } from "@/lib/design";
 import { ideaBank } from "@/lib/db/idea-bank";
 import Link from "next/link";
 import { formats } from "@/lib/radar";
@@ -27,8 +28,8 @@ const intros = {
   ],
   carousel: [
     "02 · Create",
-    "Built in your design system",
-    "Start with a story, lesson or list. Edit individual slides and download the finished set.",
+    "Carousel Studio",
+    "Speak or type your idea. Choose 6–10 slides, then edit the draft and export your images.",
   ],
   reel: [
     "02 · Create",
@@ -52,12 +53,13 @@ export default async function Collection({
   const account = (await currentAccount()).active?.id;
   const s = await context(),
     db = content(s.userId, s.id);
-  const [items, p, offers, source, ledger, saved] = await Promise.all([
+  const [items, p, offers, source, ledger, design, saved] = await Promise.all([
     db.list(kind, 50, account),
     s.profile(),
     s.offers(),
     from && z.uuid().safeParse(from).success ? db.item(from) : null,
     db.ledger(),
+    kind === "carousel" ? s.design() : null,
     kind === "trend" ? ideaBank(s.userId, s.id, account).keys() : [],
   ]);
   const winner = expand
@@ -105,6 +107,14 @@ export default async function Collection({
       <p>{description}</p>
       {kind === "reel" && !source && (
         <>
+          <div className="actions-inline my-5">
+            <a className="button secondary" href="#script">
+              Write a script ↓
+            </a>
+            <a className="blue" href="#recent">
+              View scripts
+            </a>
+          </div>
           <QuickCut
             key={s.userId + s.id}
             workspace={s.id}
@@ -125,6 +135,11 @@ export default async function Collection({
         </Link>
       )}
       <Shelf
+        design={
+          kind === "carousel"
+            ? (designSchema.safeParse(design).data ?? templates[0])
+            : undefined
+        }
         saved={saved}
         brief={brief}
         userId={s.userId}

@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import { currentAccount } from "@/lib/account";
 import { IntentChip } from "@/app/intent-chip";
 import Link from "next/link";
@@ -105,24 +106,38 @@ export default async function Content({
           </div>
         </Link>
       ))}
-      {!total && (
-        <div className="empty">
-          <h2>No items here yet</h2>
-          <Link
-            className="blue"
-            href={
-              state === "all" && !f.q && !f.kind
-                ? "/ideas?compose=1"
-                : "/content"
+      {!total &&
+        (state === "all" && !f.q && !f.kind ? (
+          <StudioEmpty
+            icon="content"
+            title="Your drafts will appear here"
+            actions={
+              <>
+                <Link className="button" href="/carousels">
+                  Create a carousel
+                </Link>
+                <Link className="blue" href="/ideas?compose=1">
+                  Start with an idea →
+                </Link>
+              </>
             }
           >
-            {state === "all" && !f.q && !f.kind
-              ? "Create an idea"
-              : "Show all content"}{" "}
-            →
-          </Link>
-        </div>
-      )}
+            Save a draft to keep its versions together, request feedback and
+            plan a date.
+          </StudioEmpty>
+        ) : (
+          <StudioEmpty
+            icon="search"
+            title="No matching posts"
+            actions={
+              <Link className="blue" href="/content">
+                Show all content →
+              </Link>
+            }
+          >
+            Try another keyword or clear the filters.
+          </StudioEmpty>
+        ))}
       {pages > 1 && (
         <div className="tabs">
           {f.page > 1 && <Link href={url(state, f.page - 1)}>← Previous</Link>}{" "}

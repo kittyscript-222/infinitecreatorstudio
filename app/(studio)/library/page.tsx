@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import Background from "./background";
 import {
   cleanUpload,
@@ -146,7 +147,12 @@ export default async function Library({
               )}
             </form>
           )}
-          {!items.length && <div className="empty inset">No images yet</div>}
+          {!items.length && (
+            <StudioEmpty compact icon="library" title="No images yet">
+              Upload your first photo, then choose it as a background in the
+              carousel editor.
+            </StudioEmpty>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
             {items
               .filter((i) => !folder || folder === i.folder)

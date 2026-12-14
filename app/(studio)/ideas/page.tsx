@@ -1,3 +1,4 @@
+import StudioEmpty from "@/app/studio-empty";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -97,22 +98,28 @@ export default async function Page({
           remove={remove}
         />
       ) : (
-        <section className="panel fields">
-          <h2>
-            {selected
+        <StudioEmpty
+          icon="ideas"
+          title={
+            selected
               ? "No saved " + selected + " ideas yet"
-              : "Save your first idea"}
-          </h2>
-          <p>
-            Pick a hook in Trend Radar and tap Save. Your workspace will see the
-            post here with its alternative hooks.
-          </p>
-          <div>
-            <Link href="/trends" className="button">
-              Explore Trend Radar →
-            </Link>
-          </div>
-        </section>
+              : "Save your first idea"
+          }
+          actions={
+            selected ? (
+              <Link className="blue" href="/ideas">
+                Show all ideas →
+              </Link>
+            ) : (
+              <Link className="button" href="/trends">
+                Explore Trend Radar →
+              </Link>
+            )
+          }
+        >
+          Pick a hook in Trend Radar and tap Save. Your workspace will see the
+          post here with its alternative hooks.
+        </StudioEmpty>
       )}
       {feed.pages > 1 && (
         <nav className="bank-pages" aria-label="Saved ideas pages">

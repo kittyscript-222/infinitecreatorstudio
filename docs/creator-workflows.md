@@ -1,5 +1,37 @@
 # Creator workflows and release checks
 
+## A first session in the studio
+
+Choose the workspace and profile in **My studio** before you begin. You can make and export a post without connecting Instagram. Open **Find a tool** with Ctrl+K or ⌘K, search for a task such as “slides”, and choose a result. Enter opens the first match. Escape closes the list. Use **?** for instructions and to replay the welcome guide.
+
+| Tool             | What to do                                                                        | Where the work goes                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview         | Check upcoming work and unfinished drafts.                                        | Resume a draft or open Planner for an empty day.                                                                                                  |
+| Train your voice | Describe your reader and add examples you wrote.                                  | Use the saved brief for new AI drafts.                                                                                                            |
+| Design system    | Start from a template, adjust type and colors and save.                           | Check the style in Carousels before building a new deck.                                                                                          |
+| Trend Radar      | Pick a platform, compare hooks and save one.                                      | Open Idea Bank to revisit the hook and alternatives.                                                                                              |
+| Idea Bank        | Filter by Grow, Brand or Sell and choose a format.                                | Carry the chosen hook into Carousels or Reel Studio.                                                                                              |
+| Create my week   | Write or speak a topic and review the seven briefs.                               | Choose drafts to build, then open each for editing.                                                                                               |
+| Image Library    | Upload background photos and organize them into folders.                          | Refresh photos in the carousel editor and choose a background.                                                                                    |
+| Carousels        | Type or dictate a topic. Check the opening words, choose a slide count and build. | Edit the resulting slides before exporting or requesting review. The cover preview illustrates the brief and can differ from the generated slide. |
+| Reel Studio      | Cut footage or write a script and rehearse it.                                    | Export the video from the editor. Find saved scripts in Content library.                                                                          |
+| Content library  | Search by title or status and open the saved version.                             | Compare versions or submit a draft for review.                                                                                                    |
+| Review queue     | Check the submitted version. Approve it or request a specific change.             | Return to the editor for revisions or choose a date in Planner.                                                                                   |
+| Planner          | Choose a draft, verify the time zone, date and time, then plan.                   | Confirm the date on the calendar. Publish manually unless you separately queue a supported, approved post.                                        |
+| Performance      | Log reach and interactions on published posts.                                    | Compare similar posts and develop a strong opening into another idea.                                                                             |
+| Instagram        | Add a manual profile or connect a supported professional account.                 | Switch profiles in My studio. Manual profiles do not grant API access.                                                                            |
+| Conversations    | Practice a reply, then review incoming messages when connected.                   | Open the lead to record a note or change its stage.                                                                                               |
+| Pipeline         | Select a lead by stage and review the conversation.                               | Take over when a personal reply is needed.                                                                                                        |
+| Automations      | Set hours and handoff rules, then test in Conversations.                          | Keep live replies off until permissions and delivery have been verified.                                                                          |
+| Offers           | Define the product, goal and price.                                               | Use the offer in drafts or attach a paid download in Store.                                                                                       |
+| Store            | Add the PDF and check payment availability.                                       | Check the storefront and delivery before sharing a public link.                                                                                   |
+| Audience         | Record consent and check subscriber status.                                       | Review eligible recipients in Email campaigns.                                                                                                    |
+| Email campaigns  | Write a newsletter, review the audience and check delivery settings.              | Schedule only when a sender is available.                                                                                                         |
+| Team             | Invite a teammate or accept a private invitation.                                 | Confirm the active workspace before sharing drafts.                                                                                               |
+| Plan             | Check the credit ledger and current subscription.                                 | Check the quoted cost before starting a paid action.                                                                                              |
+
+Workspace members have a smaller directory. Ask an owner or admin about restricted tools. Available connections and paid actions depend on deployment settings.
+
 ## Public tools
 
 These three tools work without a workspace or paid credentials.

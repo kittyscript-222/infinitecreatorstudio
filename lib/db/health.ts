@@ -1,5 +1,12 @@
 import { and, eq, sql, lt, isNull, or, gt } from "drizzle-orm";
-import { config, insights, openToken, refreshToken, seal } from "../instagram";
+import {
+  config,
+  InsightError,
+  insights,
+  openToken,
+  refreshToken,
+  seal,
+} from "../instagram";
 import { instagram, results } from "./schema";
 import { scopedDb } from "./scoped";
 export async function syncInsights(
@@ -29,46 +36,63 @@ export async function syncInsights(
       .returning(),
   );
   if (!a) return "wait";
-  const { rows, skipped, unranked } = await insights(
-    c,
-    openToken(a.sealed, c.key, id + ":" + account),
-    send,
+  const sameConnection = and(
+    where,
+    eq(instagram.id, a.id),
+    eq(instagram.sealed, a.sealed),
   );
-  return run(async (tx) => {
-    const updated = await tx
-      .update(instagram)
-      .set({ insightsAt: new Date(), unranked })
-      .where(and(where, eq(instagram.id, a.id), eq(instagram.sealed, a.sealed)))
-      .returning({ id: instagram.id });
-    if (!updated.length) return "failed";
-    if (rows.length)
-      await tx
-        .insert(results)
-        .values(
-          rows.map((row) => ({
-            ...row,
-            workspaceId: id,
-            sourceConnection: a.id,
-          })),
-        )
-        .onConflictDoUpdate({
-          target: [results.workspaceId, results.external],
-          set: {
-            title: sql`excluded.title`,
-            permalink: sql`excluded.permalink`,
-            format: sql`excluded.format`,
-            published: sql`excluded.published`,
-            reach: sql`excluded.reach`,
-            likes: sql`excluded.likes`,
-            saves: sql`excluded.saves`,
-            shares: sql`excluded.shares`,
-            comments: sql`excluded.comments`,
-            updatedAt: new Date(),
-          },
-          setWhere: eq(results.sourceConnection, a.id),
-        });
-    return "synced&count=" + rows.length + "&skipped=" + skipped;
-  });
+  let phase = "access";
+  try {
+    const token = openToken(a.sealed, c.key, id + ":" + account);
+    phase = "temporary";
+    const { rows, skipped, unranked, limited } = await insights(c, token, send);
+    phase = "storage";
+    return await run(async (tx) => {
+      const updated = await tx
+        .update(instagram)
+        .set({
+          insightsAt: new Date(),
+          unranked,
+          insightsIssue: limited ? "partial" : null,
+        })
+        .where(sameConnection)
+        .returning({ id: instagram.id });
+      if (!updated.length) return "failed";
+      if (rows.length)
+        await tx
+          .insert(results)
+          .values(
+            rows.map((row) => ({
+              ...row,
+              workspaceId: id,
+              sourceConnection: a.id,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: [results.workspaceId, results.external],
+            set: {
+              title: sql`excluded.title`,
+              permalink: sql`excluded.permalink`,
+              format: sql`excluded.format`,
+              published: sql`excluded.published`,
+              reach: sql`excluded.reach`,
+              likes: sql`excluded.likes`,
+              saves: sql`excluded.saves`,
+              shares: sql`excluded.shares`,
+              comments: sql`excluded.comments`,
+              updatedAt: new Date(),
+            },
+            setWhere: eq(results.sourceConnection, a.id),
+          });
+      return "synced&count=" + rows.length + "&skipped=" + skipped;
+    });
+  } catch (error) {
+    const issue = error instanceof InsightError ? error.issue : phase;
+    await run((tx) =>
+      tx.update(instagram).set({ insightsIssue: issue }).where(sameConnection),
+    );
+    return "failed";
+  }
 }
 export async function renew(
   user: string,

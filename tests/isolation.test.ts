@@ -251,6 +251,28 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       likes = 3;
       assert.equal(await sync(), "synced&count=1&skipped=1");
       const stats = () => planning(a.person.id, a.id).stats();
+      const conn = (await ig.list())[0];
+      await planning(a.person.id, a.id).importPosts(
+        [
+          {
+            title: "Same post in CSV",
+            postId: "1",
+            format: "Photo",
+            platform: "Instagram",
+            reach: 99,
+            likes: 90,
+            saves: 0,
+            comments: 0,
+            shares: 0,
+            published: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+        conn.id,
+      );
+      assert.equal(
+        (await planning(a.person.id, a.id).stats(conn.id)).length,
+        1,
+      );
       assert.deepEqual(
         (await stats()).map((r) => r.likes),
         [3],

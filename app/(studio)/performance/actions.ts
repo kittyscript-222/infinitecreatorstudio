@@ -1,4 +1,6 @@
 "use server";
+import { planning } from "@/lib/db/planning";
+import { batchSchema, eligibleAccount, recordKey } from "@/lib/post-import";
 import { context } from "@/lib/context";
 import { currentAccount } from "@/lib/account";
 import { syncInsights } from "@/lib/db/health";
@@ -44,15 +46,39 @@ export async function refreshInsights(
       failed++;
     }
   }
-  if (accounts.length > failed + wait) revalidatePath("/performance");
+  if (accounts.length > wait) revalidatePath("/performance");
   return [
     accounts.length > failed + wait ? `${count} posts refreshed.` : "",
     skipped ? `${skipped} skipped due to missing metrics or zero reach.` : "",
     wait ? "Allow five minutes between refreshes." : "",
     failed
-      ? "Couldn’t refresh every account. Check Instagram Insights permissions and reconnect in Settings."
+      ? "Couldn’t refresh every account. Check the status beside each connection."
       : "",
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+export async function importResults(
+  workspace: string,
+  account: string,
+  input: unknown,
+) {
+  const s = await context(workspace),
+    { active } = await currentAccount();
+  if ((active?.id ?? "") !== account)
+    return { error: "Account changed. Reload and preview this file again." };
+  const parsed = batchSchema.safeParse(input);
+  if (
+    !parsed.success ||
+    parsed.data.some((row) => !eligibleAccount(row, active?.handle)) ||
+    new Set(parsed.data.map(recordKey)).size !== parsed.data.length
+  )
+    return {
+      error:
+        "Check the account, numbers, dates and duplicate rows before importing.",
+    };
+  await planning(s.userId, s.id).importPosts(parsed.data, active?.id);
+  revalidatePath("/performance");
+  return { count: parsed.data.length };
 }

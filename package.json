@@ -43,6 +43,7 @@
     "@mediabunny/aac-encoder": "1.66.7",
     "@napi-rs/canvas": "1.2.1",
     "autoprefixer": "10.7.1",
+    "csv-parse": "7.0.3",
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.4",
     "lucide-react": "1.91.0",

@@ -93,7 +93,20 @@ export function authorize(c: Config, state: string) {
     })
   );
 }
-async function read(send: typeof fetch, url: string, init: RequestInit) {
+export class InsightError extends Error {
+  constructor(
+    readonly issue:
+      "access" | "permissions" | "limits" | "metrics" | "temporary",
+  ) {
+    super("Instagram request failed");
+  }
+}
+async function read(
+  send: typeof fetch,
+  url: string,
+  init: RequestInit,
+  classify = false,
+) {
   const res = await send(url, {
     ...init,
     signal: init.signal
@@ -102,6 +115,22 @@ async function read(send: typeof fetch, url: string, init: RequestInit) {
     cache: "no-store",
     redirect: "error",
   });
+  if (!res.ok && classify) {
+    // Never retain provider messages, URLs or request metadata.
+    const code = (await res.json().catch(() => null))?.error?.code;
+    if (res.status === 429 || [4, 17, 32, 613, 80002].includes(code))
+      throw new InsightError("limits");
+    if (res.status === 401 || [102, 190].includes(code))
+      throw new InsightError("access");
+    if (
+      res.status === 403 ||
+      code === 10 ||
+      (Number.isInteger(code) && code >= 200 && code <= 299)
+    )
+      throw new InsightError("permissions");
+    if (res.status === 400 && code === 100) throw new InsightError("metrics");
+    throw new InsightError("temporary");
+  }
   if (!res.ok) throw Error("Instagram request failed");
   return res.json();
 }
@@ -329,8 +358,10 @@ export async function insights(
   token: string,
   send: typeof fetch = fetch,
 ) {
-  const fields =
-    "id,caption,permalink,media_type,media_product_type,timestamp,like_count,comments_count,insights.metric(reach,saved,shares)";
+  const basic =
+    "id,caption,permalink,media_type,media_product_type,timestamp,like_count,comments_count";
+  const fields = basic + ",insights.metric(reach,saved,shares)";
+  let limited = false;
   const access = graphAccess(token);
   const url = new URL(
     access.origin + "/" + c.version + "/" + access.account + "/media",
@@ -351,10 +382,29 @@ export async function insights(
     cursors = new Set<string>();
   const deadline = AbortSignal.timeout(24000);
   for (let i = 0; i < 8; i++) {
+    const fetchPage = () =>
+      read(
+        send,
+        url.toString(),
+        {
+          headers: { Authorization: "Bearer " + access.token },
+          signal: deadline,
+        },
+        true,
+      );
     const page = pageSchema.parse(
-      await read(send, url.toString(), {
-        headers: { Authorization: "Bearer " + access.token },
-        signal: deadline,
+      await fetchPage().catch(async (error) => {
+        if (
+          limited ||
+          !(error instanceof InsightError) ||
+          !["permissions", "metrics"].includes(error.issue)
+        )
+          throw error;
+        // Some grants permit media reads without aggregate Insights.
+        // Retry exactly once with fewer fields and keep the partial posts unranked.
+        limited = true;
+        url.searchParams.set("fields", basic);
+        return fetchPage();
       }),
     );
     items.push(...page.data);
@@ -429,6 +479,7 @@ export async function insights(
   });
   for (const row of rows) pending.delete(row.external);
   return {
+    limited,
     unranked: [...pending.values()],
     rows: [...new Map(rows.map((row) => [row.external, row])).values()],
     skipped: items.length - rows.length,

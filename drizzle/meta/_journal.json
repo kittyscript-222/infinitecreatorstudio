@@ -239,6 +239,13 @@
       "when": 1797311000000,
       "tag": "0033_insights_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797311100000,
+      "tag": "0034_insight_status",
+      "breakpoints": true
     }
   ]
 }

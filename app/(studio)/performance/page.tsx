@@ -21,10 +21,26 @@ import {
 } from "lucide-react";
 import { revalidatePath } from "next/cache";
 import Sync from "./sync";
+import ImportPosts from "./import-posts";
 import Explorer, { ComparePost } from "./explorer";
 import { CreateButton } from "@/app/launch";
 import css from "./performance.module.css";
 
+const problems: Record<string, string> = {
+  access:
+    "Instagram access needs to be renewed. Reconnect this account in Instagram settings.",
+  permissions:
+    "Meta declined the media request. Check account permissions and reconnect in Instagram settings.",
+  limits: "Instagram has paused requests. Imports will retry after a cooldown.",
+  temporary:
+    "Instagram didn’t return usable results. Your existing results are safe and Studio will retry.",
+  storage:
+    "Studio couldn’t save the results. Your previous results are still available and Studio will retry.",
+  metrics:
+    "Instagram declined the requested fields. Check the account and Graph API configuration.",
+  partial:
+    "Only basic post data was available. Check Insights access in Meta, then reconnect in Instagram settings to enable rankings.",
+};
 const formats = ["Carousel", "Reel", "Photo", "Story"] as const;
 const icons = {
   likes: Heart,
@@ -149,9 +165,21 @@ export default async function Performance({
                         : "Connect a professional Instagram account to import posts automatically."}
             </p>
             {sync &&
+              ready.map(
+                (c) =>
+                  c.insightsIssue && (
+                    <p key={c.id} role="status" className="hint">
+                      @{c.handle} · {problems[c.insightsIssue]}
+                    </p>
+                  ),
+              )}
+            {sync &&
               !automatic &&
               ready.some(
-                (c) => c.sync && (!c.insightsAt || c.sync > c.insightsAt),
+                (c) =>
+                  !c.insightsIssue &&
+                  c.sync &&
+                  (!c.insightsAt || c.sync > c.insightsAt),
               ) && (
                 <p className="hint">
                   Still waiting for the latest import. If it doesn’t finish,
@@ -378,7 +406,11 @@ export default async function Performance({
                               {r.platform} {handle && "· @" + handle} ·{" "}
                               {r.format} ·{" "}
                               {r.published.toISOString().slice(0, 10)} ·{" "}
-                              {synced ? "Synced" : "Manual"}{" "}
+                              {synced
+                                ? "Synced"
+                                : r.external?.includes(":csv:")
+                                  ? "CSV"
+                                  : "Manual"}{" "}
                               {r.intent !== "Unclassified" && " · " + r.intent}
                             </div>
                             <h3>{r.title}</h3>
@@ -534,6 +566,12 @@ export default async function Performance({
           )}
         </>
       )}
+      <ImportPosts
+        key={id + account}
+        workspace={id}
+        account={account ?? ""}
+        handle={active?.handle}
+      />
       <details open={!!invalid || manual === "1"} className="panel my-6">
         <summary>+ Add past post</summary>
         <form action="/api/performance" method="post" className="fields mt-5">

@@ -168,6 +168,28 @@ export async function customerFlow(context: BrowserContext, origin: string) {
           )
       ).some((value) => value.includes("What surprised you the first time")),
     );
+    await open("/performance");
+    await page.getByText("Import past posts from CSV").click();
+    for (const saves of [10, 25]) {
+      await page.getByLabel("Results CSV").setInputFiles({
+        name: "results.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Title,Published,Format,Post ID,Reach,Likes,Comments,Saves,Shares\nWorkshop recap,2025-12-19,Carousel,555,500,80,3," +
+            saves +
+            ",10\nNo metrics,2025-12-16,Reel,556,0,0,0,,0",
+        ),
+      });
+      await page.getByText("1 ready · 1 to fix").waitFor();
+      await shot("csv-mobile");
+      await button("Import 1 post · skip 1").click();
+      await page.getByText(/Imported 1 post/).waitFor();
+      const imported = page
+        .locator("article")
+        .filter({ hasText: "Workshop recap" });
+      await imported.getByText(saves === 10 ? "20.60%" : "23.60%").waitFor();
+      assert.equal(await imported.count(), 1);
+    }
     await open("/customers");
     await shot("customer-mobile");
     console.log(

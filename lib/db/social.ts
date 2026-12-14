@@ -70,6 +70,7 @@ export function social(userId: string, workspaceId: string) {
             problem: instagram.problem,
             sync: instagram.sync,
             insightsAt: instagram.insightsAt,
+            insightsIssue: instagram.insightsIssue,
             expires: instagram.expires,
           })
           .from(instagram)
@@ -125,6 +126,7 @@ export function social(userId: string, workspaceId: string) {
               refreshed: new Date(),
               sync: null,
               insightsAt: null,
+              insightsIssue: null,
               retry: null,
               problem: false,
             })
@@ -172,6 +174,7 @@ export function social(userId: string, workspaceId: string) {
             refreshed: new Date(),
             sync: null,
             insightsAt: null,
+            insightsIssue: null,
             problem: false,
             retry: null,
           })

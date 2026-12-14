@@ -345,6 +345,7 @@ export const instagram = pgTable(
     retry: time("retry"),
     sync: time("sync"),
     insightsAt: time("insights_at"),
+    insightsIssue: text("insights_issue"),
     unranked: jsonb()
       .$type<import("../instagram").PendingPost[]>()
       .notNull()

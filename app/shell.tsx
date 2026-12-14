@@ -108,14 +108,12 @@ export default async function Shell({
       redirect("/settings/instagram");
     await remember(user.id, w.id, id);
   }
-  const switchAction = [
+  const useNavigation = [
     "/agents",
     "/pipeline",
     "/performance",
     "/settings/instagram",
-  ].includes(active)
-    ? { method: "post", action: "/api/instagram/selection" }
-    : { action: choose };
+  ].includes(active);
   const picker = () => (
     <details className="picker">
       <summary>
@@ -137,7 +135,12 @@ export default async function Shell({
             { id: "", handle: "All accounts", manual: false, expired: false },
             ...options,
           ].map((a) => (
-            <form key={a.id} {...switchAction}>
+            <form
+              key={a.id}
+              {...(useNavigation
+                ? { method: "post", action: "/api/instagram/selection" }
+                : { action: choose.bind(null) })}
+            >
               <input type="hidden" name="workspace" value={workspaceId} />
               <input type="hidden" name="page" value={active} />
               <button

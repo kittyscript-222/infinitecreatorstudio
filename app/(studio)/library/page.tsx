@@ -169,15 +169,13 @@ export default async function Library({
                       Removing this image clears approvals and planned times for
                       drafts using it. Choose a replacement before review.
                     </p>
-                    <form
-                      action={async () => {
-                        "use server";
-                        const c = await context(id);
-                        await library(c.userId, id).remove(o.id);
-                        revalidatePath("/library");
-                      }}
-                    >
-                      <button>Confirm removal</button>
+                    <form method="post" action="/api/images/remove">
+                      <input type="hidden" name="workspace" value={id} />
+                      <input type="hidden" name="image" value={o.id} />
+                      <input type="hidden" name="folder" value={folder ?? ""} />
+                      <button name="confirm" value="yes">
+                        Confirm removal
+                      </button>
                     </form>
                   </details>
                 </article>

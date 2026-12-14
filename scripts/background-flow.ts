@@ -113,11 +113,11 @@ export async function backgroundFlow(
     library.waitForResponse(
       (res) =>
         res.request().method() === "POST" &&
-        new URL(res.url()).pathname === "/library",
+        new URL(res.url()).pathname === "/api/images/remove",
     ),
     button(library, "Confirm removal").click(),
   ]);
-  assert.ok(removed.ok());
+  assert.equal(removed.status(), 303);
   await library.getByText("No images yet").waitFor();
   assert.equal(await library.getByText(/Saved Studio sunset/).count(), 0);
   assert.equal((await library.request.get(url)).status(), 404);

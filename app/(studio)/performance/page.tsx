@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { revalidatePath } from "next/cache";
 import Sync from "./sync";
+import Explorer, { ComparePost } from "./explorer";
+import { CreateButton } from "@/app/launch";
 import css from "./performance.module.css";
 
 const formats = ["Carousel", "Reel", "Photo", "Story"] as const;
@@ -41,6 +43,7 @@ export default async function Performance({
     page?: string;
     sort?: string;
     format?: string;
+    days?: string;
   }>;
 }) {
   const s = await context(),
@@ -75,7 +78,14 @@ export default async function Performance({
   const choices = [...new Set(eligible.map((r) => r.format))].sort(),
     format = choices.find((f) => f === params.format) ?? "",
     sort = params.sort === "recent" ? "recent" : "rank";
-  const filtered = ranked.filter((r) => !format || r.post.format === format);
+  const periods = [7, 30, 90];
+  const days = periods.find((d) => String(d) === params.days) ?? 0;
+  const since = Date.now() - days * 86400000;
+  const filtered = ranked.filter(
+    ({ post }) =>
+      (!format || post.format === format) &&
+      (!days || +post.published >= since),
+  );
   if (sort === "recent")
     filtered.sort((a, b) => +b.post.published - +a.post.published);
   const pages = Math.ceil(filtered.length / 12),
@@ -83,10 +93,15 @@ export default async function Performance({
       1,
       Math.min(pages, Number.parseInt(params.page ?? "") || 1),
     );
-  function href(f = format, order = sort, p = 1) {
+  function href(f = format, order = sort, p = 1, range = days) {
     return (
       "/performance?" +
-      new URLSearchParams({ format: f, sort: order, page: String(p) })
+      new URLSearchParams({
+        format: f,
+        sort: order,
+        page: String(p),
+        days: String(range),
+      })
     );
   }
   return (
@@ -232,30 +247,20 @@ export default async function Performance({
               </div>
             ))}
           </div>
-          <div className={"row " + css.heading}>
-            <h2>Post rankings</h2>
-            <details className={css.explain}>
-              <summary>How scoring works</summary>
-              <p>
-                Rank compares engagement across the latest 200 posts in this
-                account view. Engagement adds likes, comments, saves and shares,
-                then divides by reach. Total reach adds each post’s reach, so
-                people can count more than once.
-              </p>
-              <p>
-                5/10 matches the combined engagement rate. Double that earns 10.
-                We round to the nearest point with a minimum of 1. Zero
-                interactions score 1. A single post with interactions starts at
-                5. Filters keep the same rankings.
-              </p>
-              <p>
-                Comparisons describe the numbers. Timing, audience size and
-                distribution can all affect a result.
-              </p>
-            </details>
-          </div>
           <div className="row">
-            <div className={css.filters}>
+            <div className={css.filters} aria-label="Published in">
+              {[0, ...periods].map((d) => (
+                <Link
+                  key={d}
+                  scroll={false}
+                  href={href(format, sort, 1, d)}
+                  aria-current={days === d ? "true" : undefined}
+                >
+                  {d ? d + " days" : "All dates"}
+                </Link>
+              ))}
+            </div>
+            <div className={css.filters} aria-label="Post format">
               {["", ...choices].map((f) => (
                 <Link
                   key={f}
@@ -267,152 +272,247 @@ export default async function Performance({
                 </Link>
               ))}
             </div>
-            <Link
-              className="blue hint"
-              href={href(format, sort === "rank" ? "recent" : "rank")}
-              scroll={false}
-            >
-              {sort === "rank" ? "Show newest first" : "Show strongest first"} ↓
-            </Link>
           </div>
-          <div className={css.stack}>
-            {filtered
-              .slice((page - 1) * 12, page * 12)
-              .map(
-                ({
-                  post: r,
-                  rank,
-                  engagement,
-                  count,
-                  score,
-                  worked,
-                  lagged,
-                  next,
-                }) => {
-                  const synced = r.external?.startsWith("ig:"),
-                    handle = connections.find(
-                      (c) => c.id === r.sourceConnection,
-                    )?.handle;
-                  return (
-                    <article key={r.id} className={"panel " + css.card}>
-                      <header>
-                        <b className={css.rank}>#{rank}</b>
-                        <div>
-                          <div className={css.meta}>
-                            {r.platform} {handle && "· @" + handle} · {r.format}{" "}
-                            · {r.published.toISOString().slice(0, 10)} ·{" "}
-                            {synced ? "Synced" : "Manual"}{" "}
-                            {r.intent !== "Unclassified" && " · " + r.intent}
-                          </div>
-                          <h3>{r.title}</h3>
-                        </div>
-                        <div className={css.score}>
-                          <strong>
-                            {score}
-                            <small>/10</small>
-                          </strong>
-                          <div>
-                            <span style={{ width: score * 10 + "%" }} />
-                          </div>
-                        </div>
-                      </header>
-                      <div className={css.metrics}>
-                        <div>
-                          <span>
-                            <Activity size={15} />
-                            Engagement
-                          </span>
-                          <b>{engagement.toFixed(2)}%</b>
-                          <small>{num(count)} interactions</small>
-                        </div>
-                        {(["reach", ...signals] as const).map((key) => {
-                          const Icon = icons[key];
-                          return (
-                            <div key={key}>
-                              <span>
-                                <Icon size={15} />
-                                {key}
-                              </span>
-                              <b>{num(r[key])}</b>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {(r.reach < 100 ||
-                        ranked.length < 3 ||
-                        +r.published > Date.now() - 86400000) && (
-                        <p className="hint">
-                          Early result · A new post, small reach or few
-                          comparisons can make a rating change quickly.
-                        </p>
-                      )}
-                      <div className={css.notes}>
-                        {[
-                          ["What worked", worked],
-                          ["Where it lagged", lagged],
-                          ["Try next", next],
-                        ].map(([name, note]) => (
-                          <div key={name}>
-                            <strong>{name}</strong>
-                            <p>{note}</p>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="row">
-                        <Link className="blue" href={"/ideas?expand=" + r.id}>
-                          Expand idea{" "}
-                          <ArrowUpRight size={16} className="inline" />
-                        </Link>
-                        {postLink(r.permalink) && (
-                          <a
-                            className="blue"
-                            href={postLink(r.permalink)!}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            View on Instagram ↗
-                          </a>
-                        )}
-                        <details>
-                          <summary>Remove</summary>
-                          <p className="hint">
-                            This only removes the result from Studio.{" "}
-                            {synced && "The next import can restore it."}
-                          </p>
-                          <form
-                            action={async () => {
-                              "use server";
-                              const c = await context(id);
-                              await planning(c.userId, id).remove(r.id);
-                              revalidatePath("/performance");
-                            }}
-                          >
-                            <button>Confirm removal</button>
-                          </form>
-                        </details>
-                      </div>
-                    </article>
-                  );
-                },
-              )}
-          </div>
-          {pages > 1 && (
-            <nav className="row" aria-label="Post pages">
-              {page > 1 && (
-                <Link className="blue" href={href(format, sort, page - 1)}>
-                  ← Previous
-                </Link>
-              )}
-              <span>
-                Page {page} of {pages}
-              </span>
-              {page < pages && (
-                <Link className="blue" href={href(format, sort, page + 1)}>
-                  Next →
-                </Link>
-              )}
-            </nav>
+          {(days > 0 || format) && (
+            <p className="hint">
+              Filters apply to the chart and post list. Totals, scores and
+              patterns use all available results.
+            </p>
           )}
+          <Explorer
+            key={[id, account, days, format].join(":")}
+            posts={filtered.map(({ post: p, engagement, rank, score }) => {
+              const handle = connections.find(
+                (c) => c.id === p.sourceConnection,
+              )?.handle;
+              return {
+                id: p.id,
+                title: p.title,
+                channel: [p.platform, handle && "@" + handle, p.format]
+                  .filter(Boolean)
+                  .join(" · "),
+                published: p.published.toISOString(),
+                reach: p.reach,
+                likes: p.likes,
+                saves: p.saves,
+                comments: p.comments,
+                shares: p.shares,
+                engagement,
+                rank,
+                score,
+              };
+            })}
+          >
+            <div className={"row " + css.heading}>
+              <h2>Post rankings</h2>
+              <details className={css.explain}>
+                <summary>How scoring works</summary>
+                <p>
+                  Rank compares engagement across the latest 200 posts in this
+                  account view. Engagement adds likes, comments, saves and
+                  shares, then divides by reach. Total reach adds each post’s
+                  reach, so people can count more than once.
+                </p>
+                <p>
+                  5/10 matches the combined engagement rate. Double that earns
+                  10. We round to the nearest point with a minimum of 1. Zero
+                  interactions score 1. A single post with interactions starts
+                  at 5. Filters keep the same rankings.
+                </p>
+                <p>
+                  Comparisons describe the numbers. Timing, audience size and
+                  distribution can all affect a result.
+                </p>
+              </details>
+            </div>
+            <div className="row">
+              <span className="hint">
+                {filtered.length} of {ranked.length} posts
+              </span>
+              <Link
+                className="blue hint"
+                href={href(format, sort === "rank" ? "recent" : "rank")}
+                scroll={false}
+              >
+                {sort === "rank" ? "Show newest first" : "Show strongest first"}{" "}
+                ↓
+              </Link>
+            </div>
+            {!filtered.length && (
+              <section className={css.empty}>
+                <h3>No posts match these filters</h3>
+                <Link
+                  href={href("", sort, 1, 0)}
+                  scroll={false}
+                  className="blue"
+                >
+                  Show all posts →
+                </Link>
+              </section>
+            )}
+            <div className={css.stack}>
+              {filtered
+                .slice((page - 1) * 12, page * 12)
+                .map(
+                  ({
+                    post: r,
+                    rank,
+                    engagement,
+                    count,
+                    score,
+                    worked,
+                    lagged,
+                    next,
+                    focus,
+                  }) => {
+                    const synced = r.external?.startsWith("ig:"),
+                      handle = connections.find(
+                        (c) => c.id === r.sourceConnection,
+                      )?.handle;
+                    return (
+                      <article key={r.id} className={"panel " + css.card}>
+                        <header>
+                          <b className={css.rank}>#{rank}</b>
+                          <div>
+                            <div className={css.meta}>
+                              {r.platform} {handle && "· @" + handle} ·{" "}
+                              {r.format} ·{" "}
+                              {r.published.toISOString().slice(0, 10)} ·{" "}
+                              {synced ? "Synced" : "Manual"}{" "}
+                              {r.intent !== "Unclassified" && " · " + r.intent}
+                            </div>
+                            <h3>{r.title}</h3>
+                          </div>
+                          <div className={css.score}>
+                            <strong>
+                              {score}
+                              <small>/10</small>
+                            </strong>
+                            <div>
+                              <span style={{ width: score * 10 + "%" }} />
+                            </div>
+                          </div>
+                        </header>
+                        <div className={css.metrics}>
+                          <div>
+                            <span>
+                              <Activity size={15} />
+                              Engagement
+                            </span>
+                            <b>{engagement.toFixed(2)}%</b>
+                            <small>{num(count)} interactions</small>
+                          </div>
+                          {(["reach", ...signals] as const).map((key) => {
+                            const Icon = icons[key];
+                            return (
+                              <div key={key}>
+                                <span>
+                                  <Icon size={15} />
+                                  {key}
+                                </span>
+                                <b>{num(r[key])}</b>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {(r.reach < 100 ||
+                          ranked.length < 3 ||
+                          +r.published > Date.now() - 86400000) && (
+                          <p className="hint">
+                            Early result · A new post, small reach or few
+                            comparisons can make a rating change quickly.
+                          </p>
+                        )}
+                        <div className={css.notes}>
+                          {[
+                            ["What worked", worked],
+                            ["Where it lagged", lagged],
+                            ["Try next", next],
+                          ].map(([name, note]) => (
+                            <div key={name}>
+                              <strong>{name}</strong>
+                              <p>{note}</p>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="row">
+                          <div className="actions">
+                            <CreateButton
+                              className="small"
+                              seed={{
+                                title: r.title,
+                                format:
+                                  r.format === "Reel" || r.format === "Story"
+                                    ? r.format
+                                    : "Carousel",
+                                intent: r.intent,
+                                platform: r.platform,
+                                followUp: {
+                                  id: r.id,
+                                  focus,
+                                  reference: postLink(r.permalink) ?? undefined,
+                                },
+                              }}
+                            >
+                              Draft follow-up
+                            </CreateButton>
+                            <ComparePost id={r.id} />
+                          </div>
+                          <Link className="blue" href={"/ideas?expand=" + r.id}>
+                            Expand idea{" "}
+                            <ArrowUpRight size={16} className="inline" />
+                          </Link>
+                          {postLink(r.permalink) && (
+                            <a
+                              className="blue"
+                              href={postLink(r.permalink)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              View on Instagram ↗
+                            </a>
+                          )}
+                          <details>
+                            <summary>Remove</summary>
+                            <p className="hint">
+                              This only removes the result from Studio.{" "}
+                              {synced && "The next import can restore it."}
+                            </p>
+                            <form
+                              action={async () => {
+                                "use server";
+                                const c = await context(id);
+                                await planning(c.userId, id).remove(r.id);
+                                revalidatePath("/performance");
+                              }}
+                            >
+                              <button>Confirm removal</button>
+                            </form>
+                          </details>
+                        </div>
+                      </article>
+                    );
+                  },
+                )}
+            </div>
+            {pages > 1 && (
+              <nav className="row" aria-label="Post pages">
+                {page > 1 && (
+                  <Link className="blue" href={href(format, sort, page - 1)}>
+                    ← Previous
+                  </Link>
+                )}
+                <span>
+                  Page {page} of {pages}
+                </span>
+                {page < pages && (
+                  <Link className="blue" href={href(format, sort, page + 1)}>
+                    Next →
+                  </Link>
+                )}
+              </nav>
+            )}
+          </Explorer>
           {groups.length > 0 && (
             <section className="panel my-6">
               <h2>Patterns by format</h2>

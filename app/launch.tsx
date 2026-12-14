@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { experiments, focuses, type Focus } from "@/lib/follow-up";
 import {
   Plus,
   Upload,
@@ -41,6 +42,7 @@ const icons = {
   Newsletter: Mail,
 };
 type Seed = {
+  followUp?: { id: string; focus: Focus; reference?: string };
   title: string;
   id?: string;
   format?: Output;
@@ -135,12 +137,17 @@ function Composer({
     "ics:composer:" +
     scope +
     ":" +
-    (seed?.id ?? seed?.title ?? "new") +
+    (seed?.followUp
+      ? "follow-up:" + seed.followUp.id
+      : (seed?.id ?? seed?.title ?? "new")) +
     (seed?.avatarId ?? "");
   const [topic, write] = useState(seed?.title ?? ""),
     [source, select] = useState(seed?.id),
     [format, choose] = useState<Output | undefined>(seed?.format);
-  const [link, attach] = useState<string>(),
+  const [focus, setFocus] = useState<Focus | "">(seed?.followUp?.focus ?? "");
+  const [link, attach] = useState<string | undefined>(
+      seed?.followUp?.reference,
+    ),
     [ideas, browse] = useState(false);
   const [files, load] = useState<File[]>([]);
   const [goal, setGoal] = useState<RequestData["intent"]>(
@@ -191,6 +198,8 @@ function Composer({
           keep(r.data);
           pay(r.data.ai);
         }
+        if (saved.focus === "" || focuses.includes(saved.focus))
+          setFocus(saved.focus);
         if (intents.includes(saved.goal)) setGoal(saved.goal);
         if (platform.includes(saved.channel)) setChannel(saved.channel);
         if ([6, 7, 8, 9, 10].includes(saved.count)) slides(saved.count);
@@ -235,6 +244,7 @@ function Composer({
           ? {
               topic,
               format,
+              focus,
               link,
               id: source,
               pending,
@@ -250,6 +260,7 @@ function Composer({
     restored,
     topic,
     format,
+    focus,
     link,
     source,
     pending,
@@ -287,6 +298,7 @@ function Composer({
       story: output === "Story",
       topic: topic.trim(),
       sourceId: source,
+      focus: !source && focus ? focus : undefined,
       reference: link?.trim() || undefined,
       intent: goal,
       platform: channel,
@@ -300,6 +312,7 @@ function Composer({
       offerId: goal === "Sell" ? availableOffer : undefined,
       spoken:
         !source &&
+        !focus &&
         (topic.trim().split(/\s+/).length > 11 || topic.trim().length > 100),
     };
     wait(true);
@@ -308,6 +321,7 @@ function Composer({
     store({
       topic,
       format: output,
+      focus,
       link,
       id: source,
       pending: request,
@@ -371,6 +385,26 @@ function Composer({
             disabled={busy || !!pending}
             className={css.group}
           >
+            {seed?.followUp && !source && !files.length && (
+              <div className={css.experiment}>
+                <label>
+                  Follow-up test
+                  <select
+                    value={focus}
+                    onChange={(e) => setFocus(e.target.value as Focus | "")}
+                  >
+                    {focuses.map((key) => (
+                      <option key={key} value={key}>
+                        {key === "opening" ? "New opening" : "More " + key}
+                        {seed.followUp?.focus === key ? " · Suggested" : ""}
+                      </option>
+                    ))}
+                    <option value="">No test</option>
+                  </select>
+                </label>
+                {focus && <p className="hint">{experiments[focus]}</p>}
+              </div>
+            )}
             <div
               className={css.input}
               onDragOver={(e) => e.preventDefault()}

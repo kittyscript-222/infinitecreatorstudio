@@ -1,4 +1,5 @@
 "use server";
+import { experiments } from "@/lib/follow-up";
 import { spokenSlides } from "@/lib/ai/spoken";
 import { formats } from "@/lib/radar";
 import { currentAccount } from "@/lib/account";
@@ -150,6 +151,7 @@ export async function createDraft(
       : [];
     const base = {
       story: (r.kind === "carousel" && r.story) || undefined,
+      focus: r.focus,
       reference: r.reference ?? source?.data.reference,
       brandId,
       avatarId:
@@ -182,6 +184,7 @@ export async function createDraft(
     };
     const draft = r.ai
       ? await generate(r, base, {
+          followUp: r.focus ? experiments[r.focus] : undefined,
           edit: r.rewrite?.prompt,
           format: r.formatId
             ? formats.find((f) => f.id === r.formatId)

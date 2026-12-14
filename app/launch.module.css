@@ -120,3 +120,26 @@
     grid-template-columns: 1fr;
   }
 }
+.experiment {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: #f6f8ff;
+  border-radius: 12px;
+}
+.experiment label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 550;
+}
+.experiment select {
+  width: auto;
+  max-width: 100%;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.experiment p {
+  margin: 8px 0 0;
+}

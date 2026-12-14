@@ -45,7 +45,7 @@ export function localDraft(
     r.topic.split(/\s+/).length <= 11 && r.topic.length <= 100
       ? r.topic
       : variants[r.mode === "Story" ? 2 : r.mode === "List" ? 1 : 0];
-  const cta =
+  let cta =
     r.intent === "Sell" && offer
       ? "Message me about " + short(offer, 12) + "."
       : r.intent === "Brand"
@@ -159,6 +159,33 @@ export function localDraft(
       }
     }
   }
+  if (r.focus && !source && !r.spoken && r.kind !== "trend") {
+    switch (r.focus) {
+      case "opening":
+        first = "What would you change about “" + topic + "”?";
+        break;
+      case "likes":
+        first = p.audienceDesire
+          ? short(goal, 10).slice(0, 200) + "."
+          : "Make “" + topic + "” easier in ten minutes.";
+        break;
+      case "shares":
+        first = p.audienceName
+          ? "For " + short(reader, 3) + " working on “" + topic + "”"
+          : "For anyone stuck on “" + topic + "”";
+        break;
+      case "comments": {
+        const question = "What surprised you the first time you tried this?";
+        if (r.intent === "Sell" && offer) cta = question + " " + cta;
+        else cta = question;
+        break;
+      }
+      case "saves":
+        first = "Your checklist for “" + topic + "”";
+        for (let i = 0; i < 3; i++) body[i] = i + 1 + ". " + body[i];
+        break;
+    }
+  }
   const lines = [
     first,
     ...body.slice(
@@ -220,7 +247,7 @@ export function localDraft(
       ". It connects a familiar moment to one action.",
     caption: [
       first,
-      r.spoken || source || customer
+      r.spoken || source || customer || r.focus
         ? lines.slice(1, 4).join(" ")
         : r.weekIndex === undefined && !format
           ? opening

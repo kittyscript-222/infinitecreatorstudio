@@ -5,10 +5,17 @@ export function middleware(req: NextRequest) {
     base = new URL(process.env.APP_URL!),
     admin = host === process.env.ADMIN_HOST;
   if (!host) return new NextResponse(null, { status: 421 });
-  const custom = customHost(host);
-  if (!custom && !admin && host !== base.host)
-    return new NextResponse(null, { status: 421 });
   const path = req.nextUrl.pathname;
+  // Vercel schedules requests on the deployment hostname. Only this endpoint
+  // may use it, and the route still authenticates the job's bearer token.
+  const scheduled =
+    path === "/api/cron/insights" &&
+    req.method === "GET" &&
+    process.env.VERCEL_ENV === "production" &&
+    host === process.env.VERCEL_URL;
+  const custom = !scheduled && customHost(host);
+  if (!scheduled && !custom && !admin && host !== base.host)
+    return new NextResponse(null, { status: 421 });
   if (
     (!admin && path.startsWith("/ops")) ||
     (custom && (path !== "/" || !["GET", "HEAD"].includes(req.method)))

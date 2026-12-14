@@ -1,3 +1,4 @@
+import { focuses } from "../follow-up";
 import { referenceSchema } from "../compose";
 import { z } from "zod";
 import { lint } from "./lint";
@@ -16,6 +17,7 @@ export const requestSchema = z.object({
   sourceId: z.uuid().optional(),
   formatId: z.string().max(40).optional(),
   avatarId: z.uuid().nullable().optional(),
+  focus: z.enum(focuses).optional(),
   reference: referenceSchema.optional(),
   story: z.boolean().optional(),
   spoken: z.boolean().optional(),
@@ -46,6 +48,7 @@ export const styleSchema = z.object({
 });
 export const draftSchema = copySchema.extend({
   avatarId: z.uuid().nullable().optional(),
+  focus: z.enum(focuses).optional(),
   reference: referenceSchema.optional(),
   story: z.boolean().optional(),
   radarKey: z.string().max(80).optional(),

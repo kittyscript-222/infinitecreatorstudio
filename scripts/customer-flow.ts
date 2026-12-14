@@ -126,9 +126,48 @@ export async function customerFlow(context: BrowserContext, origin: string) {
     await best.getByText("What worked").waitFor();
     await best.getByText("Where it lagged").waitFor();
     await shot("analytics");
+    await page.getByLabel("Trend metric").selectOption("saves");
+    const chart = page.getByRole("group", { name: "Saves by post" });
+    await chart.getByRole("button", { name: /Three ways/ }).click();
+    await page
+      .getByRole("region", { name: "Explore results" })
+      .scrollIntoViewIfNeeded();
+    await shot("chart");
+    await best.getByRole("button", { name: "Compare", exact: true }).click();
+    const pair = page.getByRole("table").filter({ hasText: "Post A" });
+    await pair.getByText("15.42%").waitFor();
+    const other = page.getByRole("combobox", { name: "Post B", exact: true });
+    await other.selectOption({ index: 2 });
+    await button("Per 1,000 reached").click();
+    await pair.getByText("83.33", { exact: true }).waitFor();
+    await shot("comparison");
     await page.setViewportSize({ width: 375, height: 840 });
+    await shot("comparison-mobile");
+    await button("Post trends").click();
+    await shot("chart-mobile");
+    await page.getByRole("link", { name: "7 days", exact: true }).click();
+    await page.getByText("No posts match these filters").waitFor();
+    await page.getByRole("link", { name: "Show all posts →" }).click();
     await best.scrollIntoViewIfNeeded();
     await shot("analytics-mobile");
+    await best.getByRole("button", { name: "Draft follow-up" }).click();
+    assert.equal(
+      await modal.getByLabel("Your idea").inputValue(),
+      "Three ways to open a workshop",
+    );
+    await modal.getByLabel("Follow-up test").selectOption("comments");
+    await shot("followup-mobile");
+    await button("Create draft · Free").click();
+    await page.waitForURL("**/carousels/*");
+    assert.ok(
+      (
+        await page
+          .locator("textarea")
+          .evaluateAll((nodes) =>
+            nodes.map((n) => (n as HTMLTextAreaElement).value),
+          )
+      ).some((value) => value.includes("What surprised you the first time")),
+    );
     await open("/customers");
     await shot("customer-mobile");
     console.log(

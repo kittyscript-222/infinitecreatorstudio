@@ -1,3 +1,4 @@
+import { experiments, type Focus } from "./follow-up";
 import { rate } from "./calendar";
 
 type Post = Parameters<typeof rate>[0] & { id: string };
@@ -13,16 +14,6 @@ const limits = {
   comments: "This post drew fewer comments for its reach.",
   saves: "Fewer readers found a reason to bookmark this.",
   shares: "This post was less likely to be passed along.",
-};
-const experiments = {
-  likes:
-    "Lead with the payoff in the first line. Keep the topic and format the same and compare likes.",
-  comments:
-    "Close with one specific question people can answer from experience. Compare comment rates.",
-  saves:
-    "Turn the takeaway into a short checklist people can come back to. Compare saves.",
-  shares:
-    "Try an opening that names someone who would find the post useful. Compare shares.",
 };
 export const interactions = (post: Post) =>
   signals.reduce((n, key) => n + post[key], 0);
@@ -74,13 +65,19 @@ export function rankPosts<T extends Post>(rows: T[]) {
       : weak.diff < 0
         ? limits[weak.key] + " " + describe(weak)
         : "No interaction rate fell below the rest of your posts.";
-    const next =
-      others && weak.diff < 0
-        ? experiments[weak.key]
-        : !count
-          ? experiments.comments
-          : "Keep the format and topic. Change only the opening line and compare engagement at a similar reach.";
-    return { post, rank, engagement, score, count, worked, lagged, next };
+    const focus: Focus =
+      others && weak.diff < 0 ? weak.key : !count ? "comments" : "opening";
+    return {
+      post,
+      rank,
+      engagement,
+      score,
+      count,
+      worked,
+      lagged,
+      focus,
+      next: experiments[focus],
+    };
   });
   return { ranked, reach, total, average: 100 * average };
 }

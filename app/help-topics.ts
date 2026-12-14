@@ -184,7 +184,7 @@ export const topics = [
     "/performance",
     "Growth",
     "Performance and post comparisons",
-    "Open Analytics to refresh eligible Instagram accounts automatically. Choose Refresh to check again after five minutes. Compare engagement and the 1–10 ratings, then select Expand idea to reuse an opening. Add past post is available for manual results.",
+    "Eligible Instagram accounts refresh daily when background sync is enabled. Open Analytics to check for new results, or choose Refresh after five minutes. Filter by date or format and select a bar to inspect a post. Use Compare to check two posts side by side, then switch to Per 1,000 reached to adjust for audience size. Draft follow-up opens an editable suggestion. Use Add past post for manual results.",
   ],
   [
     "/audience",

@@ -1,3 +1,4 @@
+import { ideaBank } from "@/lib/db/idea-bank";
 import { currentAccount } from "@/lib/account";
 import { editorial } from "@/lib/db/editorial";
 import { inbox } from "@/lib/db/inbox";
@@ -20,7 +21,7 @@ export default async function Overview() {
     await Promise.all([
       s.profile(),
       db.backlog(account),
-      library.search({ kind: "idea" }, account),
+      ideaBank(s.userId, s.id, account).count(),
       library.search({ state: "review" }, account),
       db.stats(account),
       campaigns(s.userId, s.id, account).list(),
@@ -113,7 +114,7 @@ export default async function Overview() {
         {(
           [
             ["Planned", planned.length, "/planner", "upcoming posts"],
-            ["Ideas in the bank", ideas.total, "/ideas", "ready to develop"],
+            ["Ideas in the bank", ideas, "/ideas", "ready to develop"],
             [
               "Brand profile",
               done + "%",

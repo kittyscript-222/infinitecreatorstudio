@@ -215,7 +215,7 @@ export function editorial(user: string, workspace: string) {
             .insert(pieces)
             .values({
               workspaceId: workspace,
-              data: p.data,
+              data: { ...p.data, radarKey: undefined },
               kind: p.kind,
               title: p.title,
               intent: p.intent,

@@ -1,7 +1,9 @@
 "use client";
 import { useState, useEffect } from "react";
+import { saveRadar } from "../ideas/save";
 import Link from "next/link";
 import {
+  Bookmark,
   Camera,
   Music2,
   Play,
@@ -10,7 +12,7 @@ import {
   LayoutGrid,
   Radar,
 } from "lucide-react";
-import { formats } from "@/lib/radar";
+import { formats, hookScore } from "@/lib/radar";
 import { platform, intents, type Draft } from "@/lib/ai/model";
 import type { pieces } from "@/lib/db/schema";
 import { costs } from "@/lib/credits";
@@ -163,14 +165,24 @@ type Card = {
   topic?: string;
 };
 export default function RadarIndex({
+  workspace,
+  account,
+  saved,
   items,
   storage,
   fresh,
 }: {
+  workspace: string;
+  account?: string;
+  saved: string[];
   items: (typeof pieces.$inferSelect)[];
   storage: string;
   fresh: string;
 }) {
+  const [waiting, wait] = useState("");
+  const [added, add] = useState<string[]>([]);
+  const [error, report] = useState("");
+  const marks = new Set([...saved, ...added]);
   const [hidden, hide] = useState<string[]>([]);
   const [query, search] = useState("");
   const [network, choose] = useState("");
@@ -198,7 +210,7 @@ export default function RadarIndex({
       warn(true);
     }
   }
-  const saved: Card[] = items.map(({ id, data: d, createdAt }) => ({
+  const research: Card[] = items.map(({ id, data: d, createdAt }) => ({
     id,
     platform: d.platform,
     intent: d.intent,
@@ -211,7 +223,7 @@ export default function RadarIndex({
     links: d.links,
     date: new Date(createdAt).toISOString().slice(0, 10),
   }));
-  const all: Card[] = [...saved, ...formats];
+  const all: Card[] = [...research, ...formats];
   const terms = query.trim().toLowerCase().split(/\s+/);
   const cards = all.filter(
     (c) =>
@@ -309,6 +321,7 @@ export default function RadarIndex({
           </button>
         </div>
       )}
+      {error && <p role="alert">{error}</p>}
       <div className="radar-grid">
         {cards.map((c) => {
           const Icon = icons[c.platform];
@@ -317,16 +330,8 @@ export default function RadarIndex({
             [c.date ? "from" : "example"]: c.id,
             hook: String(chosen),
           });
-          const score =
-            c.hooks.reduce(
-              (s, h) => s + (h.trim().split(/\s+/).length <= 11 ? 20 : 10),
-              0,
-            ) +
-            (c.hooks.some((h) => h.endsWith("?")) ? 15 : 0) +
-            (c.hooks.some((h) => /\b(you|your)\b/i.test(h)) ? 15 : 0) +
-            (c.hooks.some((h) => /\d|\b(one|two|three|five|seven)\b/i.test(h))
-              ? 10
-              : 0);
+          const score = hookScore(c.hooks);
+          const mark = c.id + ":" + chosen;
           return (
             <article className="panel radar-card" key={c.id}>
               <div className="radar-tags">
@@ -378,6 +383,44 @@ export default function RadarIndex({
                         : "Sample analysis"
                       : "Example"}
                 </span>
+                {marks.has(mark) ? (
+                  <Link
+                    className="radar-save blue"
+                    href="/ideas"
+                    aria-label="Open saved ideas"
+                    title="Saved · Open Idea Bank"
+                  >
+                    <Bookmark size={18} fill="currentColor" />
+                    Saved
+                  </Link>
+                ) : (
+                  <button
+                    className="radar-save secondary"
+                    disabled={!!waiting}
+                    aria-label="Save to Idea Bank"
+                    title="Save this hook to Idea Bank"
+                    onClick={async () => {
+                      if (waiting) return;
+                      report("");
+                      wait(mark);
+                      try {
+                        if (await saveRadar(workspace, account, c.id, chosen))
+                          add((prev) => [...prev, mark]);
+                        else
+                          report("Your account changed. Reload before saving.");
+                      } catch {
+                        report(
+                          "Could not confirm this save. Check Idea Bank or try again.",
+                        );
+                      } finally {
+                        wait("");
+                      }
+                    }}
+                  >
+                    <Bookmark size={18} />
+                    {waiting === mark ? "Saving…" : "Save"}
+                  </button>
+                )}
                 <button className="radar-dismiss" onClick={() => toggle(c.id)}>
                   {dismissed ? "Restore" : "Dismiss"}
                 </button>

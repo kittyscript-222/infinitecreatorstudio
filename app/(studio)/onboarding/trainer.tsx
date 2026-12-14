@@ -329,7 +329,7 @@ export default function Trainer({ profile }: { profile: Profile }) {
             <Link className="button secondary" href="/settings/design">
               Design system
             </Link>
-            <Link className="button" href="/ideas">
+            <Link className="button" href="/ideas?compose=1">
               Create first idea <ArrowRight size={17} />
             </Link>
           </>

@@ -58,7 +58,11 @@ export function localDraft(
     "Share the plan with someone who can check in next week.",
   ];
   if (source?.kind === "idea" && source.lines[0] === r.topic) {
-    body.splice(0, 4, ...source.lines.slice(1, 5));
+    body.splice(
+      0,
+      Math.min(4, source.lines.length - 1),
+      ...source.lines.slice(1, 5),
+    );
   }
   const format = r.formatId && formats.find((f) => f.id === r.formatId);
   if (format && (r.kind === "idea" || r.kind === "carousel")) {

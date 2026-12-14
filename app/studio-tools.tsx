@@ -12,7 +12,11 @@ const choices = [
   ["Upload footage", "/reels", "Build a cut from up to ten clips"],
   ["Write a reel", "/reels#script", "Draft, rehearse and edit a script"],
   ["Design a carousel", "/carousels", "Write and export a slide deck"],
-  ["Start with an idea", "/ideas", "Outline a post or develop an angle"],
+  [
+    "Start with an idea",
+    "/ideas?compose=1",
+    "Outline a post or develop an angle",
+  ],
   ["Repurpose content", "/content", "Open a draft and export seven layouts"],
   ["Research trends", "/trends", "Find a starting point for your audience"],
 ];

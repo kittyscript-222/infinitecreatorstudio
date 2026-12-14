@@ -1,0 +1,191 @@
+.bank-intro,
+.bank-tabs,
+.bank-tags,
+.bank-actions,
+.bank-pages {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.bank-intro {
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+.bank-intro p {
+  font-size: 18px;
+  line-height: 1.65;
+  max-width: 820px;
+  flex: 1 1 470px;
+  margin: 0;
+}
+.bank-tabs {
+  margin: clamp(24px, 4vw, 50px) 0 30px;
+}
+.bank-tabs a:not(.bank-compose) {
+  padding: 8px 16px;
+  border-radius: 30px;
+  color: hsl(var(--muted-foreground));
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.bank-tabs a:not(.bank-compose)[aria-current="page"] {
+  color: var(--blue);
+  border-color: #91aaff;
+  background: #eaf0ff;
+}
+.bank-compose {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--blue);
+}
+.bank-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.bank-card.panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  color: hsl(var(--muted-foreground));
+  padding: clamp(18px, 1.8vw, 26px);
+  border-radius: 16px;
+}
+.bank-tags {
+  font-size: 13px;
+  gap: 7px;
+}
+.bank-tags span {
+  font-size: 12px;
+  padding: 2px 11px;
+  border: 1px solid #b6c7ff;
+  color: #3156df;
+  background: #edf1ff;
+  border-radius: 7px;
+  margin-right: 6px;
+}
+.bank-tags span.Brand {
+  color: #5572b7;
+  background: #f4f7ff;
+}
+.bank-tags span.Sell {
+  background: #fff5ef;
+  border-color: #edbba7;
+  color: #b44218;
+}
+.bank-tags span:last-child {
+  margin: 0 0 0 auto;
+  border: none;
+  background: var(--wash);
+  color: inherit;
+  border-radius: 20px;
+  padding: 3px 10px;
+}
+.bank-card h2,
+.bank-card h3,
+.bank-why strong {
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.018em;
+  line-height: 1.4;
+}
+.bank-card h2 {
+  font-size: 22px;
+  margin: 16px 0 11px;
+}
+.bank-card h3 {
+  font-size: 17px;
+}
+.bank-card p {
+  line-height: 1.65;
+  margin: 10px 0 16px;
+  font-size: 15px;
+}
+.bank-why {
+  background: var(--paper);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.bank-alt,
+.bank-card details {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.bank-actions {
+  margin-top: auto;
+  padding-top: 24px;
+  gap: 6px;
+  font-size: 14px;
+}
+.bank-actions > a:first-child {
+  margin-right: auto;
+}
+.bank-actions button.bank-icon {
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  border: none;
+  padding: 7px;
+  min-width: 34px;
+}
+.bank-actions button.bank-icon:hover {
+  color: var(--blue);
+  background: var(--wash);
+}
+.bank-actions .button {
+  font-size: 14px;
+  padding: 8px 13px;
+  gap: 7px;
+  min-height: 40px;
+}
+.bank-actions .button:last-child {
+  color: var(--blue);
+  border-color: #aabfff;
+}
+.bank-pages {
+  justify-content: center;
+  margin: 24px;
+}
+.bank-pages a {
+  color: var(--blue);
+}
+@media (max-width: 1180px) and (min-width: 901px), (max-width: 800px) {
+  .bank-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .bank-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .bank-actions > a:first-child,
+  .bank-actions .button {
+    grid-column: span 2;
+  }
+  .bank-actions .button {
+    grid-column: span 2;
+    padding: 9px 4px;
+  }
+  .bank-actions .button:last-child {
+    grid-column: span 2;
+  }
+  .bank-tabs a:not(.bank-compose) {
+    padding: 8px 12px;
+  }
+  .bank-compose {
+    margin-left: 0;
+    flex-basis: 100%;
+    margin-top: 8px;
+  }
+  .bank-card h2 {
+    font-size: 20px;
+  }
+}

@@ -76,13 +76,13 @@ export const topics = [
     "/trends",
     "Planning",
     "Trend Radar",
-    "Search the index for a format. Select one of its three hooks, then choose Carousel or Create ideas. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. The flame scores hook length, questions, direct address and numbers.",
+    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. The flame scores hook length, questions, direct address and numbers.",
   ],
   [
     "/ideas",
     "Planning",
     "Idea Bank",
-    "Start with a topic or a Trend Radar result. Choose the purpose of your post and generate ideas. Pick a hook, then develop it as a reel script or carousel.",
+    "Save a hook in Trend Radar, then filter your saved posts by Grow, Brand or Sell. Choose Carousel or Reel script to start with that hook. X hides a card on this device. Show hidden brings it back. The bookmark archives it for the workspace after confirmation. Use Create & browse drafts for generated ideas.",
   ],
   [
     "/reels",

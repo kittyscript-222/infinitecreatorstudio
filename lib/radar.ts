@@ -459,3 +459,14 @@ export const formats = examples.map(
     note,
   }),
 );
+export function hookScore(hooks: string[]) {
+  return (
+    hooks.reduce(
+      (s, h) => s + (h.trim().split(/\s+/).length <= 11 ? 20 : 10),
+      0,
+    ) +
+    (hooks.some((h) => h.endsWith("?")) ? 15 : 0) +
+    (hooks.some((h) => /\b(you|your)\b/i.test(h)) ? 15 : 0) +
+    (hooks.some((h) => /\d|\b(one|two|three|five|seven)\b/i.test(h)) ? 10 : 0)
+  );
+}

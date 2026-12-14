@@ -114,3 +114,9 @@ Choose a platform above the index to target a new search. **Research trends** us
 Choose an opening line on a card and then **Create ideas** or **Carousel**. The destination opens an editable brief. Review the text, goal, platform and any required offer before generating. Opening the brief alone uses no credits.
 
 Run `npm run test:editor -- --radar-only` after a production build to rehearse browsing, recovery and both destinations with a simulated web result.
+
+### From Trend Radar to Idea Bank
+
+Select a hook on a format or research result and choose **Save**. This stores a snapshot with the alternate hooks and any source links in the workspace, without spending credits. Saving the same hook twice for the same account returns the existing idea.
+
+Open **Idea Bank** to filter saved posts by purpose or take a hook into **Carousel** or **Reel script**. Use **Create & browse drafts** for generated drafts. The X hides an idea in this browser. Use **Show hidden** to restore visibility. The filled bookmark asks for confirmation before archiving the shared idea.

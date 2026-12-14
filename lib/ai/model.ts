@@ -34,6 +34,7 @@ export const styleSchema = z.object({
   size: z.number().int().min(48).max(114),
 });
 export const draftSchema = copySchema.extend({
+  radarKey: z.string().max(80).optional(),
   brandId: z.string().max(64).optional(),
   parentId: z.uuid().optional(),
   intent: z.enum(intents),

@@ -259,3 +259,26 @@
     flex-basis: 40%;
   }
 }
+.radar-actions .radar-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  min-height: 40px;
+  border: none;
+  box-shadow: none;
+  padding: 5px;
+  color: var(--blue);
+}
+@media (max-width: 680px) {
+  .radar-actions {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .radar-actions > * {
+    grid-column: span 2;
+  }
+  .radar-actions .button {
+    grid-column: span 3;
+  }
+}

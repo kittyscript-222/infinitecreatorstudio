@@ -23,6 +23,7 @@ const names = {
   reel: "Write reel script",
 };
 export default function Shelf({
+  saved,
   account,
   brief,
   userId,
@@ -38,6 +39,7 @@ export default function Shelf({
   balance,
   ai,
 }: {
+  saved: string[];
   account?: string;
   userId: string;
   brief?: {
@@ -403,6 +405,9 @@ export default function Shelf({
       </form>
       {kind === "trend" ? (
         <RadarIndex
+          workspace={id}
+          account={account}
+          saved={saved}
           key={fresh}
           items={items}
           storage={"ics:radar:" + userId + ":" + id + ":" + (account || "all")}

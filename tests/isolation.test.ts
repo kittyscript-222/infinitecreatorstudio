@@ -1,3 +1,4 @@
+import { ideaBank } from "../lib/db/idea-bank";
 import { campaigns } from "../lib/db/creator-plans";
 import { syncInsights, renew } from "../lib/db/health";
 import { seal, openToken } from "../lib/instagram";
@@ -71,6 +72,25 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
     owner = await make();
   const A = scopedDb(a.person.id, a.id),
     B = scopedDb(b.person.id, b.id);
+  await t.test(
+    "Radar saves are idempotent and scoped to the account and workspace",
+    async () => {
+      const w = await make();
+      const bank = ideaBank(w.person.id, w.id, "one");
+      const [one, two] = await Promise.all([
+        bank.save("reset", 1),
+        bank.save("reset", 1),
+      ]);
+      assert.equal(one, two);
+      assert.deepEqual(await bank.keys(), ["reset:1"]);
+      assert.deepEqual(await ideaBank(w.person.id, w.id).keys(), []);
+      assert.deepEqual(await ideaBank(w.person.id, w.id, "two").keys(), []);
+      assert.deepEqual(await ideaBank(b.person.id, b.id, "one").keys(), []);
+      assert.equal((await bank.feed("Grow", 1)).rows.length, 1);
+      assert.equal((await bank.feed("Sell", 1)).rows.length, 0);
+      await assert.rejects(bank.save(one, 0));
+    },
+  );
   await t.test(
     "private campaigns reject stale edits and cross-brand access",
     async () => {

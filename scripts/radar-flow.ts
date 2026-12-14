@@ -30,7 +30,16 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await button("Restore").click();
     await button("Back to index").click();
     assert.equal(await cards.count(), 36);
+    const save = async (i: number) => {
+      const card = cards.nth(i);
+      await card.getByRole("button", { name: "Save to Idea Bank" }).click();
+      await card
+        .getByRole("link", { name: "Open saved ideas" })
+        .waitFor({ timeout: 10000 });
+    };
     await first.getByText(/Try this between/).click();
+    await save(0);
+    await save(1);
     await first.getByText("Create ideas").click();
     await page.waitForURL("**/ideas?**", { waitUntil: "networkidle" });
     assert.equal(
@@ -38,7 +47,45 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       "Try this between two back-to-back calls.",
     );
     await open();
+    await cards.nth(1).getByRole("link", { name: "Open saved ideas" }).click();
+    await page.waitForURL("**/ideas", { waitUntil: "networkidle" });
+    const ideas = page.locator(".bank-card");
+    await ideas.nth(1).waitFor({ timeout: 10000 });
+    assert.equal(await ideas.count(), 2);
+    if (process.env.RADAR_SCREENSHOTS)
+      await page.screenshot({ path: "/tmp/ideas-desktop.png" });
+    await page.locator(".bank-tabs").getByText("Grow", { exact: true }).click();
+    await page.waitForURL("**/ideas?goal=Grow", { waitUntil: "networkidle" });
+    await ideas.nth(1).waitFor({ state: "detached", timeout: 8000 });
+    assert.equal(await ideas.count(), 1);
+    await button("Hide on this device").click();
+    await page.reload({ waitUntil: "networkidle" });
+    await button("Show hidden (1)").click();
+    await button("Show on this device").click();
+    await ideas.getByText("Reel script").click();
+    await page.waitForURL("**/reels?**", { waitUntil: "networkidle" });
+    assert.equal(
+      await page.locator("textarea[name=topic]:visible").inputValue(),
+      "Try this between two back-to-back calls.",
+    );
     await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(origin + "/ideas", { waitUntil: "networkidle" });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.RADAR_SCREENSHOTS) {
+      await ideas.first().evaluate((el) => el.scrollIntoView());
+      await page.screenshot({ path: "/tmp/ideas-mobile.png" });
+    }
+    await ideas.first().getByText("Carousel").click();
+    await page.waitForURL("**/carousels?**", { waitUntil: "networkidle" });
+    assert.equal(
+      await page.locator("textarea[name=topic]:visible").inputValue(),
+      "What actually happens in a hypnosis session?",
+    );
+    await open();
     await browse();
     await page.getByLabel("Filter platform").selectOption("Instagram");
     assert.equal(await cards.count(), 12);
@@ -70,14 +117,28 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       "https://example.org/light",
     );
     await first.getByText(/Move the camera closer/).click();
+    await save(0);
     await first.getByText("Create ideas").click();
     await page.waitForURL("**/ideas?**", { waitUntil: "networkidle" });
     assert.equal(
       await page.locator("textarea[name=topic]:visible").inputValue(),
       "Move the camera closer",
     );
+    await page.goto(origin + "/ideas", { waitUntil: "networkidle" });
+    assert.equal(
+      await ideas.first().locator("details a").first().getAttribute("href"),
+      "https://example.org/light",
+    );
+    page.once("dialog", (d) => d.accept());
+    await ideas
+      .first()
+      .getByRole("button", { name: "Remove from Idea Bank" })
+      .click();
+    await ideas.nth(2).waitFor({ state: "detached", timeout: 10000 });
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await ideas.count(), 2);
     console.log(
-      "Trend Radar search, dismissal recovery, simulated web research, sources and both editor handoffs passed",
+      "Trend Radar search, dismissal recovery, simulated web research, Idea Bank saves, filters, recovery, archive and both editor handoffs passed",
     );
   } finally {
     await page.close();

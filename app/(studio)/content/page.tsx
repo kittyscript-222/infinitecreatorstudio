@@ -110,7 +110,11 @@ export default async function Content({
           <h2>No items here yet</h2>
           <Link
             className="blue"
-            href={state === "all" && !f.q && !f.kind ? "/ideas" : "/content"}
+            href={
+              state === "all" && !f.q && !f.kind
+                ? "/ideas?compose=1"
+                : "/content"
+            }
           >
             {state === "all" && !f.q && !f.kind
               ? "Create an idea"

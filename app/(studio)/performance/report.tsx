@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { fields } from "@/lib/measurements";
 import { createPortal } from "react-dom";
 import { FileDown, Printer, Table2, X } from "lucide-react";
 import {
@@ -29,7 +30,7 @@ export default function ExportReport({ posts, report }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState("");
   if (!posts.length) return null;
-  const best = posts.reduce((a, b) => (a.engagement >= b.engagement ? a : b));
+  const best = posts.find((p) => p.id === report.bestId) ?? posts[0];
   const { reach, total, average } = totals(posts);
   const summary = (
     <>
@@ -167,11 +168,16 @@ export default function ExportReport({ posts, report }: Props) {
                         {p.published.slice(0, 10)} · {p.source}
                       </small>
                     </td>
-                    {[p.reach, p.likes, p.comments, p.saves, p.shares].map(
-                      (n, i) => (
-                        <td key={i}>{num(n)}</td>
-                      ),
-                    )}
+                    {fields.map((k) => (
+                      <td key={k}>
+                        {num(p[k])}
+                        {report.sort === k + "Rate" && (
+                          <small>
+                            {((1000 * p[k]) / p.reach).toFixed(2)}/1k
+                          </small>
+                        )}
+                      </td>
+                    ))}
                     <td>{p.engagement.toFixed(2)}%</td>
                     <td>{p.score}/10</td>
                   </tr>

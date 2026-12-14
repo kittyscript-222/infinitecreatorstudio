@@ -7,6 +7,14 @@ import { planning } from "@/lib/db/planning";
 import { intents, platform } from "@/lib/ai/model";
 import { patterns } from "@/lib/calendar";
 import { openingAnalysis } from "@/lib/opening-analysis";
+import {
+  postOrder,
+  postOrders,
+  orderValue,
+  postWindow,
+} from "@/lib/performance-view";
+import { change } from "@/lib/measurements";
+import SortPosts from "./sort-posts";
 import { totals } from "@/lib/performance-report";
 import { rankPosts, signals } from "@/lib/performance";
 import Link from "next/link";
@@ -63,6 +71,10 @@ const sourceLabel = (r: { external: string | null; supplemented: boolean }) =>
       : r.external?.includes(":csv:")
         ? "CSV"
         : "Manual";
+const compact = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumSignificantDigits: 4,
+});
 const num = (n: number) => n.toLocaleString("en-US");
 export default async function Performance({
   searchParams,
@@ -117,15 +129,17 @@ export default async function Performance({
   const { ranked } = rankPosts(eligible);
   const choices = [...new Set(eligible.map((r) => r.format))].sort(),
     format = choices.find((f) => f === params.format) ?? "",
-    sort = params.sort === "recent" ? "recent" : "rank";
+    sort = postOrder(params.sort);
   const periods = [7, 30, 90];
   const days = periods.find((d) => String(d) === params.days) ?? 0;
-  const since = Date.now() - days * 86400000;
-  const filtered = ranked.filter(
-    ({ post }) =>
-      (!format || post.format === format) &&
-      (!days || +post.published >= since),
+  const { filtered, previous } = postWindow(
+    ranked,
+    days,
+    format,
+    Date.now(),
+    rows.length === 200 ? +rows[rows.length - 1].published : undefined,
   );
+  const prior = previous.length ? totals(previous) : null;
   const subset = filtered.map((r) => r.post);
   const { reach, total, average } = totals(subset);
   const groups = patterns(subset);
@@ -134,12 +148,17 @@ export default async function Performance({
       active ? "@" + active.handle : "All accounts",
       format || "All formats",
       days ? "Last " + days + " days" : "All dates",
+      postOrders[sort],
     ].join(" · "),
     benchmark: ranked.length,
+    bestId: filtered[0]?.post.id,
+    sort,
     next: filtered[0]?.next ?? "",
   };
-  if (sort === "recent")
-    filtered.sort((a, b) => +b.post.published - +a.post.published);
+  if (sort !== "rank")
+    filtered.sort(
+      (a, b) => orderValue(b.post, sort) - orderValue(a.post, sort),
+    );
   const pages = Math.ceil(filtered.length / 12),
     page = Math.max(
       1,
@@ -284,24 +303,63 @@ export default async function Performance({
         )
       ) : (
         <>
-          <div className={css.totals}>
+          <div
+            className={css.totals}
+            role="group"
+            aria-label="Performance totals"
+          >
             {(
               [
-                ["Posts", num(filtered.length)],
-                ["Total reach", num(reach)],
-                ["Interactions", num(total)],
-                [
-                  "Engagement",
-                  filtered.length ? average.toFixed(2) + "%" : "—",
-                ],
+                ["Posts", filtered.length, previous.length],
+                ["Total reach", reach, prior?.reach],
+                ["Interactions", total, prior?.total],
+                ["Engagement", average, prior?.average],
               ] as const
-            ).map(([label, n]) => (
-              <div key={label}>
-                <div className="eyebrow">{label}</div>
-                <strong>{n}</strong>
-              </div>
-            ))}
+            ).map(([label, n, before]) => {
+              const percent = label === "Engagement";
+              const exact = percent
+                ? filtered.length
+                  ? n.toFixed(2) + "%"
+                  : "—"
+                : num(n);
+              const short =
+                exact.length > 9
+                  ? compact.format(n) + (percent ? "%" : "")
+                  : exact;
+              const delta =
+                prior && before !== undefined
+                  ? percent
+                    ? change(Math.round((n - before) * 100) / 100, " pts")
+                    : change(n - before)
+                  : null;
+              return (
+                <div key={label}>
+                  <div className="eyebrow">{label}</div>
+                  <strong title={exact}>{short}</strong>
+                  {delta && (
+                    <small
+                      title={
+                        "Previous " +
+                        days +
+                        " days · " +
+                        (percent ? before?.toFixed(2) + "%" : num(before ?? 0))
+                      }
+                    >
+                      {delta} <span>vs prior</span>
+                    </small>
+                  )}
+                </div>
+              );
+            })}
           </div>
+          {prior && (
+            <p className={css.benchmark}>
+              Compared with {previous.length}{" "}
+              {previous.length === 1 ? "post" : "posts"} from the previous{" "}
+              {days} days. Counts are lifetime totals, so older posts have had
+              more time. Engagement changes are in percentage points.
+            </p>
+          )}
           <div className="row">
             <div className={css.filters} aria-label="Published in">
               {[0, ...periods].map((d) => (
@@ -386,14 +444,9 @@ export default async function Performance({
               <span className="hint">
                 {filtered.length} of {ranked.length} posts
               </span>
-              <Link
-                className="blue hint"
-                href={href(format, sort === "rank" ? "recent" : "rank")}
-                scroll={false}
-              >
-                {sort === "rank" ? "Show newest first" : "Show strongest first"}{" "}
-                ↓
-              </Link>
+              {filtered.length > 1 && (
+                <SortPosts sort={sort} days={days} format={format} />
+              )}
             </div>
             {!filtered.length && (
               <section className={css.empty}>
@@ -468,12 +521,24 @@ export default async function Performance({
                         {(["reach", ...signals] as const).map((key) => {
                           const Icon = icons[key];
                           return (
-                            <div key={key}>
+                            <div
+                              key={key}
+                              className={
+                                sort === key || sort === key + "Rate"
+                                  ? css.highlight
+                                  : undefined
+                              }
+                            >
                               <span>
                                 <Icon size={15} />
                                 {key}
                               </span>
                               <b>{num(r[key])}</b>
+                              {sort === key + "Rate" && (
+                                <small>
+                                  {orderValue(r, sort).toFixed(2)} per 1,000
+                                </small>
+                              )}
                             </div>
                           );
                         })}

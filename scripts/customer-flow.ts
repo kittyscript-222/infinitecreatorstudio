@@ -264,6 +264,18 @@ export async function customerFlow(
     await button("Close report").click();
     await page.getByRole("link", { name: "All formats", exact: true }).click();
     await page.getByText("5 of 5 posts").waitFor();
+    const order = page.getByLabel("Sort posts by", { exact: true });
+    const top = page.locator("article").first();
+    await order.selectOption("reach");
+    await top.getByText("Studio walkthrough").waitFor();
+    await top.getByText("#5", { exact: true }).waitFor();
+    await order.selectOption("saves");
+    await top.getByText("Three ways to open a workshop").waitFor();
+    await order.selectOption("savesRate");
+    await top.getByText("60.00 per 1,000").waitFor();
+    await top.getByText("Workshop recap").waitFor();
+    await order.scrollIntoViewIfNeeded();
+    await shot("sort-mobile");
     await page.setViewportSize({ width: 1360, height: 940 });
     await button("Export report").click();
     await report.getByText("Workshop recap").waitFor();

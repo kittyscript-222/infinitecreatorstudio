@@ -5,6 +5,7 @@ import {
   measurements,
   editRequest,
   matchesObserved,
+  change,
   engagement,
 } from "../lib/measurements";
 import { reportCsv, totals } from "../lib/performance-report";
@@ -16,6 +17,9 @@ test("missing metrics are distinct from observed zeros", () => {
   assert.ok(!matchesObserved({ likes: 1, comments: 2 }, counts));
   assert.ok(!matchesObserved({ saves: 0 }, counts));
   assert.equal(engagement(counts), 12.5);
+  assert.equal(change(-0, " pts"), "0 pts");
+  assert.equal(change(-0.003), "0");
+  assert.equal(change(0.011), "+0.01");
   for (const value of [null, undefined, "", -1, NaN, 1.5, 2 ** 31])
     assert.equal(
       measurements.safeParse({ ...counts, likes: value }).success,

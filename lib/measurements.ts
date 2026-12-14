@@ -49,6 +49,8 @@ export function engagement(counts: Counts) {
   return counts.reach ? (100 * reactions(counts)) / counts.reach : 0;
 }
 export function change(n: number, suffix = "") {
+  // A tiny decline can round to negative zero when shown in percentage points.
+  if (Math.abs(n) < 0.005) return "0" + suffix;
   return (
     (n > 0 ? "+" : "") +
     n.toLocaleString("en-US", { maximumFractionDigits: 2 }) +

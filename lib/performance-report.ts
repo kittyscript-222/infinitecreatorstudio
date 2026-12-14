@@ -1,3 +1,4 @@
+import type { PostOrder } from "./performance-view";
 import type { DataPoint } from "./post-comparison";
 import { reactions } from "./measurements";
 
@@ -6,6 +7,8 @@ export type ReportSummary = {
   subtitle: string;
   benchmark: number;
   next: string;
+  bestId: string;
+  sort: PostOrder;
 };
 
 export function totals(posts: Parameters<typeof reactions>[0][]) {
@@ -40,6 +43,9 @@ export function reportCsv(posts: ReportPoint[]) {
       "Interactions",
       "Engagement (%)",
       "Source",
+      "Saves per 1000 reached",
+      "Shares per 1000 reached",
+      "Comments per 1000 reached",
     ],
     ...posts.map((p) => [
       p.rank,
@@ -55,6 +61,9 @@ export function reportCsv(posts: ReportPoint[]) {
       reactions(p),
       p.engagement.toFixed(2),
       p.source,
+      ...[p.saves, p.shares, p.comments].map((n) =>
+        ((1000 * n) / p.reach).toFixed(2),
+      ),
     ]),
   ];
   return (

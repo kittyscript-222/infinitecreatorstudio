@@ -1,3 +1,4 @@
+import { callbackStatus } from "../lib/instagram-callback";
 import { permissionsQuery } from "../lib/db/permissions.mjs";
 import { matchesGoogleClient } from "../lib/auth/google-deployment";
 import { connectionOptions } from "../lib/db/connection";
@@ -81,6 +82,21 @@ async function run() {
           console.log("Meta staging credential check unavailable");
         }
       }
+    }
+    if (
+      process.env.APP_URL ===
+        "https://infinitecreatorstudio-staging.vercel.app" &&
+      process.env.INSTAGRAM_INBOX === "true"
+    ) {
+      console.log(
+        "Meta staging callback check",
+        await callbackStatus(
+          process.env.APP_URL,
+          process.env.META_APP_ID ?? "",
+          process.env.META_GRAPH_VERSION ?? "",
+          process.env.META_APP_SECRET?.trim() ?? "",
+        ),
+      );
     }
     // Compare the public OAuth client ID across deployments without logging credentials.
     const googleId = process.env.AUTH_GOOGLE_ID;

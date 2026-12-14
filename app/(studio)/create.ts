@@ -1,4 +1,5 @@
 "use server";
+import { formats } from "@/lib/radar";
 import { currentAccount } from "@/lib/account";
 import { library } from "@/lib/db/images";
 import { responses } from "@/lib/brand";
@@ -114,6 +115,9 @@ export async function createDraft(
     };
     const draft = r.ai
       ? await generate(r, base, {
+          format: r.formatId
+            ? formats.find((f) => f.id === r.formatId)
+            : undefined,
           brand,
           includeAbout: p.aboutEnabled && r.kind === "carousel",
           outline: source && {

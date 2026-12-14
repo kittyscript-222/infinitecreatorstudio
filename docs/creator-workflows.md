@@ -104,3 +104,13 @@ Run the local production build followed by `npm run test:editor -- --week-only` 
 - In Week, expand Campaigns to save a named plan with an optional goal. Cloud copies are private to the author, workspace and selected account. Each selection supports 50 campaigns. Browser storage and cloud saving are independent. Open a cloud copy explicitly on another device. Turn on autosave for the current page if desired and wait for Saved before navigating. If another tab has changed the campaign, save a separate copy or reload. Deleting the cloud copy leaves the drafts and any browser copy in place.
 - Submit a saved version for review. Managers can approve it or return it for changes in Review. Approval leaves scheduling and publishing as separate steps. Check the selected account again before scheduling.
 - Assistant shows guidance for the current tool. Creating an AI draft requires an explicit request and uses workspace credits. Automation modes remain subject to deployment settings and account permissions.
+
+## Trend Radar
+
+Browse the example library at `/trends`. Expand **Search & filter** to search the index by text, platform, goal or source. Dismissals are local to the current browser, user, workspace and profile. Restore cards from **Dismissed**. The flame is a writing heuristic across three hooks. It awards points for brevity, questions, direct address and specific numbers. It does not measure audience activity.
+
+Choose a platform above the index to target a new search. **Research trends** uses two credits when enabled. It asks Claude to search the last 30 days of public web coverage. Dates and relevance require human review. The linked pages are search results. **Options** also offers free caption comparison. The index shows up to 50 recent saved research records alongside 36 curated examples.
+
+Choose an opening line on a card and then **Create ideas** or **Carousel**. The destination opens an editable brief. Review the text, goal, platform and any required offer before generating. Opening the brief alone uses no credits.
+
+Run `npm run test:editor -- --radar-only` after a production build to rehearse browsing, recovery and both destinations with a simulated web result.

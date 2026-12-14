@@ -1,3 +1,4 @@
+import { formats } from "@/lib/radar";
 import { currentAccount } from "@/lib/account";
 import { sceneKey } from "@/lib/scene-config";
 import QuickCut from "./quick-cut";
@@ -15,7 +16,7 @@ const intros = {
   trend: [
     "01 · Research",
     "What is working in your niche right now",
-    "Compare your own caption samples or run a sourced web search when connected. Review the evidence before turning a topic into a post.",
+    "Explore formats across platforms and choose a goal for each post. Grow your audience, build your brand, or make a sale.",
   ],
   idea: [
     "01 · Research",
@@ -37,10 +38,14 @@ export default async function Collection({
   kind,
   from,
   expand,
+  example,
+  hook,
 }: {
   kind: Kind;
   from?: string;
   expand?: string;
+  example?: string;
+  hook?: string;
 }) {
   const account = (await currentAccount()).active?.id;
   const s = await context(),
@@ -57,6 +62,28 @@ export default async function Collection({
     : undefined;
   if (expand && !winner) notFound();
   if (from && !source) notFound();
+  const format =
+    !from && !expand && example
+      ? formats.find((f) => f.id === example)
+      : undefined;
+  const index = hook === "1" ? 1 : hook === "2" ? 2 : 0;
+  const trend = source?.data.kind === "trend" ? source.data : undefined;
+  const brief = format
+    ? {
+        formatId: format.id,
+        topic: format.hooks[index],
+        platform: format.platform,
+        intent: format.intent,
+        description: format.description,
+      }
+    : trend
+      ? {
+          topic: (trend.links.length ? trend.lines : trend.variants)[index],
+          platform: trend.platform,
+          intent: trend.intent,
+          description: trend.caption,
+        }
+      : undefined;
   const [section, title, description] = intros[kind];
   return (
     <Shell active={paths[kind]}>
@@ -80,9 +107,13 @@ export default async function Collection({
         </>
       )}
       <Shelf
+        brief={brief}
+        userId={s.userId}
         winner={winner?.title}
         account={account}
-        key={s.id + (account || "all") + (from || expand || "")}
+        key={
+          s.id + (account || "all") + (from || expand || example || "") + index
+        }
         id={s.id}
         role={s.role}
         kind={kind}

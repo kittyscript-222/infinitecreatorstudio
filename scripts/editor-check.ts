@@ -1,3 +1,4 @@
+import { radarFlow } from "./radar-flow";
 import { helpFlow } from "./help-flow";
 import { weekFlow } from "./week-flow";
 import { accountFlow } from "./account-flow";
@@ -114,12 +115,18 @@ async function edit(dir: string, token: string, denied: string) {
         ? route.continue()
         : route.abort(),
     );
-    if (process.argv.includes("--week-only")) {
+    if (
+      process.argv.includes("--week-only") ||
+      process.argv.includes("--radar-only")
+    ) {
       await context.addCookies([
         { name: "authjs.session-token", value: token, url: origin },
       ]);
+      if (process.argv.includes("--radar-only"))
+        return await radarFlow(context, origin);
       await helpFlow(context, origin);
       await weekFlow(context, origin);
+      await radarFlow(context, origin);
       return;
     }
     if (!stress) {
@@ -178,6 +185,7 @@ async function edit(dir: string, token: string, denied: string) {
       await accountFlow(context, origin);
       await hostedDraftFlow(context, origin);
       await weekFlow(context, origin);
+      await radarFlow(context, origin);
     }
     assert.equal(
       await page

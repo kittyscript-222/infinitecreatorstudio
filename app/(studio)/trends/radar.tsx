@@ -1,0 +1,427 @@
+"use client";
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  Camera,
+  Music2,
+  Play,
+  Flame,
+  Sparkles,
+  LayoutGrid,
+  Radar,
+} from "lucide-react";
+import { formats } from "@/lib/radar";
+import { platform, intents, type Draft } from "@/lib/ai/model";
+import type { pieces } from "@/lib/db/schema";
+import { costs } from "@/lib/credits";
+import "./radar.css";
+
+type Channel = Draft["platform"];
+const icons = { Instagram: Camera, TikTok: Music2, YouTube: Play };
+export function Research({
+  topic,
+  write,
+  channel,
+  choose,
+  paid,
+  setPaid,
+  balance,
+  ai,
+  disabled,
+  busy,
+  intent,
+  aim,
+  offers,
+  offer,
+  select,
+}: {
+  topic: string;
+  write: (v: string) => void;
+  channel: Channel;
+  choose: (v: Channel) => void;
+  paid: boolean;
+  setPaid: (v: boolean) => void;
+  balance: number;
+  ai: boolean;
+  disabled: boolean;
+  busy: boolean;
+  intent: Draft["intent"];
+  aim: (v: Draft["intent"]) => void;
+  offers: { id: string; name: string }[];
+  offer: string;
+  select: (v: string) => void;
+}) {
+  return (
+    <fieldset className="radar-search" disabled={busy}>
+      <div className="radar-inputs">
+        <input
+          type="text"
+          name="topic"
+          aria-label="Research focus"
+          placeholder="Optional focus, e.g. money blocks, sleep, burnout, client stories"
+          value={topic}
+          minLength={2}
+          maxLength={1800}
+          onChange={(e) => write(e.target.value)}
+        />
+        {platform.map((p) => (
+          <button
+            key={p}
+            aria-pressed={channel === p}
+            type="button"
+            className={channel === p ? "" : "secondary"}
+            onClick={() => choose(p)}
+          >
+            {p}
+          </button>
+        ))}
+        <button disabled={disabled || (paid && balance < costs.trend)}>
+          <Radar size={18} />
+          {busy
+            ? "Researching…"
+            : paid
+              ? "Research trends"
+              : "Compare captions"}
+        </button>
+      </div>
+      <div className="radar-meta">
+        <span>
+          {paid
+            ? "Search the last 30 days of public web coverage with Claude. Use public topics only."
+            : "Compare a topic with your imported caption samples for free."}
+        </span>
+        <details>
+          <summary>
+            {intent} · {paid ? costs.trend + " credits" : "Free"} · Options
+          </summary>
+          <div className="fields">
+            {ai && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={paid}
+                  onChange={(e) => setPaid(e.target.checked)}
+                />
+                Web research · {costs.trend} credits · {balance} available
+              </label>
+            )}
+            <label>
+              Goal
+              <select
+                value={intent}
+                onChange={(e) => aim(e.target.value as Draft["intent"])}
+              >
+                {intents.map((i) => (
+                  <option key={i}>{i}</option>
+                ))}
+              </select>
+            </label>
+            {intent === "Sell" &&
+              (offers.length ? (
+                <label>
+                  Offer
+                  <select
+                    value={offer}
+                    required
+                    onChange={(e) => select(e.target.value)}
+                  >
+                    <option value="">Choose offer</option>
+                    {offers.map((o) => (
+                      <option value={o.id} key={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <Link href="/offers">Add an offer first →</Link>
+              ))}
+          </div>
+        </details>
+      </div>
+      {paid && balance < costs.trend && (
+        <span>
+          Insufficient credits. Turn off web research in Options to compare
+          captions for free.
+        </span>
+      )}
+    </fieldset>
+  );
+}
+
+type Card = {
+  id: string;
+  platform: Channel;
+  intent: Draft["intent"];
+  title: string;
+  description: string;
+  why: string;
+  hooks: string[];
+  note: string;
+  links?: string[];
+  date?: string;
+  topic?: string;
+};
+export default function RadarIndex({
+  items,
+  storage,
+  fresh,
+}: {
+  items: (typeof pieces.$inferSelect)[];
+  storage: string;
+  fresh: string;
+}) {
+  const [hidden, hide] = useState<string[]>([]);
+  const [query, search] = useState("");
+  const [network, choose] = useState("");
+  const [source, setSource] = useState("");
+  const [job, filter] = useState("");
+  const [dismissed, view] = useState(false);
+  const [hook, pick] = useState<Record<string, number>>({});
+  const [localOnly, warn] = useState(false);
+  useEffect(() => {
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(storage) || "[]");
+      if (Array.isArray(ids)) hide(ids.filter((x) => typeof x === "string"));
+    } catch {
+      warn(true);
+    }
+  }, [storage]);
+  function toggle(id: string) {
+    const next = hidden.includes(id)
+      ? hidden.filter((v) => v !== id)
+      : [...hidden, id].slice(-500);
+    hide(next);
+    try {
+      localStorage.setItem(storage, JSON.stringify(next));
+    } catch {
+      warn(true);
+    }
+  }
+  const saved: Card[] = items.map(({ id, data: d, createdAt }) => ({
+    id,
+    platform: d.platform,
+    intent: d.intent,
+    title: d.topic.slice(0, 110),
+    topic: d.topic,
+    description: d.caption,
+    why: d.angle,
+    hooks: d.links.length ? d.lines : d.variants,
+    note: d.source,
+    links: d.links,
+    date: new Date(createdAt).toISOString().slice(0, 10),
+  }));
+  const all: Card[] = [...saved, ...formats];
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const cards = all.filter(
+    (c) =>
+      hidden.includes(c.id) === dismissed &&
+      (!network || network === c.platform) &&
+      (!job || job === c.intent) &&
+      (!source ||
+        source ===
+          (c.date ? (c.links?.length ? "web" : "local") : "example")) &&
+      terms.every((t) =>
+        [c.title, c.topic, c.description, c.why, c.note, ...c.hooks]
+          .join(" ")
+          .toLowerCase()
+          .includes(t),
+      ),
+  );
+  return (
+    <>
+      <details className="radar-browse">
+        <summary>
+          Search &amp; filter · {cards.length} {dismissed ? "dismissed" : ""}{" "}
+          {cards.length === 1 ? "result" : "results"}
+        </summary>
+        <div className="radar-filter">
+          <input
+            type="search"
+            aria-label="Search trend index"
+            placeholder="Search examples and hooks"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            aria-label="Filter platform"
+            value={network}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">All platforms</option>
+            {platform.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter goal"
+            value={job}
+            onChange={(e) => filter(e.target.value)}
+          >
+            <option value="">All goals</option>
+            {intents.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter source"
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+          >
+            <option value="">All sources</option>
+            <option value="web">Web research</option>
+            <option value="local">Caption samples</option>
+            <option value="example">Examples</option>
+          </select>
+          <span className="sr-only" aria-live="polite">
+            {cards.length} {cards.length === 1 ? "result" : "results"}
+          </span>
+          <button className="secondary small" onClick={() => view(!dismissed)}>
+            {dismissed
+              ? "Back to index"
+              : "Dismissed (" +
+                all.filter((c) => hidden.includes(c.id)).length +
+                ")"}
+          </button>
+        </div>
+      </details>
+      <div className="radar-key">
+        Choose a hook to repurpose. Flame scores rate the writing. Web research
+        includes sources.
+      </div>
+      {localOnly && (
+        <p>Browser storage unavailable. Dismissals may reset on reload.</p>
+      )}
+      {!cards.length && (
+        <div className="panel">
+          No matching {dismissed ? "dismissed " : ""}examples.{" "}
+          <button
+            className="secondary small"
+            onClick={() => {
+              search("");
+              filter("");
+              setSource("");
+              choose("");
+              view(false);
+            }}
+          >
+            Show all
+          </button>
+        </div>
+      )}
+      <div className="radar-grid">
+        {cards.map((c) => {
+          const Icon = icons[c.platform];
+          const chosen = hook[c.id] ?? 0;
+          const params = new URLSearchParams({
+            [c.date ? "from" : "example"]: c.id,
+            hook: String(chosen),
+          });
+          const score =
+            c.hooks.reduce(
+              (s, h) => s + (h.trim().split(/\s+/).length <= 11 ? 20 : 10),
+              0,
+            ) +
+            (c.hooks.some((h) => h.endsWith("?")) ? 15 : 0) +
+            (c.hooks.some((h) => /\b(you|your)\b/i.test(h)) ? 15 : 0) +
+            (c.hooks.some((h) => /\d|\b(one|two|three|five|seven)\b/i.test(h))
+              ? 10
+              : 0);
+          return (
+            <article className="panel radar-card" key={c.id}>
+              <div className="radar-tags">
+                <Icon size={16} />
+                {c.platform}
+                <span className="radar-format">
+                  {c.date ? (c.links?.length ? "Web" : "Local") : "Format"}
+                </span>
+                <span className={"radar-goal " + c.intent}>{c.intent}</span>
+                <span
+                  className="radar-score"
+                  title="Hook score based on length, questions, direct address and numbers"
+                  aria-label={"Hook score " + score + " out of 100"}
+                >
+                  <Flame size={15} />
+                  {score}
+                </span>
+              </div>
+              <h2>{c.title}</h2>
+              <p>{c.description}</p>
+              <div className="radar-why">
+                <strong>
+                  {c.links?.length ? "Why now" : "Why it works"} ·{" "}
+                </strong>
+                {c.why}
+              </div>
+              <div
+                className="radar-hooks"
+                role="group"
+                aria-label="Choose an opening hook"
+              >
+                {c.hooks.map((h, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={chosen === i}
+                    onClick={() => pick({ ...hook, [c.id]: i })}
+                  >
+                    “{h}”
+                  </button>
+                ))}
+              </div>
+              <div className="radar-actions">
+                <span className="radar-state">
+                  {fresh === c.id
+                    ? "New"
+                    : c.date
+                      ? c.links?.length
+                        ? "Sourced"
+                        : "Sample analysis"
+                      : "Example"}
+                </span>
+                <button className="radar-dismiss" onClick={() => toggle(c.id)}>
+                  {dismissed ? "Restore" : "Dismiss"}
+                </button>
+                <Link
+                  prefetch={false}
+                  className="button secondary"
+                  href={"/carousels?" + params}
+                >
+                  <LayoutGrid size={16} />
+                  Carousel
+                </Link>
+                <Link
+                  prefetch={false}
+                  className="button"
+                  href={"/ideas?" + params}
+                >
+                  <Sparkles size={16} />
+                  Create ideas
+                </Link>
+              </div>
+              <div className="radar-note">
+                {c.date && (
+                  <Link className="blue" href={"/content/" + c.id}>
+                    {c.date} · Review & history ↗{" "}
+                  </Link>
+                )}
+                {c.note}
+                {c.links?.map((link) => (
+                  <a
+                    className="blue"
+                    key={link}
+                    href={link}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {" "}
+                    {new URL(link).hostname} ↗
+                  </a>
+                ))}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </>
+  );
+}

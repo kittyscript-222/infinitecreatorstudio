@@ -15,6 +15,34 @@ globalThis.fetch = async (input, init) => {
   )
     throw Error("External request blocked");
   const data = JSON.parse((await req.json()).messages[0].content);
+  if (
+    data.kind === "trend" &&
+    data.topic === "Film lighting" &&
+    data.platform === "YouTube" &&
+    !data.context
+  ) {
+    return Response.json({
+      content: [
+        {
+          type: "web_search_tool_result",
+          content: [{ url: "https://example.org/light" }],
+        },
+        {
+          type: "text",
+          text: JSON.stringify({
+            lines: [
+              "Try one window",
+              "Turn off the overhead light",
+              "Move the camera closer",
+            ],
+            angle: "A visual comparison.",
+            caption: "Compare these two lighting setups.",
+            variants: ["Window light", "Side light", "Daylight"],
+          }),
+        },
+      ],
+    });
+  }
   if (++calls !== 1 || data.kind !== "carousel" || data.count !== 7)
     throw Error("Unexpected generation");
   const copy = {

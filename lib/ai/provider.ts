@@ -40,7 +40,14 @@ export async function generate(
       body: JSON.stringify({
         model: process.env.ANTHROPIC_MODEL,
         max_tokens: 2200,
-        system: system + correction,
+        system:
+          system +
+          (r.kind === "trend"
+            ? " Today is " +
+              new Date().toISOString().slice(0, 10) +
+              ". Search for examples from the past 30 days on the requested platform. Include publication dates in the evidence summary. If recent evidence is thin, state that clearly and avoid claiming the trend is rising."
+            : "") +
+          correction,
         messages: [
           {
             role: "user",

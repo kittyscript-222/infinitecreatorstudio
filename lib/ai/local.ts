@@ -1,3 +1,4 @@
+import { formats } from "../radar";
 import type { Profile } from "../brand";
 import type { Copy, Draft, RequestData } from "./model";
 const short = (s: string, n: number) =>
@@ -58,6 +59,18 @@ export function localDraft(
   ];
   if (source?.kind === "idea" && source.lines[0] === r.topic) {
     body.splice(0, 4, ...source.lines.slice(1, 5));
+  }
+  const format = r.formatId && formats.find((f) => f.id === r.formatId);
+  if (format && (r.kind === "idea" || r.kind === "carousel")) {
+    body.splice(
+      0,
+      4,
+      format.description,
+      format.why,
+      format.note,
+      "How would you try this in your own work?",
+    );
+    variants.splice(0, 3, ...format.hooks);
   }
   let first = hook;
   if (
@@ -158,7 +171,9 @@ export function localDraft(
       ". It connects a familiar moment to one action.",
     caption: [
       first,
-      r.weekIndex === undefined ? opening : body.slice(0, 3).join(" "),
+      r.weekIndex === undefined && !format
+        ? opening
+        : body.slice(0, 3).join(" "),
       cta,
     ].join("\n\n"),
   };

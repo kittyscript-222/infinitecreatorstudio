@@ -76,7 +76,7 @@ export const topics = [
     "/trends",
     "Planning",
     "Trend Radar",
-    "Enter a public topic. Compare your own samples for free, or use web research when enabled. Check the sources and dates. Take a promising angle into Idea Bank.",
+    "Search the index for a format. Select one of its three hooks, then choose Carousel or Create ideas. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. The flame scores hook length, questions, direct address and numbers.",
   ],
   [
     "/ideas",

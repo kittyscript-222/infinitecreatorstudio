@@ -45,7 +45,11 @@ export async function syncInsights(
   try {
     const token = openToken(a.sealed, c.key, id + ":" + account);
     phase = "temporary";
-    const { rows, skipped, unranked, limited } = await insights(c, token, send);
+    const { rows, skipped, unranked, limited, denied } = await insights(
+      c,
+      token,
+      send,
+    );
     phase = "storage";
     return await run(async (tx) => {
       const updated = await tx
@@ -53,7 +57,7 @@ export async function syncInsights(
         .set({
           insightsAt: new Date(),
           unranked,
-          insightsIssue: limited ? "partial" : null,
+          insightsIssue: denied ? "permissions" : limited ? "partial" : null,
         })
         .where(sameConnection)
         .returning({ id: instagram.id });

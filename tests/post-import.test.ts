@@ -102,3 +102,61 @@ test("Expired tokens, temporary failures and throttling do not get a second requ
     assert.equal(calls, 1);
   }
 });
+
+test("A rejected media expansion falls back to individual measurements on the configured Graph host", async () => {
+  const calls: URL[] = [];
+  const output = await insights(config, "fb:123:test", async (raw) => {
+    calls.push(new URL(String(raw)));
+    if (calls.length === 1)
+      return Response.json({ error: { code: 100 } }, { status: 400 });
+    if (calls.length === 2)
+      return Response.json({
+        data: [
+          {
+            id: "124",
+            media_type: "IMAGE",
+            timestamp: "2025-11-01T13:00:00Z",
+            like_count: 14,
+            comments_count: 3,
+          },
+        ],
+      });
+    return Response.json({
+      data: ["reach", "saved", "shares"].map((name, i) => ({
+        name,
+        values: [{ value: [200, 0, 5][i] }],
+      })),
+    });
+  });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].origin, "https://graph.facebook.com");
+  assert.equal(calls[2].pathname, "/v27.0/124/insights");
+  assert.equal(calls[2].searchParams.get("metric"), "reach,saved,shares");
+  assert.equal(output.rows[0].reach, 200);
+  assert.equal(output.rows[0].saves, 0);
+  assert.equal(output.limited, false);
+  assert.equal(output.denied, false);
+});
+test("Individual reads stop immediately on a permission denial and preserve basic posts", async () => {
+  let calls = 0;
+  const output = await insights(config, "test", async () => {
+    calls++;
+    if (calls !== 2)
+      return Response.json(
+        { error: { code: calls === 1 ? 100 : 10 } },
+        { status: 400 },
+      );
+    return Response.json({
+      data: ["123", "124"].map((id) => ({
+        id,
+        media_type: "IMAGE",
+        timestamp: "2025-11-01T13:00:00Z",
+        like_count: 14,
+        comments_count: 3,
+      })),
+    });
+  });
+  assert.equal(calls, 3);
+  assert.equal(output.denied, true);
+  assert.equal(output.unranked.length, 2);
+});

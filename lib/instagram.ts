@@ -361,7 +361,7 @@ export async function insights(
   const basic =
     "id,caption,permalink,media_type,media_product_type,timestamp,like_count,comments_count";
   const fields = basic + ",insights.metric(reach,saved,shares)";
-  let limited = false;
+  let fallback: "permissions" | "metrics" | undefined;
   const access = graphAccess(token);
   const url = new URL(
     access.origin + "/" + c.version + "/" + access.account + "/media",
@@ -395,14 +395,14 @@ export async function insights(
     const page = pageSchema.parse(
       await fetchPage().catch(async (error) => {
         if (
-          limited ||
+          fallback ||
           !(error instanceof InsightError) ||
-          !["permissions", "metrics"].includes(error.issue)
+          (error.issue !== "permissions" && error.issue !== "metrics")
         )
           throw error;
         // Some grants permit media reads without aggregate Insights.
         // Retry exactly once with fewer fields and keep the partial posts unranked.
-        limited = true;
+        fallback = error.issue;
         url.searchParams.set("fields", basic);
         return fetchPage();
       }),
@@ -414,6 +414,53 @@ export async function insights(
     // Rebuild the request on the original Graph origin, never follow a supplied URL with credentials.
     cursors.add(after);
     url.searchParams.set("after", after);
+  }
+  // A media edge can reject the expanded fields even when individual posts
+  // support Insights. Do not retry an explicit denial or go past the shared deadline.
+  if (fallback === "metrics") {
+    const lookedUp = new Set<string>();
+    for (
+      let i = 0;
+      i < items.length && lookedUp.size < 10 && !deadline.aborted;
+      i++
+    ) {
+      const parsed = postSchema.safeParse(items[i]);
+      if (
+        !parsed.success ||
+        parsed.data.insights ||
+        lookedUp.has(parsed.data.id)
+      )
+        continue;
+      const post = parsed.data;
+      lookedUp.add(post.id);
+      const individual = new URL(
+        "/" + c.version + "/" + post.id + "/insights",
+        access.origin,
+      );
+      individual.searchParams.set("metric", "reach,saved,shares");
+      try {
+        const data = await read(
+          send,
+          individual.href,
+          {
+            headers: { Authorization: "Bearer " + access.token },
+            signal: deadline,
+          },
+          true,
+        );
+        items[i] = { ...post, insights: postSchema.shape.insights.parse(data) };
+      } catch (error) {
+        if (error instanceof InsightError) {
+          if (error.issue === "permissions") {
+            fallback = "permissions";
+            break;
+          }
+          if (error.issue === "access" || error.issue === "limits") throw error;
+          if (error.issue === "metrics") continue;
+        }
+        break;
+      }
+    }
   }
   const pending = new Map<string, PendingPost>();
   const rows = items.flatMap((item) => {
@@ -479,7 +526,8 @@ export async function insights(
   });
   for (const row of rows) pending.delete(row.external);
   return {
-    limited,
+    limited: !!fallback && (pending.size > 0 || !rows.length),
+    denied: fallback === "permissions",
     unranked: [...pending.values()],
     rows: [...new Map(rows.map((row) => [row.external, row])).values()],
     skipped: items.length - rows.length,

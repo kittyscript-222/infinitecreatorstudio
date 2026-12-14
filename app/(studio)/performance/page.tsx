@@ -31,7 +31,7 @@ const problems: Record<string, string> = {
   access:
     "Instagram access needs to be renewed. Reconnect this account in Instagram settings.",
   permissions:
-    "Meta declined the media request. Check account permissions and reconnect in Instagram settings.",
+    "Meta declined access. Check that Instagram Insights is enabled in your Meta login configuration, then reconnect in Instagram settings.",
   limits: "Instagram has paused requests. Imports will retry after a cooldown.",
   temporary:
     "Instagram didn’t return usable results. Your existing results are safe and Studio will retry.",
@@ -40,7 +40,7 @@ const problems: Record<string, string> = {
   metrics:
     "Instagram declined the requested fields. Check the account and Graph API configuration.",
   partial:
-    "Only basic post data was available. Check Insights access in Meta, then reconnect in Instagram settings to enable rankings.",
+    "Some media metrics are unavailable. Studio checked individual posts where possible. Only posts with complete results can be ranked.",
 };
 const formats = ["Carousel", "Reel", "Photo", "Story"] as const;
 const icons = {

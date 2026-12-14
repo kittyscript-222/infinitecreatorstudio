@@ -1148,3 +1148,114 @@ button:not(:where(.landing *)).cut-drop:hover {
 .mobile[open] {
   width: min(320px, 100vw);
 }
+
+.shell .nav-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  cursor: pointer;
+  padding: 11px 12px;
+  border-radius: var(--radius);
+  color: hsl(var(--rail-foreground));
+}
+.nav-group > summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.nav-group[open] > summary::after {
+  content: "−";
+}
+.shell .nav-group a {
+  padding: 7px 10px 7px 44px;
+  font-size: 14px;
+  color: #abb5ca;
+}
+.shell .nav-group a[aria-current],
+.shell .nav-group a:hover {
+  color: white;
+}
+.studio-new {
+  width: 100%;
+  margin: 12px 0;
+}
+.studio-dialog {
+  margin: auto;
+  padding: 24px;
+  max-height: 85dvh;
+  width: min(640px, 94vw);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+}
+.studio-dialog::backdrop {
+  background: #05091699;
+}
+.studio-dialog a.panel {
+  display: block;
+  padding: 16px;
+  background: white;
+  color: var(--ink);
+}
+.studio-dialog a.panel:hover {
+  border-color: var(--blue);
+}
+.studio-tools {
+  margin-bottom: 22px;
+}
+.studio-dock {
+  display: none;
+}
+@media (max-width: 900px) {
+  .shell .workspace {
+    padding-bottom: calc(98px + env(safe-area-inset-bottom));
+  }
+  .studio-dock {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    background: white;
+    z-index: 4;
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+  .studio-dock > a,
+  .studio-dock > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    padding: 5px;
+    color: var(--ink);
+    min-width: 0;
+  }
+  .studio-dock svg {
+    width: 20px;
+    height: 20px;
+  }
+  .studio-dock > button.secondary {
+    color: white;
+    background: var(--blue);
+  }
+  .mobile nav > a {
+    display: flex;
+    align-items: center;
+  }
+  .mobile[open] {
+    max-height: calc(100dvh - 110px);
+    overflow: auto;
+  }
+  .shell .workspace :is(button, input, textarea, select, a) {
+    scroll-margin-bottom: 95px;
+  }
+}
+@media (pointer: fine) and (min-width: 901px) {
+  .camera-capture {
+    display: none;
+  }
+}

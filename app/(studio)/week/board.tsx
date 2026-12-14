@@ -19,9 +19,11 @@ import {
 import { rate } from "@/lib/calendar";
 import { Temporal } from "@js-temporal/polyfill";
 import Outcomes from "./outcomes";
+import Cloud, { type CloudProps } from "./cloud";
 import Capture from "./capture";
 
 type Props = {
+  cloud: CloudProps;
   storage: string;
   generate: (
     input: unknown,
@@ -37,6 +39,7 @@ type Props = {
 };
 
 export default function WeekBoard({
+  cloud,
   storage,
   generate,
   insights,
@@ -59,6 +62,7 @@ export default function WeekBoard({
   const [preview, setPreview] = useState("");
   const [remember, setRemember] = useState(false),
     [storageError, warn] = useState("");
+  const [generation, reset] = useState(0);
   const previous = useRef<string | null>(null);
   const locked = useRef(false);
   useEffect(() => {
@@ -120,6 +124,7 @@ export default function WeekBoard({
       return;
     }
     setRemember(false);
+    reset((n) => n + 1);
     setWeek(emptyWeek);
     setSource("");
     say("");
@@ -206,7 +211,69 @@ export default function WeekBoard({
         Turn a recording transcript, idea or past post into seven editable
         briefs. Drafts go to your shared studio. Nothing publishes here.
       </p>
+      <Cloud
+        key={generation}
+        {...cloud}
+        week={week}
+        busy={busy || pending}
+        load={(w) => {
+          setSource("");
+          save(w);
+          say("");
+          if (w.cards.length) {
+            setStart(w.cards[0].date);
+            setTarget(w.cards[0].platform);
+          }
+        }}
+      />
       <fieldset disabled={busy} className="fields min-w-0">
+        {!week.cards.length && (
+          <section id="start" className="panel fields">
+            <div className="eyebrow blue">Quick start</div>
+            <h2>Your first week in three questions</h2>
+            <form
+              className="fields"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                const [what, who, goal] = ["what", "who", "goal"].map((k) =>
+                  String(f.get(k)).trim(),
+                );
+                if (!what || !who || !goal) {
+                  say("Complete all three answers.");
+                  return;
+                }
+                const topic = what + " for " + who;
+                const cards = planWeek(
+                  Temporal.Now.plainDateISO().toString(),
+                  topic,
+                  "Help " + who + " " + goal,
+                  target,
+                  false,
+                );
+                save({ ...week, offer: "", topic, cards });
+                say(
+                  "Review your seven briefs below. Create free drafts when ready.",
+                );
+              }}
+            >
+              <label>
+                What do you offer?
+                <input name="what" required maxLength={70} />
+              </label>
+              <label>
+                Who do you help?
+                <input name="who" required maxLength={70} />
+              </label>
+              <label>
+                What should they achieve?
+                <input name="goal" required maxLength={120} />
+              </label>
+              <button className="secondary">Plan my first week</button>
+            </form>
+          </section>
+        )}
+
         <div className="grid gap-5 lg:grid-cols-2">
           <section className="panel fields min-w-0">
             <h2>What should we cover?</h2>

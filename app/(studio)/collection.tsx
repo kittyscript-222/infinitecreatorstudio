@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account";
 import { sceneKey } from "@/lib/scene-config";
 import QuickCut from "./quick-cut";
 import { planning } from "@/lib/db/planning";
@@ -41,10 +42,11 @@ export default async function Collection({
   from?: string;
   expand?: string;
 }) {
+  const account = (await currentAccount()).active?.id;
   const s = await context(),
     db = content(s.userId, s.id);
   const [items, p, offers, source, ledger] = await Promise.all([
-    db.list(kind),
+    db.list(kind, 50, account),
     s.profile(),
     s.offers(),
     from && z.uuid().safeParse(from).success ? db.item(from) : null,
@@ -74,12 +76,13 @@ export default async function Collection({
               !!process.env.OPENAI_API_KEY
             }
           />
-          <h2>Start with a script</h2>
+          <h2 id="script">Start with a script</h2>
         </>
       )}
       <Shelf
         winner={winner?.title}
-        key={s.id + (from || expand || "")}
+        account={account}
+        key={s.id + (account || "all") + (from || expand || "")}
         id={s.id}
         role={s.role}
         kind={kind}

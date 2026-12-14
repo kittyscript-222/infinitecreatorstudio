@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account";
 import { IntentChip } from "@/app/intent-chip";
 import Link from "next/link";
 import Shell from "@/app/shell";
@@ -16,7 +17,10 @@ export default async function Content({
     total,
     pages,
     filter: f,
-  } = await editorial(s.userId, s.id).search(await searchParams);
+  } = await editorial(s.userId, s.id).search(
+    await searchParams,
+    (await currentAccount()).active?.id,
+  );
   const states = { all: "All content", ...labels, archived: "Archived" };
   function url(state: string, page = 1) {
     const q = new URLSearchParams();

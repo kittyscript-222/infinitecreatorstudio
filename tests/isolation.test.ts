@@ -1,3 +1,4 @@
+import { campaigns } from "../lib/db/creator-plans";
 import { syncInsights, renew } from "../lib/db/health";
 import { seal, openToken } from "../lib/instagram";
 import {
@@ -70,6 +71,30 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
     owner = await make();
   const A = scopedDb(a.person.id, a.id),
     B = scopedDb(b.person.id, b.id);
+  await t.test(
+    "private campaigns reject stale edits and cross-brand access",
+    async () => {
+      const first = campaigns(a.person.id, a.id, "one"),
+        second = campaigns(a.person.id, a.id, "two");
+      const item = {
+        id: randomUUID(),
+        name: "Launch",
+        goal: "Bookings",
+        plan: { topic: "Video", voice: "", offer: "", cards: [] },
+      };
+      assert.equal(await first.save(item), 1);
+      assert.deepEqual(await second.list(), []);
+      assert.deepEqual(await campaigns(b.person.id, b.id, "one").list(), []);
+      assert.equal(await second.remove({ ...item, revision: 1 }), false);
+      const edits = await Promise.all([
+        first.save({ ...item, revision: 1 }),
+        first.save({ ...item, revision: 1 }),
+      ]);
+      assert.equal(edits.filter((n) => n === 2).length, 1);
+      assert.equal(await first.remove({ ...item, revision: 1 }), false);
+      assert.equal(await first.remove({ ...item, revision: 2 }), true);
+    },
+  );
   await t.test(
     "repeat insight sync, token rotation and verified account erasure",
     async (t) => {

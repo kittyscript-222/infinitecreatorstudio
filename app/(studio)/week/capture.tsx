@@ -11,6 +11,20 @@ export default function Capture({
     [url, setUrl] = useState(""),
     [busy, setBusy] = useState(false),
     [recording, setRecording] = useState(false);
+  useEffect(() => {
+    const open = () => {
+      if (location.hash === "#capture") {
+        const panel = document.querySelector<HTMLDetailsElement>("#capture");
+        if (panel) {
+          panel.open = true;
+          panel.scrollIntoView();
+        }
+      }
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
   const recorder = useRef<MediaRecorder | null>(null);
   const mounted = useRef(false);
   useEffect(() => {
@@ -73,6 +87,7 @@ export default function Capture({
   }
   return (
     <details
+      id="capture"
       onToggle={(e) => {
         if (!e.currentTarget.open && recorder.current?.state === "recording")
           recorder.current.stop();

@@ -13,10 +13,16 @@ export async function due() {
 }
 type Release = typeof releases.$inferSelect;
 type Piece = typeof pieces.$inferSelect;
-function valid(p: Piece | undefined, version: number, due: Date) {
+function valid(
+  p: Piece | undefined,
+  version: number,
+  due: Date,
+  connection: string,
+) {
   return (
     p &&
     !p.archived &&
+    (!p.data.brandId || p.data.brandId === connection) &&
     (p.kind === "carousel" || p.kind === "reel") &&
     p.review === "approved" &&
     p.data.platform === "Instagram" &&
@@ -75,7 +81,10 @@ export function queue(actor: string, workspace: string) {
           .from(pieces)
           .where(piece(pieceId))
           .for("update");
-        if (!valid(p, version, due) || (p.kind === "reel") !== !!clip)
+        if (
+          !valid(p, version, due, connection) ||
+          (p.kind === "reel") !== !!clip
+        )
           return false;
         if (clip) {
           if (
@@ -186,7 +195,11 @@ export function queue(actor: string, workspace: string) {
           .from(instagram)
           .where(account(r.connection))
           .for("share");
-        if (!a || !valid(p, r.version, r.due) || +now - +r.due > 1800000) {
+        if (
+          !a ||
+          !valid(p, r.version, r.due, r.connection) ||
+          +now - +r.due > 1800000
+        ) {
           await tx
             .update(releases)
             .set({
@@ -236,7 +249,7 @@ export function queue(actor: string, workspace: string) {
           );
         if (!r) return;
         const [p] = await tx.select().from(pieces).where(piece(r.pieceId));
-        if (!valid(p, r.version, r.due)) return;
+        if (!valid(p, r.version, r.due, r.connection)) return;
         if (p.kind === "reel") {
           const [file] = (
             await tx.execute<{ media: Buffer }>(
@@ -266,7 +279,7 @@ export function queue(actor: string, workspace: string) {
           .from(pieces)
           .where(piece(r.pieceId))
           .for("share");
-        if (!valid(p, r.version, r.due)) return false;
+        if (!valid(p, r.version, r.due, r.connection)) return false;
         const [a] = await tx
           .select({ id: instagram.id })
           .from(instagram)

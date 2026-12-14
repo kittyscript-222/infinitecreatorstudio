@@ -13,10 +13,11 @@ export default async function Planner({
 }) {
   const s = await context(),
     id = s.id,
+    account = (await currentAccount()).active?.id,
     db = planning(s.userId, id);
   const [items, rows] = await Promise.all([
-    db.backlog(),
-    db.stats((await currentAccount()).active?.id),
+    db.backlog(account),
+    db.stats(account),
   ]);
   async function move(
     key: string,
@@ -27,6 +28,8 @@ export default async function Planner({
   ) {
     "use server";
     const c = await context(id);
+    if ((await currentAccount()).active?.id !== account)
+      return "Account changed. Reload the planner.";
     let next;
     try {
       next = slot ? instant(slot, zone) : null;
@@ -41,6 +44,7 @@ export default async function Planner({
         prior,
         next,
         zone,
+        account,
       ))
     )
       return "This draft changed. Reload the planner.";
@@ -59,7 +63,7 @@ export default async function Planner({
       </p>
       <Calendar
         initial={(await searchParams).piece}
-        key={id}
+        key={id + account}
         items={items}
         rows={rows}
         move={move}

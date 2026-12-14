@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import Link from "next/link";
 export default async function Release({
+  brandId,
   reel,
   workspace,
   piece,
@@ -18,6 +19,7 @@ export default async function Release({
   approved,
   error,
 }: {
+  brandId?: string;
   reel: boolean;
   workspace: string;
   piece: string;
@@ -28,10 +30,11 @@ export default async function Release({
 }) {
   const s = await context(workspace);
   if (s.role === "member") return null;
-  const [current, { rows: accounts, active }] = await Promise.all([
+  const [current, { rows: connected, active }] = await Promise.all([
     queue(s.userId, workspace).get(piece, version),
     currentAccount(),
   ]);
+  const accounts = connected.filter((a) => !brandId || a.id === brandId);
   const url = "/content/" + piece,
     releaseId = current?.id;
   async function submit(data: FormData) {

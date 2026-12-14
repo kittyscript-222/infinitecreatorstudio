@@ -47,6 +47,8 @@ export default async function Review({
     });
     if ("error" in response) return response.error;
     revalidatePath("/", "layout");
+    // Refresh in place so a same-URL redirect cannot reuse a stale review screen.
+    if (response.id === id && before === undefined) return "";
     redirect("/content/" + response.id);
   }
   const comparisons = [
@@ -65,6 +67,25 @@ export default async function Review({
       <Link href="/content" className="eyebrow blue">
         ← Content library
       </Link>
+      <div className="actions-inline my-4">
+        {d.parentId && (
+          <Link href={"/content/" + d.parentId} className="blue">
+            Source →
+          </Link>
+        )}
+        {editable && (
+          <>
+            <span>Draft</span>
+            <span>→ {labels[p.review]}</span>
+            <span>→ {p.scheduledFor ? "Planned" : "Calendar"}</span>
+          </>
+        )}
+        {p.review === "review" && (
+          <Link href="/review" className="blue">
+            Review queue →
+          </Link>
+        )}
+      </div>
       <h1 className="break-words">{p.title}</h1>
       <div className="row">
         <div className="actions-inline">
@@ -87,9 +108,14 @@ export default async function Review({
                 </Link>
               </>
             ) : (
-              <Link className="button" href={"/carousels?from=" + id}>
-                Build carousel
-              </Link>
+              <>
+                <Link className="button secondary" href={"/reels?from=" + id}>
+                  Write reel script
+                </Link>
+                <Link className="button" href={"/carousels?from=" + id}>
+                  Build carousel
+                </Link>
+              </>
             )}
           </div>
         )}
@@ -151,6 +177,7 @@ export default async function Review({
         <section className="fields">
           {!p.archived && editable && d.platform === "Instagram" && (
             <Release
+              brandId={d.brandId}
               reel={d.kind === "reel"}
               workspace={workspace}
               piece={p.id}

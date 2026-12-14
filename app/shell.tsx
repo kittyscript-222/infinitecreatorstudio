@@ -3,76 +3,78 @@ import { currentAccount } from "@/lib/account";
 import { Brand } from "./brand";
 import {
   LayoutDashboard,
-  CalendarRange,
-  Radar,
-  Lightbulb,
-  LayoutGrid,
-  Images,
-  Clapperboard,
   CalendarDays,
-  Files,
   ChartColumn,
   MessageSquare,
-  Users,
-  Mail,
   Store,
-  Sparkles,
-  Zap,
-  CreditCard,
-  Palette,
   LogOut,
-  UserPlus,
   Menu,
+  Settings,
+  SquarePen,
 } from "lucide-react";
 import Link from "next/link";
 import { requireWorkspace, signOut } from "@/lib/auth";
+import { configured } from "@/lib/ai/provider";
+import StudioTools from "./studio-tools";
 
-const routes: Record<string, string> = {
-  "Create my week": "/week",
-  "AI agents": "/agents",
-  Pipeline: "/pipeline",
-  Audience: "/audience",
-  Automations: "/automations",
-  Instagram: "/settings/instagram",
-  "Content library": "/content",
-  Planner: "/planner",
-  Performance: "/performance",
-  "Trend Radar": "/trends",
-  "Idea Bank": "/ideas",
-  "Image Library": "/library",
-  Carousels: "/carousels",
-  "Reel Studio": "/reels",
-  Plan: "/billing",
-  "Train your voice": "/onboarding",
-  "Design system": "/settings/design",
-  Offers: "/offers",
-  Store: "/store",
-};
-const sections = [
+const groups = [
   [
-    "Research",
-    ["Create my week", "Trend Radar", "Idea Bank"],
-    [CalendarRange, Radar, Lightbulb],
+    "Home",
+    LayoutDashboard,
+    [
+      ["Overview", "/overview"],
+      ["Review queue", "/review"],
+    ],
   ],
   [
     "Create",
-    ["Carousels", "Image Library", "Reel Studio"],
-    [LayoutGrid, Images, Clapperboard],
+    SquarePen,
+    [
+      ["Create my week", "/week"],
+      ["Trend Radar", "/trends"],
+      ["Idea Bank", "/ideas"],
+      ["Reel Studio", "/reels"],
+      ["Carousels", "/carousels"],
+      ["Image Library", "/library"],
+      ["Content library", "/content"],
+    ],
+  ],
+  ["Calendar", CalendarDays, [["Planner", "/planner"]]],
+  [
+    "Inbox",
+    MessageSquare,
+    [
+      ["Conversations", "/agents"],
+      ["Pipeline", "/pipeline"],
+    ],
   ],
   [
-    "Publish",
-    ["Content library", "Planner", "Performance"],
-    [Files, CalendarDays, ChartColumn],
+    "Grow",
+    ChartColumn,
+    [
+      ["Performance", "/performance"],
+      ["Audience", "/audience"],
+    ],
   ],
   [
-    "Convert",
-    ["AI agents", "Pipeline", "Audience", "Offers", "Store"],
-    [MessageSquare, Users, Mail, CreditCard, Store],
+    "Business",
+    Store,
+    [
+      ["Offers", "/offers"],
+      ["Store", "/store"],
+      ["Automations", "/automations"],
+    ],
   ],
   [
-    "Setup",
-    ["Instagram", "Train your voice", "Design system", "Automations", "Plan"],
-    [Images, Sparkles, Palette, Zap, CreditCard],
+    "Settings",
+    Settings,
+    [
+      ["Instagram", "/settings/instagram"],
+      ["Train your voice", "/onboarding"],
+      ["Design system", "/settings/design"],
+      ["Team", "/team"],
+      ["Plan", "/billing"],
+    ],
   ],
 ] as const;
 export function Logout() {
@@ -101,16 +103,65 @@ export default async function Shell({
   const { workspace, user, list } = await requireWorkspace();
   const { active: chosen, options } = await currentAccount();
   const picker = { workspace, list, options, selected: chosen?.id, active };
-  const visible = (title: string) =>
-    workspace.role !== "member" ||
-    ![
-      "AI agents",
-      "Pipeline",
-      "Audience",
-      "Automations",
-      "Instagram",
-      "Store",
-    ].includes(title);
+  const member = workspace.role === "member";
+  const tool = {
+    workspace: workspace.id,
+    account: chosen?.id,
+    active,
+    ai: configured(),
+  };
+  const nav = (
+    <nav aria-label="Studio navigation">
+      {groups.map(([label, Icon, items]) => {
+        const links = items.filter(
+          ([, url]) =>
+            !member ||
+            ![
+              "/agents",
+              "/pipeline",
+              "/audience",
+              "/automations",
+              "/settings/instagram",
+              "/store",
+            ].includes(url),
+        );
+        if (!links.length) return null;
+        const selected = links.some(
+          ([, url]) => url === (team ? "/team" : active),
+        );
+        if (links.length === 1)
+          return (
+            <Link
+              key={label}
+              className={selected ? "current" : ""}
+              href={links[0][1]}
+            >
+              <Icon />
+              {label === "Business" ? "Offers" : label}
+            </Link>
+          );
+        return (
+          <details key={label} open={selected} className="nav-group">
+            <summary className={selected ? "current" : ""}>
+              <Icon />
+              {label}
+            </summary>
+            {links.map(([name, url]) => (
+              <Link
+                href={url}
+                key={url}
+                aria-current={
+                  url === (team ? "/team" : active) ? "page" : undefined
+                }
+              >
+                {name}
+              </Link>
+            ))}
+          </details>
+        );
+      })}
+    </nav>
+  );
   return (
     <div className="shell">
       <a href="#main" className="sr-only focus:not-sr-only">
@@ -123,63 +174,13 @@ export default async function Shell({
             <Menu /> Menu
           </summary>
           <StudioPicker {...picker} />
-          <Link href="/overview">Overview</Link>
-          {Object.entries(routes)
-            .filter(([title]) => visible(title))
-            .map(([title, path]) => (
-              <Link key={path} href={path}>
-                {title}
-              </Link>
-            ))}
-          <Link href="/team">Team</Link>
+          {nav}
           <Logout />
         </details>
         <div className="rail">
           <StudioPicker {...picker} />
-          <nav>
-            <Link
-              className={!team && active === "/overview" ? "current" : ""}
-              href="/overview"
-            >
-              <LayoutDashboard />
-              Overview
-            </Link>
-            <Link className={team ? "current" : ""} href="/team">
-              <UserPlus />
-              Team
-            </Link>
-            {sections.map(([name, labels, icons], i) => (
-              <div key={name}>
-                <div className="eyebrow">
-                  {i < 4 ? "0" + (i + 1) + " · " : ""}
-                  {name}
-                </div>
-                {labels.map((label, j) => {
-                  if (!visible(label)) return null;
-                  const Icon = icons[j];
-                  if (routes[label])
-                    return (
-                      <Link
-                        key={label}
-                        href={routes[label]}
-                        className={
-                          !team && active === routes[label] ? "current" : ""
-                        }
-                      >
-                        <Icon />
-                        {label}
-                      </Link>
-                    );
-                  return (
-                    <span aria-disabled="true" title="Coming soon" key={label}>
-                      <Icon />
-                      {label}
-                    </span>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+          <StudioTools mode="create" {...tool} />
+          {nav}
           <footer>
             <div className="eyebrow">Early access</div>
             <p>Drafts stay inside your workspace.</p>
@@ -194,16 +195,41 @@ export default async function Shell({
         id="main"
         className={active !== "/overview" ? "workspace wide" : "workspace"}
       >
-        {chosen?.expired && active !== routes.Instagram && (
+        <div className="row studio-tools">
+          <Link className="blue" href="/review">
+            Review queue
+          </Link>
+          <StudioTools mode="assist" {...tool} />
+        </div>
+        {chosen?.expired && active !== "/settings/instagram" && (
           <p role="status" className="panel mb-4">
             Studio access to @{chosen.handle} has expired.{" "}
-            <Link href={routes.Instagram} className="blue">
+            <Link href="/settings/instagram" className="blue">
               Review Instagram access →
             </Link>
           </p>
         )}
         {children}
       </main>
+      <nav className="studio-dock" aria-label="Quick navigation">
+        <Link href="/overview">
+          <LayoutDashboard />
+          Home
+        </Link>
+        <Link href="/planner">
+          <CalendarDays />
+          Calendar
+        </Link>
+        <StudioTools mode="mobile" {...tool} />
+        <Link href={member ? "/review" : "/agents"}>
+          <MessageSquare />
+          {member ? "Review" : "Inbox"}
+        </Link>
+        <Link href="/performance">
+          <ChartColumn />
+          Grow
+        </Link>
+      </nav>
     </div>
   );
 }

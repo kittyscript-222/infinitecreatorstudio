@@ -22,6 +22,7 @@ const names = {
   reel: "Write reel script",
 };
 export default function Shelf({
+  account,
   winner,
   id,
   kind,
@@ -34,6 +35,7 @@ export default function Shelf({
   balance,
   ai,
 }: {
+  account?: string;
   winner?: string;
   id: string;
   kind: Kind;
@@ -63,7 +65,8 @@ export default function Shelf({
     short = kind === "trend" || kind === "idea";
   // Keep only the opaque job ID in the tab. A status check never generates
   // content, calls a provider or creates a second reservation.
-  const storage = "ics:request:" + id + ":" + kind;
+  const storage =
+    "ics:request:" + id + ":" + kind + (account ? ":" + account : "");
   const [pending, setPending] = useState<string | null>();
   const [recovered, found] = useState("");
   const inFlight = useRef(false);
@@ -144,6 +147,7 @@ export default function Shelf({
           try {
             const result = await createDraft(id, {
               key,
+              account,
               sourceId,
               kind,
               topic,

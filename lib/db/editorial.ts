@@ -47,12 +47,13 @@ export function editorial(user: string, workspace: string) {
   const scope = eq(pieces.workspaceId, workspace);
   const byId = (id: string) => and(scope, eq(pieces.id, id));
   return {
-    search: (input: unknown) =>
+    search: (input: unknown, account?: string) =>
       run(async (tx) => {
         const f = filters.parse(input),
           term = f.q.toLowerCase();
         const where = and(
           scope,
+          account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
           eq(pieces.archived, f.state === "archived"),
           f.kind && eq(pieces.kind, f.kind),
           f.state && f.state !== "archived"

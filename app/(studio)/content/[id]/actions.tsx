@@ -1,21 +1,33 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 export default function Actions({
   act,
   stage,
   manager,
   editable,
+  queue = false,
   archived,
 }: {
   act: (previous: string, form: FormData) => Promise<string>;
   stage: string;
   manager: boolean;
   editable: boolean;
+  queue?: boolean;
   archived: boolean;
 }) {
-  const [error, submit, busy] = useActionState(act, "");
+  const form = useRef<HTMLFormElement>(null);
+  const [error, submit, busy] = useActionState(
+    async (previous: string, data: FormData) => {
+      const result = await act(previous, data);
+      // The sequence key remounts this form after a successful review.
+      // Recover if client navigation kept the old version mounted.
+      if (!result && form.current) window.location.reload();
+      return result;
+    },
+    "",
+  );
   return (
-    <form className="panel fields" action={submit}>
+    <form ref={form} className="panel fields" action={submit}>
       <h2>{archived ? "Archived item" : "Team review"}</h2>
       {archived ? (
         <p>Owners and admins can restore this item as an unscheduled draft.</p>
@@ -73,7 +85,7 @@ export default function Actions({
           </>
         )}
       </fieldset>
-      {!archived && (
+      {!queue && !archived && (
         <div className="actions-inline">
           <button
             className="secondary small"

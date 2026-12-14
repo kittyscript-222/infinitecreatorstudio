@@ -123,6 +123,7 @@ export default function RoughCut({
   const controller = useRef<AbortController | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const times = beats(draft);
   const brief =
@@ -582,6 +583,30 @@ export default function RoughCut({
         </strong>
         <small>Up to 10 clips · Automatic rough cut · On this device</small>
       </button>
+      <div className="camera-capture">
+        <input
+          hidden
+          ref={camera}
+          type="file"
+          capture="user"
+          accept="video/*"
+          aria-label="Record footage"
+          disabled={busy}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void arrange([file]);
+          }}
+        />
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => camera.current?.click()}
+        >
+          {sources.length ? "Replace with a new recording" : "Record a video"}
+        </button>
+      </div>
       {(exists || changedElsewhere || shot) && (
         <div className="device-copy">
           <div className="actions-inline">

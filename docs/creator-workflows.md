@@ -96,3 +96,11 @@ The inbox analyzer returns aggregate English keyword counts only. It examines th
 Select All accounts as an owner or admin to link store orders to posts on this browser. Assignment is manual, excludes revoked orders and cannot predate publication. Gross totals are grouped by currency. They do not measure causal impact or net revenue. Comparisons use two posts on the same platform in the same format and do not randomize the audience.
 
 Run the local production build followed by `npm run test:editor -- --week-only` for the mobile rehearsal. The full editor check also includes this flow.
+
+## Working across accounts
+
+- Choose a profile before starting a campaign. Home, content search, review and the calendar backlog use this selection. All accounts includes shared and older untagged drafts. Team access is still controlled by workspace membership. Use separate workspaces when clients must have separate access.
+- Use Create for the weekly plan, voice notes, footage, scripts and designs. On phones, Record a video asks the browser for the front camera. Some devices open their file picker instead. Review the cut before exporting.
+- In Week, expand Campaigns to save a named plan with an optional goal. Cloud copies are private to the author, workspace and selected account. Each selection supports 50 campaigns. Browser storage and cloud saving are independent. Open a cloud copy explicitly on another device. Turn on autosave for the current page if desired and wait for Saved before navigating. If another tab has changed the campaign, save a separate copy or reload. Deleting the cloud copy leaves the drafts and any browser copy in place.
+- Submit a saved version for review. Managers can approve it or return it for changes in Review. Approval leaves scheduling and publishing as separate steps. Check the selected account again before scheduling.
+- Assistant shows guidance for the current tool. Creating an AI draft requires an explicit request and uses workspace credits. Automation modes remain subject to deployment settings and account permissions.

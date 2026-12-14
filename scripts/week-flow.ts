@@ -14,6 +14,9 @@ export async function weekFlow(context: BrowserContext, origin: string) {
         await nav.locator(".picker summary").click();
       await nav.getByRole("button", { name, exact: true }).click();
     };
+    await p.getByRole("button", { name: "Create", exact: true }).click();
+    await p.getByRole("dialog").getByText("Upload footage").waitFor();
+    await p.keyboard.press("Escape");
     await pick("@first_fixture");
     await p.getByRole("button", { name: "Analyze this inbox" }).click();
     await p.getByText("No matching topics yet.").waitFor();
@@ -32,8 +35,31 @@ export async function weekFlow(context: BrowserContext, origin: string) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    await p.getByText(/Campaigns · Save or open/).click();
+    await p.getByLabel("Campaign name").fill("Workshop launch");
+    await p.getByRole("button", { name: "Save campaign", exact: true }).click();
+    await p.getByText(/Campaigns · Workshop launch\s+· Saved/).waitFor();
+    await p.getByLabel(/Autosave this campaign/).check();
+    await p
+      .getByPlaceholder("Book five workshop calls")
+      .fill("Start a workshop");
+    await p
+      .locator("summary")
+      .filter({ hasText: /Workshop launch\s+· Unsaved/ })
+      .waitFor();
+    await p
+      .locator("summary")
+      .filter({ hasText: /Workshop launch\s+· Saved/ })
+      .waitFor();
     await p.reload({ waitUntil: "networkidle" });
     await p.getByRole("heading", { name: "7 of 7 drafted" }).waitFor();
+    await p.getByText(/Campaigns · Save or open/).click();
+    p.once("dialog", (d) => d.accept());
+    await p.getByLabel("Open campaign").selectOption({ index: 1 });
+    assert.equal(
+      await p.getByPlaceholder("Book five workshop calls").inputValue(),
+      "Start a workshop",
+    );
     await pick("@second_fixture");
     await p.getByText(/Creative director · @second_fixture/).waitFor();
     assert.equal(await p.getByLabel("Weekly topic").inputValue(), "");
@@ -56,8 +82,15 @@ export async function weekFlow(context: BrowserContext, origin: string) {
         .locator("textarea")
         .inputValue(),
     );
+    await p.getByRole("link", { name: "Review & history" }).click();
+    await p.waitForURL(/\/content\/[^/]+$/, { waitUntil: "networkidle" });
+    await p.getByRole("button", { name: "Submit for review" }).click();
+    await p.getByRole("button", { name: "Approve version" }).waitFor();
+    await p.goto(origin + "/review", { waitUntil: "networkidle" });
+    await p.getByRole("button", { name: "Approve version" }).click();
+    await p.getByText("All caught up", { exact: true }).waitFor();
     console.log(
-      "Mobile weekly planning, seven template saves, recovery and repurposing passed",
+      "Mobile planning, cloud autosave, account switching, repurposing and approval passed",
     );
   } finally {
     await p.close();

@@ -1,3 +1,4 @@
+import { campaigns, type Campaign } from "@/lib/db/creator-plans";
 import { inbox } from "@/lib/db/inbox";
 import { replyPlan } from "@/lib/agent";
 import { isStop } from "@/lib/inbound";
@@ -20,20 +21,34 @@ export default async function WeekPage() {
     id = s.id,
     user = s.userId;
   const db = content(user, id);
-  const [posts, offers, ideas, trends, orders, policy] = await Promise.all([
-    planning(user, id).stats(account),
-    s.offers(),
-    db.list("idea", 12),
-    db.list("trend", 5),
-    !account && s.role !== "member" ? store(user, id).orders() : [],
-    s.role === "member" ? undefined : inbox(user, id).policy(),
-  ]);
+  const [posts, offers, ideas, trends, orders, policy, initial] =
+    await Promise.all([
+      planning(user, id).stats(account),
+      s.offers(),
+      db.list("idea", 12, account),
+      db.list("trend", 5, account),
+      !account && s.role !== "member" ? store(user, id).orders() : [],
+      s.role === "member" ? undefined : inbox(user, id).policy(),
+      campaigns(user, id, account).list(),
+    ]);
+  async function persist(
+    item: Omit<Campaign, "revision"> & { revision?: number },
+    remove: boolean,
+  ) {
+    "use server";
+    const c = await context(id);
+    if (c.userId !== user || (await currentAccount()).active?.id !== account)
+      return;
+    const db = campaigns(user, id, account);
+    if (remove === true) return (await db.remove(item)) ? 1 : undefined;
+    return db.save(item);
+  }
   async function generate(input: unknown) {
     "use server";
     const c = await context(id);
     if (c.userId !== user || (await currentAccount()).active?.id !== account)
       return { error: "Account changed. Reload the plan." };
-    return createDraft(id, requestSchema.parse(input));
+    return createDraft(id, { ...requestSchema.parse(input), account });
   }
   async function simulate(body: string, channel: string) {
     "use server";
@@ -102,6 +117,7 @@ export default async function WeekPage() {
       <WeekBoard
         key={user + id + account}
         storage={JSON.stringify([user, id, account])}
+        cloud={{ initial, persist }}
         generate={generate}
         simulate={policy ? simulate : undefined}
         insights={

@@ -18,23 +18,26 @@ export default async function Page({
     s.offers(),
   ]);
   const revision = r.revision;
+  const allowAuto = live() && process.env.INSTAGRAM_AUTOMATIC === "true";
   async function save(form: FormData) {
     "use server";
     const c = await context(id);
+    const level = form.get("level");
+    if (
+      !["manual", "assisted", "automatic"].includes(String(level)) ||
+      (level === "automatic" && !allowAuto)
+    )
+      redirect("/automations?saved=no");
     const ok = await inbox(c.userId, id).configure(
       {
         ...Object.fromEntries(form),
-        enabled: form.has("enabled"),
+        enabled: level !== "manual",
+        automatic: level === "automatic" && allowAuto,
         acknowledge:
           form.has("acknowledge") &&
-          form.has("automatic") &&
-          form.has("enabled") &&
+          level === "automatic" &&
+          allowAuto &&
           process.env.INSTAGRAM_PUBLIC_REPLIES === "true",
-        automatic:
-          form.has("automatic") &&
-          form.has("enabled") &&
-          process.env.INSTAGRAM_AUTOMATIC === "true" &&
-          live(),
       },
       revision,
     );
@@ -53,19 +56,29 @@ export default async function Page({
       <div className="columns">
         <form key={revision} className="panel fields" action={save}>
           <h2>Inbox rules</h2>
-          <label className="check">
-            <input name="enabled" type="checkbox" defaultChecked={r.enabled} />
-            Enable assisted replies
+          <label>
+            Reply mode
+            <select
+              name="level"
+              defaultValue={
+                !r.enabled
+                  ? "manual"
+                  : r.automatic && allowAuto
+                    ? "automatic"
+                    : "assisted"
+              }
+            >
+              <option value="manual">Manual · pause agent replies</option>
+              <option value="assisted">Assisted · review each reply</option>
+              <option value="automatic" disabled={!allowAuto}>
+                Autopilot · eligible conversations only
+              </option>
+            </select>
           </label>
-          <label className="check consent-label">
-            <input
-              name="automatic"
-              type="checkbox"
-              disabled={!live() || process.env.INSTAGRAM_AUTOMATIC !== "true"}
-              defaultChecked={r.automatic}
-            />{" "}
-            Automatically send new keyword replies and offer DMs
-          </label>
+          <p className="hint">
+            These rules apply to every connected account in this workspace.
+            Publishing permissions are separate.
+          </p>
           <label className="check">
             <input
               type="checkbox"

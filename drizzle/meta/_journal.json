@@ -204,6 +204,13 @@
       "when": 1797198000000,
       "tag": "0028_privacy_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797229800000,
+      "tag": "0029_creator_plans",
+      "breakpoints": true
     }
   ]
 }

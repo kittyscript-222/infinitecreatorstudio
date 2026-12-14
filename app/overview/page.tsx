@@ -1,3 +1,7 @@
+import { currentAccount } from "@/lib/account";
+import { editorial } from "@/lib/db/editorial";
+import { inbox } from "@/lib/db/inbox";
+import { campaigns } from "@/lib/db/creator-plans";
 import { IntentChip } from "@/app/intent-chip";
 import Shell from "../shell";
 import Link from "next/link";
@@ -5,27 +9,31 @@ import { context } from "@/lib/context";
 import { planning } from "@/lib/db/planning";
 import { completion, responses } from "@/lib/brand";
 import { paths, intents } from "@/lib/ai/model";
-import { pieces } from "@/lib/db/schema";
-import { and, eq, count } from "drizzle-orm";
+
 export default async function Overview() {
   const s = await context(),
     db = planning(s.userId, s.id);
-  const [profile, items, ideas] = await Promise.all([
-    s.profile(),
-    db.backlog(),
-    s.run((tx) =>
-      tx
-        .select({ n: count() })
-        .from(pieces)
-        .where(
-          and(
-            eq(pieces.workspaceId, s.id),
-            eq(pieces.archived, false),
-            eq(pieces.kind, "idea"),
-          ),
-        ),
-    ),
-  ]);
+  const { active, connection } = await currentAccount(),
+    account = active?.id;
+  const library = editorial(s.userId, s.id);
+  const [profile, items, ideas, queue, posts, plans, handoffs] =
+    await Promise.all([
+      s.profile(),
+      db.backlog(account),
+      library.search({ kind: "idea" }, account),
+      library.search({ state: "review" }, account),
+      db.stats(account),
+      campaigns(s.userId, s.id, account).list(),
+      s.role === "member" || active?.manual
+        ? []
+        : inbox(s.userId, s.id, connection).list("Handoff", "", 0, 5),
+    ]);
+  const recent = posts.filter(
+    (p) => p.published.valueOf() >= Date.now() - 7 * 86400000,
+  );
+  const unscheduled = items.filter(
+    (i) => i.review === "approved" && !i.scheduledFor,
+  );
   const done = completion(responses(profile)),
     planned = items
       .filter((a) => a.scheduledFor && a.scheduledFor > new Date())
@@ -38,11 +46,12 @@ export default async function Overview() {
           timeZone: "UTC",
         }).format(new Date())}
       </div>
-      <h1>Welcome to your studio</h1>
+      <h1>{active ? "@" + active.handle : "Your studio"}</h1>
       <div className="row">
         <p>
-          Every post has one job. Grow your audience, build your brand or make
-          sales.
+          {plans.length
+            ? "Continue " + plans[0].name + " or start a new week."
+            : "Plan your week, review drafts and choose what goes live."}
         </p>
         <div className="actions-inline">
           <Link className="button" href="/week">
@@ -56,12 +65,55 @@ export default async function Overview() {
           </Link>
         </div>
       </div>
+      <section className="panel fields my-6">
+        <div className="eyebrow blue">Today’s priorities</div>
+        {queue.total > 0 && (
+          <Link className="row" href="/review">
+            <strong>{queue.total} awaiting review</strong>
+            <span className="blue">Review →</span>
+          </Link>
+        )}
+        {unscheduled.length > 0 && (
+          <Link className="row" href={"/planner?piece=" + unscheduled[0].id}>
+            <strong>{unscheduled.length} approved without a date</strong>
+            <span className="blue">Schedule →</span>
+          </Link>
+        )}
+        {handoffs.length > 0 && (
+          <Link className="row" href="/agents?stage=Handoff">
+            <strong>Conversations need a person</strong>
+            <span className="blue">Open inbox →</span>
+          </Link>
+        )}
+        {!items.length && (
+          <Link href="/week#start" className="row">
+            <strong>Build your first week in three questions</strong>
+            <span className="blue">Get started →</span>
+          </Link>
+        )}
+        {!!items.length &&
+          !queue.total &&
+          !unscheduled.length &&
+          !handoffs.length && (
+            <Link className="row" href={"/content/" + items[0].id}>
+              <strong>Continue · {items[0].title}</strong>
+              <span className="blue">Open →</span>
+            </Link>
+          )}
+        {recent.length > 0 && (
+          <Link className="blue" href="/performance">
+            Last 7 days · {recent.length} posts ·{" "}
+            {recent.reduce((n, p) => n + p.saves, 0)} saves ·{" "}
+            {recent.reduce((n, p) => n + p.shares, 0)} shares →
+          </Link>
+        )}
+      </section>
       <hr />
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {(
           [
             ["Planned", planned.length, "/planner", "upcoming posts"],
-            ["Ideas in the bank", ideas[0].n, "/ideas", "ready to develop"],
+            ["Ideas in the bank", ideas.total, "/ideas", "ready to develop"],
             [
               "Brand profile",
               done + "%",
@@ -106,7 +158,11 @@ export default async function Overview() {
           {list.slice(0, 5).map((o) => (
             <Link
               key={o.id}
-              href={paths[o.kind] + "/" + o.id}
+              href={
+                o.review === "review" || o.review === "approved"
+                  ? "/content/" + o.id
+                  : paths[o.kind] + "/" + o.id
+              }
               className="row border-b py-5"
             >
               <div>

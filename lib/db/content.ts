@@ -48,12 +48,18 @@ export function content(user: string, id: string) {
         });
   }
   return {
-    list: (kind?: Kind, limit = 50) =>
+    list: (kind?: Kind, limit = 50, account?: string) =>
       run((tx) =>
         tx
           .select()
           .from(pieces)
-          .where(and(visible, kind ? eq(pieces.kind, kind) : undefined))
+          .where(
+            and(
+              visible,
+              account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
+              kind ? eq(pieces.kind, kind) : undefined,
+            ),
+          )
           .orderBy(desc(pieces.createdAt))
           .limit(limit),
       ),
@@ -68,14 +74,21 @@ export function content(user: string, id: string) {
           .orderBy(desc(history.version))
           .limit(20),
       ),
-    examples: () =>
+    examples: (account?: string) =>
       run((tx) =>
         tx
           .select({ copy: history.data })
           .from(history)
           .innerJoin(pieces, eq(history.pieceId, pieces.id))
           .where(
-            and(visible, eq(history.workspaceId, id), eq(history.learn, true)),
+            and(
+              visible,
+              account
+                ? sql`${pieces.data}->>'brandId'=${account}`
+                : sql`${pieces.data}->>'brandId' is null`,
+              eq(history.workspaceId, id),
+              eq(history.learn, true),
+            ),
           )
           .orderBy(desc(history.createdAt))
           .limit(3),

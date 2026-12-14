@@ -5,6 +5,7 @@ export const kinds = ["trend", "idea", "carousel", "reel"] as const;
 export const platform = ["Instagram", "TikTok", "YouTube"] as const;
 export const requestSchema = z.object({
   key: z.uuid(),
+  account: z.string().max(64).optional(),
   sourceId: z.uuid().optional(),
   weekIndex: z.number().int().min(0).max(6).optional(),
   kind: z.enum(kinds),
@@ -32,6 +33,8 @@ export const styleSchema = z.object({
   size: z.number().int().min(48).max(114),
 });
 export const draftSchema = copySchema.extend({
+  brandId: z.string().max(64).optional(),
+  parentId: z.uuid().optional(),
   intent: z.enum(intents),
   kind: z.enum(kinds),
   platform: z.enum(platform),

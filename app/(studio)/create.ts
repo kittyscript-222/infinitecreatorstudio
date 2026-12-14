@@ -1,4 +1,5 @@
 "use server";
+import { currentAccount } from "@/lib/account";
 import { library } from "@/lib/db/images";
 import { responses } from "@/lib/brand";
 import { context } from "@/lib/context";
@@ -45,6 +46,9 @@ export async function createDraft(
   if (!parsed.success)
     return { error: "Enter a topic between 2 and 1,800 characters." };
   const r = parsed.data;
+  const account = (await currentAccount()).active?.id;
+  if (r.account !== account)
+    return { error: "Account changed. Reload before creating a draft." };
   const s = await context(id),
     db = content(s.userId, id);
   if (r.ai && !configured())
@@ -57,6 +61,11 @@ export async function createDraft(
   ]);
   if (r.sourceId && !source)
     return { error: "The source is no longer available." };
+  if (account && source && source.data.brandId !== account)
+    return {
+      error: "Choose the source in its original account or All accounts.",
+    };
+  const brandId = account ?? source?.data.brandId;
   const brand = responses(p);
   if (!p.aboutEnabled) {
     brand.aboutHeadline = "";
@@ -74,12 +83,14 @@ export async function createDraft(
     };
   try {
     const examples = p.learnEdits
-      ? (await db.examples()).map((x) => ({
+      ? (await db.examples(brandId)).map((x) => ({
           hook: x.copy.lines[0],
           caption: x.copy.caption,
         }))
       : [];
     const base = {
+      brandId,
+      parentId: source?.id,
       kind: r.kind,
       intent: r.intent,
       platform: r.platform,

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import Trainer from "./trainer";
@@ -5,6 +6,9 @@ export default async function Onboarding() {
   const s = await context();
   return (
     <Shell active="/onboarding">
+      <Link className="blue" href="/week#start">
+        Quick start · Plan a week with three questions →
+      </Link>
       <Trainer key={s.id} profile={await s.profile()} />
     </Shell>
   );

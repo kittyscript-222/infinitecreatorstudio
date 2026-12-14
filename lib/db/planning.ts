@@ -9,7 +9,7 @@ export function planning(user: string, id: string) {
     inArray(pieces.kind, ["carousel", "reel"]),
   );
   return {
-    backlog: () =>
+    backlog: (account?: string) =>
       run((tx) =>
         tx
           .select({
@@ -23,7 +23,12 @@ export function planning(user: string, id: string) {
             scheduledFor: pieces.scheduledFor,
           })
           .from(pieces)
-          .where(visible)
+          .where(
+            and(
+              visible,
+              account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
+            ),
+          )
           .orderBy(desc(pieces.createdAt))
           .limit(500),
       ),
@@ -33,6 +38,7 @@ export function planning(user: string, id: string) {
       old: Date | null,
       next: Date | null,
       zone: string,
+      account?: string,
     ) =>
       run(async (tx) => {
         const [row] = await tx
@@ -41,6 +47,7 @@ export function planning(user: string, id: string) {
           .where(
             and(
               visible,
+              account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
               eq(pieces.id, key),
               eq(pieces.version, version),
               old ? eq(pieces.scheduledFor, old) : isNull(pieces.scheduledFor),

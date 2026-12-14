@@ -59,7 +59,7 @@ export default async function Performance({
       external: account ? "recorded:" + account + ":" + randomUUID() : null,
     });
     revalidatePath("/performance");
-    redirect("/performance");
+    if (invalid) redirect("/performance");
   }
   return (
     <Shell active="/performance">

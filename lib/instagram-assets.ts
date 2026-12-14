@@ -32,6 +32,58 @@ export class ProfileLookupError extends Error {
   }
 }
 
+const grantSchema = z.object({
+  data: z.object({
+    app_id: id,
+    is_valid: z.boolean(),
+    expires_at: z.unknown().optional(),
+    data_access_expires_at: z.unknown().optional(),
+    type: z.string().optional(),
+    granular_scopes: z
+      .array(
+        z.object({ scope: z.string(), target_ids: z.array(id).optional() }),
+      )
+      .default([]),
+  }),
+});
+function timestamp(value: unknown) {
+  if (value == null) return;
+  const n =
+    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  if (
+    typeof n !== "number" ||
+    !Number.isSafeInteger(n) ||
+    n < 0 ||
+    n > 253402300799
+  )
+    throw Error("invalid_grant");
+  return n * 1000;
+}
+// Zero means no scheduled expiration for a verified system user. Still
+// require periodic validation, and never exceed the data-access deadline.
+export function grantDeadline(
+  data: {
+    expires_at?: unknown;
+    data_access_expires_at?: unknown;
+    type?: string;
+  },
+  now = Date.now(),
+) {
+  const expires = timestamp(data.expires_at),
+    access = timestamp(data.data_access_expires_at);
+  if ((expires && expires <= now) || (access && access <= now))
+    throw Error("invalid_grant");
+  const bound =
+    expires ||
+    (expires === 0 && data.type === "SYSTEM_USER"
+      ? now + 30 * 86400000
+      : undefined);
+  return bound
+    ? Math.min(bound, access || Infinity, now + 90 * 86400000)
+    : access
+      ? Math.min(access, now + 3600000)
+      : undefined;
+}
 export async function resolveInstagram(
   c: {
     version: string;
@@ -41,6 +93,7 @@ export async function resolveInstagram(
   },
   token: string,
   send: typeof fetch,
+  inspection: "normal" | "missing" | "recheck" = "normal",
 ) {
   const errors: number[] = [];
   const deadline = AbortSignal.timeout(15000);
@@ -77,51 +130,14 @@ export async function resolveInstagram(
     }
     return null;
   }
-  const direct = profile.safeParse(
-    await request(ig + "me?fields=user_id,username,account_type"),
-  );
-  if (direct.success) {
-    const { account_type, user_id, username } = direct.data;
-    if (
-      account_type &&
-      !["BUSINESS", "MEDIA_CREATOR", "CREATOR"].includes(account_type)
-    )
-      throw Error("personal");
-    if (account_type || c.loginConfig)
-      return { account: user_id, handle: username, token };
-  }
-  if (!c.loginConfig) throw Error("profile");
-  // Some Instagram API versions omit or reject account_type.
-  const minimal = profile.safeParse(
-    await request(ig + "me?fields=user_id,username"),
-  );
-  if (minimal.success)
-    return {
-      account: minimal.data.user_id,
-      handle: minimal.data.username,
-      token,
-    };
-  const linked = (item: z.infer<typeof asset>) => ({
-    account: item.id,
-    handle: item.username,
-    token: "fb:" + item.id + ":" + token,
-  });
-  // Check the app-bound grant for an explicitly selected Instagram asset.
-  // Keep both the user and app tokens out of URL parameters.
-  const inspected = z
-    .object({
-      data: z.object({
-        app_id: id,
-        is_valid: z.boolean(),
-        granular_scopes: z
-          .array(
-            z.object({ scope: z.string(), target_ids: z.array(id).optional() }),
-          )
-          .default([]),
-      }),
-    })
-    .safeParse(await request(fb + "debug_token", true));
-  if (inspected.success) {
+  async function inspect() {
+    const raw = await request(fb + "debug_token", true);
+    const inspected = grantSchema.safeParse(raw);
+    if (!inspected.success) {
+      if (raw !== null || inspection === "recheck")
+        throw Error("invalid_grant");
+      return;
+    }
     const info = inspected.data.data;
     if (!info.is_valid || info.app_id !== c.client_id)
       throw Error("invalid_grant");
@@ -135,6 +151,52 @@ export async function resolveInstagram(
       ),
     ];
     if (ids.length > 1) throw Error("multiple");
+
+    const deadline = grantDeadline(info);
+    if (
+      inspection === "recheck" &&
+      (!deadline ||
+        info.expires_at == null ||
+        (timestamp(info.expires_at) === 0 && info.type !== "SYSTEM_USER"))
+    )
+      throw Error("invalid_grant");
+    return { ids, deadline };
+  }
+  const early =
+    c.loginConfig && inspection !== "normal" ? await inspect() : undefined;
+  function directAsset(account: string, handle: string) {
+    if (early?.ids.length && !early.ids.includes(account))
+      throw Error("invalid_grant");
+    return { account, handle, token, deadline: early?.deadline };
+  }
+  const direct = profile.safeParse(
+    await request(ig + "me?fields=user_id,username,account_type"),
+  );
+  if (direct.success) {
+    const { account_type, user_id, username } = direct.data;
+    if (
+      account_type &&
+      !["BUSINESS", "MEDIA_CREATOR", "CREATOR"].includes(account_type)
+    )
+      throw Error("personal");
+    if (account_type || c.loginConfig) return directAsset(user_id, username);
+  }
+  if (!c.loginConfig) throw Error("profile");
+  // Some Instagram API versions omit or reject account_type.
+  const minimal = profile.safeParse(
+    await request(ig + "me?fields=user_id,username"),
+  );
+  if (minimal.success)
+    return directAsset(minimal.data.user_id, minimal.data.username);
+  const linked = (item: z.infer<typeof asset>) => ({
+    account: item.id,
+    handle: item.username,
+    token: "fb:" + item.id + ":" + token,
+    deadline: grant?.deadline,
+  });
+  const grant = inspection === "normal" ? await inspect() : early;
+  if (grant) {
+    const { ids } = grant;
     if (ids.length === 1) {
       const selected = asset.safeParse(
         await request(fb + ids[0] + "?fields=id,username"),

@@ -188,6 +188,14 @@ export default async function Shell({
         id="main"
         className={active !== "/overview" ? "workspace wide" : "workspace"}
       >
+        {chosen?.expired && active !== routes.Instagram && (
+          <p role="status" className="panel mb-4">
+            Studio access to @{chosen.handle} has expired.{" "}
+            <Link href={routes.Instagram} className="blue">
+              Review Instagram access →
+            </Link>
+          </p>
+        )}
         {children}
       </main>
     </div>

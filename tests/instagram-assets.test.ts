@@ -91,7 +91,11 @@ test("Ambiguous grants and unrelated or unverified assets fail closed", async ()
   ]) {
     await assert.rejects(
       resolveInstagram(config, "private", async (url) =>
-        String(url).includes("instagram.com") ? denied() : response.clone(),
+        String(url).includes("instagram.com") ||
+        (String(url).includes("debug_token") &&
+          Array.isArray((await response.clone().json()).data))
+          ? denied()
+          : response.clone(),
       ),
       /multiple/,
     );
@@ -112,4 +116,38 @@ test("Instagram can return an identity without the optional account type field",
   );
   assert.equal(result.token, "private");
   assert.equal(result.account, "345");
+});
+
+test("Rechecks require a valid app grant with a verified lifetime and matching asset", async () => {
+  for (const data of [
+    { is_valid: false },
+    { app_id: "999" },
+    { expires_at: 1 },
+    { data_access_expires_at: 1 },
+    { expires_at: null },
+    { expires_at: "invalid" },
+    { expires_at: 0, type: "USER", data_access_expires_at: 2500000000 },
+    { granular_scopes: [{ scope: "instagram_basic", target_ids: ["999"] }] },
+  ]) {
+    await assert.rejects(
+      resolveInstagram(
+        config,
+        "private",
+        async (url) =>
+          String(url).includes("debug_token")
+            ? Response.json({
+                data: {
+                  app_id: "111",
+                  is_valid: true,
+                  type: "SYSTEM_USER",
+                  expires_at: 0,
+                  ...data,
+                },
+              })
+            : Response.json({ user_id: "345", username: "studio" }),
+        "recheck",
+      ),
+      /invalid_grant/,
+    );
+  }
 });

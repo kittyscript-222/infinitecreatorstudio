@@ -14,10 +14,17 @@ import { revalidatePath } from "next/cache";
 import Connect from "./connect";
 import Link from "next/link";
 const messages: Record<string, string> = {
+  switched:
+    "Your selected Instagram account changed. Review the account and try again.",
   invalid_handle:
     "Enter a valid Instagram username with up to 30 letters, numbers, periods or underscores.",
   limit:
     "Remove a manual profile before adding another. This browser can remember 12 per workspace.",
+  verified:
+    "Meta confirmed access to the same Instagram account. Your existing data is unchanged.",
+  reconnect:
+    "Access could not be confirmed. Use Connect Instagram and choose the same account again. Your saved data is still here.",
+  check_limit: "Please wait ten minutes before checking access again.",
   synced: "Performance sync complete.",
   subscribed: "Comments and messages subscribed.",
   wait: "Check the expiry date or wait five minutes before syncing again.",
@@ -47,6 +54,21 @@ const messages: Record<string, string> = {
     "Captions added. Review your voice samples before generating drafts.",
   conflict: "Your brand changed during import. Try again.",
 };
+async function accountContext(
+  workspace: string,
+  connection: string,
+  selected?: string,
+) {
+  const c = await context(workspace);
+  const { active, rows } = await currentAccount();
+  if (
+    c.role === "member" ||
+    active?.id !== selected ||
+    !rows.some((row) => row.id === connection)
+  )
+    redirect("/settings/instagram?status=switched");
+  return c;
+}
 export default async function Instagram({
   searchParams,
 }: {
@@ -61,6 +83,7 @@ export default async function Instagram({
     id = s.id,
     connections = social(s.userId, id),
     { active, rows: all } = await currentAccount(),
+    activeId = active?.id,
     rows = all.filter((row) => !active || active.id === row.id),
     pending =
       s.role !== "member" && config()
@@ -100,15 +123,18 @@ export default async function Instagram({
           </form>
         </section>
       )}
-      {status && Object.hasOwn(messages, status) && (
-        <p role="status">
-          {messages[status]}
-          {(status === "grant" || status === "profile") &&
-            typeof reason === "string" &&
-            /^\d{1,10}(-\d{1,10}){1,6}$/.test(reason) &&
-            " Diagnostic " + reason}
-        </p>
-      )}
+      {status &&
+        Object.hasOwn(messages, status) &&
+        (!(status === "connected" || status === "verified") ||
+          rows.some((row) => row.expires > new Date())) && (
+          <p role="status">
+            {messages[status]}
+            {(status === "grant" || status === "profile") &&
+              typeof reason === "string" &&
+              /^\d{1,10}(-\d{1,10}){1,6}$/.test(reason) &&
+              " Diagnostic " + reason}
+          </p>
+        )}
       {(status === "history" || status === "partial") && (
         <p role="status">
           {Number(count)} new messages and comments imported.{" "}
@@ -128,202 +154,220 @@ export default async function Instagram({
           </Link>
         </p>
       )}
-      {rows.map(({ account, handle, expires, problem, sync }) => (
-        <section key={account} className="panel fields mb-5">
-          <h2>@{handle}</h2>
-          <p>
-            {expires <= new Date() ? (
-              "Access expired. Choose Connect Instagram below and select this account again."
-            ) : (
-              <>
-                Studio access until{" "}
-                <time dateTime={expires.toISOString()}>
-                  {expires.toISOString().slice(0, 16).replace("T", " ")} UTC
-                </time>
-                .
-              </>
+      {rows.map(
+        ({ id: connection, account, handle, expires, problem, sync }) => (
+          <section key={account} className="panel fields mb-5">
+            <h2>@{handle}</h2>
+            <p>
+              {expires <= new Date() ? (
+                config()?.loginConfig ? (
+                  "Studio access has expired. Check whether Meta still allows access, or reconnect the same account below."
+                ) : (
+                  "Access expired. Choose Connect Instagram below and select this account again."
+                )
+              ) : (
+                <>
+                  Studio access until{" "}
+                  <time dateTime={expires.toISOString()}>
+                    {expires.toISOString().slice(0, 16).replace("T", " ")} UTC
+                  </time>
+                  .
+                </>
+              )}
+            </p>
+            {expires <= new Date() && config()?.loginConfig && (
+              <form method="post" action="/api/instagram/recheck">
+                <input type="hidden" name="workspace" value={id} />
+                <input type="hidden" name="connection" value={connection} />
+                <input type="hidden" name="selected" value={activeId ?? ""} />
+                <button>Check access with Meta</button>
+              </form>
             )}
-          </p>
-          {s.role !== "member" && process.env.INSTAGRAM_INBOX === "true" && (
-            <form
-              className="fields"
-              action={async () => {
-                "use server";
-                const c = await context(id);
-                const result = await importHistory(c.userId, id, account).catch(
-                  () => null,
-                );
-                if (!result)
+            {s.role !== "member" && process.env.INSTAGRAM_INBOX === "true" && (
+              <form
+                className="fields"
+                action={async () => {
+                  "use server";
+                  const c = await accountContext(id, connection, activeId);
+                  const result = await importHistory(
+                    c.userId,
+                    id,
+                    account,
+                  ).catch(() => null);
+                  if (!result)
+                    redirect(
+                      "/settings/instagram?status=" +
+                        (result === null ? "failed" : "wait"),
+                    );
+                  revalidatePath("/agents");
+                  revalidatePath("/pipeline");
                   redirect(
                     "/settings/instagram?status=" +
-                      (result === null ? "failed" : "wait"),
+                      (result.partial ? "partial" : "history") +
+                      "&count=" +
+                      result.count,
                   );
-                revalidatePath("/agents");
-                revalidatePath("/pipeline");
+                }}
+              >
+                <p>
+                  Import up to 25 messages from each of 60 recent conversations
+                  and up to 50 comments per post from your last 10 posts. Only
+                  text from the last 30 days is saved. Imported messages never
+                  trigger replies. Opt-outs block future replies.
+                </p>
+                <button className="secondary" disabled={expires <= new Date()}>
+                  Import recent inbox history
+                </button>
+              </form>
+            )}
+            {problem && (
+              <p role="alert">
+                Token renewal failed. Reconnect to restore access.
+              </p>
+            )}
+            {process.env.INSTAGRAM_INSIGHTS === "true" && (
+              <form
+                action={async () => {
+                  "use server";
+                  const c = await accountContext(id, connection, activeId);
+                  let status = "failed";
+                  try {
+                    status = await syncInsights(c.userId, id, account);
+                  } catch {
+                    status = "failed";
+                  }
+                  revalidatePath("/performance");
+                  redirect("/settings/instagram?status=" + status);
+                }}
+              >
+                <button disabled={expires <= new Date()}>
+                  Sync performance
+                </button>
+                {sync && (
+                  <p className="hint">
+                    Last attempt {sync.toISOString().slice(0, 16)} UTC
+                  </p>
+                )}
+              </form>
+            )}
+            {process.env.INSTAGRAM_INBOX === "true" && (
+              <form
+                action={async () => {
+                  "use server";
+                  const c = await accountContext(id, connection, activeId),
+                    settings = config();
+                  if (
+                    c.role === "member" ||
+                    process.env.INSTAGRAM_INBOX !== "true"
+                  )
+                    throw Error("Unavailable");
+                  const sealed = await social(c.userId, id).token(account);
+                  if (!settings || !sealed)
+                    redirect("/settings/instagram?status=failed");
+                  try {
+                    await subscribe(
+                      settings,
+                      openToken(sealed, settings.key, id + ":" + account),
+                      account,
+                    );
+                  } catch {
+                    redirect("/settings/instagram?status=failed");
+                  }
+                  redirect("/settings/instagram?status=subscribed");
+                }}
+              >
+                <p>
+                  Import incoming DM and comment text into the workspace for
+                  review by admins and owners.
+                </p>
+                <button className="secondary" disabled={expires <= new Date()}>
+                  Subscribe inbox
+                </button>
+              </form>
+            )}
+            <p>
+              Import appends to your shared voice samples up to 12,000
+              characters. Disconnect permanently removes this connection, its
+              conversations, synced results and publishing records. It cannot
+              recall a post already sent. To revoke Meta access, remove the app
+              in Instagram settings. Imported samples stay until you edit them.
+            </p>
+            <form
+              action={async () => {
+                "use server";
+                const owner = await accountContext(id, connection, activeId),
+                  c = config();
+                if (!c || owner.role === "member") throw Error("Unavailable");
+                const sealed = await social(owner.userId, id).token(account);
+                if (!sealed) redirect("/settings/instagram?status=failed");
+                let text = "";
+                try {
+                  text = await captions(
+                    c,
+                    openToken(sealed, c.key, id + ":" + account),
+                  );
+                } catch {
+                  redirect("/settings/instagram?status=failed");
+                }
+                const p = await owner.profile(),
+                  existing = p.voiceSamples || "";
+                const extra = text
+                  .split("\n\n")
+                  .filter((t) => t && !existing.includes(t))
+                  .join("\n\n");
+                const value = [existing, extra]
+                  .filter(Boolean)
+                  .join("\n\n")
+                  .slice(0, 12000)
+                  .trim();
+                if (!extra || !value || value === existing)
+                  redirect("/settings/instagram?status=empty");
+                const updated = await owner.run((tx) =>
+                  tx
+                    .update(profiles)
+                    .set({
+                      voiceSamples: value,
+                      revision: sql`${profiles.revision}+1`,
+                    })
+                    .where(
+                      and(
+                        eq(profiles.workspaceId, id),
+                        eq(profiles.revision, p.revision),
+                      ),
+                    )
+                    .returning({ id: profiles.id }),
+                );
+                revalidatePath("/onboarding");
                 redirect(
                   "/settings/instagram?status=" +
-                    (result.partial ? "partial" : "history") +
-                    "&count=" +
-                    result.count,
+                    (updated.length ? "imported" : "conflict"),
                 );
               }}
             >
-              <p>
-                Import up to 25 messages from each of 60 recent conversations
-                and up to 50 comments per post from your last 10 posts. Only
-                text from the last 30 days is saved. Imported messages never
-                trigger replies. Opt-outs block future replies.
-              </p>
-              <button className="secondary" disabled={expires <= new Date()}>
-                Import recent inbox history
+              <button disabled={!config() || expires <= new Date()}>
+                Import recent captions
               </button>
             </form>
-          )}
-          {problem && (
-            <p role="alert">
-              Token renewal failed. Reconnect to restore access.
-            </p>
-          )}
-          {process.env.INSTAGRAM_INSIGHTS === "true" && (
             <form
-              action={async () => {
+              action={async (form) => {
                 "use server";
-                const c = await context(id);
-                let status = "failed";
-                try {
-                  status = await syncInsights(c.userId, id, account);
-                } catch {
-                  status = "failed";
-                }
-                revalidatePath("/performance");
-                redirect("/settings/instagram?status=" + status);
+                const c = await accountContext(id, connection, activeId);
+                if (c.role === "member" || form.get("confirm") !== "on")
+                  throw Error("Confirmation required");
+                await social(c.userId, id).disconnect(account, connection);
+                await remember(c.userId, id, "");
+                revalidatePath("/settings/instagram");
               }}
             >
-              <button disabled={expires <= new Date()}>Sync performance</button>
-              {sync && (
-                <p className="hint">
-                  Last attempt {sync.toISOString().slice(0, 16)} UTC
-                </p>
-              )}
+              <label>
+                <input type="checkbox" required name="confirm" /> Delete this
+                account’s synced data
+              </label>{" "}
+              <button className="secondary">Disconnect</button>
             </form>
-          )}
-          {process.env.INSTAGRAM_INBOX === "true" && (
-            <form
-              action={async () => {
-                "use server";
-                const c = await context(id),
-                  settings = config();
-                if (
-                  c.role === "member" ||
-                  process.env.INSTAGRAM_INBOX !== "true"
-                )
-                  throw Error("Unavailable");
-                const sealed = await social(c.userId, id).token(account);
-                if (!settings || !sealed)
-                  redirect("/settings/instagram?status=failed");
-                try {
-                  await subscribe(
-                    settings,
-                    openToken(sealed, settings.key, id + ":" + account),
-                    account,
-                  );
-                } catch {
-                  redirect("/settings/instagram?status=failed");
-                }
-                redirect("/settings/instagram?status=subscribed");
-              }}
-            >
-              <p>
-                Import incoming DM and comment text into the workspace for
-                review by admins and owners.
-              </p>
-              <button className="secondary" disabled={expires <= new Date()}>
-                Subscribe inbox
-              </button>
-            </form>
-          )}
-          <p>
-            Import appends to your shared voice samples up to 12,000 characters.
-            Disconnect permanently removes this connection, its conversations,
-            synced results and publishing records. It cannot recall a post
-            already sent. To revoke Meta access, remove the app in Instagram
-            settings. Imported samples stay until you edit them.
-          </p>
-          <form
-            action={async () => {
-              "use server";
-              const owner = await context(id),
-                c = config();
-              if (!c || owner.role === "member") throw Error("Unavailable");
-              const sealed = await social(owner.userId, id).token(account);
-              if (!sealed) redirect("/settings/instagram?status=failed");
-              let text = "";
-              try {
-                text = await captions(
-                  c,
-                  openToken(sealed, c.key, id + ":" + account),
-                );
-              } catch {
-                redirect("/settings/instagram?status=failed");
-              }
-              const p = await owner.profile(),
-                existing = p.voiceSamples || "";
-              const extra = text
-                .split("\n\n")
-                .filter((t) => t && !existing.includes(t))
-                .join("\n\n");
-              const value = [existing, extra]
-                .filter(Boolean)
-                .join("\n\n")
-                .slice(0, 12000)
-                .trim();
-              if (!extra || !value || value === existing)
-                redirect("/settings/instagram?status=empty");
-              const updated = await owner.run((tx) =>
-                tx
-                  .update(profiles)
-                  .set({
-                    voiceSamples: value,
-                    revision: sql`${profiles.revision}+1`,
-                  })
-                  .where(
-                    and(
-                      eq(profiles.workspaceId, id),
-                      eq(profiles.revision, p.revision),
-                    ),
-                  )
-                  .returning({ id: profiles.id }),
-              );
-              revalidatePath("/onboarding");
-              redirect(
-                "/settings/instagram?status=" +
-                  (updated.length ? "imported" : "conflict"),
-              );
-            }}
-          >
-            <button disabled={!config() || expires <= new Date()}>
-              Import recent captions
-            </button>
-          </form>
-          <form
-            action={async (form) => {
-              "use server";
-              const c = await context(id);
-              if (c.role === "member" || form.get("confirm") !== "on")
-                throw Error("Confirmation required");
-              await social(c.userId, id).disconnect(account);
-              await remember(c.userId, id, "");
-              revalidatePath("/settings/instagram");
-            }}
-          >
-            <label>
-              <input type="checkbox" required name="confirm" /> Delete this
-              account’s synced data
-            </label>{" "}
-            <button className="secondary">Disconnect</button>
-          </form>
-        </section>
-      ))}
+          </section>
+        ),
+      )}
       {s.role !== "member" && (
         <section id="add-account" className="panel fields my-6">
           <h2>Use a personal account</h2>

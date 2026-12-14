@@ -37,6 +37,8 @@ globalThis.fetch = async (input, init) => {
       data: {
         app_id: process.env.META_APP_ID,
         is_valid: true,
+        expires_at: 0,
+        type: "SYSTEM_USER",
         granular_scopes: [
           {
             scope: "instagram_business_basic",

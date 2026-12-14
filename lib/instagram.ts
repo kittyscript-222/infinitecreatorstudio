@@ -108,13 +108,23 @@ export async function exchange(
   code: string,
   send: typeof fetch = fetch,
 ) {
+  const started = Date.now();
   const long = c.loginConfig
     ? await unifiedToken(c, code, send)
     : await instagramToken(c, code, send);
-  const verified = await resolveInstagram(c, long.access_token, send);
+  const { deadline, ...verified } = await resolveInstagram(
+    c,
+    long.access_token,
+    send,
+    c.loginConfig && !long.expires_in ? "missing" : "normal",
+  );
+  const end = long.expires_in
+    ? Math.min(started + long.expires_in * 1000, deadline ?? Infinity)
+    : (deadline ?? started + 3600000);
+  if (end <= Date.now()) throw Error("invalid_grant");
   return {
     ...verified,
-    expires: new Date(Date.now() + long.expires_in * 1000),
+    expires: new Date(end),
   };
 }
 
@@ -190,7 +200,7 @@ async function unifiedToken(c: Config, code: string, send: typeof fetch) {
     }
     return {
       access_token: selected.access_token,
-      expires_in: Math.min(selected.expires_in || 3600, 90 * 86400),
+      expires_in: Math.min(selected.expires_in || 0, 90 * 86400),
     };
   } catch (error) {
     if (

@@ -1,7 +1,7 @@
 import { digest, scopedDb } from "./scoped";
 import { oauthStates, instagram } from "./schema";
 import { randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, lte } from "drizzle-orm";
 export function social(userId: string, workspaceId: string) {
   const { run } = scopedDb(userId, workspaceId);
   const self = and(
@@ -95,6 +95,43 @@ export function social(userId: string, workspaceId: string) {
           ).length === 1
         );
       }),
+    // Do not hold a database transaction open while Meta checks the grant.
+    // A disconnect or a replacement token during verification wins the race.
+    recheck: async (
+      id: string,
+      verify: (
+        account: string,
+        sealed: string,
+      ) => Promise<{ handle: string; expires: Date } | undefined>,
+    ) => {
+      const expired = and(
+        owned,
+        eq(instagram.id, id),
+        lte(instagram.expires, new Date()),
+      );
+      const [previous] = await run((tx) =>
+        tx
+          .select({ account: instagram.account, sealed: instagram.sealed })
+          .from(instagram)
+          .where(expired),
+      );
+      if (!previous) return false;
+      const checked = await verify(previous.account, previous.sealed);
+      if (!checked || !(checked.expires.getTime() > Date.now())) return false;
+      const rows = await run((tx) =>
+        tx
+          .update(instagram)
+          .set({
+            ...checked,
+            refreshed: new Date(),
+            problem: false,
+            retry: null,
+          })
+          .where(and(expired, eq(instagram.sealed, previous.sealed)))
+          .returning({ id: instagram.id }),
+      );
+      return rows.length === 1;
+    },
     token: (account: string) =>
       run(
         async (tx) =>
@@ -111,11 +148,17 @@ export function social(userId: string, workspaceId: string) {
               )
           )[0]?.sealed,
       ),
-    disconnect: (account: string) =>
+    disconnect: (account: string, connection?: string) =>
       run(async (tx) => {
         await tx
           .delete(instagram)
-          .where(and(owned, eq(instagram.account, account)));
+          .where(
+            and(
+              owned,
+              eq(instagram.account, account),
+              connection ? eq(instagram.id, connection) : undefined,
+            ),
+          );
         await tx.delete(oauthStates).where(self);
       }),
   };

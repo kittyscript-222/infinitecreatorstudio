@@ -85,7 +85,7 @@ test("Unified Login rejects unverified identities and hides provider errors", as
 });
 
 const profile = { user_id: "123", username: "writer", account_type: "CREATOR" };
-test("Business grants without an explicit expiry go directly to profile verification with a bounded lifetime", async () => {
+test("Business grants without an explicit expiry keep the one-hour limit if inspection is unavailable", async () => {
   for (const expires_in of [undefined, 0, null, "0"]) {
     const before = Date.now();
     let calls = 0;
@@ -93,10 +93,14 @@ test("Business grants without an explicit expiry go directly to profile verifica
       calls++;
       if (calls === 1)
         return Response.json({ access_token: "business", expires_in });
+      if (calls === 2) {
+        assert.match(String(url), /debug_token$/);
+        return new Response(null, { status: 503 });
+      }
       assert.equal(new URL(String(url)).hostname, "graph.instagram.com");
       return Response.json(profile);
     });
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
     assert.ok(
       result.expires.getTime() >= before + 3600000 &&
         result.expires.getTime() <= Date.now() + 3600000,
@@ -139,4 +143,29 @@ test("Provider rejection diagnostics expose only numeric error fields", async ()
     exchange(c, "fixture", async () => Response.json({ access_token: "" })),
     /token_response/,
   );
+});
+
+test("Unified Login honors verified grant and earlier data access expirations", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  for (const [expires_at, data_access_expires_at, expected] of [
+    [now + 700000, now + 80000, now + 80000],
+    [now + 45000, 0, now + 45000],
+  ]) {
+    const body = [
+      { access_token: "private" },
+      {
+        data: {
+          app_id: c.client_id,
+          is_valid: true,
+          expires_at,
+          data_access_expires_at,
+        },
+      },
+      profile,
+    ];
+    const result = await exchange(c, "code", async () =>
+      Response.json(body.shift()),
+    );
+    assert.equal(result.expires.getTime(), expected * 1000);
+  }
 });

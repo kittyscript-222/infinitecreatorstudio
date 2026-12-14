@@ -160,6 +160,51 @@ export async function rehearseInstagram(
           settings.text.includes("Studio access until"),
       );
       assert.ok(!settings.text.includes("fixture-token"));
+      const connection = async () =>
+        (
+          await root.query(
+            "select id,expires > now()+interval '29 days' as valid from instagram_accounts where workspace_id=$1",
+            [id],
+          )
+        ).rows[0];
+      const row = await connection();
+      assert.equal(row.valid, true);
+      await root.query(
+        "update instagram_accounts set expires=now()-interval '1 hour' where workspace_id=$1",
+        [id],
+      );
+      assert.ok(
+        (await call("/settings/instagram", session)).text.includes(
+          "Check access with Meta",
+        ),
+      );
+      const recheck = (workspace: string, selected = row.id) =>
+        call(
+          "/api/instagram/recheck",
+          {
+            ...session,
+            origin: url,
+            "content-type": "application/x-www-form-urlencoded",
+          },
+          new URLSearchParams({
+            workspace,
+            selected,
+            connection: row.id,
+          }).toString(),
+        );
+      assert.equal((await recheck(randomUUID())).status, 403);
+      assert.equal(
+        (await recheck(id, randomUUID())).location,
+        url + "/settings/instagram?status=switched",
+      );
+      assert.equal((await connection()).valid, false);
+      const verified = await recheck(id);
+      assert.equal(verified.status, 303);
+      assert.equal(
+        verified.location,
+        url + "/settings/instagram?status=verified",
+      );
+      assert.deepEqual(await connection(), row);
       const payload = JSON.stringify({
         object: "instagram",
         entry: [
@@ -212,7 +257,7 @@ export async function rehearseInstagram(
       );
       const expired = await call("/settings/instagram", session);
       assert.equal(expired.status, 200);
-      assert.ok(expired.text.includes("Access expired."));
+      assert.ok(expired.text.includes("Studio access has expired."));
       console.log(
         "Instagram grant, profile discovery, encrypted connection, replay protection and signed inbox delivery passed",
       );

@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "./scoped";
 const limits = {
+  instagramCheck: [6, 600],
   login: [5, 900],
   studioLogin: [120, 60],
   adminLogin: [20, 60],

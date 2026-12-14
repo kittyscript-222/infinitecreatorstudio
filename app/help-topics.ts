@@ -37,6 +37,12 @@ export const topics = [
     "Answer the guided questions about your offer, audience and stories. In The voice, paste your own posts or import a text or JSON file. Try dictation if supported. Wait for Saved before leaving. These answers shape workspace drafts.",
   ],
   [
+    "/customers",
+    "Setup",
+    "Choose your ideal customer",
+    "Start the interview or reuse your brand answers. Give each profile a short name, collect exact phrases and pair objections with honest replies. Set a default in Offers or pick a reader in Create. On an existing post, change the reader and save before asking Claude to revise the copy. Profiles are shared with your workspace.",
+  ],
+  [
     "/settings/design",
     "Setup",
     "Design system and brand colors",
@@ -178,7 +184,7 @@ export const topics = [
     "/performance",
     "Growth",
     "Performance and post comparisons",
-    "Log a published post with its date and metrics or sync a supported account. Compare two posts in the same format on the same platform. Use the stronger hook as a starting point for a new brief.",
+    "Open Analytics to refresh eligible Instagram accounts automatically. Choose Refresh to check again after five minutes. Compare engagement and the 1–10 ratings, then select Expand idea to reuse an opening. Add past post is available for manual results.",
   ],
   [
     "/audience",

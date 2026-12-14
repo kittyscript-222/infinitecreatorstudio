@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import type { BrowserContext } from "playwright-core";
+
+export async function customerFlow(context: BrowserContext, origin: string) {
+  const page = await context.newPage();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const open = async (path: string) => {
+    await page.goto(origin + path, { waitUntil: "networkidle" });
+  };
+  const shot = async (name: string) => {
+    if (process.env.CREATOR_SHOTS)
+      await page.screenshot({ path: "/tmp/av-" + name + ".png" });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      name + " overflow",
+    );
+  };
+  try {
+    page.setDefaultTimeout(11000);
+    await page.setViewportSize({ width: 1360, height: 940 });
+    await open("/customers");
+    if (await button("Skip guide").isVisible())
+      await button("Skip guide").click();
+    await button("Start the interview").click();
+    await page.getByLabel("Profile name").fill("Workshop hosts");
+    await page
+      .getByLabel(/Who are they/)
+      .fill("Consultants planning a workshop");
+    await button("Continue").click();
+    await page
+      .getByLabel(/How do they describe/)
+      .fill("I keep posting and nobody signs up.");
+    await page.getByLabel(/What would a good/).fill("Fill the first ten seats");
+    await page
+      .getByLabel(/Which phrases/)
+      .fill("My first ten seats\nA quiet room");
+    await shot("interview");
+    await button("Continue").click();
+    await button("Add objection").click();
+    await page
+      .getByLabel("What do they say?")
+      .fill("Can I miss the live session?");
+    await page
+      .getByLabel("How would you answer?")
+      .fill("A recording is included.");
+    await button("Save profile").click();
+    await button("Edit profile").waitFor();
+    await page.reload({ waitUntil: "networkidle" });
+    await button("Create a post").click();
+    const modal = page.getByRole("dialog", { name: "Create content" });
+    const customer = modal.getByLabel("Who is this for?");
+    const id = await customer.inputValue();
+    assert.ok(id && id !== "auto");
+    await page.keyboard.press("Escape");
+    await open("/offers");
+    const form = page.locator('form:has([name="avatarId"])').last();
+    await form.locator('[name="name"]').fill("Workshop series");
+    await form.locator('[name="price"]').fill("50");
+    await form
+      .locator('[name="details"]')
+      .fill("Three sessions with a recording.");
+    await form.getByLabel("Default customer").selectOption(id);
+    await button("Add offer").click();
+    await page.getByText("For Workshop hosts", { exact: true }).waitFor();
+    await button("Create").click();
+    await modal.getByLabel("Your idea").fill("Planning your first workshop");
+    await modal.getByRole("button", { name: "Carousel", exact: true }).click();
+    await modal.locator("summary").click();
+    await modal
+      .getByRole("combobox", { name: "Goal", exact: true })
+      .selectOption("Sell");
+    await modal
+      .getByRole("combobox", { name: "Offer", exact: true })
+      .selectOption({ label: "Workshop series" });
+    await modal.getByText(/In their words.*My first ten seats/).waitFor();
+    await button("Create draft · Free").click();
+    await page.waitForURL("**/carousels/*");
+    const reader = page.getByLabel("Who is this for?").first();
+    assert.equal(await reader.inputValue(), id);
+    assert.ok(
+      (
+        await page
+          .locator("textarea")
+          .evaluateAll((nodes) =>
+            nodes.map((n) => (n as HTMLTextAreaElement).value),
+          )
+      ).some((s) => s.includes("A recording is included.")),
+    );
+    await reader.selectOption("");
+    await button("Save changes").click();
+    await page
+      .getByText(/Saved · v2/)
+      .first()
+      .waitFor();
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await reader.inputValue(), "");
+    await open("/performance");
+    for (const [title, reach, likes, saves, comments, shares] of [
+      ["Three ways to open a workshop", 1200, 100, 48, 21, 16],
+      ["Choosing a venue", 900, 31, 6, 3, 1],
+      ["A first look at the studio", 980, 12, 3, 1, 1],
+    ] as const) {
+      await page.getByText("+ Add past post").click();
+      await page.locator('[name="title"]').fill(title);
+      await page.locator('[name="published"]').fill("2026-01-05T17:00");
+      for (const [k, v] of Object.entries({
+        reach,
+        likes,
+        saves,
+        comments,
+        shares,
+      }))
+        await page.locator('[name="' + k + '"]').fill(String(v));
+      await button("Log post").click();
+      await page.getByText(title, { exact: true }).first().waitFor();
+    }
+    const best = page
+      .locator("article")
+      .filter({ hasText: "Three ways to open a workshop" })
+      .first();
+    await best.getByText("#1", { exact: true }).waitFor();
+    await best.getByText("15.42%").waitFor();
+    await best.getByText("What worked").waitFor();
+    await best.getByText("Where it lagged").waitFor();
+    await shot("analytics");
+    await page.setViewportSize({ width: 375, height: 840 });
+    await best.scrollIntoViewIfNeeded();
+    await shot("analytics-mobile");
+    await open("/customers");
+    await shot("customer-mobile");
+    console.log(
+      "Interview, offer defaults, post reader override and ranked dashboard passed",
+    );
+  } catch (e) {
+    if (process.env.CREATOR_SHOTS)
+      await page.screenshot({ path: "/tmp/av-fail.png" });
+    throw e;
+  } finally {
+    await page.close();
+  }
+}

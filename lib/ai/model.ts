@@ -15,6 +15,7 @@ export const requestSchema = z.object({
     .optional(),
   sourceId: z.uuid().optional(),
   formatId: z.string().max(40).optional(),
+  avatarId: z.uuid().nullable().optional(),
   reference: referenceSchema.optional(),
   story: z.boolean().optional(),
   spoken: z.boolean().optional(),
@@ -44,6 +45,7 @@ export const styleSchema = z.object({
   size: z.number().int().min(48).max(114),
 });
 export const draftSchema = copySchema.extend({
+  avatarId: z.uuid().nullable().optional(),
   reference: referenceSchema.optional(),
   story: z.boolean().optional(),
   radarKey: z.string().max(80).optional(),

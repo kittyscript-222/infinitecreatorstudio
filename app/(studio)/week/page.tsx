@@ -1,3 +1,5 @@
+import { customerProfiles } from "@/lib/db/customers";
+import { choices } from "@/lib/customers";
 import { campaigns, type Campaign } from "@/lib/db/creator-plans";
 import { inbox } from "@/lib/db/inbox";
 import { replyPlan } from "@/lib/agent";
@@ -21,7 +23,7 @@ export default async function WeekPage() {
     id = s.id,
     user = s.userId;
   const db = content(user, id);
-  const [posts, offers, ideas, trends, orders, policy, initial] =
+  const [posts, offers, ideas, trends, orders, policy, initial, people] =
     await Promise.all([
       planning(user, id).stats(account),
       s.offers(),
@@ -30,6 +32,7 @@ export default async function WeekPage() {
       !account && s.role !== "member" ? store(user, id).orders() : [],
       s.role === "member" ? undefined : inbox(user, id).policy(),
       campaigns(user, id, account).list(),
+      customerProfiles(user, id).list(),
     ]);
   async function persist(
     item: Omit<Campaign, "revision"> & { revision?: number },
@@ -161,7 +164,13 @@ export default async function WeekPage() {
                 }))
             : undefined
         }
-        offers={offers.map(({ id, name, keyword }) => ({ id, name, keyword }))}
+        customers={choices(people)}
+        offers={offers.map(({ id, name, keyword, avatarId }) => ({
+          id,
+          name,
+          keyword,
+          avatarId,
+        }))}
         sources={[...ideas, ...trends].map((i) => ({
           name: i.title,
           kind: i.kind,

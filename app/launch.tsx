@@ -29,6 +29,7 @@ import {
 } from "@/lib/ai/model";
 import { costs } from "@/lib/credits";
 import { createDraft, launchOptions } from "./(studio)/create";
+import CustomerPicker from "./customer-picker";
 import VoiceNote from "./(studio)/voice-note";
 import { queueFootage } from "./footage";
 import css from "./launch.module.css";
@@ -46,6 +47,7 @@ type Seed = {
   intent?: string;
   platform?: string;
   offerId?: string | null;
+  avatarId?: string | null;
 };
 export function CreateButton({
   className,
@@ -130,7 +132,11 @@ function Composer({
 }: Props & { seed?: Seed; close: () => void }) {
   const scope = [workspace, user, account].join(":");
   const slot =
-    "ics:composer:" + scope + ":" + (seed?.id ?? seed?.title ?? "new");
+    "ics:composer:" +
+    scope +
+    ":" +
+    (seed?.id ?? seed?.title ?? "new") +
+    (seed?.avatarId ?? "");
   const [topic, write] = useState(seed?.title ?? ""),
     [source, select] = useState(seed?.id),
     [format, choose] = useState<Output | undefined>(seed?.format);
@@ -143,6 +149,7 @@ function Composer({
     [channel, setChannel] = useState<RequestData["platform"]>(
       platform.find((p) => p === seed?.platform) ?? "Instagram",
     );
+  const [avatarId, target] = useState<Seed["avatarId"]>(seed?.avatarId);
   const [offer, setOffer] = useState(seed?.offerId ?? ""),
     [paid, pay] = useState(false),
     [count, slides] = useState(7);
@@ -187,6 +194,8 @@ function Composer({
         if (intents.includes(saved.goal)) setGoal(saved.goal);
         if (platform.includes(saved.channel)) setChannel(saved.channel);
         if ([6, 7, 8, 9, 10].includes(saved.count)) slides(saved.count);
+        if (saved.avatarId === null || typeof saved.avatarId === "string")
+          target(saved.avatarId);
         if (typeof saved.offer === "string") setOffer(saved.offer);
         if (typeof saved.topic === "string") write(saved.topic);
         if (
@@ -233,6 +242,7 @@ function Composer({
               channel,
               count,
               offer,
+              avatarId,
             }
           : null,
       );
@@ -249,6 +259,7 @@ function Composer({
     channel,
     count,
     offer,
+    avatarId,
   ]);
   function accept(list: File[]) {
     if (pending || busy || !list.length) return;
@@ -282,6 +293,10 @@ function Composer({
       mode: output === "Story" ? "Story" : "Teach",
       count,
       ai: paid,
+      avatarId:
+        avatarId === undefined && goal === "Sell"
+          ? options?.offers.find((o) => o.id === availableOffer)?.avatarId
+          : avatarId,
       offerId: goal === "Sell" ? availableOffer : undefined,
       spoken:
         !source &&
@@ -300,6 +315,7 @@ function Composer({
       channel,
       count,
       offer,
+      avatarId,
     });
     try {
       const response = await createDraft(workspace, request);
@@ -468,8 +484,12 @@ function Composer({
                             setGoal(idea.intent);
                             setChannel(idea.platform);
                             setOffer(idea.offerId ?? "");
+                            target(idea.avatarId);
                             write(idea.title);
-                          } else select(undefined);
+                          } else {
+                            select(undefined);
+                            target(undefined);
+                          }
                         }}
                       >
                         <option value="">Choose an idea</option>
@@ -593,6 +613,21 @@ function Composer({
                       View offers →
                     </Link>
                   ))}
+                {options && (
+                  <CustomerPicker
+                    people={options.customers}
+                    value={avatarId}
+                    onChange={target}
+                    disabled={busy || !!pending}
+                    close={close}
+                    defaultId={
+                      goal === "Sell"
+                        ? options.offers.find((o) => o.id === availableOffer)
+                            ?.avatarId
+                        : undefined
+                    }
+                  />
+                )}
                 {ai && (
                   <label className={css.ai}>
                     <input
@@ -611,8 +646,8 @@ function Composer({
                 )}
                 {paid && (
                   <p className="hint">
-                    Claude receives your brief, selected outline and brand
-                    context.
+                    Claude receives your brief, selected outline, customer
+                    profile and brand context.
                   </p>
                 )}
               </>

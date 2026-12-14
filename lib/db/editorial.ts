@@ -83,6 +83,7 @@ export function editorial(user: string, workspace: string) {
             style: sql<
               import("../ai/model").Draft["style"]
             >`${pieces.data}->'style'`,
+            avatarId: sql<string | null>`${pieces.data}->>'avatarId'`,
             offerId: sql<string | null>`${pieces.data}->>'offerId'`,
             platform: sql<string>`${pieces.data}->>'platform'`,
             intent: pieces.intent,

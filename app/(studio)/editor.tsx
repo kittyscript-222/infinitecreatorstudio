@@ -1,4 +1,6 @@
 "use client";
+import CustomerPicker from "@/app/customer-picker";
+import type { Choice } from "@/lib/customers";
 import { CreateButton } from "../launch";
 import WritingAssistant from "./writing-assistant";
 import { packageText } from "@/lib/week";
@@ -18,6 +20,7 @@ import {
 } from "@/lib/reconcile-draft";
 import { useEditExit } from "./use-edit-exit";
 export default function Editor({
+  customers,
   id,
   userId,
   ai,
@@ -31,6 +34,7 @@ export default function Editor({
 }: {
   id: string;
   userId: string;
+  customers: Choice[];
   ai: boolean;
   account?: string;
   manager: boolean;
@@ -290,6 +294,7 @@ export default function Editor({
                 platform: d.platform,
                 intent: d.intent,
                 offerId: d.offerId,
+                avatarId: d.avatarId,
                 format: reel ? "Carousel" : "Reel",
               }}
             >
@@ -319,6 +324,27 @@ export default function Editor({
           </a>
         )}
       </div>
+      {(customers.length > 0 || d.avatarId) && (
+        <section className="panel my-4">
+          <CustomerPicker
+            fixed
+            people={customers}
+            value={d.avatarId}
+            disabled={busy}
+            onChange={(avatarId) =>
+              set({
+                ...d,
+                avatarId: avatarId ?? null,
+                reader: customers.find((p) => p.id === avatarId)?.name ?? "",
+              })
+            }
+          />
+          <p className="hint">
+            Changing the reader keeps your text. Save before repurposing or
+            rewriting for this customer.
+          </p>
+        </section>
+      )}
       {scheduled && (
         <p>
           Saving changes will remove the planned date. Schedule the new version

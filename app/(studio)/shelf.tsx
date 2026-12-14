@@ -1,4 +1,6 @@
 "use client";
+import CustomerPicker from "@/app/customer-picker";
+import type { Choice } from "@/lib/customers";
 import StudioEmpty from "../studio-empty";
 import type { Design } from "@/lib/design";
 import css from "./builder.module.css";
@@ -37,6 +39,7 @@ export default function Shelf({
   kind,
   items,
   offers,
+  customers,
   seed,
   sourceId,
   reader,
@@ -60,7 +63,8 @@ export default function Shelf({
   kind: Kind;
   role: string;
   items: Item[];
-  offers: { name: string; id: string }[];
+  offers: { name: string; id: string; avatarId: string | null }[];
+  customers: Choice[];
   seed?: Draft;
   sourceId?: string;
   reader: string;
@@ -77,6 +81,7 @@ export default function Shelf({
       brief?.intent || seed?.intent || "Grow",
     ),
     [filter, show] = useState("All"),
+    [avatarId, target] = useState(seed?.avatarId),
     [offer, select] = useState(seed?.offerId ?? ""),
     [busy, setBusy] = useState(false),
     [error, say] = useState(""),
@@ -189,6 +194,10 @@ export default function Shelf({
                     ? topic.trim() || "Creator businesses and personal brands"
                     : topic,
                 intent,
+                avatarId:
+                  avatarId === undefined && intent === "Sell"
+                    ? offers.find((o) => o.id === offer)?.avatarId
+                    : avatarId,
                 offerId: intent === "Sell" ? offer || undefined : undefined,
                 platform: channel,
                 mode,
@@ -383,6 +392,16 @@ export default function Shelf({
                   </label>
                 )}
               </div>
+              <CustomerPicker
+                people={customers}
+                value={avatarId}
+                onChange={target}
+                defaultId={
+                  intent === "Sell"
+                    ? offers.find((o) => o.id === offer)?.avatarId
+                    : undefined
+                }
+              />
               {intent === "Sell" && !offers.length && (
                 <Link className="blue" href="/offers">
                   Add an offer first →
@@ -410,8 +429,8 @@ export default function Shelf({
               </div>
               {paid && (
                 <span className="hint">
-                  Shares your brief, profile, selected offer and enabled
-                  examples with Anthropic.
+                  Shares your brief, customer profile, brand, selected offer and
+                  enabled examples with Anthropic.
                 </span>
               )}
             </>

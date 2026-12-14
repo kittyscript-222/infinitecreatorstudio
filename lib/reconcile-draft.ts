@@ -31,12 +31,14 @@ export function reconcileDraft(
     });
     return takeSaved ? remote : local;
   }
+  const reader = (d: Draft) => ({ avatarId: d.avatarId, reader: d.reader });
   const timing = (d: Draft) => ({ duration: d.duration, cuts: d.cuts ?? null });
   const local = mine.style,
     old = base.style,
     remote = saved.style;
   const draft: Draft = {
     ...saved,
+    ...combine("Customer profile", reader(base), reader(mine), reader(saved)),
     // Keep timing together so a shorter script never inherits incompatible cuts.
     ...combine(
       "Length and cue times",
@@ -91,6 +93,7 @@ export function reconcileDraft(
 export function draftSignature(d: Draft) {
   const { fonts, alignment, size, palette, photo } = d.style;
   return JSON.stringify([
+    d.avatarId ?? null,
     d.lines,
     d.caption,
     d.duration,

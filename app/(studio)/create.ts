@@ -3,6 +3,13 @@ import { spokenSlides } from "@/lib/ai/spoken";
 import { formats } from "@/lib/radar";
 import { currentAccount } from "@/lib/account";
 import { library } from "@/lib/db/images";
+import { customerProfiles } from "@/lib/db/customers";
+import {
+  targetId,
+  choices,
+  withCustomer,
+  customerGuidance,
+} from "@/lib/customers";
 import { responses } from "@/lib/brand";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
@@ -83,18 +90,33 @@ export async function createDraft(
     !account && brandId && s.role !== "member"
       ? await kitFor(id, brandId)
       : defaults;
-  const p = {
-    ...profile,
-    audienceName: kit?.reader || profile.audienceName,
-    voiceSummary: kit?.voice || profile.voiceSummary,
-    voiceSamples: kit?.voice ? "" : profile.voiceSamples,
-  };
+  const offer = offers.find((o) => o.id === r.offerId);
+  const avatarId =
+    r.kind === "trend"
+      ? undefined
+      : targetId(r.avatarId, source?.data.avatarId, offer?.avatarId);
+  const customer = avatarId
+    ? await customerProfiles(s.userId, id).get(avatarId)
+    : undefined;
+  if (avatarId && !customer)
+    return {
+      error: "This customer profile is unavailable. Choose another reader.",
+    };
+  const p = withCustomer(
+    {
+      ...profile,
+      audienceName: kit?.reader || profile.audienceName,
+      voiceSummary: kit?.voice || profile.voiceSummary,
+      voiceSamples: kit?.voice ? "" : profile.voiceSamples,
+    },
+    customer,
+  );
   const brand = responses(p);
   if (!p.aboutEnabled) {
     brand.aboutHeadline = "";
     brand.aboutBody = "";
   }
-  const offer = offers.find((o) => o.id === r.offerId);
+
   if ((r.offerId || r.intent === "Sell") && !offer)
     return { error: "Select an active offer before creating sales content." };
   if (
@@ -121,7 +143,7 @@ export async function createDraft(
     };
   try {
     const examples = p.learnEdits
-      ? (await db.examples(brandId)).map((x) => ({
+      ? (await db.examples(brandId, avatarId)).map((x) => ({
           hook: x.copy.lines[0],
           caption: x.copy.caption,
         }))
@@ -130,6 +152,12 @@ export async function createDraft(
       story: (r.kind === "carousel" && r.story) || undefined,
       reference: r.reference ?? source?.data.reference,
       brandId,
+      avatarId:
+        avatarId === null &&
+        r.avatarId === undefined &&
+        source?.data.avatarId !== null
+          ? undefined
+          : avatarId,
       parentId: source?.id,
       kind: r.kind,
       intent: r.intent,
@@ -159,6 +187,7 @@ export async function createDraft(
             ? formats.find((f) => f.id === r.formatId)
             : undefined,
           brand,
+          customer: customer ? customerGuidance(customer.answers) : undefined,
           includeAbout: p.aboutEnabled && r.kind === "carousel",
           outline: source && {
             lines: source.data.lines,
@@ -176,7 +205,14 @@ export async function createDraft(
         })
       : {
           ...base,
-          ...localDraft(r, p, offer?.name, examples[0]?.hook, source?.data),
+          ...localDraft(
+            r,
+            p,
+            offer?.name,
+            examples[0]?.hook,
+            source?.data,
+            customer?.answers,
+          ),
         };
     const value = draftSchema.parse(draft);
     const issue = check(value);
@@ -245,14 +281,19 @@ export async function clearExamples(id: string) {
   revalidatePath("/settings/design");
 }
 
+export async function customerOptions(workspace: string) {
+  const s = await context(workspace);
+  return choices(await customerProfiles(s.userId, s.id).list());
+}
 export async function launchOptions(workspace: string, account?: string) {
   const s = await context(workspace);
   if ((await currentAccount()).active?.id !== account)
     throw Error("Account changed");
-  const [ideas, offers, { design }] = await Promise.all([
+  const [ideas, offers, { design }, people] = await Promise.all([
     content(s.userId, s.id).list("idea", 40, account),
     s.offers(),
     kitFor(s.id, account),
+    customerProfiles(s.userId, s.id).list(),
   ]);
   return {
     ideas: ideas.map(({ id, title, data }) => ({
@@ -261,8 +302,10 @@ export async function launchOptions(workspace: string, account?: string) {
       intent: data.intent,
       platform: data.platform,
       offerId: data.offerId,
+      avatarId: data.avatarId,
     })),
-    offers: offers.map(({ id, name }) => ({ id, name })),
+    customers: choices(people),
+    offers: offers.map(({ id, name, avatarId }) => ({ id, name, avatarId })),
     design: design.name,
   };
 }

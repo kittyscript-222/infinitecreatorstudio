@@ -47,6 +47,19 @@ export function social(userId: string, workspaceId: string) {
               .returning({ id: oauthStates.id })
           ).length === 1,
       ),
+    pendingPosts: (connection?: string) =>
+      run(async (tx, role) => {
+        if (role === "member") return [];
+        const rows = await tx
+          .select({ handle: instagram.handle, posts: instagram.unranked })
+          .from(instagram)
+          .where(
+            and(owned, connection ? eq(instagram.id, connection) : undefined),
+          );
+        return rows.flatMap((row) =>
+          row.posts.map((p) => ({ ...p, handle: row.handle })),
+        );
+      }),
     list: () =>
       run((tx) =>
         tx
@@ -56,6 +69,7 @@ export function social(userId: string, workspaceId: string) {
             handle: instagram.handle,
             problem: instagram.problem,
             sync: instagram.sync,
+            insightsAt: instagram.insightsAt,
             expires: instagram.expires,
           })
           .from(instagram)
@@ -109,6 +123,8 @@ export function social(userId: string, workspaceId: string) {
             .set({
               ...data,
               refreshed: new Date(),
+              sync: null,
+              insightsAt: null,
               retry: null,
               problem: false,
             })
@@ -154,6 +170,8 @@ export function social(userId: string, workspaceId: string) {
           .set({
             ...checked,
             refreshed: new Date(),
+            sync: null,
+            insightsAt: null,
             problem: false,
             retry: null,
           })

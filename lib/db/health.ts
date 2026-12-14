@@ -29,38 +29,44 @@ export async function syncInsights(
       .returning(),
   );
   if (!a) return "wait";
-  const { rows, skipped } = await insights(
+  const { rows, skipped, unranked } = await insights(
     c,
     openToken(a.sealed, c.key, id + ":" + account),
     send,
   );
   return run(async (tx) => {
-    if (
-      !(
-        await tx
-          .select({ id: instagram.id })
-          .from(instagram)
-          .where(and(where, eq(instagram.id, a.id)))
-          .for("share")
-      ).length
-    )
-      return "failed";
-    for (const row of rows) {
-      const { intent, external, ...stats } = row;
+    const updated = await tx
+      .update(instagram)
+      .set({ insightsAt: new Date(), unranked })
+      .where(and(where, eq(instagram.id, a.id), eq(instagram.sealed, a.sealed)))
+      .returning({ id: instagram.id });
+    if (!updated.length) return "failed";
+    if (rows.length)
       await tx
         .insert(results)
-        .values({
-          workspaceId: id,
-          sourceConnection: a.id,
-          external,
-          ...stats,
-          intent,
-        })
+        .values(
+          rows.map((row) => ({
+            ...row,
+            workspaceId: id,
+            sourceConnection: a.id,
+          })),
+        )
         .onConflictDoUpdate({
           target: [results.workspaceId, results.external],
-          set: { ...stats, updatedAt: new Date() },
+          set: {
+            title: sql`excluded.title`,
+            permalink: sql`excluded.permalink`,
+            format: sql`excluded.format`,
+            published: sql`excluded.published`,
+            reach: sql`excluded.reach`,
+            likes: sql`excluded.likes`,
+            saves: sql`excluded.saves`,
+            shares: sql`excluded.shares`,
+            comments: sql`excluded.comments`,
+            updatedAt: new Date(),
+          },
+          setWhere: eq(results.sourceConnection, a.id),
         });
-    }
     return "synced&count=" + rows.length + "&skipped=" + skipped;
   });
 }

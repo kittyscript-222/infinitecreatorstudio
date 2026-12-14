@@ -1,3 +1,5 @@
+import { customerProfiles } from "@/lib/db/customers";
+import { choices } from "@/lib/customers";
 import { kitFor } from "@/lib/kit";
 import { ideaBank } from "@/lib/db/idea-bank";
 import Link from "next/link";
@@ -53,15 +55,17 @@ export default async function Collection({
   const account = (await currentAccount()).active?.id;
   const s = await context(),
     db = content(s.userId, s.id);
-  const [items, p, offers, source, ledger, design, saved] = await Promise.all([
-    db.list(kind, 50, account),
-    s.profile(),
-    s.offers(),
-    from && z.uuid().safeParse(from).success ? db.item(from) : null,
-    db.ledger(),
-    kind === "carousel" ? kitFor(s.id, account) : null,
-    kind === "trend" ? ideaBank(s.userId, s.id, account).keys() : [],
-  ]);
+  const [items, p, offers, source, ledger, design, saved, people] =
+    await Promise.all([
+      db.list(kind, 50, account),
+      s.profile(),
+      s.offers(),
+      from && z.uuid().safeParse(from).success ? db.item(from) : null,
+      db.ledger(),
+      kind === "carousel" ? kitFor(s.id, account) : null,
+      kind === "trend" ? ideaBank(s.userId, s.id, account).keys() : [],
+      kind === "trend" ? [] : customerProfiles(s.userId, s.id).list(),
+    ]);
   const winner = expand
     ? (await planning(s.userId, s.id).stats()).find((row) => row.id === expand)
     : undefined;
@@ -149,7 +153,12 @@ export default async function Collection({
         role={s.role}
         kind={kind}
         items={items}
-        offers={offers.map((o) => ({ name: o.name, id: o.id }))}
+        customers={choices(people)}
+        offers={offers.map((o) => ({
+          name: o.name,
+          id: o.id,
+          avatarId: o.avatarId,
+        }))}
         sourceId={source?.id}
         seed={source?.data}
         reader={p.audienceName || p.audienceSummary || ""}

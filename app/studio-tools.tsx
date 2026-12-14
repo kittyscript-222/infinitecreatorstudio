@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 
-import { createDraft } from "./(studio)/create";
+import CustomerPicker from "./customer-picker";
+import type { Choice } from "@/lib/customers";
+import { createDraft, customerOptions } from "./(studio)/create";
 import { costs } from "@/lib/credits";
 
 const guidance: Record<string, string> = {
@@ -13,6 +15,8 @@ const guidance: Record<string, string> = {
     "Review the latest incoming message, check the offer and test the keyword before approving a reply.",
   "/planner":
     "Look for an empty day and choose an approved post with a different goal from the previous day.",
+  "/customers":
+    "Use a phrase you hear often, then write one direct answer to the objection that comes up most.",
   "/performance":
     "Compare posts of the same format and platform. Try changing just the hook next time.",
   "/reels":
@@ -41,7 +45,13 @@ export default function StudioTools({
   const [busy, wait] = useState(false),
     [message, say] = useState(""),
     [result, show] = useState("");
-  const [pending, keep] = useState<{ key: string; topic: string }>();
+  const [customers, setCustomers] = useState<Choice[]>([]);
+  const [avatarId, target] = useState<string | null>();
+  const [pending, keep] = useState<{
+    key: string;
+    topic: string;
+    avatarId?: string | null;
+  }>();
 
   return (
     <>
@@ -52,7 +62,16 @@ export default function StudioTools({
         onClick={() => {
           const editor = document.getElementById("edit-assistant");
           if (editor) editor.click();
-          else ref.current?.showModal();
+          else {
+            ref.current?.showModal();
+            void customerOptions(workspace)
+              .then(setCustomers)
+              .catch(() =>
+                say(
+                  "Couldn’t load customer profiles. Reopen the assistant to try again.",
+                ),
+              );
+          }
         }}
       >
         <Sparkles size={18} />
@@ -83,6 +102,7 @@ export default function StudioTools({
               if (busy) return;
               const request = pending ?? {
                 key: crypto.randomUUID(),
+                avatarId,
                 topic: String(
                   new FormData(e.currentTarget).get("topic"),
                 ).trim(),
@@ -136,9 +156,17 @@ export default function StudioTools({
                 rows={4}
               />
             </label>
+            {customers.length > 0 && (
+              <CustomerPicker
+                people={customers}
+                onChange={target}
+                value={avatarId}
+                disabled={!!pending}
+              />
+            )}
             <p className="hint">
               {ai
-                ? "Claude receives your topic, this tool’s guidance and workspace brand context. Private messages and footage are excluded."
+                ? "Claude receives your topic, this tool’s guidance, selected customer and brand context. Private messages and footage are excluded."
                 : "Use the free workspace template."}{" "}
               Creates a new idea for review.
             </p>

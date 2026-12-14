@@ -88,6 +88,7 @@ export default async function Review({
         )}
       </div>
       <h1 className="break-words">{p.title}</h1>
+      {d.avatarId && <p className="hint">Customer · {d.reader}</p>}
       {!p.archived && (
         <div className="actions-inline my-4">
           <CreateButton
@@ -98,6 +99,7 @@ export default async function Review({
               platform: d.platform,
               intent: d.intent,
               offerId: d.offerId,
+              avatarId: d.avatarId,
               format: p.kind === "carousel" ? "Reel" : "Carousel",
             }}
           >

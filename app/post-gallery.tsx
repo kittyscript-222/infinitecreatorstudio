@@ -22,6 +22,7 @@ type Card = {
   style: unknown;
   intent: string;
   offerId: string | null;
+  avatarId?: string | null;
   scheduledFor: Date | null;
   version: number;
 };
@@ -114,6 +115,7 @@ export default function PostGallery({
                     platform: item.platform,
                     intent: item.intent,
                     offerId: item.offerId,
+                    avatarId: item.avatarId ?? undefined,
                     format: item.kind === "carousel" ? "Reel" : "Carousel",
                   }}
                   className="secondary small"

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { kitFor } from "@/lib/kit";
 import { currentAccount } from "@/lib/account";
 import { designSchema } from "@/lib/design";
@@ -25,6 +26,9 @@ export default async function Design() {
     <Shell active="/settings/design">
       <div className="eyebrow">Setup · The look</div>
       <h1>How your content looks</h1>
+      <Link href="/customers" className="blue">
+        Customer profiles →
+      </Link>
       <p>
         {active
           ? "Save a look and writing preferences for @" +

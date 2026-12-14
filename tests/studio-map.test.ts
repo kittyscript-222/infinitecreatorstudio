@@ -48,6 +48,7 @@ test("Search prioritizes the tool itself over references in other descriptions",
     "idea bank": "/ideas",
     design: "/settings/design",
     voice: "/onboarding",
+    "customer avatar": "/customers",
     analytics: "/performance",
   })) {
     assert.equal(findTools(all, query)[0]?.href, href, query);

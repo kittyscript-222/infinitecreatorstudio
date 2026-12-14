@@ -21,6 +21,7 @@ export function planning(user: string, id: string) {
             style: sql<
               import("../ai/model").Draft["style"]
             >`${pieces.data}->'style'`,
+            avatarId: sql<string | null>`${pieces.data}->>'avatarId'`,
             offerId: sql<string | null>`${pieces.data}->>'offerId'`,
             platform: sql<string>`${pieces.data}->>'platform'`,
             kind: pieces.kind,

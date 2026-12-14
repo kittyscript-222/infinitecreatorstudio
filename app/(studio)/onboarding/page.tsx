@@ -6,6 +6,9 @@ export default async function Onboarding() {
   const s = await context();
   return (
     <Shell active="/onboarding">
+      <Link className="blue mr-6" href="/customers">
+        Customer profiles →
+      </Link>
       <Link className="blue" href="/week#start">
         Quick start · Plan a week with three questions →
       </Link>

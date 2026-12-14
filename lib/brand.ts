@@ -178,6 +178,10 @@ export function importCaptions(raw: string, json: boolean) {
   return [...result].join("\n\n").slice(0, 12000);
 }
 export const money = z.object({
+  avatarId: z.preprocess(
+    (v) => (v === "" || v === undefined ? null : v),
+    z.uuid().nullable(),
+  ),
   name: z.string().trim().min(1).max(100),
   price: z
     .string()

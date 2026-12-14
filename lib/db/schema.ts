@@ -195,11 +195,19 @@ export const audit = pgTable("audit_log", {
   action: text().notNull(),
   target: uuid(),
 });
+export const customers = pgTable("customer_profiles", {
+  ...tenant(),
+  name: text().notNull(),
+  revision: integer().notNull().default(1),
+  archived: boolean().notNull().default(false),
+  answers: jsonb().$type<import("../customers").CustomerAnswers>().notNull(),
+});
 export const offers = pgTable(
   "offers",
   {
     ...tenant(),
     name: text().notNull(),
+    avatarId: uuid("avatar_id"),
     price: integer().notNull(),
     currency: text().notNull(),
     details: text().notNull(),
@@ -299,6 +307,7 @@ export const results = pgTable(
     ...tenant(),
     external: text(),
     sourceConnection: uuid("source_connection"),
+    permalink: text(),
     title: text().notNull(),
     platform: text().notNull(),
     format: text().notNull(),
@@ -335,6 +344,11 @@ export const instagram = pgTable(
     refreshed: time("refreshed").notNull().defaultNow(),
     retry: time("retry"),
     sync: time("sync"),
+    insightsAt: time("insights_at"),
+    unranked: jsonb()
+      .$type<import("../instagram").PendingPost[]>()
+      .notNull()
+      .default([]),
     historyAt: time("history_at"),
     problem: boolean().notNull().default(false),
     expires: time("expires").notNull(),

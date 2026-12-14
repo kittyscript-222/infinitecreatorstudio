@@ -1,0 +1,165 @@
+.title:focus {
+  outline: none;
+}
+.empty,
+.grid,
+.layout,
+.steps {
+  margin: 30px 0;
+}
+.empty {
+  border: 1px solid var(--line);
+  background: radial-gradient(ellipse at 50% 0, #edf3ff, white 65%);
+  padding: clamp(22px, 5vw, 70px);
+  border-radius: 18px;
+  text-align: center;
+}
+.empty p {
+  margin: 12px auto 26px;
+  max-width: 50ch;
+}
+.empty > div:last-child {
+  justify-content: center;
+}
+.symbol,
+.steps b {
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  background: white;
+}
+.symbol {
+  width: 68px;
+  height: 68px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 6px 24px #3053d619;
+  margin: 0 auto 28px;
+}
+.grid,
+.layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.card,
+.bottom,
+.objection,
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.card h2,
+.preview h3 {
+  margin: 0;
+}
+.card blockquote,
+.preview blockquote {
+  background: #f3f6ff;
+  color: #274bb5;
+  padding: 18px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+.card p {
+  white-space: pre-line;
+  font-size: 15px;
+}
+.card summary {
+  color: var(--blue);
+  font-size: 15px;
+}
+.chips,
+.steps,
+.steps span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.chips span {
+  font-size: 14px;
+  background: var(--wash);
+  padding: 6px 12px;
+  border-radius: 18px;
+}
+.bottom {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.layout {
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  align-items: start;
+}
+.steps {
+  gap: clamp(16px, 3vw, 40px);
+}
+.steps span {
+  font-size: 14px;
+  color: #657192;
+}
+.steps b {
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+.steps [aria-current] {
+  color: var(--blue);
+}
+.steps [aria-current] b {
+  background: var(--blue);
+  color: white;
+}
+.questions fieldset {
+  min-width: 0;
+}
+.questions small {
+  color: #657192;
+  font-weight: 400;
+  margin-left: 8px;
+}
+.questions h2,
+.questions p,
+.preview p {
+  margin: 0;
+}
+.questions textarea {
+  resize: vertical;
+}
+.objection,
+.preview {
+  padding: 22px;
+  background: #f6f8fe;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.preview {
+  background: linear-gradient(145deg, #f3f7ff, white 64%);
+  position: sticky;
+  top: 30px;
+}
+.preview p {
+  font-size: 15px;
+}
+@media (max-width: 960px) {
+  .grid,
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .preview {
+    position: static;
+  }
+}
+@media (max-width: 540px) {
+  .steps {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .steps span {
+    font-size: 12px;
+    flex-direction: column;
+  }
+}

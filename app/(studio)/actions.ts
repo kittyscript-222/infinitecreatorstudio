@@ -2,7 +2,7 @@
 import { designSchema } from "@/lib/design";
 import { context } from "@/lib/context";
 import { money } from "@/lib/brand";
-import { offers, designs, profiles, pieces } from "@/lib/db/schema";
+import { customers, offers, designs, profiles, pieces } from "@/lib/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -22,6 +22,21 @@ export async function offerAction(id: string, form: FormData) {
       form.get("archive") === "yes" && key
         ? null
         : money.parse(Object.fromEntries(form));
+    if (values?.avatarId) {
+      const [customer] = await tx
+        .select({ id: customers.id })
+        .from(customers)
+        .where(
+          and(
+            eq(customers.workspaceId, id),
+            eq(customers.id, values.avatarId),
+            eq(customers.archived, false),
+          ),
+        )
+        .for("share");
+      if (!customer)
+        throw Error("Customer profile unavailable. Reload offers.");
+    }
     if (key) {
       await tx
         .select({ id: profiles.id })

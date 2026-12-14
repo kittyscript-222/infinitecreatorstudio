@@ -1,3 +1,5 @@
+import { customerProfiles } from "../lib/db/customers";
+import { fromBrand } from "../lib/customers";
 import { accountKits } from "../lib/db/kits";
 import { ideaBank } from "../lib/db/idea-bank";
 import { campaigns } from "../lib/db/creator-plans";
@@ -71,6 +73,40 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
   const a = await make(),
     b = await make(),
     owner = await make();
+  await t.test(
+    "Customer profiles isolate workspaces, reject stale edits and restore archived readers",
+    async () => {
+      const own = customerProfiles(a.person.id, a.id),
+        other = customerProfiles(b.person.id, b.id);
+      const input = {
+        name: "Workshop hosts",
+        revision: 0,
+        answers: {
+          ...fromBrand(),
+          who: "Workshop hosts",
+          problem: "Stuck",
+          desire: "More time",
+          language: "Just one hour",
+        },
+      };
+      const row = await own.save(input);
+      assert.ok(row);
+      assert.equal(await other.get(row.id), undefined);
+      await assert.rejects(customerProfiles(b.person.id, a.id).save(input));
+      await assert.rejects(own.save({ ...input, name: "WORKSHOP HOSTS" }));
+      const updated = await own.save({ ...row, name: "First-time hosts" });
+      assert.ok(updated);
+      assert.equal(await own.save(row), null);
+      assert.equal(await own.archive(row.id, row.revision, true), "changed");
+      assert.equal(await own.archive(row.id, updated.revision, true), "done");
+      assert.equal(await own.get(row.id), undefined);
+      assert.equal(
+        await own.archive(row.id, updated.revision + 1, false),
+        "done",
+      );
+      assert.equal((await own.get(row.id))?.name, "First-time hosts");
+    },
+  );
   await t.test(
     "Account kits stay in their profile and workspace and reject stale writes",
     async () => {
@@ -193,11 +229,20 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
                   })),
                 },
               },
-              { id: "2" },
+              {
+                id: "2",
+                media_type: "IMAGE",
+                caption: "Waiting for reach",
+                timestamp: new Date().toISOString(),
+                like_count: 3,
+              },
             ],
           }),
         );
       assert.equal(await sync(), "synced&count=1&skipped=1");
+      assert.ok((await ig.list())[0].insightsAt);
+      assert.equal((await ig.pendingPosts())[0].title, "Waiting for reach");
+      assert.equal((await social(b.person.id, b.id).pendingPosts()).length, 0);
       assert.equal(await sync(), "wait");
       await root.query(
         "update instagram_accounts set sync=null,refreshed=now()-interval '2 days' where account=$1",

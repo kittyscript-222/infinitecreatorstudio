@@ -96,7 +96,9 @@ export function authorize(c: Config, state: string) {
 async function read(send: typeof fetch, url: string, init: RequestInit) {
   const res = await send(url, {
     ...init,
-    signal: AbortSignal.timeout(12000),
+    signal: init.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(12000)])
+      : AbortSignal.timeout(12000),
     cache: "no-store",
     redirect: "error",
   });
@@ -274,22 +276,53 @@ export async function captions(
     .slice(0, 12000);
 }
 const metric = z.number().int().min(0).max(2147483647);
+export type PendingPost = {
+  external: string;
+  title: string;
+  published: string;
+  permalink: string | null;
+  likes?: number;
+  comments?: number;
+  reach?: number;
+  saves?: number;
+  shares?: number;
+};
+// Keep only a public post path. Never persist query strings or redirects.
+export function postLink(input: unknown) {
+  if (typeof input !== "string" || input.length > 2048) return null;
+  try {
+    const url = new URL(input);
+    if (
+      !["https://www.instagram.com", "https://instagram.com"].includes(
+        url.origin,
+      ) ||
+      !/^\/(?:p|reel|tv)\/[\w-]{1,100}\/?$/.test(url.pathname)
+    )
+      return null;
+    return url.origin + url.pathname;
+  } catch {
+    return null;
+  }
+}
 const postSchema = z.object({
   id: z.string().regex(/^\d+$/),
   caption: z.string().optional(),
   media_type: z.string(),
   media_product_type: z.string().optional(),
   timestamp: z.string(),
-  like_count: metric,
-  comments_count: metric,
-  insights: z.object({
-    data: z.array(
-      z.object({
-        name: z.string(),
-        values: z.array(z.object({ value: metric })),
-      }),
-    ),
-  }),
+  permalink: z.unknown().optional(),
+  like_count: metric.nullish(),
+  comments_count: metric.nullish(),
+  insights: z
+    .object({
+      data: z.array(
+        z.object({
+          name: z.string(),
+          values: z.array(z.object({ value: metric.nullish() })),
+        }),
+      ),
+    })
+    .nullish(),
 });
 export async function insights(
   c: Config,
@@ -297,45 +330,84 @@ export async function insights(
   send: typeof fetch = fetch,
 ) {
   const fields =
-    "id,caption,media_type,media_product_type,timestamp,like_count,comments_count,insights.metric(reach,saved,shares)";
+    "id,caption,permalink,media_type,media_product_type,timestamp,like_count,comments_count,insights.metric(reach,saved,shares)";
   const access = graphAccess(token);
-  const raw = await read(
-    send,
-    access.origin +
-      "/" +
-      c.version +
-      "/" +
-      access.account +
-      "/media?" +
-      new URLSearchParams({ fields, limit: "25" }),
-    { headers: { Authorization: "Bearer " + access.token } },
+  const url = new URL(
+    access.origin + "/" + c.version + "/" + access.account + "/media",
   );
-  const items = z
-    .object({ data: z.array(z.unknown()).max(25) })
-    .parse(raw).data;
+  url.search = new URLSearchParams({ fields, limit: "25" }).toString();
+  const pageSchema = z.object({
+    data: z.array(z.unknown()).max(25),
+    paging: z
+      .object({
+        next: z.string().optional(),
+        cursors: z
+          .object({ after: z.string().max(4096).optional() })
+          .optional(),
+      })
+      .optional(),
+  });
+  const items: unknown[] = [],
+    cursors = new Set<string>();
+  const deadline = AbortSignal.timeout(24000);
+  for (let i = 0; i < 8; i++) {
+    const page = pageSchema.parse(
+      await read(send, url.toString(), {
+        headers: { Authorization: "Bearer " + access.token },
+        signal: deadline,
+      }),
+    );
+    items.push(...page.data);
+    const after = page.paging?.cursors?.after;
+    if (!page.paging?.next || !after || cursors.has(after) || !page.data.length)
+      break;
+    // Rebuild the request on the original Graph origin, never follow a supplied URL with credentials.
+    cursors.add(after);
+    url.searchParams.set("after", after);
+  }
+  const pending = new Map<string, PendingPost>();
   const rows = items.flatMap((item) => {
     const parsed = postSchema.safeParse(item);
     if (!parsed.success) return [];
     const p = parsed.data;
     const value = (name: string) =>
-      p.insights.data.find((x) => x.name === name)?.values[0]?.value;
+      p.insights?.data.find((x) => x.name === name)?.values[0]?.value ??
+      undefined;
     const published = new Date(p.timestamp),
       reach = value("reach"),
       saves = value("saved"),
       shares = value("shares");
+    if (!Number.isFinite(+published)) return [];
+    const external = "ig:" + p.id,
+      title =
+        p.caption?.trim().split("\n")[0].slice(0, 160) ||
+        "Instagram post " + p.id,
+      permalink = postLink(p.permalink);
     if (
       !reach ||
       shares === undefined ||
       saves === undefined ||
-      !Number.isFinite(+published)
-    )
+      p.like_count == null ||
+      p.comments_count == null
+    ) {
+      pending.set(external, {
+        external,
+        title,
+        permalink,
+        published: published.toISOString(),
+        reach,
+        likes: p.like_count ?? undefined,
+        comments: p.comments_count ?? undefined,
+        shares,
+        saves,
+      });
       return [];
+    }
     return [
       {
-        external: "ig:" + p.id,
-        title:
-          p.caption?.trim().split("\n")[0].slice(0, 160) ||
-          "Instagram post " + p.id,
+        external,
+        title,
+        permalink,
         platform: "Instagram",
         format:
           p.media_type === "CAROUSEL_ALBUM"
@@ -355,7 +427,12 @@ export async function insights(
       },
     ];
   });
-  return { rows, skipped: items.length - rows.length };
+  for (const row of rows) pending.delete(row.external);
+  return {
+    unranked: [...pending.values()],
+    rows: [...new Map(rows.map((row) => [row.external, row])).values()],
+    skipped: items.length - rows.length,
+  };
 }
 export async function refreshToken(token: string, send: typeof fetch = fetch) {
   if (graphAccess(token).account !== "me")

@@ -27,6 +27,7 @@ jobs:
       - run: npm run test:monitor
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: CHROME_BIN="$(command -v google-chrome)" npm run test:editor
+      - run: CHROME_BIN="$(command -v google-chrome)" npm run test:editor -- --customer-only
       - run: npm run stress
       - run: npx drizzle-kit check
       - run: docker build -t ics:release .

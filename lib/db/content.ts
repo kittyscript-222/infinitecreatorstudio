@@ -7,6 +7,7 @@ import {
   credits,
   jobs,
   profiles,
+  customers,
   images,
   designs,
 } from "./schema";
@@ -83,7 +84,7 @@ export function content(user: string, id: string) {
           .orderBy(desc(history.version))
           .limit(20),
       ),
-    examples: (account?: string) =>
+    examples: (account?: string, avatarId?: string | null) =>
       run((tx) =>
         tx
           .select({ copy: history.data })
@@ -96,6 +97,9 @@ export function content(user: string, id: string) {
                 ? sql`${pieces.data}->>'brandId'=${account}`
                 : sql`${pieces.data}->>'brandId' is null`,
               eq(history.workspaceId, id),
+              avatarId
+                ? sql`${history.data}->>'avatarId'=${avatarId}`
+                : sql`${history.data}->>'avatarId' is null`,
               eq(history.learn, true),
             ),
           )
@@ -331,7 +335,7 @@ export function content(user: string, id: string) {
         // Use the same lock order as library removal to avoid losing a
         // newly selected background between validation and saving the draft.
         const [p] = await tx
-          .select({ learn: profiles.learnEdits })
+          .select({ learn: profiles.learnEdits, reader: profiles.audienceName })
           .from(profiles)
           .where(eq(profiles.workspaceId, id))
           .for("share");
@@ -362,7 +366,9 @@ export function content(user: string, id: string) {
             error:
               "Automatic save paused. Check review status and planned date before saving.",
           };
-        const changes = editable.safeParse(input);
+        const changes = editable
+          .extend({ avatarId: z.uuid().nullable().optional() })
+          .safeParse(input);
         if (!changes.success)
           return { error: "Check the slide or beat text, caption and style." };
         // Restoring an older version without custom cuts restores automatic timing.
@@ -371,6 +377,25 @@ export function content(user: string, id: string) {
           ...changes.data,
           cuts: changes.data.cuts ?? null,
         };
+        if (data.avatarId !== old.data.avatarId) {
+          if (data.avatarId) {
+            const [person] = await tx
+              .select({ name: customers.name })
+              .from(customers)
+              .where(
+                and(
+                  eq(customers.workspaceId, id),
+                  eq(customers.id, data.avatarId),
+                  eq(customers.archived, false),
+                ),
+              );
+            if (!person)
+              return {
+                error: "Choose an active customer profile before saving.",
+              };
+            data.reader = person.name;
+          } else data.reader = p.reader || "";
+        }
         const error = check(data);
         if (error) return { error };
         if (data.style.photo) {

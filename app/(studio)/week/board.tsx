@@ -1,4 +1,7 @@
 "use client";
+import CustomerPicker from "@/app/customer-picker";
+import type { Choice } from "@/lib/customers";
+import { targetId } from "@/lib/customers";
 import { useEffect, useRef, useState } from "react";
 import { download } from "@/lib/render";
 
@@ -33,7 +36,13 @@ type Props = {
   simulate?: (body: string, channel: string) => Promise<string>;
   posts: Post[];
   receipts?: Receipt[];
-  offers: { id: string; name: string; keyword: string }[];
+  customers: Choice[];
+  offers: {
+    id: string;
+    name: string;
+    keyword: string;
+    avatarId: string | null;
+  }[];
   sources: { name: string; kind: string; copy: string }[];
   ai: boolean;
   rules?: { enabled: boolean; automatic: boolean; cap: number };
@@ -48,6 +57,7 @@ export default function WeekBoard({
   posts,
   receipts,
   offers,
+  customers,
   sources,
   ai,
   rules,
@@ -167,7 +177,12 @@ export default function WeekBoard({
           };
           save(next);
         };
-        update({ key: request, paid });
+        const avatarId = targetId(
+          card.avatarId,
+          week.avatarId,
+          offer?.avatarId,
+        );
+        update({ key: request, paid, avatarId });
         say("Preparing " + card.date + "…");
         const answer = await generate({
           key: request,
@@ -185,6 +200,7 @@ export default function WeekBoard({
             .filter(Boolean)
             .join("\n"),
           count: 8,
+          avatarId,
           offerId: card.intent === "Sell" ? week.offer : undefined,
           ai: paid,
         });
@@ -207,18 +223,24 @@ export default function WeekBoard({
   }
   const [deck, setDeck] = useState<{
     source: string;
+    avatarId?: string | null;
     platform: string;
     key: string;
     result?: string;
     message?: string;
   }>();
   const currentDeck =
-    deck?.source === source && deck.platform === target ? deck : undefined;
+    deck?.source === source &&
+    deck.platform === target &&
+    deck.avatarId === targetId(week.avatarId, undefined, offer?.avatarId)
+      ? deck
+      : undefined;
   async function fromNotes() {
     if (locked.current) return;
     const request = {
       source,
       platform: target,
+      avatarId: targetId(week.avatarId, undefined, offer?.avatarId),
       key: currentDeck?.key ?? crypto.randomUUID(),
     };
     locked.current = true;
@@ -237,6 +259,7 @@ export default function WeekBoard({
           Math.min(10, 3 + Math.ceil(source.trim().length / 210)),
         ),
         spoken: true,
+        avatarId: request.avatarId,
         ai: false,
       });
       setDeck(
@@ -352,7 +375,7 @@ export default function WeekBoard({
               </div>
             ) : (
               <Link className="blue" href="/performance">
-                Log results for a personalized suggestion →
+                Open Analytics for a personalized suggestion →
               </Link>
             )}
             <label>
@@ -497,6 +520,14 @@ export default function WeekBoard({
                 ))}
               </select>
             </label>
+            <CustomerPicker
+              label="Customer for the week"
+              people={customers}
+              value={week.avatarId}
+              disabled={pending}
+              defaultId={offer?.avatarId}
+              onChange={(avatarId) => save({ ...week, avatarId })}
+            />
             <button
               disabled={
                 pending ||
@@ -690,7 +721,7 @@ export default function WeekBoard({
             <p className="hint">
               Dates are targets. Approve and schedule in Planner.{" "}
               {ai &&
-                "Claude receives the brief, voice preferences, workspace brand context and applicable offer details. Each AI draft costs 5 credits. Templates use the workspace profile."}
+                "Claude receives the brief, voice preferences, selected customer, workspace brand context and applicable offer details. Each AI draft costs 5 credits. Templates use the workspace profile."}
             </p>
             <div className="grid gap-4 lg:grid-cols-2">
               {week.cards.map((card, i) => (
@@ -735,6 +766,17 @@ export default function WeekBoard({
                       </select>
                     </label>
                   </div>
+                  <CustomerPicker
+                    people={customers}
+                    value={card.avatarId}
+                    defaultId={targetId(
+                      week.avatarId,
+                      undefined,
+                      offer?.avatarId,
+                    )}
+                    disabled={!!card.result || !!card.key}
+                    onChange={(avatarId) => change(i, { avatarId })}
+                  />
                   <textarea
                     rows={4}
                     aria-label={"Brief for " + card.date}

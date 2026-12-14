@@ -1,0 +1,251 @@
+.status,
+.empty,
+.totals,
+.stack {
+  margin: 24px 0;
+}
+.connection {
+  display: flex;
+  gap: 15px;
+  align-items: flex-start;
+  flex: 1 1 340px;
+}
+.connection p,
+.notes p,
+.explain p {
+  margin: 4px 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.status > div:last-child {
+  max-width: 100%;
+}
+.status > div:last-child span:not(:empty) {
+  max-width: 36ch;
+}
+.icon,
+.rank {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #edf2ff;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.empty {
+  padding: 48px 22px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(140deg, #f1f5ff, white 55%, #f1f8fe);
+}
+.empty .icon {
+  margin: 0 auto 22px;
+  background: white;
+  width: 62px;
+  height: 62px;
+  box-shadow: 0 8px 20px #1f4eab12;
+}
+.empty p {
+  max-width: 48ch;
+  margin: 12px auto;
+}
+.totals,
+.metrics,
+.notes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.totals > div {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: clamp(14px, 2vw, 26px);
+}
+.totals strong {
+  display: block;
+  margin-top: 8px;
+  font-size: clamp(22px, 2.2vw, 34px);
+  letter-spacing: -0.05em;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.totals > div:last-child {
+  color: var(--blue);
+  background: linear-gradient(125deg, #eef2ff, white);
+}
+.heading {
+  margin: 42px 0 18px;
+}
+.heading h2 {
+  margin: 0;
+}
+.explain summary,
+.card summary {
+  font-size: 14px;
+  color: var(--blue);
+}
+.explain[open] {
+  width: 100%;
+  padding: 20px;
+  background: var(--wash);
+  border-radius: 12px;
+}
+.filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.filters a {
+  border-radius: 40px;
+  padding: 7px 15px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  color: #526084;
+}
+.filters a[aria-current],
+.filters a:hover {
+  background: #eef2ff;
+  color: var(--blue);
+  border-color: #9eb2ff;
+}
+.stack,
+.card {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.card {
+  gap: 22px;
+  box-shadow: 0 5px 15px #132f8404;
+  font-size: 14px;
+}
+.card header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+.card h3 {
+  margin-top: 5px;
+  line-height: 1.32;
+}
+.rank {
+  font-size: 16px;
+  font-weight: 600;
+}
+.meta,
+.metrics span,
+.metrics small {
+  color: #5f6d8b;
+  font-size: 13px;
+}
+.score {
+  min-width: 76px;
+  color: var(--blue);
+  text-align: right;
+  line-height: 1.2;
+}
+.score strong {
+  font-size: 27px;
+  font-weight: 550;
+}
+.score small {
+  font-size: 15px;
+  color: #677695;
+}
+.score div {
+  height: 5px;
+  background: #e8eeff;
+  margin-top: 8px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.score span {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  border-radius: 6px;
+}
+.metrics {
+  grid-template-columns: 1.5fr repeat(5, 1fr);
+  border-block: 1px solid var(--line);
+  padding: 17px 0;
+}
+.metrics span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: capitalize;
+}
+.metrics b {
+  display: block;
+  font-size: 21px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.metrics > div:first-child b,
+.notes > div:last-child strong {
+  color: var(--blue);
+}
+.notes {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.notes > div:last-child {
+  background: #f4f7ff;
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+.notes > div:not(:last-child) {
+  padding-top: 14px;
+}
+.notes strong {
+  font-weight: 550;
+}
+@media (max-width: 1040px) {
+  .metrics {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .notes {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .notes > div:not(:last-child) {
+    padding-top: 0;
+  }
+}
+@media (max-width: 580px) {
+  .card header {
+    gap: 10px;
+    align-items: center;
+  }
+  .card header > div:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .score {
+    grid-column: 3;
+  }
+  .metrics {
+    grid-template-columns: 1.3fr 1fr;
+  }
+  .totals {
+    gap: 8px;
+  }
+  .card {
+    gap: 14px;
+  }
+  .connection .icon {
+    display: none;
+  }
+  .totals strong {
+    font-size: 19px;
+  }
+}

@@ -123,7 +123,7 @@ export default async function Instagram({
             your voice and log results in Performance. Inbox practice stays in
             Studio.
           </p>
-          <Link className="blue" href="/performance">
+          <Link className="blue" href="/performance?manual=1">
             Log a post →
           </Link>
           <Link className="blue" href="/reels">

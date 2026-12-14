@@ -37,7 +37,7 @@ const primary = [
   ["Calendar", "/planner", CalendarDays, []],
   ["Inbox", "/agents", MessageSquare, ["/pipeline"]],
   ["Analytics", "/performance", ChartColumn, []],
-  ["Brand kit", "/settings/design", Palette, ["/onboarding"]],
+  ["Brand kit", "/settings/design", Palette, ["/onboarding", "/customers"]],
   ["Automations", "/automations", Zap, []],
 ] as const;
 const auxiliary = [

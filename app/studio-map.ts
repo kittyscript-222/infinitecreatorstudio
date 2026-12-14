@@ -9,7 +9,10 @@ export const studioGroups = [
   ["Inbox", ["agents", "pipeline"]],
   ["Grow", ["performance", "audience", "campaigns"]],
   ["Business", ["offers", "store", "automations"]],
-  ["Settings", ["instagram", "onboarding", "design", "team", "billing"]],
+  [
+    "Settings",
+    ["instagram", "onboarding", "design", "customers", "team", "billing"],
+  ],
 ] as const;
 type Key = (typeof studioGroups)[number][1][number];
 type Entry = [string, string, string, Key[], boolean?];
@@ -78,7 +81,7 @@ const tools: Record<Key, Entry> = {
   performance: [
     "Performance",
     "/performance",
-    "Log results, compare engagement by reach and use your strongest opening for a new idea.",
+    "Rank posts, compare engagement by reach and use your strongest opening for a new idea.",
     ["ideas", "week", "instagram"],
   ],
   agents: [
@@ -142,6 +145,12 @@ const tools: Record<Key, Entry> = {
     "Describe your reader and import writing samples to personalize AI drafts.",
     ["design", "offers", "week"],
   ],
+  customers: [
+    "Customer profiles",
+    "/customers",
+    "Capture customer language and objections, then choose a reader for each offer and post.",
+    ["offers", "carousels", "week"],
+  ],
   design: [
     "Design system",
     "/settings/design",
@@ -189,6 +198,8 @@ const aliases: Record<string, string> = {
   "/content": "my content gallery versions drafts history repurpose",
   "/carousels": "slides deck voice dictation microphone png story stories 9:16",
   "/reels": "video clips edit captions subtitles trim",
+  "/customers":
+    "customer avatar persona ideal customer profile objections audience",
   "/settings/design": "brand kit branding templates colors palette fonts",
   "/planner": "calendar schedule date time",
   "/agents": "inbox messages dms comments",

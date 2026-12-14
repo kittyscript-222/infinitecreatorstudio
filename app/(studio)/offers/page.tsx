@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { customerProfiles } from "@/lib/db/customers";
 import StudioEmpty from "@/app/studio-empty";
 import { context } from "@/lib/context";
 import Shell from "@/app/shell";
@@ -5,7 +7,10 @@ import { offerAction } from "../actions";
 import type { offers } from "@/lib/db/schema";
 export default async function Offers() {
   const s = await context(),
-    items = await s.offers();
+    [items, people] = await Promise.all([
+      s.offers(),
+      customerProfiles(s.userId, s.id).list(),
+    ]);
   function editor(o?: typeof offers.$inferSelect) {
     return (
       <form action={offerAction.bind(null, s.id)} className="fields">
@@ -20,6 +25,24 @@ export default async function Offers() {
           Product or service
           <input name="name" required maxLength={100} defaultValue={o?.name} />
         </label>
+        <label>
+          Default customer
+          <select name="avatarId" defaultValue={o?.avatarId ?? ""}>
+            <option value="">Studio reader</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="hint">
+          New posts for this offer start here. You can change the reader on any
+          post.{" "}
+          <Link href="/customers" className="blue">
+            Manage profiles →
+          </Link>
+        </div>
         <div className="pair">
           <label>
             Price
@@ -126,6 +149,11 @@ export default async function Offers() {
                 </strong>
               </div>
               <p>{o.details}</p>
+              <div className="hint">
+                For{" "}
+                {people.find((p) => p.id === o.avatarId)?.name ??
+                  "your studio reader"}
+              </div>
               <div className="eyebrow">
                 {o.goal} · {o.keyword || "No keyword"}
               </div>

@@ -67,6 +67,7 @@ export function compare(a: Post, b: Post) {
 }
 
 export const cardSchema = z.object({
+  avatarId: z.uuid().nullable().optional(),
   date: z.iso.date(),
   brief: z.string().max(900),
   kind: z.enum(["reel", "carousel"]),
@@ -80,6 +81,7 @@ export const cardSchema = z.object({
 });
 export type Card = z.infer<typeof cardSchema>;
 export const planSchema = z.object({
+  avatarId: z.uuid().nullable().optional(),
   voice: z.string().max(450),
   topic: z.string().max(150),
   offer: z.string().max(64),

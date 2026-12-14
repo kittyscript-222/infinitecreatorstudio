@@ -1,3 +1,4 @@
+import type { CustomerAnswers } from "../customers";
 import { spokenSlides } from "./spoken";
 import { formats } from "../radar";
 import type { Profile } from "../brand";
@@ -26,6 +27,7 @@ export function localDraft(
   offer?: string,
   example?: string,
   source?: Draft,
+  customer?: CustomerAnswers,
 ): Copy {
   const topic = short(r.topic.split(/[.\n]/)[0] || r.topic, 5).slice(0, 65);
   const reader = short(
@@ -138,6 +140,25 @@ export function localDraft(
     variants[0] = first;
     if (angle) variants[1] = short(angle, 10).slice(0, 150);
   }
+  if (customer && !r.spoken && r.kind !== "trend") {
+    const phrase = customer.language.split("\n")[0];
+    const concern = r.intent === "Sell" && customer.objections[0];
+    if (r.weekIndex !== undefined) {
+      if (!r.topic.split("\n").slice(2).join(" ").trim()) body[1] = phrase;
+    } else if (!source || source.kind === "trend") {
+      body[0] = phrase;
+      if (concern) {
+        body[1] = concern.concern;
+        body[2] = concern.answer;
+      } else if (!format) {
+        body[1] =
+          customer.problem === phrase
+            ? "What would make a difference this week?"
+            : customer.problem;
+        body[2] = customer.desire;
+      }
+    }
+  }
   const lines = [
     first,
     ...body.slice(
@@ -199,7 +220,7 @@ export function localDraft(
       ". It connects a familiar moment to one action.",
     caption: [
       first,
-      r.spoken || source
+      r.spoken || source || customer
         ? lines.slice(1, 4).join(" ")
         : r.weekIndex === undefined && !format
           ? opening

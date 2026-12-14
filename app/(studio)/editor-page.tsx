@@ -1,3 +1,5 @@
+import { customerProfiles } from "@/lib/db/customers";
+import { choices } from "@/lib/customers";
 import { currentAccount } from "@/lib/account";
 import { configured } from "@/lib/ai/provider";
 import { sceneKey } from "@/lib/scene-config";
@@ -21,13 +23,15 @@ export default async function EditPage({
   if (!z.uuid().safeParse(id).success) notFound();
   const item = await db.item(id);
   if (!item || item.kind !== kind) notFound();
-  const [versions, images] = await Promise.all([
+  const [versions, people, images] = await Promise.all([
     db.versions(id),
+    customerProfiles(s.userId, s.id).list(),
     library(s.userId, s.id).list(),
   ]);
   return (
     <Shell active={paths[kind]}>
       <Editor
+        customers={choices(people)}
         ai={configured()}
         account={(await currentAccount()).active?.id}
         manager={s.role !== "member"}

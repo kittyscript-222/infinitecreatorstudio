@@ -1,14 +1,17 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import StudioHelp from "@/app/studio-help";
 import Link from "next/link";
 export default function Reader({
   id,
+  help,
   onBack,
   onTimed,
   segments,
   duration,
 }: {
   id?: string;
+  help?: { userId: string; member: boolean };
   onBack?: () => void;
   onTimed?: (ends: number[]) => void;
   segments: { text: string; name: string; start: number; end: number }[];
@@ -81,6 +84,7 @@ export default function Reader({
   }, [time, duration]);
   return (
     <section className="prompter" aria-label="Script reader">
+      {help && !playing && <StudioHelp {...help} />}
       <div className="row">
         {onBack ? (
           <button className="secondary" onClick={onBack}>

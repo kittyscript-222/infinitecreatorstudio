@@ -1,0 +1,267 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { ArrowRight, BookOpen, ChevronDown, Search, X } from "lucide-react";
+import { topics } from "./help-topics";
+
+const dismissed = new Set<string>();
+const guide = [
+  [
+    "Welcome to your studio",
+    "Start with one post. You can create and export it without connecting Instagram. Use My studio to pick the right workspace and profile before you begin.",
+  ],
+  [
+    "Make it sound like you",
+    "In Settings, open Train your voice. Add a few posts you wrote and describe who you want to reach. You can do this later and start with a free template now.",
+  ],
+  [
+    "Make your first draft",
+    "Choose Create. Try Create my week for seven briefs, or drop a clip into Reel Studio for a quick cut. Review the template before saving. AI options show their credit cost.",
+  ],
+  [
+    "Review before you share",
+    "Save your draft and open Review & history for feedback. Use Calendar to plan a date. Export the finished file to post yourself. You can reopen this guide anytime with the question mark.",
+  ],
+] as const;
+const starts = [
+  ["Plan my week", "/week"],
+  ["Edit a video", "/reels"],
+  ["Make a carousel", "/carousels"],
+  ["Train my voice", "/onboarding"],
+];
+export default function StudioHelp({
+  userId,
+  member = false,
+}: {
+  userId?: string;
+  member?: boolean;
+}) {
+  const path = usePathname();
+  const [opened, show] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [step, setStep] = useState<number | null>(null);
+  const [query, search] = useState("");
+  const key = "ics:welcome:v1:" + userId;
+  useEffect(() => {
+    if (!userId || path !== "/overview" || dismissed.has(key)) return;
+    try {
+      if (localStorage.getItem(key)) return;
+    } catch {
+      /* Still offer the guide when storage is blocked. */
+    }
+    setStep(0);
+    show(true);
+  }, [key, userId, path]);
+  useEffect(() => {
+    if (!opened) return;
+    if (!dialog.current?.open) dialog.current?.showModal();
+    title.current?.focus();
+  }, [step, opened]);
+  function remember() {
+    if (!userId) return;
+    dismissed.add(key);
+    try {
+      localStorage.setItem(key, "seen");
+    } catch {
+      /* Help remains usable without storage. */
+    }
+  }
+  function close() {
+    if (step !== null) remember();
+    dialog.current?.close();
+    show(false);
+    setStep(null);
+    search("");
+  }
+  const route =
+    path === "/settings/brand"
+      ? "/onboarding"
+      : path.startsWith("/teleprompter/")
+        ? "/prompter"
+        : path;
+  const relevant = (url: string) =>
+    route === url ||
+    route.startsWith(url + "/") ||
+    (route === "/editor" && url === "/reels");
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const matches = topics.filter(([url, group, name, copy]) => {
+    const text = [url, group, name, copy].join(" ").toLowerCase();
+    return terms.every((t) => text.includes(t));
+  });
+  const groups = [
+    ...new Set(
+      matches.map(([url, group]) => (relevant(url) ? "On this page" : group)),
+    ),
+  ].sort((a, b) => Number(b === "On this page") - Number(a === "On this page"));
+  const last = step === guide.length - 1;
+  return (
+    <>
+      <button
+        type="button"
+        className="help-launch"
+        aria-label="Open help"
+        aria-haspopup="dialog"
+        title="Help and getting started"
+        onClick={() => show(true)}
+      >
+        ?
+      </button>
+      {opened && (
+        <dialog
+          className="help-sheet"
+          aria-labelledby="help-heading"
+          ref={dialog}
+          onCancel={(e) => {
+            e.preventDefault();
+            close();
+          }}
+        >
+          <div className="help-top">
+            <span className="eyebrow blue">
+              <BookOpen size={17} />
+              {step === null ? "Studio help" : "Getting started"}
+            </span>
+            <button
+              type="button"
+              className="secondary"
+              aria-label="Close help"
+              onClick={close}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <h2 tabIndex={-1} ref={title} id="help-heading">
+            {step === null ? "How can we help?" : guide[step][0]}
+          </h2>
+          {step !== null ? (
+            <>
+              <div className="help-progress" aria-hidden>
+                {guide.map(([name], i) => (
+                  <span key={name} data-active={i <= step} />
+                ))}
+              </div>
+              <div className="eyebrow" aria-live="polite">
+                Step {step + 1} of {guide.length}
+              </div>
+              <p>{guide[step][1]}</p>
+              {last && (
+                <div className="help-starts">
+                  {starts.map(([label, url]) => (
+                    <a key={url} href={url} onClick={remember}>
+                      {label}
+                      <ArrowRight size={16} />
+                    </a>
+                  ))}
+                </div>
+              )}
+              <div className="help-row">
+                <button className="secondary" onClick={close}>
+                  {last ? "Finish" : "Skip guide"}
+                </button>
+                {step > 0 && (
+                  <button
+                    className="secondary"
+                    onClick={() => setStep(step - 1)}
+                  >
+                    Back
+                  </button>
+                )}
+                {!last && (
+                  <button onClick={() => setStep(step + 1)}>
+                    Next <ArrowRight size={16} />
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <label className="help-search">
+                <Search size={18} />
+                <input
+                  type="search"
+                  aria-label="Search help"
+                  value={query}
+                  placeholder="Try captions, credits or Instagram"
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              {userId && (
+                <button
+                  className="help-replay"
+                  onClick={() => {
+                    search("");
+                    setStep(0);
+                  }}
+                >
+                  Start the welcome guide <ArrowRight size={17} />
+                </button>
+              )}
+              <div className="help-list" key={query}>
+                {!matches.length && (
+                  <p role="status">
+                    No matching guides. Try a shorter phrase or clear the
+                    search.
+                  </p>
+                )}
+                {groups.map((section) => (
+                  <section key={section}>
+                    <h3 className="eyebrow">{section}</h3>
+                    {matches
+                      .filter(
+                        ([url, group]) =>
+                          (relevant(url) ? "On this page" : group) === section,
+                      )
+                      .map(([url, , name, copy]) => {
+                        const login =
+                          !userId &&
+                          !["/editor", "/carousel", "/prompter"].includes(url);
+                        const restricted =
+                          member &&
+                          [
+                            "/agents",
+                            "/pipeline",
+                            "/audience",
+                            "/audience/campaigns",
+                            "/store",
+                            "/automations",
+                            "/settings/instagram",
+                          ].includes(url);
+                        return (
+                          <details key={name} open={matches.length === 1}>
+                            <summary>
+                              {name}
+                              <ChevronDown size={16} />
+                            </summary>
+                            <p>{copy}</p>
+                            {restricted ? (
+                              <small>
+                                Ask a workspace owner or admin for help with
+                                this tool.
+                              </small>
+                            ) : (
+                              url !== route && (
+                                <a
+                                  className="blue"
+                                  href={login ? "/login" : url}
+                                >
+                                  {login
+                                    ? "Sign in to the studio"
+                                    : "Open tool"}{" "}
+                                  →
+                                </a>
+                              )
+                            )}
+                          </details>
+                        );
+                      })}
+                  </section>
+                ))}
+              </div>
+            </>
+          )}
+        </dialog>
+      )}
+    </>
+  );
+}

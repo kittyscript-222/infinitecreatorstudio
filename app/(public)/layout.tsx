@@ -1,3 +1,4 @@
+import StudioHelp from "../studio-help";
 import { Brand } from "../brand";
 import "./public.css";
 
@@ -31,6 +32,7 @@ export default function PublicLayout({
       <main id="content" className="public-width">
         {children}
       </main>
+      <StudioHelp />
       <footer>
         <div className="public-width row">
           <span>© 2026 Infinite Creator Studio</span>

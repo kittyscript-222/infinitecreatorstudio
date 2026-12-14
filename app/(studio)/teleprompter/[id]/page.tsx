@@ -15,5 +15,12 @@ export default async function Teleprompter({
   const row = await editorial(s.userId, s.id).detail(id, undefined);
   if (!row || row.piece.kind !== "reel" || row.piece.archived) notFound();
   const d = row.piece.data;
-  return <Reader id={id} segments={beats(d)} duration={d.duration} />;
+  return (
+    <Reader
+      help={{ userId: s.userId, member: s.role === "member" }}
+      id={id}
+      segments={beats(d)}
+      duration={d.duration}
+    />
+  );
 }

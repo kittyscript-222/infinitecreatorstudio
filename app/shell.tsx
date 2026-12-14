@@ -1,3 +1,4 @@
+import StudioHelp from "./studio-help";
 import StudioPicker from "./studio-picker";
 import { currentAccount } from "@/lib/account";
 import { Brand } from "./brand";
@@ -211,6 +212,7 @@ export default async function Shell({
         )}
         {children}
       </main>
+      <StudioHelp userId={user.id} member={member} />
       <nav className="studio-dock" aria-label="Quick navigation">
         <Link href="/overview">
           <LayoutDashboard />

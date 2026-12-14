@@ -1,3 +1,4 @@
+import { helpFlow } from "./help-flow";
 import { weekFlow } from "./week-flow";
 import { accountFlow } from "./account-flow";
 import { social } from "../lib/db/social";
@@ -117,6 +118,7 @@ async function edit(dir: string, token: string, denied: string) {
       await context.addCookies([
         { name: "authjs.session-token", value: token, url: origin },
       ]);
+      await helpFlow(context, origin);
       await weekFlow(context, origin);
       return;
     }
@@ -172,6 +174,7 @@ async function edit(dir: string, token: string, denied: string) {
     assert.equal(new URL(page.url()).pathname, "/login");
     await login(token);
     if (!stress) {
+      await helpFlow(context, origin);
       await accountFlow(context, origin);
       await hostedDraftFlow(context, origin);
       await weekFlow(context, origin);

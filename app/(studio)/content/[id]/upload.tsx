@@ -2,11 +2,13 @@
 import { useEffect, useState } from "react";
 export default function ReelUpload({
   accounts,
+  preferred,
   workspace,
   piece,
   version,
   due,
 }: {
+  preferred?: string;
   accounts: { id: string; handle: string }[];
   workspace: string;
   piece: string;
@@ -66,7 +68,11 @@ export default function ReelUpload({
     >
       <label>
         Publish to
-        <select name="connection" required defaultValue="">
+        <select
+          name="connection"
+          required
+          defaultValue={accounts.find((a) => a.id === preferred)?.id ?? ""}
+        >
           <option value="">Choose account</option>
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>

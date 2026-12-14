@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account";
 import Pager, { pageNumber, pageSize } from "../pager";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -13,12 +14,11 @@ export default async function Page({
   const page = pageNumber((await searchParams).page);
   const s = await context();
   if (s.role === "member") redirect("/overview");
-  const rows = await inbox(s.userId, s.id).list(
-      undefined,
-      "",
-      (page - 1) * pageSize,
-      pageSize + 1,
-    ),
+  const rows = await inbox(
+      s.userId,
+      s.id,
+      (await currentAccount()).connection,
+    ).list(undefined, "", (page - 1) * pageSize, pageSize + 1),
     leads = rows.slice(0, pageSize);
   return (
     <Shell active="/pipeline">

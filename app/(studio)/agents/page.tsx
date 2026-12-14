@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account";
 import Pager, { pageNumber, pageSize } from "../pager";
 import Shell from "@/app/shell";
 import Link from "next/link";
@@ -34,7 +35,8 @@ export default async function Page({
 }) {
   const s = await context(),
     id = s.id,
-    db = inbox(s.userId, id),
+    { connection } = await currentAccount(),
+    db = inbox(s.userId, id, connection),
     { lead: key, status, q: raw, stage: filter, page: n } = await searchParams;
   const q = String(raw || "")
       .trim()
@@ -53,9 +55,16 @@ export default async function Page({
     db.list(stage, q, (page - 1) * pageSize, pageSize + 1),
     s.offers(),
     db.policy(),
-    key ? db.detail(key) : undefined,
+    key ? inbox(s.userId, id).detail(key) : undefined,
   ]);
   if (key && !detail) notFound();
+  if (
+    connection &&
+    detail &&
+    detail.lead.connection !== "practice" &&
+    detail.lead.connection !== connection
+  )
+    redirect("/agents");
   const { lead, thread, incoming, attempt } = detail || {};
   const plan =
     lead && incoming ? replyPlan(incoming, lead, products, rule) : undefined;

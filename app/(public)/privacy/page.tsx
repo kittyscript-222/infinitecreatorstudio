@@ -48,6 +48,13 @@ export default function Page() {
         workspace member removes it. Other members can use it in shared drafts.
         The original file and its metadata stay on your device.
       </p>
+      <p>
+        My studio remembers your Instagram account selection and any manual
+        handles in a browser cookie for 180 days after a change. Adding a manual
+        handle gives us no access to your Instagram account. Performance entries
+        are saved with your workspace and can include the handle. Forgetting a
+        handle leaves those entries in Performance until you remove them.
+      </p>
       <h2>Optional cloud tools</h2>
       <p>
         Invited users choosing Claude features can send selected frames, briefs,

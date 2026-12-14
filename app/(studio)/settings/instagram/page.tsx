@@ -1,3 +1,6 @@
+import { currentAccount } from "@/lib/account";
+import { remember } from "@/lib/account";
+
 import { importHistory } from "@/lib/db/history";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -11,10 +14,14 @@ import { revalidatePath } from "next/cache";
 import Connect from "./connect";
 import Link from "next/link";
 const messages: Record<string, string> = {
+  invalid_handle:
+    "Enter a valid Instagram username with up to 30 letters, numbers, periods or underscores.",
+  limit:
+    "Remove a manual profile before adding another. This browser can remember 12 per workspace.",
   synced: "Performance sync complete.",
   subscribed: "Comments and messages subscribed.",
   wait: "Check the expiry date or wait five minutes before syncing again.",
-  connected: "Connected. Choose an account below to import captions.",
+  connected: "Connected. Switch accounts in My studio.",
   state: "The connection expired or the workspace changed. Start again.",
   denied: "Access declined. No account was added.",
   taken:
@@ -53,7 +60,8 @@ export default async function Instagram({
   const s = await context(),
     id = s.id,
     connections = social(s.userId, id),
-    rows = s.role === "member" ? [] : await connections.list(),
+    { active, rows: all } = await currentAccount(),
+    rows = all.filter((row) => !active || active.id === row.id),
     pending =
       s.role !== "member" && config()
         ? await connections.pendingUntil()
@@ -64,15 +72,34 @@ export default async function Instagram({
       <div className="eyebrow">Setup</div>
       <h1>Connect Instagram</h1>
       <p>
-        Link a professional account to import up to 25 recent captions. Review
-        the permissions shown by Meta before connecting.
-        {process.env.INSTAGRAM_INBOX === "true" &&
-          " This deployment requests comment and message access."}
-        {process.env.INSTAGRAM_INSIGHTS === "true" &&
-          " Insights access is requested for performance sync."}
-        {process.env.INSTAGRAM_PUBLISH === "true" &&
-          " Publishing permission is requested for queued posts."}
+        Switch handles in My studio to view each account’s inbox, pipeline and
+        performance or choose where to publish. Drafts, voice samples and
+        automations are shared across this workspace.
       </p>
+
+      {active?.manual && (
+        <section className="panel fields my-6">
+          <h2>@{active.handle} · Manual</h2>
+          <p>
+            Export your edits and post in Instagram. Paste captions in Train
+            your voice and log results in Performance. Inbox practice stays in
+            Studio.
+          </p>
+          <Link className="blue" href="/performance">
+            Log a post →
+          </Link>
+          <Link className="blue" href="/reels">
+            Edit a reel →
+          </Link>
+          <form method="post" action="/api/instagram/selection">
+            <input type="hidden" name="workspace" value={id} />
+            <input type="hidden" name="handle" value={active.handle} />
+            <button className="secondary" name="remove" value="yes">
+              Forget handle on this browser
+            </button>
+          </form>
+        </section>
+      )}
       {status && Object.hasOwn(messages, status) && (
         <p role="status">
           {messages[status]}
@@ -101,28 +128,12 @@ export default async function Instagram({
           </Link>
         </p>
       )}
-      <section className="panel fields my-6">
-        <h2>Instagram accounts</h2>
-        {s.role === "member" ? (
-          <p>Ask a workspace admin to connect an account.</p>
-        ) : config() ? (
-          <Connect workspace={id} pendingUntil={pending?.getTime()} />
-        ) : (
-          <p>
-            Instagram access is unavailable until the operator configures Meta.
-            You can import a caption export in Train your voice.
-          </p>
-        )}
-        <Link className="blue" href="/onboarding">
-          Train your voice →
-        </Link>
-      </section>
       {rows.map(({ account, handle, expires, problem, sync }) => (
         <section key={account} className="panel fields mb-5">
           <h2>@{handle}</h2>
           <p>
             {expires <= new Date() ? (
-              "Access expired. Choose Connect Instagram above and select this account again."
+              "Access expired. Choose Connect Instagram below and select this account again."
             ) : (
               <>
                 Studio access until{" "}
@@ -301,6 +312,7 @@ export default async function Instagram({
               if (c.role === "member" || form.get("confirm") !== "on")
                 throw Error("Confirmation required");
               await social(c.userId, id).disconnect(account);
+              await remember(c.userId, id, "");
               revalidatePath("/settings/instagram");
             }}
           >
@@ -312,6 +324,66 @@ export default async function Instagram({
           </form>
         </section>
       ))}
+      {s.role !== "member" && (
+        <section id="add-account" className="panel fields my-6">
+          <h2>Use a personal account</h2>
+          <p>
+            Just enter your handle. No Meta business portfolio or password
+            required. This saves a manual profile in this browser for six
+            months. It gives Studio no access to Instagram. Logged results stay
+            in the shared workspace even if you forget the handle.
+          </p>
+          <form
+            method="post"
+            action="/api/instagram/selection"
+            className="fields"
+          >
+            <input type="hidden" name="workspace" value={id} />
+            <label>
+              Instagram username
+              <input
+                name="handle"
+                placeholder="@yourname"
+                autoCapitalize="none"
+                autoComplete="off"
+                required
+                maxLength={31}
+              />
+            </label>
+            <button>Add manual profile</button>
+          </form>
+        </section>
+      )}
+      <section className="panel fields my-6">
+        <h2>Connect a Creator or Business account</h2>
+        <p>
+          Meta requires a professional account for automatic imports,
+          publishing, insights and messages. This login may ask you to select a
+          business portfolio. You can import up to 25 recent captions. Review
+          the permissions before connecting.
+          {process.env.INSTAGRAM_INBOX === "true" &&
+            " This deployment requests comment and message access."}
+          {process.env.INSTAGRAM_INSIGHTS === "true" &&
+            " Insights access is requested for performance sync."}
+          {process.env.INSTAGRAM_PUBLISH === "true" &&
+            " Publishing permission is requested for queued posts."}
+        </p>
+        <div className="fields my-6">
+          {s.role === "member" ? (
+            <p>Ask a workspace admin to connect an account.</p>
+          ) : config() ? (
+            <Connect workspace={id} pendingUntil={pending?.getTime()} />
+          ) : (
+            <p>
+              Automatic Instagram access is currently unavailable. You can
+              import a caption export in Train your voice.
+            </p>
+          )}
+          <Link className="blue" href="/onboarding">
+            Train your voice →
+          </Link>
+        </div>
+      </section>
     </Shell>
   );
 }

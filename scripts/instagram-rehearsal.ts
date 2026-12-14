@@ -66,6 +66,25 @@ export async function rehearseInstagram(
         expires: new Date(Date.now() + 600000),
       });
       const session = { cookie: "__Secure-authjs.session-token=" + token };
+      const switchProfile = (workspace: string, site: string) =>
+        call(
+          "/api/instagram/selection",
+          {
+            ...session,
+            origin: "null",
+            "sec-fetch-site": site,
+            "sec-fetch-mode": "navigate",
+            "content-type": "application/x-www-form-urlencoded",
+          },
+          new URLSearchParams({ workspace, account: "" }).toString(),
+        );
+      assert.equal((await switchProfile(id, "cross-site")).status, 403);
+      assert.equal((await switchProfile(id, "same-site")).status, 403);
+      assert.equal(
+        (await switchProfile(randomUUID(), "same-origin")).status,
+        403,
+      );
+      assert.equal((await switchProfile(id, "same-origin")).status, 303);
       const connect = (workspace: string) =>
         call(
           "/api/instagram/connect",

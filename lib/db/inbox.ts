@@ -39,9 +39,12 @@ const sample = z.object({
   channel: z.enum(["Comment", "DM"]),
   body: z.string().trim().min(1).max(2000),
 });
-export function inbox(user: string, id: string) {
+export function inbox(user: string, id: string, connection?: string) {
   const { run } = scopedDb(user, id);
-  const scope = eq(leads.workspaceId, id),
+  const scope = and(
+      eq(leads.workspaceId, id),
+      connection ? eq(leads.connection, connection) : undefined,
+    ),
     byId = (key: string) => and(scope, eq(leads.id, key));
   const owned = eq(rules.workspaceId, id);
   return {

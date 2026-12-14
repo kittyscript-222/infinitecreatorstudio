@@ -1,3 +1,5 @@
+import { accountFlow } from "./account-flow";
+import { social } from "../lib/db/social";
 import { hostedDraftFlow } from "./hosted-draft-flow";
 import { guestFlow } from "./guest-flow";
 import assert from "node:assert/strict";
@@ -161,7 +163,10 @@ async function edit(dir: string, token: string, denied: string) {
     await login(denied);
     assert.equal(new URL(page.url()).pathname, "/login");
     await login(token);
-    if (!stress) await hostedDraftFlow(context, origin);
+    if (!stress) {
+      await accountFlow(context, origin);
+      await hostedDraftFlow(context, origin);
+    }
     assert.equal(
       await page
         .getByRole("button", { name: "Open saved cut", exact: true })
@@ -606,12 +611,20 @@ async function main() {
     ])
       await symlink(resolve(name), resolve(dir, name));
     async function fixture() {
-      const { person } = await provision(
+      const { person, id } = await provision(
         randomUUID() + "@example.test",
         null,
         new Date(),
       );
       ids.push(person.id);
+      if (ids.length === 1)
+        for (const handle of ["first_fixture", "second_fixture"])
+          await social(person.id, id).connect({
+            account: String(Math.floor(Math.random() * 1e14)),
+            handle,
+            sealed: "fixture",
+            expires: new Date(Date.now() + 3600000),
+          });
       const token = randomUUID();
       await adapter(host).createSession!({
         sessionToken: token,

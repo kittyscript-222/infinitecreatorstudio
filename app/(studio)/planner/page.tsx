@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { planning } from "@/lib/db/planning";
@@ -13,7 +14,10 @@ export default async function Planner({
   const s = await context(),
     id = s.id,
     db = planning(s.userId, id);
-  const [items, rows] = await Promise.all([db.backlog(), db.stats()]);
+  const [items, rows] = await Promise.all([
+    db.backlog(),
+    db.stats((await currentAccount()).active?.id),
+  ]);
   async function move(
     key: string,
     version: number,

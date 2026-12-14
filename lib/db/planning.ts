@@ -49,12 +49,19 @@ export function planning(user: string, id: string) {
           .returning({ id: pieces.id });
         return !!row;
       }),
-    stats: () =>
+    stats: (account?: string) =>
       run((tx) =>
         tx
           .select()
           .from(results)
-          .where(eq(results.workspaceId, id))
+          .where(
+            and(
+              eq(results.workspaceId, id),
+              account
+                ? sql`(${results.sourceConnection}::text=${account} or starts_with(${results.external},${"recorded:" + account + ":"}))`
+                : undefined,
+            ),
+          )
           .orderBy(desc(results.published))
           .limit(200),
       ),

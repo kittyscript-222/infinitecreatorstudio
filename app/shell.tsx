@@ -1,3 +1,4 @@
+import { currentAccount, remember } from "@/lib/account";
 import { Brand } from "./brand";
 import {
   LayoutDashboard,
@@ -93,6 +94,92 @@ export default async function Shell({
   active?: string;
 }) {
   const { workspace, user, list } = await requireWorkspace();
+  const { active: chosen, options } = await currentAccount();
+  const workspaceId = workspace.id;
+  async function choose(form: FormData) {
+    "use server";
+    const { workspace: w, user } = await requireWorkspace();
+    const id = String(form.get("account"));
+    if (
+      w.id !== workspaceId ||
+      w.role === "member" ||
+      (id && !(await currentAccount()).options.some((a) => a.id === id))
+    )
+      redirect("/settings/instagram");
+    await remember(user.id, w.id, id);
+  }
+  const switchAction = [
+    "/agents",
+    "/pipeline",
+    "/performance",
+    "/settings/instagram",
+  ].includes(active)
+    ? { method: "post", action: "/api/instagram/selection" }
+    : { action: choose };
+  const picker = (
+    <details className="picker">
+      <summary>
+        <span>
+          {workspace.name}
+          {chosen && (
+            <small>
+              @{chosen.handle}
+              {chosen.manual ? " · Manual" : chosen.expired ? " · Expired" : ""}
+            </small>
+          )}
+        </span>{" "}
+        <ChevronDown size={17} />
+      </summary>
+      {workspace.role !== "member" && (
+        <>
+          <div className="eyebrow">Instagram</div>
+          {[
+            { id: "", handle: "All accounts", manual: false, expired: false },
+            ...options,
+          ].map((a) => (
+            <form key={a.id} {...switchAction}>
+              <input type="hidden" name="workspace" value={workspaceId} />
+              <input type="hidden" name="page" value={active} />
+              <button
+                className="bare"
+                name="account"
+                value={a.id}
+                aria-pressed={(chosen?.id ?? "") === a.id}
+              >
+                {a.id ? "@" : ""}
+                {a.handle}
+                {a.manual ? " · Manual" : a.expired ? " · Expired" : ""}
+              </button>
+            </form>
+          ))}
+          <Link href="/settings/instagram#add-account">+ Add account</Link>
+        </>
+      )}
+      <div className="eyebrow">Workspaces</div>
+      {list.map((w) => (
+        <form
+          key={w.id}
+          action={async (data: FormData) => {
+            "use server";
+            const { list } = await requireWorkspace();
+            const id = String(data.get("id"));
+            if (!list.some((w) => w.id === id)) throw Error("No access");
+            (await cookies()).set("studio", id, {
+              httpOnly: true,
+              sameSite: "lax",
+              secure: process.env.APP_URL?.startsWith("https"),
+            });
+            redirect("/overview");
+          }}
+        >
+          <input type="hidden" name="id" value={w.id} />
+          <button type="submit" className="bare">
+            {w.name} · {w.role} · {w.id.slice(0, 6)}
+          </button>
+        </form>
+      ))}
+    </details>
+  );
   const visible = (title: string) =>
     workspace.role !== "member" ||
     ![
@@ -114,6 +201,7 @@ export default async function Shell({
           <summary>
             <Menu /> Menu
           </summary>
+          {picker}
           <Link href="/overview">Overview</Link>
           {Object.entries(routes)
             .filter(([title]) => visible(title))
@@ -126,33 +214,7 @@ export default async function Shell({
           <Logout />
         </details>
         <div className="rail">
-          <details className="picker">
-            <summary>
-              {workspace.name} <ChevronDown size={17} />
-            </summary>
-            {list.map((w) => (
-              <form
-                key={w.id}
-                action={async (data: FormData) => {
-                  "use server";
-                  const { list } = await requireWorkspace();
-                  const id = String(data.get("id"));
-                  if (!list.some((w) => w.id === id)) throw Error("No access");
-                  (await cookies()).set("studio", id, {
-                    httpOnly: true,
-                    sameSite: "lax",
-                    secure: process.env.APP_URL?.startsWith("https"),
-                  });
-                  redirect("/overview");
-                }}
-              >
-                <input type="hidden" name="id" value={w.id} />
-                <button type="submit" className="bare">
-                  {w.name} · {w.role} · {w.id.slice(0, 6)}
-                </button>
-              </form>
-            ))}
-          </details>
+          {picker}
           <nav>
             <Link
               className={!team && active === "/overview" ? "current" : ""}

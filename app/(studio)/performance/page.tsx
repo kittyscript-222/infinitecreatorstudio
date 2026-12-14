@@ -1,3 +1,5 @@
+import { currentAccount } from "@/lib/account";
+import { randomUUID } from "node:crypto";
 import { IntentChip } from "@/app/intent-chip";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -30,14 +32,19 @@ export default async function Performance({
 }) {
   const s = await context(),
     id = s.id,
-    rows = await planning(s.userId, id).stats(),
+    { active } = await currentAccount(),
+    account = active?.id,
+    rows = await planning(s.userId, id).stats(account),
     { invalid } = await searchParams;
   rows.sort((a, b) => rate(b) - rate(a));
   async function add(data: FormData) {
     "use server";
     const c = await context(id),
       p = schema.safeParse(Object.fromEntries(data));
-    if (!p.success) redirect("/performance?invalid=1");
+    if (account !== (await currentAccount()).active?.id)
+      redirect("/performance");
+    if (!p.success || (account && p.data.platform !== "Instagram"))
+      redirect("/performance?invalid=1");
     const { zone, ...values } = p.data;
     let published: Date;
     try {
@@ -46,7 +53,11 @@ export default async function Performance({
       redirect("/performance?invalid=1");
     }
     if (published > new Date()) redirect("/performance?invalid=1");
-    await planning(c.userId, id).add({ ...values, published });
+    await planning(c.userId, id).add({
+      ...values,
+      published,
+      external: account ? "recorded:" + account + ":" + randomUUID() : null,
+    });
     revalidatePath("/performance");
     redirect("/performance");
   }
@@ -54,6 +65,7 @@ export default async function Performance({
     <Shell active="/performance">
       <div className="eyebrow">03 · Publish</div>
       <h1>What actually landed</h1>
+      {active && <p>Instagram · @{active.handle}</p>}
       <p>
         Log published posts and compare interactions as a percentage of reach.
         Expand your strongest posts into new ideas.
@@ -84,7 +96,7 @@ export default async function Performance({
             </label>
             {(
               [
-                ["platform", platform],
+                ["platform", account ? ["Instagram"] : platform],
                 ["format", formats],
                 ["intent", intents],
               ] as const
@@ -174,7 +186,10 @@ export default async function Performance({
           {rows.map((r) => (
             <section key={r.id} className="row py-5 border-b">
               <div>
-                <IntentChip intent={r.intent} /> {r.external ? "Synced · " : ""}
+                <IntentChip intent={r.intent} />{" "}
+                {r.external && !r.external.startsWith("recorded:")
+                  ? "Synced · "
+                  : ""}
                 {r.platform} · {r.format} ·{" "}
                 {r.published.toISOString().slice(0, 10)}
                 <h3>{r.title}</h3>

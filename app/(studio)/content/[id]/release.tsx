@@ -1,9 +1,10 @@
+import { currentAccount } from "@/lib/account";
 import { storedUploadsDisabled } from "@/lib/scanner";
 import ReelUpload from "./upload";
 import { context } from "@/lib/context";
 import { queue } from "@/lib/db/releases";
 import { enabled } from "@/lib/publication";
-import { social } from "@/lib/db/social";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -27,9 +28,9 @@ export default async function Release({
 }) {
   const s = await context(workspace);
   if (s.role === "member") return null;
-  const [current, accounts] = await Promise.all([
+  const [current, { rows: accounts, active }] = await Promise.all([
     queue(s.userId, workspace).get(piece, version),
-    social(s.userId, workspace).list(),
+    currentAccount(),
   ]);
   const url = "/content/" + piece,
     releaseId = current?.id;
@@ -77,7 +78,12 @@ export default async function Release({
         </form>
       ) : (
         (!current || ["cancelled", "failed"].includes(current.status)) &&
-        (!enabled() ? (
+        (active?.manual ? (
+          <p>
+            Export your content and post manually to @{active.handle} in
+            Instagram.
+          </p>
+        ) : !enabled() ? (
           <p>
             Automatic publishing is off. Export your content to post manually.
           </p>
@@ -91,6 +97,8 @@ export default async function Release({
           <p>Reel uploads are disabled. Export the video and post manually.</p>
         ) : reel ? (
           <ReelUpload
+            key={active?.id ?? "all"}
+            preferred={active?.id}
             workspace={workspace}
             piece={piece}
             version={version}
@@ -103,7 +111,15 @@ export default async function Release({
           <form action={submit} className="fields">
             <label>
               Publish to
-              <select name="connection" required defaultValue="">
+              <select
+                key={active?.id ?? "all"}
+                name="connection"
+                required
+                defaultValue={
+                  accounts.find((a) => a.id === active?.id && a.expires > due)
+                    ?.id ?? ""
+                }
+              >
                 <option value="">Select account</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id} disabled={a.expires <= due}>

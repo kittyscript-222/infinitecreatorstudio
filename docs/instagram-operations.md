@@ -45,3 +45,9 @@ Edited brand samples, customer-authored drafts, revisions, subscriber records, b
 Run npm test against the disposable local database, followed by npm run capacity and npm run capacity:webhooks. The latter runs the Next.js POST handler in process with a synthetic secret and removes its test workspace. It sends ten bursts one second apart. Each contains 50 unique signed messages and five repeats. The benchmark checks acknowledgement status, a five-second time limit and stored totals.
 
 On December 12, 2026, 25 concurrent clients ran 5,000 membership, profile and planner reads over 5,000 workspaces and 50,000 drafts in 8.21 seconds. The 95th percentile was 61.1 ms. The last customer page took 18.7 ms. The webhook run stored 500 unique messages for 25 contacts from 550 requests with 60.1 ms at the 95th percentile and a maximum of 66.8 ms. These checks exclude HTTP transport, middleware, production hosting and provider traffic.
+
+## Switching accounts
+
+Owners and admins can select an Instagram profile under My studio on desktop or inside Menu on mobile. A single connected account is selected on first visit. All accounts restores the full workspace view. Selection filters inbox, pipeline, account settings and post results. It supplies a default destination for new posts when permitted. Existing queued destinations, drafts, brand samples, automation rules and team access stay with the workspace.
+
+Use Add account for a personal profile without Meta sign-in. The browser remembers up to 12 manual handles per user and workspace in a cookie for 180 days from the last update. This is a label only. Anyone using it posts through Instagram and records performance manually. Forgetting a handle leaves shared records in Performance. Select All accounts or add the handle again to find those records. Live operations still require a valid professional connection and the relevant permissions.

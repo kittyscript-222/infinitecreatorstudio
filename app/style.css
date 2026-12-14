@@ -1103,3 +1103,48 @@ button:not(:where(.landing *)).cut-drop:hover {
   grid-column: 1/-1;
   justify-self: start;
 }
+
+.picker {
+  min-height: 0;
+  overflow: auto;
+  flex: 0 0 auto;
+  max-height: 48dvh;
+  scrollbar-width: thin;
+}
+.picker summary span,
+.picker .bare {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.picker summary small {
+  display: block;
+  margin-top: 4px;
+  color: #b4caff;
+}
+.picker summary svg {
+  flex-shrink: 0;
+}
+.picker .bare,
+.picker a {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  text-align: left;
+}
+.picker a {
+  color: #b4caff;
+}
+.picker .bare[aria-pressed="true"],
+.picker .bare:hover,
+.picker a:hover {
+  background: hsl(var(--primary) / 0.24);
+}
+.picker .eyebrow {
+  margin: 12px;
+  font-size: 11px;
+}
+.mobile[open] {
+  width: min(320px, 100vw);
+}

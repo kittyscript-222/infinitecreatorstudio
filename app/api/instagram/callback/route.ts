@@ -1,3 +1,4 @@
+import { remember } from "@/lib/account";
 import { ProfileLookupError } from "@/lib/instagram-assets";
 import { context } from "@/lib/context";
 import { social } from "@/lib/db/social";
@@ -28,6 +29,10 @@ export async function GET(req: Request) {
       ...data,
       sealed: seal(token, c.key, s.id + ":" + data.account),
     });
+    if (ok) {
+      const linked = (await db.list()).find((a) => a.account === data.account);
+      if (linked) await remember(s.userId, s.id, linked.id);
+    }
     return back(ok ? "connected" : "taken");
   } catch (e) {
     if (e instanceof ProfileLookupError) {

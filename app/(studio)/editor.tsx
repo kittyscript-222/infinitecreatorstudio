@@ -1,12 +1,11 @@
 "use client";
 import { IntentChip } from "@/app/intent-chip";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import RoughCut from "./rough-cut";
 import Link from "next/link";
 import { beats, paths, score, editable, check } from "@/lib/ai/model";
 import { draw, picture, download, exportSlides, subtitles } from "@/lib/render";
-import { saveDraft } from "./create";
+import { saveDraft, listPhotos } from "./create";
 import { Download } from "lucide-react";
 import {
   draftSignature,
@@ -22,7 +21,7 @@ export default function Editor({
   revisions,
   cloudScenes,
   transcription,
-  images,
+  images: initialImages,
 }: {
   id: string;
   userId: string;
@@ -32,7 +31,7 @@ export default function Editor({
   transcription: boolean;
   images: { id: string; label: string }[];
 }) {
-  const router = useRouter();
+  const [images, setImages] = useState(initialImages);
   const [refreshing, refresh] = useTransition();
   const [cutBusy, setCutBusy] = useState(false);
   const [auto, automatic] = useState(true);
@@ -657,7 +656,19 @@ export default function Editor({
                       type="button"
                       className="secondary small"
                       disabled={busy || refreshing}
-                      onClick={() => refresh(() => router.refresh())}
+                      onClick={() =>
+                        refresh(async () => {
+                          try {
+                            const updated = await listPhotos(id);
+                            setImages(updated);
+                            say("");
+                          } catch {
+                            say(
+                              "Photos could not refresh. Check the workspace and try again.",
+                            );
+                          }
+                        })
+                      }
                     >
                       {refreshing ? "Refreshing…" : "Refresh photos"}
                     </button>

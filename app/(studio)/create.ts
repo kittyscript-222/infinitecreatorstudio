@@ -1,4 +1,5 @@
 "use server";
+import { library } from "@/lib/db/images";
 import { responses } from "@/lib/brand";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
@@ -15,6 +16,14 @@ import { localDraft } from "@/lib/ai/local";
 import { themes } from "@/lib/themes";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+export async function listPhotos(workspace: string) {
+  const s = await context(z.uuid().parse(workspace));
+  return (await library(s.userId, s.id).list()).map(({ id, label }) => ({
+    id,
+    label,
+  }));
+}
+
 export async function checkDraftRequest(id: string, key: string, kind: string) {
   const s = await context(id);
   const action = z.enum(kinds).parse(kind);

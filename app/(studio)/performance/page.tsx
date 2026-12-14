@@ -1,30 +1,16 @@
 import { currentAccount } from "@/lib/account";
-import { randomUUID } from "node:crypto";
+
 import { IntentChip } from "@/app/intent-chip";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { planning } from "@/lib/db/planning";
 import { intents, platform } from "@/lib/ai/model";
-import { instant, rate, patterns } from "@/lib/calendar";
-import { z } from "zod";
+import { rate, patterns } from "@/lib/calendar";
+
 import Link from "next/link";
-import { redirect } from "next/navigation";
+
 import { revalidatePath } from "next/cache";
-const count = z.coerce.number().int().min(0).max(2000000000);
 const formats = ["Carousel", "Reel", "Photo", "Story"] as const;
-const schema = z.object({
-  title: z.string().trim().min(2).max(160),
-  published: z.string(),
-  zone: z.string(),
-  platform: z.enum(platform),
-  format: z.enum(formats),
-  intent: z.enum(intents),
-  reach: count.min(1),
-  likes: count,
-  saves: count,
-  shares: count,
-  comments: count,
-});
 export default async function Performance({
   searchParams,
 }: {
@@ -37,30 +23,6 @@ export default async function Performance({
     rows = await planning(s.userId, id).stats(account),
     { invalid } = await searchParams;
   rows.sort((a, b) => rate(b) - rate(a));
-  async function add(data: FormData) {
-    "use server";
-    const c = await context(id),
-      p = schema.safeParse(Object.fromEntries(data));
-    if (account !== (await currentAccount()).active?.id)
-      redirect("/performance");
-    if (!p.success || (account && p.data.platform !== "Instagram"))
-      redirect("/performance?invalid=1");
-    const { zone, ...values } = p.data;
-    let published: Date;
-    try {
-      published = instant(values.published, zone);
-    } catch {
-      redirect("/performance?invalid=1");
-    }
-    if (published > new Date()) redirect("/performance?invalid=1");
-    await planning(c.userId, id).add({
-      ...values,
-      published,
-      external: account ? "recorded:" + account + ":" + randomUUID() : null,
-    });
-    revalidatePath("/performance");
-    if (invalid) redirect("/performance");
-  }
   return (
     <Shell active="/performance">
       <div className="eyebrow">03 · Publish</div>
@@ -75,7 +37,9 @@ export default async function Performance({
       </Link>
       <details open={!!invalid || !rows.length} className="panel my-6">
         <summary>+ Add past post</summary>
-        <form action={add} className="fields mt-5">
+        <form action="/api/performance" method="post" className="fields mt-5">
+          <input type="hidden" name="workspace" value={id} />
+          <input type="hidden" name="account" value={account ?? ""} />
           <label>
             Hook
             <input name="title" required maxLength={160} />
@@ -127,8 +91,9 @@ export default async function Performance({
           </div>
           {invalid && (
             <p role="alert">
-              Check the values, past date and time zone. Avoid ambiguous
-              daylight saving hours.
+              {invalid === "changed"
+                ? "Account changed. Check the selected profile and enter the post again."
+                : "Check the values, past date and time zone. Avoid ambiguous daylight saving hours."}
             </p>
           )}
           <button>Log post</button>

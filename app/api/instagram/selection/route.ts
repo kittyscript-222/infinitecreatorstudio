@@ -1,3 +1,4 @@
+import { studioForm } from "@/lib/studio-form";
 import { currentAccount, remember } from "@/lib/account";
 import { manualHandle } from "@/lib/account-choice";
 import { context } from "@/lib/context";
@@ -5,20 +6,7 @@ import { readLimited } from "@/lib/body";
 
 export async function POST(req: Request) {
   const origin = process.env.APP_URL;
-  // A native POST under Referrer-Policy: no-referrer sends Origin: null.
-  // Require positive same-origin browser metadata in that case.
-  const source = req.headers.get("origin");
-  const localForm =
-    source === "null" &&
-    req.headers.get("sec-fetch-site") === "same-origin" &&
-    req.headers.get("sec-fetch-mode") === "navigate";
-  if (
-    !origin ||
-    req.headers.get("host") !== new URL(origin).host ||
-    (source !== origin && !localForm) ||
-    req.headers.get("content-type")?.split(";")[0] !==
-      "application/x-www-form-urlencoded"
-  )
+  if (!origin || !studioForm(req, origin))
     return new Response(null, { status: 403 });
   const bytes = await readLimited(req, 2048);
   if (!bytes) return new Response(null, { status: 400 });

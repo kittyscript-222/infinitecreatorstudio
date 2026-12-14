@@ -5,5 +5,6 @@ export const costs = {
   reel: 5,
   score: 1,
   reply: 1,
+  design: 1,
   analysis: 3,
 } as const;

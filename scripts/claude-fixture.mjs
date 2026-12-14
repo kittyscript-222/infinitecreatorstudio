@@ -43,6 +43,24 @@ globalThis.fetch = async (input, init) => {
       ],
     });
   }
+  if (data.kind === "design" && data.base.name === "Botanical") {
+    const palette =
+      data.prompt === "Low contrast"
+        ? ["#eeeeee", "#ffffff", "#123456"]
+        : ["#101838", "#fffdee", "#dcac44"];
+    return Response.json({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            ...data.base,
+            name: "Evening garden",
+            palette,
+          }),
+        },
+      ],
+    });
+  }
   if (++calls !== 1 || data.kind !== "carousel" || data.count !== 7)
     throw Error("Unexpected generation");
   const copy = {

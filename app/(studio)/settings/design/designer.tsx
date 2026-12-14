@@ -2,27 +2,84 @@
 import { useState } from "react";
 import Link from "next/link";
 import { designAction } from "../../actions";
-import type { designs } from "@/lib/db/schema";
-import { themes } from "@/lib/themes";
+import { templates, contrast, type Design } from "@/lib/design";
+import { costs } from "@/lib/credits";
+import { vary } from "./generate";
+import { Sparkles, Check } from "lucide-react";
+import styles from "./design.module.css";
+
+const font = { Serif: "Georgia, serif", Sans: "inherit", Mono: "monospace" };
+const samples = [
+  "Clear space.",
+  "The art of slow.",
+  "Issue 01",
+  "After hours.",
+  "Wild roots.",
+  "Run the test",
+  "Dear you,",
+  "Go further.",
+  "Try this.",
+  "Last light.",
+];
+const examples = [
+  "Make it warmer with cream paper and terracotta accents.",
+  "Use a dark background, mint accents and crisp mono type.",
+  "Give it a luxury magazine feel with a serif headline.",
+];
+
 export default function Designer({
   current,
   id,
+  ai,
+  recent,
 }: {
-  current: typeof designs.$inferSelect | null;
+  current: Design | null;
   id: string;
+  ai: boolean;
+  recent: Design[];
 }) {
-  const [v, set] = useState(
-    current
-      ? {
-          name: current.name,
-          palette: current.palette as string[],
-          fonts: String(current.fonts),
-          systemText: current.systemText,
-        }
-      : themes[0],
-  );
+  const [v, update] = useState(current ?? templates[0]);
   const [msg, say] = useState(""),
-    [ref, setRef] = useState("");
+    [ref, setRef] = useState(""),
+    [prompt, write] = useState("");
+  const [busy, work] = useState<"save" | "generate" | null>(null);
+  const [previous, remember] = useState<Design | null>(null);
+  const [retry, request] = useState("");
+  function set(next: Design) {
+    update(next);
+    say("");
+    request("");
+  }
+  function choose(next: Design) {
+    remember(v);
+    set(next);
+  }
+  async function generate() {
+    if (!prompt.trim() || busy) return;
+    const key = retry || crypto.randomUUID();
+    request(key);
+    work("generate");
+    say("Creating your variation…");
+    try {
+      const r = await vary(id, key, v, prompt);
+      if ("error" in r) {
+        say(r.error);
+        if (!r.pending) request("");
+        return;
+      }
+      choose(r.design);
+      write("");
+      say(
+        "Variation added to recent designs. Save to make it the workspace default.",
+      );
+    } catch {
+      say(
+        "Couldn’t confirm the result. Retry the same prompt to check this request.",
+      );
+    } finally {
+      work(null);
+    }
+  }
   function reference(file: File) {
     if (file.size > 5000000) {
       say("Use an image under 5 MB.");
@@ -34,36 +91,145 @@ export default function Designer({
   }
   const [paper, ink, accent] = v.palette;
   return (
-    <>
-      <div className="tabs">
-        {themes.map((a) => (
-          <button
-            key={a.name}
-            className={a.name === v.name ? "" : "secondary"}
-            onClick={() => {
-              set(a);
-              say("");
-            }}
+    <fieldset className={styles.editor} disabled={!!busy}>
+      <div className={styles.toolbar}>
+        <span className="eyebrow">Templates · {templates.length}</span>
+        {recent.length > 0 && (
+          <select
+            aria-label="Recent workspace designs"
+            value=""
+            onChange={(e) => choose(recent[Number(e.target.value)])}
           >
-            {a.name}
+            <option value="" disabled>
+              Recent workspace designs
+            </option>
+            {recent.map((d, i) => (
+              <option key={i} value={i}>
+                {i + 1} · {d.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className={styles.gallery}>
+        {templates.map((a, i) => (
+          <button
+            type="button"
+            key={a.name}
+            aria-label={a.name}
+            aria-pressed={JSON.stringify(a) === JSON.stringify(v)}
+            onClick={() => choose(a)}
+          >
+            <span
+              className={styles.sample}
+              style={{
+                background: a.palette[0],
+                color: a.palette[1],
+                fontFamily: font[a.fonts],
+              }}
+            >
+              <i style={{ background: a.palette[2] }} />
+              {samples[i]}
+            </span>
+            <span className={styles.name}>
+              {a.name}
+              <Check size={15} />
+            </span>
           </button>
         ))}
       </div>
-      <div className="columns">
+      <div className={styles.prompt}>
+        <label>
+          Describe your changes
+          <textarea
+            rows={2}
+            maxLength={800}
+            placeholder={
+              "Try “Keep the font, switch to deep navy and gold, and make the writing more playful.”"
+            }
+            value={prompt}
+            onChange={(e) => {
+              write(e.target.value);
+              request("");
+              say("");
+            }}
+          />
+        </label>
+        <div className={styles.examples}>
+          {examples.map((text, i) => (
+            <button
+              className="secondary"
+              type="button"
+              key={text}
+              onClick={() => {
+                write(text);
+                request("");
+                say("");
+              }}
+            >
+              {["Warm neutrals", "Dark mode", "Magazine style"][i]}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          {ai
+            ? "Claude receives the current design and prompt. Variations are shared in recent workspace designs."
+            : "Claude is unavailable. Templates and manual edits are free."}
+        </p>
+        <div className={styles.controls}>
+          <button
+            type="button"
+            disabled={!ai || !prompt.trim()}
+            onClick={generate}
+          >
+            <Sparkles size={16} />
+            {busy === "generate"
+              ? "Generating…"
+              : retry
+                ? "Retry request"
+                : "Generate variation · " + costs.design + " credit"}
+          </button>
+          {previous && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => choose(previous)}
+            >
+              Swap with previous
+            </button>
+          )}
+          {current && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => choose(current)}
+            >
+              Reset to saved
+            </button>
+          )}
+        </div>
+        <div role="status" className="blue">
+          {msg !== "Saved for new drafts" && msg}
+        </div>
+      </div>
+      <div className={styles.columns}>
         <form
           className="panel fields"
           onSubmit={async (e) => {
             e.preventDefault();
+            work("save");
             say("Saving…");
             try {
               await designAction(id, v);
               say("Saved for new drafts");
             } catch {
               say("Could not save. Try again.");
+            } finally {
+              work(null);
             }
           }}
         >
-          <div className="pair">
+          <div className={styles.fields}>
             <label>
               Style name
               <input
@@ -77,7 +243,9 @@ export default function Designer({
               Headline font
               <select
                 value={v.fonts}
-                onChange={(e) => set({ ...v, fonts: e.target.value })}
+                onChange={(e) =>
+                  set({ ...v, fonts: e.target.value as Design["fonts"] })
+                }
               >
                 <option>Sans</option>
                 <option>Serif</option>
@@ -85,7 +253,7 @@ export default function Designer({
               </select>
             </label>
           </div>
-          <div className="flex gap-4">
+          <div className={styles.colors}>
             {v.palette.map((f, i) => (
               <label className="flex-1" key={i}>
                 {["Paper", "Ink", "Accent"][i]}
@@ -136,7 +304,12 @@ export default function Designer({
           )}
           <div className="row">
             <button disabled={msg === "Saving…"}>Save design</button>
-            <span role="status">{msg}</span>
+            <span role="status">
+              {msg === "Saved for new drafts" ||
+              msg.startsWith("Could not save")
+                ? msg
+                : ""}
+            </span>
           </div>
         </form>
         <div>
@@ -145,12 +318,7 @@ export default function Designer({
             style={{
               background: paper,
               color: ink,
-              fontFamily:
-                v.fonts === "Serif"
-                  ? "Georgia, serif"
-                  : v.fonts === "Mono"
-                    ? "monospace"
-                    : "inherit",
+              fontFamily: font[v.fonts],
             }}
           >
             <span className="eyebrow" style={{ color: ink }}>
@@ -169,11 +337,17 @@ export default function Designer({
             </div>
             <small style={{ color: ink }}>01 / 07</small>
           </div>
+          <p className="hint">
+            Text contrast {contrast(v.palette).toFixed(1)} to 1 ·{" "}
+            {contrast(v.palette) >= 4.5
+              ? "Good contrast"
+              : "Try a lighter paper or darker ink"}
+          </p>
           <Link href="/carousels" className="blue">
             Create a carousel →
           </Link>
         </div>
       </div>
-    </>
+    </fieldset>
   );
 }

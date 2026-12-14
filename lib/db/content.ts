@@ -1,6 +1,15 @@
+import { designSchema, type Design } from "../design";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { scopedDb } from "./scoped";
-import { pieces, history, credits, jobs, profiles, images } from "./schema";
+import {
+  pieces,
+  history,
+  credits,
+  jobs,
+  profiles,
+  images,
+  designs,
+} from "./schema";
 import {
   check,
   draftSchema,
@@ -151,7 +160,7 @@ export function content(user: string, id: string) {
             .limit(50),
         };
       }),
-    reserve: (key: string, action: Kind | "reply", paid: boolean) =>
+    reserve: (key: string, action: Kind | "reply" | "design", paid: boolean) =>
       run(async (tx) => {
         await tx
           .select({ id: profiles.id })
@@ -213,6 +222,30 @@ export function content(user: string, id: string) {
           .insert(jobs)
           .values({ workspaceId: id, key, action, cost, state: "pending" });
         return { ready: true };
+      }),
+    finishDesign: (key: string, design: Design) =>
+      run(async (tx) => {
+        const [saved] = await tx
+          .insert(designs)
+          .values({
+            ...designSchema.parse(design),
+            workspaceId: id,
+            active: false,
+          })
+          .returning({ id: designs.id });
+        const [updated] = await tx
+          .update(jobs)
+          .set({ state: "done", result: [saved.id] })
+          .where(
+            and(
+              eq(jobs.workspaceId, id),
+              eq(jobs.key, key),
+              eq(jobs.action, "design"),
+              eq(jobs.state, "pending"),
+            ),
+          )
+          .returning({ id: jobs.id });
+        if (!updated) throw Error("Design request expired");
       }),
     finishReply: (key: string, message: string) =>
       run(async (tx) => {

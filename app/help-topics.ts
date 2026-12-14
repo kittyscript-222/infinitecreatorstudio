@@ -40,7 +40,7 @@ export const topics = [
     "/settings/design",
     "Setup",
     "Design system and brand colors",
-    "Choose a preset, adjust fonts and colors, then save. Use a reference screenshot to compare your look. Open a carousel to check readability with a real background.",
+    "Choose one of ten templates and adjust the colors, type and guidance for free. Describe changes and select Generate variation to spend one credit with Claude. Reopen variations from Recent workspace designs. Save design sets the default for new drafts. Reference screenshots stay on your device.",
   ],
   [
     "/team",

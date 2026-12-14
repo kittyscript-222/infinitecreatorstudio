@@ -1,4 +1,5 @@
 "use server";
+import { designSchema } from "@/lib/design";
 import { context } from "@/lib/context";
 import { money } from "@/lib/brand";
 import { offers, designs, profiles, pieces } from "@/lib/db/schema";
@@ -54,14 +55,7 @@ export async function offerAction(id: string, form: FormData) {
 }
 export async function designAction(id: string, data: unknown) {
   const s = await context(id);
-  const input = z
-    .object({
-      name: z.string().trim().min(1).max(80),
-      systemText: z.string().trim().min(1).max(6000),
-      palette: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(3),
-      fonts: z.enum(["Sans", "Serif", "Mono"]),
-    })
-    .parse(data);
+  const input = designSchema.parse(data);
   await s.run(async (tx) => {
     await tx
       .update(designs)

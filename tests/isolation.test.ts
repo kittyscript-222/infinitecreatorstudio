@@ -232,6 +232,17 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.ok(lead);
       assert.equal((await store.detail(lead.id))?.thread.length, 1);
       assert.equal(await other.detail(lead.id), undefined);
+      const receipts = await ig.lastDeliveries(lead.connection);
+      assert.equal(receipts.length, 1);
+      assert.equal(receipts[0].channel, "DM");
+      assert.ok(receipts[0].received instanceof Date);
+      assert.equal(receipts[0].connection, lead.connection);
+      assert.deepEqual(
+        await social(b.person.id, b.id).lastDeliveries(lead.connection),
+        [],
+      );
+      assert.deepEqual(await ig.lastDeliveries(randomUUID()), []);
+      assert.equal(await ig.token(account, randomUUID()), undefined);
       await send("STOP", "2");
       await send("plan", "3");
       assert.ok((await store.detail(lead.id))?.lead.blocked);
@@ -254,6 +265,10 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         body: "Plan please",
       });
       assert.ok(key);
+      assert.deepEqual(
+        (await ig.lastDeliveries()).map((d) => d.channel),
+        ["DM"],
+      );
       const item = await store.detail(key);
       assert.ok(item?.incoming);
       const incoming = item.incoming;

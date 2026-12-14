@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveInstagram, ProfileLookupError } from "../lib/instagram-assets";
-import { captions, subscribe } from "../lib/instagram";
+import { captions, subscribe, inboxSubscription } from "../lib/instagram";
 const config = {
   client_id: "111",
   secret: "secret",
@@ -148,6 +148,76 @@ test("Rechecks require a valid app grant with a verified lifetime and matching a
         "recheck",
       ),
       /invalid_grant/,
+    );
+  }
+});
+
+test("Subscription checks only read the current app's fields on the correct Graph host", async () => {
+  const other = { id: "222", subscribed_fields: ["messages", "comments"] };
+  const app = (...fields: string[]) => ({
+    id: config.client_id,
+    subscribed_fields: fields,
+  });
+  for (const [response, expected] of [
+    [{ data: [other] }, "missing"],
+    [{ data: [other, app("messages")] }, "dm"],
+    [{ data: [app("comments")] }, "comment"],
+    [{ data: [app("comments", "messages")] }, "both"],
+    [{ data: [app("mentions")] }, "missing"],
+    [{ data: [{ id: config.client_id }] }, "unknown"],
+    [
+      { data: [other], paging: { next: "https://untrusted.invalid/" } },
+      "unknown",
+    ],
+  ] as const) {
+    for (const token of ["private", "fb:345:private"]) {
+      let calls = 0;
+      const result = await inboxSubscription(
+        config,
+        token,
+        "345",
+        async (url, init) => {
+          calls++;
+          assert.equal(init?.method, "GET");
+          assert.equal(init?.redirect, "error");
+          assert.equal(init?.cache, "no-store");
+          assert.equal(
+            String(url),
+            "https://graph." +
+              (token.startsWith("fb:") ? "facebook" : "instagram") +
+              ".com/v27.0/345/subscribed_apps",
+          );
+          assert.equal(
+            new Headers(init.headers).get("Authorization"),
+            "Bearer private",
+          );
+          return Response.json(response);
+        },
+      );
+      assert.equal(result, expected);
+      assert.equal(calls, 1);
+    }
+  }
+});
+test("Subscription actions reject other assets and unconfirmed responses", async () => {
+  for (const fn of [subscribe, inboxSubscription]) {
+    let calls = 0;
+    await assert.rejects(
+      fn(config, "fb:345:private", "346", async () => {
+        calls++;
+        return denied();
+      }),
+      /Invalid Instagram account/,
+    );
+    assert.equal(calls, 0);
+    await assert.rejects(
+      fn(config, "private", "345", async () => denied()),
+      /Instagram request failed/,
+    );
+    await assert.rejects(
+      fn(config, "private", "345", async () =>
+        Response.json({ success: false }),
+      ),
     );
   }
 });

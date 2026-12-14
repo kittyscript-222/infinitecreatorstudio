@@ -381,21 +381,64 @@ export async function refreshToken(token: string, send: typeof fetch = fetch) {
     expires: new Date(Date.now() + result.expires_in * 1000),
   };
 }
+function inboxEndpoint(c: Config, token: string, account: string) {
+  const access = graphAccess(token);
+  if (
+    !/^\d{1,40}$/.test(account) ||
+    (access.account !== "me" && access.account !== account)
+  )
+    throw Error("Invalid Instagram account");
+  return {
+    url: access.origin + "/" + c.version + "/" + account + "/subscribed_apps",
+    headers: { Authorization: "Bearer " + access.token },
+  };
+}
+
+// A subscription is separate from proof that the callback received an event.
+// Never mistake another app on the same account for our own subscription.
+export async function inboxSubscription(
+  c: Config,
+  token: string,
+  account: string,
+  send: typeof fetch = fetch,
+) {
+  const { url, headers } = inboxEndpoint(c, token, account);
+  const result = z
+    .object({
+      data: z
+        .array(
+          z.object({
+            id: z.string().regex(/^\d{1,40}$/),
+            subscribed_fields: z.array(z.string()).optional(),
+          }),
+        )
+        .max(100),
+      paging: z.object({ next: z.string().optional() }).optional(),
+    })
+    .parse(await read(send, url, { method: "GET", headers }));
+  const apps = result.data.filter((app) => app.id === c.client_id);
+  if (!apps.length && !result.paging?.next) return "missing";
+  const fields = apps[0]?.subscribed_fields;
+  if (apps.length !== 1 || !fields) return "unknown";
+  const dm = fields.includes("messages"),
+    comment = fields.includes("comments");
+  if (dm && comment) return "both";
+  if (dm) return "dm";
+  if (comment) return "comment";
+  return "missing";
+}
+
 export async function subscribe(
   c: Config,
   token: string,
   account: string,
   send: typeof fetch = fetch,
 ) {
-  const access = graphAccess(token);
-  const data = await read(
-    send,
-    access.origin + "/" + c.version + "/" + account + "/subscribed_apps",
-    {
-      method: "POST",
-      body: new URLSearchParams({ subscribed_fields: "comments,messages" }),
-      headers: { Authorization: "Bearer " + access.token },
-    },
-  );
+  const { url, headers } = inboxEndpoint(c, token, account);
+  const data = await read(send, url, {
+    method: "POST",
+    body: new URLSearchParams({ subscribed_fields: "comments,messages" }),
+    headers,
+  });
   return z.object({ success: z.literal(true) }).parse(data);
 }

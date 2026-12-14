@@ -283,6 +283,13 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       await t.test(
         "History stays read-only, respects opt-outs and deduplicates webhooks and repeat syncs",
         async () => {
+          const receipts = () =>
+            social(a.person.id, w)
+              .lastDeliveries()
+              .then((events) =>
+                events.sort((a, b) => a.channel.localeCompare(b.channel)),
+              );
+          const before = await receipts();
           const date = new Date(Date.now() - 7200000).toISOString();
           const mock: typeof fetch = async (u) => {
             const url = new URL(String(u));
@@ -361,6 +368,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
           assert.equal(thread?.incoming, undefined);
           assert.equal(thread?.thread.length, 2);
           assert.ok(thread?.thread.every((m) => m.state === "history"));
+          assert.deepEqual(await receipts(), before);
           assert.ok(all.find((l) => l.sender === "333")?.blocked);
           assert.ok(!(await claim()).some((j) => j.workspace === w));
           assert.equal(

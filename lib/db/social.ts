@@ -1,7 +1,7 @@
 import { digest, scopedDb } from "./scoped";
-import { oauthStates, instagram } from "./schema";
+import { oauthStates, instagram, leads, messages } from "./schema";
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, lte, max, inArray, ne } from "drizzle-orm";
 export function social(userId: string, workspaceId: string) {
   const { run } = scopedDb(userId, workspaceId);
   const self = and(
@@ -61,6 +61,36 @@ export function social(userId: string, workspaceId: string) {
           .from(instagram)
           .where(owned),
       ),
+    // Only signed deliveries stored for this connection count. Use the
+    // database receipt time, never a timestamp supplied by a sender.
+    lastDeliveries: (connection?: string) =>
+      run(async (tx, role) => {
+        if (role === "member") return [];
+        return tx
+          .select({
+            connection: leads.connection,
+            channel: messages.channel,
+            received: max(messages.createdAt),
+          })
+          .from(leads)
+          .innerJoin(
+            messages,
+            and(
+              eq(leads.id, messages.lead),
+              eq(leads.workspaceId, messages.workspaceId),
+            ),
+          )
+          .where(
+            and(
+              eq(leads.workspaceId, workspaceId),
+              connection ? eq(leads.connection, connection) : undefined,
+              ne(leads.connection, "practice"),
+              eq(messages.state, "inbound"),
+              inArray(messages.channel, ["DM", "Comment"]),
+            ),
+          )
+          .groupBy(leads.connection, messages.channel);
+      }),
     connect: (data: {
       account: string;
       handle: string;
@@ -132,7 +162,7 @@ export function social(userId: string, workspaceId: string) {
       );
       return rows.length === 1;
     },
-    token: (account: string) =>
+    token: (account: string, connection?: string) =>
       run(
         async (tx) =>
           (
@@ -143,6 +173,7 @@ export function social(userId: string, workspaceId: string) {
                 and(
                   owned,
                   eq(instagram.account, account),
+                  connection ? eq(instagram.id, connection) : undefined,
                   gt(instagram.expires, new Date()),
                 ),
               )

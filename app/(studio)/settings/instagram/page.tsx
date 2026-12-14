@@ -1,12 +1,19 @@
-import { currentAccount } from "@/lib/account";
-import { remember } from "@/lib/account";
+import { currentAccount, remember } from "@/lib/account";
 
 import { importHistory } from "@/lib/db/history";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { social } from "@/lib/db/social";
 import { syncInsights } from "@/lib/db/health";
-import { captions, config, openToken, subscribe } from "@/lib/instagram";
+import { reserve } from "@/lib/db/limits";
+import InboxDelivery, { type InboxResult } from "./inbox-delivery";
+import {
+  captions,
+  config,
+  openToken,
+  subscribe,
+  inboxSubscription,
+} from "@/lib/instagram";
 import { profiles } from "@/lib/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -26,7 +33,6 @@ const messages: Record<string, string> = {
     "Access could not be confirmed. Use Connect Instagram and choose the same account again. Your saved data is still here.",
   check_limit: "Please wait ten minutes before checking access again.",
   synced: "Performance sync complete.",
-  subscribed: "Comments and messages subscribed.",
   wait: "Check the expiry date or wait five minutes before syncing again.",
   connected: "Connected. Switch accounts in My studio.",
   state: "The connection expired or the workspace changed. Start again.",
@@ -85,6 +91,12 @@ export default async function Instagram({
     { active, rows: all } = await currentAccount(),
     activeId = active?.id,
     rows = all.filter((row) => !active || active.id === row.id),
+    inboxEnabled =
+      process.env.INSTAGRAM_INBOX === "true" && s.role !== "member",
+    deliveries =
+      inboxEnabled && rows.length
+        ? await connections.lastDeliveries(activeId)
+        : [],
     pending =
       s.role !== "member" && config()
         ? await connections.pendingUntil()
@@ -183,7 +195,57 @@ export default async function Instagram({
                 <button>Check access with Meta</button>
               </form>
             )}
-            {s.role !== "member" && process.env.INSTAGRAM_INBOX === "true" && (
+            {inboxEnabled && (
+              <InboxDelivery
+                key={connection}
+                handle={handle}
+                dm={
+                  deliveries.find(
+                    (d) => d.connection === connection && d.channel === "DM",
+                  )?.received
+                }
+                comment={
+                  deliveries.find(
+                    (d) =>
+                      d.connection === connection && d.channel === "Comment",
+                  )?.received
+                }
+                expired={expires <= new Date()}
+                action={async (form: FormData): Promise<InboxResult> => {
+                  "use server";
+                  const c = await accountContext(id, connection, activeId);
+                  const settings = config();
+                  const operation = form.get("operation");
+                  if (
+                    !settings ||
+                    process.env.INSTAGRAM_INBOX !== "true" ||
+                    (operation !== "check" && operation !== "subscribe")
+                  )
+                    return "expired";
+                  const sealed = await social(c.userId, id).token(
+                    account,
+                    connection,
+                  );
+                  if (!sealed) return "expired";
+                  if (!(await reserve("instagramInbox", connection)))
+                    return "limit";
+                  try {
+                    const token = openToken(
+                      sealed,
+                      settings.key,
+                      id + ":" + account,
+                    );
+                    if (operation === "check")
+                      return await inboxSubscription(settings, token, account);
+                    await subscribe(settings, token, account);
+                    return "subscribed";
+                  } catch {
+                    return operation === "check" ? "unknown" : "failed";
+                  }
+                }}
+              />
+            )}
+            {inboxEnabled && (
               <form
                 className="fields"
                 action={async () => {
@@ -248,41 +310,6 @@ export default async function Instagram({
                     Last attempt {sync.toISOString().slice(0, 16)} UTC
                   </p>
                 )}
-              </form>
-            )}
-            {process.env.INSTAGRAM_INBOX === "true" && (
-              <form
-                action={async () => {
-                  "use server";
-                  const c = await accountContext(id, connection, activeId),
-                    settings = config();
-                  if (
-                    c.role === "member" ||
-                    process.env.INSTAGRAM_INBOX !== "true"
-                  )
-                    throw Error("Unavailable");
-                  const sealed = await social(c.userId, id).token(account);
-                  if (!settings || !sealed)
-                    redirect("/settings/instagram?status=failed");
-                  try {
-                    await subscribe(
-                      settings,
-                      openToken(sealed, settings.key, id + ":" + account),
-                      account,
-                    );
-                  } catch {
-                    redirect("/settings/instagram?status=failed");
-                  }
-                  redirect("/settings/instagram?status=subscribed");
-                }}
-              >
-                <p>
-                  Import incoming DM and comment text into the workspace for
-                  review by admins and owners.
-                </p>
-                <button className="secondary" disabled={expires <= new Date()}>
-                  Subscribe inbox
-                </button>
               </form>
             )}
             <p>

@@ -160,6 +160,8 @@ export async function rehearseInstagram(
           settings.text.includes("Studio access until"),
       );
       assert.ok(!settings.text.includes("fixture-token"));
+      assert.ok(settings.text.includes("Check subscription"));
+      assert.ok(settings.text.includes("No live delivery yet"));
       const connection = async () =>
         (
           await root.query(
@@ -251,6 +253,11 @@ export async function rehearseInstagram(
         ).rowCount,
         2,
       );
+      const delivered = await call("/settings/instagram", session);
+      assert.equal(delivered.status, 200);
+      assert.ok(delivered.text.includes("Live inbox"));
+      assert.ok(!delivered.text.includes("No live delivery yet"));
+      assert.ok(!delivered.text.includes("fixture-token"));
       await root.query(
         "update instagram_accounts set expires=now() - interval '1 minute' where workspace_id=$1",
         [id],

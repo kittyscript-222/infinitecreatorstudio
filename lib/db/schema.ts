@@ -307,6 +307,12 @@ export const results = pgTable(
     ...tenant(),
     external: text(),
     sourceConnection: uuid("source_connection"),
+    supplemented: boolean().notNull().default(false),
+    revision: integer().notNull().default(1),
+    history: jsonb()
+      .$type<import("../measurements").Snapshot[]>()
+      .notNull()
+      .default([]),
     permalink: text(),
     title: text().notNull(),
     platform: text().notNull(),

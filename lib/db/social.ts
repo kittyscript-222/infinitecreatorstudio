@@ -51,13 +51,21 @@ export function social(userId: string, workspaceId: string) {
       run(async (tx, role) => {
         if (role === "member") return [];
         const rows = await tx
-          .select({ handle: instagram.handle, posts: instagram.unranked })
+          .select({
+            connection: instagram.id,
+            handle: instagram.handle,
+            posts: instagram.unranked,
+          })
           .from(instagram)
           .where(
             and(owned, connection ? eq(instagram.id, connection) : undefined),
           );
         return rows.flatMap((row) =>
-          row.posts.map((p) => ({ ...p, handle: row.handle })),
+          row.posts.map((p) => ({
+            ...p,
+            handle: row.handle,
+            connection: row.connection,
+          })),
         );
       }),
     list: () =>

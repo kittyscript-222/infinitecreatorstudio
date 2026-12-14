@@ -306,6 +306,7 @@ export async function captions(
 }
 const metric = z.number().int().min(0).max(2147483647);
 export type PendingPost = {
+  format?: "Carousel" | "Reel" | "Video" | "Photo";
   external: string;
   title: string;
   published: string;
@@ -480,6 +481,14 @@ export async function insights(
         p.caption?.trim().split("\n")[0].slice(0, 160) ||
         "Instagram post " + p.id,
       permalink = postLink(p.permalink);
+    const format =
+      p.media_type === "CAROUSEL_ALBUM"
+        ? "Carousel"
+        : p.media_product_type === "REELS"
+          ? "Reel"
+          : p.media_type === "VIDEO"
+            ? "Video"
+            : "Photo";
     if (
       !reach ||
       shares === undefined ||
@@ -489,6 +498,7 @@ export async function insights(
     ) {
       pending.set(external, {
         external,
+        format,
         title,
         permalink,
         published: published.toISOString(),
@@ -506,14 +516,7 @@ export async function insights(
         title,
         permalink,
         platform: "Instagram",
-        format:
-          p.media_type === "CAROUSEL_ALBUM"
-            ? "Carousel"
-            : p.media_product_type === "REELS"
-              ? "Reel"
-              : p.media_type === "VIDEO"
-                ? "Video"
-                : "Photo",
+        format,
         intent: "Unclassified",
         published,
         reach,

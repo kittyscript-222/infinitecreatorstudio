@@ -363,3 +363,28 @@
     color: #64728e;
   }
 }
+.title h1 {
+  margin: 8px 0 0;
+}
+.title p,
+.introduction {
+  margin: 10px 0 0;
+  font-size: 16px;
+}
+.title,
+.importer,
+.importer + details {
+  scroll-margin-top: 82px;
+}
+.card {
+  grid-template-columns: minmax(0, 1fr);
+}
+.card h3,
+.meta {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 580px) {
+  .title h1 {
+    font-size: 34px;
+  }
+}

@@ -16,6 +16,8 @@ import {
   type DataPoint,
   type Metric,
 } from "@/lib/post-comparison";
+import type { ReportPoint, ReportSummary } from "@/lib/performance-report";
+import ExportReport from "./report";
 import css from "./explorer.module.css";
 
 const metrics = Object.keys(metricLabels) as Metric[];
@@ -45,13 +47,13 @@ export function ComparePost({ id }: { id: string }) {
   ) : null;
 }
 
-export default function Explorer({
-  posts,
-  children,
-}: {
-  posts: DataPoint[];
-  children: ReactNode;
-}) {
+export default function Explorer(
+  props: (
+    | { posts: ReportPoint[]; report: ReportSummary }
+    | { posts: DataPoint[]; report?: never }
+  ) & { children: ReactNode },
+) {
+  const { posts, children } = props;
   const panel = useRef<HTMLElement>(null);
   const [comparison, show] = useState(false);
   const [first, setFirst] = useState<string>();
@@ -94,11 +96,16 @@ export default function Explorer({
                 </button>
               )}
             </div>
-            <span className="hint">
-              {posts.length === 1
-                ? "Compare after your second post"
-                : posts.length + " posts in view"}
-            </span>
+            <div className="actions">
+              <span className="hint">
+                {posts.length === 1
+                  ? "Compare after your second post"
+                  : posts.length + " posts in view"}
+              </span>
+              {props.report && (
+                <ExportReport posts={props.posts} report={props.report} />
+              )}
+            </div>
           </div>
           {active ? (
             <Comparison

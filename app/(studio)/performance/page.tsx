@@ -7,10 +7,10 @@ import { planning } from "@/lib/db/planning";
 import { intents, platform } from "@/lib/ai/model";
 import { patterns } from "@/lib/calendar";
 import { openingAnalysis } from "@/lib/opening-analysis";
+import { totals } from "@/lib/performance-report";
 import { rankPosts, signals } from "@/lib/performance";
 import Link from "next/link";
 import {
-  ChartNoAxesCombined,
   Heart,
   MessageCircle,
   Bookmark,
@@ -21,6 +21,11 @@ import {
   Camera,
 } from "lucide-react";
 import { revalidatePath } from "next/cache";
+import { examplePosts } from "./sample";
+import Welcome, { AddResults } from "./welcome";
+import History from "./history";
+import Pending from "./pending";
+import MetricsEditor from "./metrics-editor";
 import Sync from "./sync";
 import ImportPosts from "./import-posts";
 import Explorer, { ComparePost } from "./explorer";
@@ -50,6 +55,14 @@ const icons = {
   shares: Send,
   reach: Users,
 };
+const sourceLabel = (r: { external: string | null; supplemented: boolean }) =>
+  r.supplemented
+    ? "Completed manually"
+    : r.external?.startsWith("ig:")
+      ? "Synced"
+      : r.external?.includes(":csv:")
+        ? "CSV"
+        : "Manual";
 const num = (n: number) => n.toLocaleString("en-US");
 export default async function Performance({
   searchParams,
@@ -75,7 +88,18 @@ export default async function Performance({
         : [],
     ]),
     { invalid, manual } = params;
-  const missing = new Set(pending.map((p) => p.external));
+  const covered = new Set(
+    rows.flatMap((row) => {
+      if (row.supplemented) return [row.external];
+      const imported = row.external?.match(/:csv:(ig:\d+)$/);
+      return imported ? [imported[1]] : [];
+    }),
+  );
+  const waiting = pending
+    .filter((p) => !covered.has(p.external))
+    .map((p) => ({ ...p, permalink: postLink(p.permalink) }))
+    .sort((a, b) => b.published.localeCompare(a.published));
+  const missing = new Set(waiting.map((p) => p.external));
   const selected = connections.filter((c) => !account || c.id === account),
     ready = selected.filter((c) => c.expires > new Date());
   const enabled = process.env.INSTAGRAM_INSIGHTS === "true" && !!config(),
@@ -90,8 +114,7 @@ export default async function Performance({
       (!c.sync || +c.sync < Date.now() - 300000),
   );
   const eligible = rows.filter((r) => !r.external || !missing.has(r.external));
-  const { ranked, reach, total, average } = rankPosts(eligible);
-  const groups = patterns(eligible);
+  const { ranked } = rankPosts(eligible);
   const choices = [...new Set(eligible.map((r) => r.format))].sort(),
     format = choices.find((f) => f === params.format) ?? "",
     sort = params.sort === "recent" ? "recent" : "rank";
@@ -103,6 +126,18 @@ export default async function Performance({
       (!format || post.format === format) &&
       (!days || +post.published >= since),
   );
+  const subset = filtered.map((r) => r.post);
+  const { reach, total, average } = totals(subset);
+  const groups = patterns(subset);
+  const report = {
+    subtitle: [
+      active ? "@" + active.handle : "All accounts",
+      format || "All formats",
+      days ? "Last " + days + " days" : "All dates",
+    ].join(" · "),
+    benchmark: ranked.length,
+    next: filtered[0]?.next ?? "",
+  };
   if (sort === "recent")
     filtered.sort((a, b) => +b.post.published - +a.post.published);
   const pages = Math.ceil(filtered.length / 12),
@@ -110,6 +145,16 @@ export default async function Performance({
       1,
       Math.min(pages, Number.parseInt(params.page ?? "") || 1),
     );
+  const visible = filtered.slice((page - 1) * 12, page * 12);
+  const changes = new Map(
+    (visible.length
+      ? await planning(s.userId, id).changes(
+          visible.map((r) => r.post.id),
+          account,
+        )
+      : []
+    ).map((row) => [row.id, row]),
+  );
   function href(f = format, order = sort, p = 1, range = days) {
     return (
       "/performance?" +
@@ -123,151 +168,132 @@ export default async function Performance({
   }
   return (
     <Shell active="/performance">
-      <div className="eyebrow">03 · Publish</div>
-      <h1>Post performance</h1>
-      {active && <p>Instagram · @{active.handle}</p>}
-      <section className={"panel row " + css.status}>
-        <div className={css.connection}>
-          <div className={css.icon}>
-            <Camera size={22} />
+      <div id="performance-start" className={"row " + css.title}>
+        <div>
+          <div className="eyebrow">03 · Publish</div>
+          <h1>Post performance</h1>
+          {active && <p>Instagram · @{active.handle}</p>}
+        </div>
+        {ranked.length > 0 && (
+          <div className="actions">
+            <AddResults />
           </div>
-          <div>
-            <strong>
-              {sync
-                ? "Instagram Insights"
-                : active?.manual
-                  ? "Manual profile"
-                  : !manager
-                    ? "Shared results"
-                    : active?.expired
-                      ? "Reconnect Instagram"
-                      : "Automatic imports"}
-            </strong>
-            <p className="hint">
-              {sync
-                ? (last
-                    ? "Last synced " +
-                      last.toISOString().slice(0, 16).replace("T", " ") +
-                      " UTC. "
-                    : "") +
-                  (process.env.CRON_SECRET &&
-                  process.env.VERCEL_ENV === "production"
-                    ? "Daily background sync. "
-                    : "") +
-                  "Checks up to 200 recent posts when you open Analytics, at most once an hour."
-                : !manager
-                  ? "Workspace managers can refresh connected accounts."
+        )}
+      </div>
+      {enabled || active || !manager ? (
+        <section className={"panel row " + css.status}>
+          <div className={css.connection}>
+            <div className={css.icon}>
+              <Camera size={22} />
+            </div>
+            <div>
+              <strong>
+                {sync
+                  ? "Instagram Insights"
                   : active?.manual
-                    ? "Manual profiles don’t have Insights access. Connect a Creator or Business account to import posts."
-                    : !enabled
-                      ? "Instagram Insights isn’t enabled here yet. You can still add past results below."
-                      : selected.length
-                        ? "Reconnect your account to resume imports."
-                        : "Connect a professional Instagram account to import posts automatically."}
-            </p>
-            {sync &&
-              ready.map(
-                (c) =>
-                  c.insightsIssue && (
-                    <p key={c.id} role="status" className="hint">
-                      @{c.handle} · {problems[c.insightsIssue]}
-                    </p>
-                  ),
-              )}
-            {sync &&
-              !automatic &&
-              ready.some(
-                (c) =>
-                  !c.insightsIssue &&
-                  c.sync &&
-                  (!c.insightsAt || c.sync > c.insightsAt),
-              ) && (
+                    ? "Manual profile"
+                    : !manager
+                      ? "Shared results"
+                      : active?.expired
+                        ? "Reconnect Instagram"
+                        : "Automatic imports"}
+              </strong>
+              <p className="hint">
+                {sync
+                  ? (last
+                      ? "Last synced " +
+                        last.toISOString().slice(0, 16).replace("T", " ") +
+                        " UTC. "
+                      : "") +
+                    (process.env.CRON_SECRET &&
+                    process.env.VERCEL_ENV === "production"
+                      ? "Daily background sync. "
+                      : "") +
+                    "Checks up to 200 recent posts when you open Analytics, at most once an hour."
+                  : !manager
+                    ? "Workspace managers can refresh connected accounts."
+                    : active?.manual
+                      ? "Manual profiles don’t have Insights access. Connect a Creator or Business account to import posts."
+                      : !enabled
+                        ? "Instagram Insights isn’t enabled here yet. You can still add past results below."
+                        : selected.length
+                          ? "Reconnect your account to resume imports."
+                          : "Connect a professional Instagram account to import posts automatically."}
+              </p>
+              {sync &&
+                ready.map(
+                  (c) =>
+                    c.insightsIssue && (
+                      <p key={c.id} role="status" className="hint">
+                        @{c.handle} · {problems[c.insightsIssue]}
+                      </p>
+                    ),
+                )}
+              {sync &&
+                !automatic &&
+                ready.some(
+                  (c) =>
+                    !c.insightsIssue &&
+                    c.sync &&
+                    (!c.insightsAt || c.sync > c.insightsAt),
+                ) && (
+                  <p className="hint">
+                    Still waiting for the latest import. If it doesn’t finish,
+                    check Insights permissions and refresh after five minutes.
+                  </p>
+                )}
+              {sync && ready.length !== selected.length && (
                 <p className="hint">
-                  Still waiting for the latest import. If it doesn’t finish,
-                  check Insights permissions and refresh after five minutes.
+                  Expired accounts were excluded from refresh.
                 </p>
               )}
-            {sync && ready.length !== selected.length && (
-              <p className="hint">
-                Expired accounts were excluded from refresh.
-              </p>
-            )}
-            {manager && (
-              <Link className="blue hint" href="/settings/instagram">
-                {sync ? "Manage connections" : "Instagram settings"} →
-              </Link>
-            )}
-          </div>
-        </div>
-        {sync && (
-          <Sync
-            workspace={id}
-            connection={account ?? ""}
-            key={id + account}
-            automatic={automatic}
-          />
-        )}
-      </section>
-      {pending.length > 0 && (
-        <details className="panel my-4" open={!ranked.length}>
-          <summary>Waiting for Insights · {pending.length}</summary>
-          <p className="hint">
-            Instagram hasn’t returned a complete set of metrics or positive
-            reach. These posts stay out of the rankings until they can be
-            compared.
-          </p>
-          {pending.map((p) => (
-            <div className="py-3 border-t" key={p.external}>
-              <div className={css.meta}>
-                @{p.handle} · {p.published.slice(0, 10)}
-              </div>
-              <strong>{p.title}</strong>
-              <p className="hint">
-                {(["reach", ...signals] as const)
-                  .map(
-                    (k) => k + " " + (p[k] == null ? "unavailable" : num(p[k])),
-                  )
-                  .join(" · ")}
-              </p>
-              {postLink(p.permalink) && (
-                <a
-                  className="blue hint"
-                  href={postLink(p.permalink)!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View on Instagram ↗
-                </a>
+              {manager && (
+                <Link className="blue hint" href="/settings/instagram">
+                  {sync ? "Manage connections" : "Instagram settings"} →
+                </Link>
               )}
             </div>
-          ))}
-        </details>
-      )}
-      {!ranked.length ? (
-        <section className={css.empty}>
-          <div className={css.icon}>
-            <ChartNoAxesCombined size={28} />
           </div>
-          <h2>See what gets a response</h2>
-          <p>
-            As results arrive, each post gets a rank, a score out of 10 and a
-            suggestion for your next post.
-          </p>
-          {manager && !sync && !active?.manual && enabled && (
-            <Link className="blue" href="/settings/instagram">
-              Connect Instagram →
-            </Link>
+          {sync && (
+            <Sync
+              workspace={id}
+              connection={account ?? ""}
+              key={id + account}
+              automatic={automatic}
+            />
           )}
         </section>
+      ) : (
+        <p className={css.introduction}>
+          Track Instagram, TikTok and YouTube posts here. Automatic Instagram
+          sync is currently off.
+        </p>
+      )}
+      {!!waiting.length && (
+        <Pending
+          key={id + account}
+          workspace={id}
+          account={account ?? ""}
+          posts={waiting}
+          expanded={!ranked.length}
+        />
+      )}
+      {!ranked.length ? (
+        waiting.length ? null : (
+          <Welcome data={examplePosts()} />
+        )
       ) : (
         <>
           <div className={css.totals}>
             {(
               [
-                ["Posts", num(ranked.length)],
+                ["Posts", num(filtered.length)],
                 ["Total reach", num(reach)],
                 ["Interactions", num(total)],
-                ["Engagement", average.toFixed(2) + "%"],
+                [
+                  "Engagement",
+                  filtered.length ? average.toFixed(2) + "%" : "—",
+                ],
               ] as const
             ).map(([label, n]) => (
               <div key={label}>
@@ -304,12 +330,13 @@ export default async function Performance({
           </div>
           {(days > 0 || format) && (
             <p className="hint">
-              Filters apply to the chart and post list. Totals, scores and
-              patterns use all available results.
+              Totals and patterns reflect your filters. Ranks and scores still
+              compare all {ranked.length} posts.
             </p>
           )}
           <Explorer
             key={[id, account, days, format].join(":")}
+            report={report}
             posts={filtered.map(({ post: p, engagement, rank, score }) => {
               const handle = connections.find(
                 (c) => c.id === p.sourceConnection,
@@ -317,6 +344,7 @@ export default async function Performance({
               return {
                 id: p.id,
                 title: p.title,
+                source: sourceLabel(p),
                 channel: [p.platform, handle && "@" + handle, p.format]
                   .filter(Boolean)
                   .join(" · "),
@@ -380,175 +408,205 @@ export default async function Performance({
               </section>
             )}
             <div className={css.stack}>
-              {filtered
-                .slice((page - 1) * 12, page * 12)
-                .map(
-                  ({
-                    post: r,
-                    rank,
-                    engagement,
-                    count,
-                    score,
-                    worked,
-                    lagged,
-                    next,
-                    focus,
-                  }) => {
-                    const opening = openingAnalysis(r, eligible);
-                    const synced = r.external?.startsWith("ig:"),
-                      handle = connections.find(
-                        (c) => c.id === r.sourceConnection,
-                      )?.handle;
-                    return (
-                      <article key={r.id} className={"panel " + css.card}>
-                        <header>
-                          <b className={css.rank}>#{rank}</b>
-                          <div>
-                            <div className={css.meta}>
-                              {r.platform} {handle && "· @" + handle} ·{" "}
-                              {r.format} ·{" "}
-                              {r.published.toISOString().slice(0, 10)} ·{" "}
-                              {synced
-                                ? "Synced"
-                                : r.external?.includes(":csv:")
-                                  ? "CSV"
-                                  : "Manual"}{" "}
-                              {r.intent !== "Unclassified" && " · " + r.intent}
-                            </div>
-                            <h3>{r.title}</h3>
+              {visible.map(
+                ({
+                  post: r,
+                  rank,
+                  engagement,
+                  count,
+                  score,
+                  worked,
+                  lagged,
+                  next,
+                  focus,
+                }) => {
+                  const reading = changes.get(r.id);
+                  const counts = {
+                    likes: r.likes,
+                    comments: r.comments,
+                    shares: r.shares,
+                    reach: r.reach,
+                    saves: r.saves,
+                  };
+                  const opening = openingAnalysis(r, eligible);
+                  const synced = r.external?.startsWith("ig:"),
+                    handle = connections.find(
+                      (c) => c.id === r.sourceConnection,
+                    )?.handle;
+                  return (
+                    <article key={r.id} className={"panel " + css.card}>
+                      <header>
+                        <b className={css.rank}>#{rank}</b>
+                        <div>
+                          <div className={css.meta}>
+                            {r.platform} {handle && "· @" + handle} · {r.format}{" "}
+                            · {r.published.toISOString().slice(0, 10)} ·{" "}
+                            {sourceLabel(r)}{" "}
+                            {r.intent !== "Unclassified" && " · " + r.intent}
                           </div>
-                          <div className={css.score}>
-                            <strong>
-                              {score}
-                              <small>/10</small>
-                            </strong>
-                            <div>
-                              <span style={{ width: score * 10 + "%" }} />
-                            </div>
-                          </div>
-                        </header>
-                        <div className={css.metrics}>
-                          <div>
-                            <span>
-                              <Activity size={15} />
-                              Engagement
-                            </span>
-                            <b>{engagement.toFixed(2)}%</b>
-                            <small>{num(count)} interactions</small>
-                          </div>
-                          {(["reach", ...signals] as const).map((key) => {
-                            const Icon = icons[key];
-                            return (
-                              <div key={key}>
-                                <span>
-                                  <Icon size={15} />
-                                  {key}
-                                </span>
-                                <b>{num(r[key])}</b>
-                              </div>
-                            );
-                          })}
+                          <h3>{r.title}</h3>
                         </div>
-                        {(r.reach < 100 ||
-                          ranked.length < 3 ||
-                          +r.published > Date.now() - 86400000) && (
+                        <div className={css.score}>
+                          <strong>
+                            {score}
+                            <small>/10</small>
+                          </strong>
+                          <div>
+                            <span style={{ width: score * 10 + "%" }} />
+                          </div>
+                        </div>
+                      </header>
+                      <div className={css.metrics}>
+                        <div>
+                          <span>
+                            <Activity size={15} />
+                            Engagement
+                          </span>
+                          <b>{engagement.toFixed(2)}%</b>
+                          <small>{num(count)} interactions</small>
+                        </div>
+                        {(["reach", ...signals] as const).map((key) => {
+                          const Icon = icons[key];
+                          return (
+                            <div key={key}>
+                              <span>
+                                <Icon size={15} />
+                                {key}
+                              </span>
+                              <b>{num(r[key])}</b>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {(r.reach < 100 ||
+                        ranked.length < 3 ||
+                        +r.published > Date.now() - 86400000) && (
+                        <p className="hint">
+                          Early result · A new post, small reach or few
+                          comparisons can make a rating change quickly.
+                        </p>
+                      )}
+                      <div className={css.notes}>
+                        {[
+                          ["What worked", worked],
+                          ["Where it lagged", lagged],
+                          ["Try next", next],
+                        ].map(([name, note]) => (
+                          <div key={name}>
+                            <strong>{name}</strong>
+                            <p>{note}</p>
+                          </div>
+                        ))}
+                      </div>
+                      {reading && reading.revision === r.revision && (
+                        <History
+                          current={{ ...counts, at: r.updatedAt.toISOString() }}
+                          previous={reading.history}
+                        />
+                      )}
+                      {opening && (
+                        <details className={css.opening}>
+                          <summary>
+                            Analyze the opening · {opening.title}
+                          </summary>
+                          {opening.evidence && <p>{opening.evidence}</p>}
+                          <p>{opening.test}</p>
                           <p className="hint">
-                            Early result · A new post, small reach or few
-                            comparisons can make a rating change quickly.
+                            {opening.evidence
+                              ? "This comparison"
+                              : "A comparison"}{" "}
+                            uses the same account view, platform and format,
+                            with at least three other posts in each group. Only
+                            posts at least a day old with reach of 100 or more
+                            count.{" "}
+                            {opening.evidence
+                              ? "Topic and distribution can also affect engagement."
+                              : "There isn’t enough history for that comparison yet."}
                           </p>
-                        )}
-                        <div className={css.notes}>
-                          {[
-                            ["What worked", worked],
-                            ["Where it lagged", lagged],
-                            ["Try next", next],
-                          ].map(([name, note]) => (
-                            <div key={name}>
-                              <strong>{name}</strong>
-                              <p>{note}</p>
-                            </div>
-                          ))}
-                        </div>
-                        {opening && (
-                          <details className={css.opening}>
-                            <summary>
-                              Analyze the opening · {opening.title}
-                            </summary>
-                            {opening.evidence && <p>{opening.evidence}</p>}
-                            <p>{opening.test}</p>
-                            <p className="hint">
-                              {opening.evidence
-                                ? "This comparison"
-                                : "A comparison"}{" "}
-                              uses the same account view, platform and format,
-                              with at least three other posts in each group.
-                              Only posts at least a day old with reach of 100 or
-                              more count.{" "}
-                              {opening.evidence
-                                ? "Topic and distribution can also affect engagement."
-                                : "There isn’t enough history for that comparison yet."}
-                            </p>
-                          </details>
-                        )}
-                        <div className="row">
-                          <div className="actions">
-                            <CreateButton
-                              className="small"
-                              seed={{
-                                title: r.title,
-                                format:
-                                  r.format === "Reel" || r.format === "Story"
-                                    ? r.format
-                                    : "Carousel",
-                                intent: r.intent,
-                                platform: r.platform,
-                                followUp: {
-                                  id: r.id,
-                                  focus,
-                                  reference: postLink(r.permalink) ?? undefined,
-                                },
+                        </details>
+                      )}
+                      <div className="row">
+                        <div className="actions">
+                          <CreateButton
+                            className="small"
+                            seed={{
+                              title: r.title,
+                              format:
+                                r.format === "Reel" || r.format === "Story"
+                                  ? r.format
+                                  : "Carousel",
+                              intent: r.intent,
+                              platform: r.platform,
+                              followUp: {
+                                id: r.id,
+                                focus,
+                                reference: postLink(r.permalink) ?? undefined,
+                              },
+                            }}
+                          >
+                            Draft follow-up
+                          </CreateButton>
+                          <ComparePost id={r.id} />
+                          {(!synced || (manager && r.supplemented)) && (
+                            <MetricsEditor
+                              key={r.revision}
+                              title={r.title}
+                              account={account ?? ""}
+                              workspace={id}
+                              target={{
+                                type: "edit",
+                                id: r.id,
+                                revision: r.revision,
                               }}
-                            >
-                              Draft follow-up
-                            </CreateButton>
-                            <ComparePost id={r.id} />
-                          </div>
-                          <Link className="blue" href={"/ideas?expand=" + r.id}>
-                            Expand idea{" "}
-                            <ArrowUpRight size={16} className="inline" />
-                          </Link>
-                          {postLink(r.permalink) && (
-                            <a
-                              className="blue"
-                              href={postLink(r.permalink)!}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              View on Instagram ↗
-                            </a>
+                              initial={counts}
+                            />
                           )}
-                          <details>
-                            <summary>Remove</summary>
-                            <p className="hint">
-                              This only removes the result from Studio.{" "}
-                              {synced && "The next import can restore it."}
-                            </p>
-                            <form
-                              action={async () => {
-                                "use server";
-                                const c = await context(id);
-                                await planning(c.userId, id).remove(r.id);
-                                revalidatePath("/performance");
-                              }}
-                            >
-                              <button>Confirm removal</button>
-                            </form>
-                          </details>
                         </div>
-                      </article>
-                    );
-                  },
-                )}
+                        <Link className="blue" href={"/ideas?expand=" + r.id}>
+                          Expand idea{" "}
+                          <ArrowUpRight size={16} className="inline" />
+                        </Link>
+                        {postLink(r.permalink) && (
+                          <a
+                            className="blue"
+                            href={postLink(r.permalink)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View on Instagram ↗
+                          </a>
+                        )}
+                        <details>
+                          <summary>Remove</summary>
+                          <p className="hint">
+                            This only removes the result from Studio.{" "}
+                            {synced && "The next import can restore it."} Metric
+                            history will also be removed.
+                          </p>
+                          <form
+                            action={async () => {
+                              "use server";
+                              const c = await context(id);
+                              if (
+                                (await currentAccount()).active?.id !== account
+                              )
+                                throw Error("Account changed");
+                              await planning(c.userId, id).remove(
+                                r.id,
+                                account,
+                                r.revision,
+                              );
+                              revalidatePath("/performance");
+                            }}
+                          >
+                            <button>Confirm removal</button>
+                          </form>
+                        </details>
+                      </div>
+                    </article>
+                  );
+                },
+              )}
             </div>
             {pages > 1 && (
               <nav className="row" aria-label="Post pages">
@@ -595,7 +653,11 @@ export default async function Performance({
         account={account ?? ""}
         handle={active?.handle}
       />
-      <details open={!!invalid || manual === "1"} className="panel my-6">
+      <details
+        id="single-post"
+        open={!!invalid || manual === "1"}
+        className="panel my-6"
+      >
         <summary>+ Add past post</summary>
         <form action="/api/performance" method="post" className="fields mt-5">
           <input type="hidden" name="workspace" value={id} />

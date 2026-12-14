@@ -71,7 +71,7 @@ export default function ImportPosts({
     });
   }
   return (
-    <details className={"panel my-6 " + css.importer}>
+    <details id="import-results" className={"panel my-6 " + css.importer}>
       <summary>Import past posts from CSV</summary>
       <div className="row">
         <p className="hint">

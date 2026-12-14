@@ -79,7 +79,12 @@ function verifyMedia(file: string, fit: boolean) {
   );
 }
 
-async function edit(dir: string, token: string, denied: string) {
+async function edit(
+  dir: string,
+  token: string,
+  denied: string,
+  partial: () => Promise<void>,
+) {
   const files = ["red", "blue"].map((color) => {
     const path = resolve(dir, color + ".webm");
     execFileSync("ffmpeg", [
@@ -131,7 +136,7 @@ async function edit(dir: string, token: string, denied: string) {
         { name: "authjs.session-token", value: token, url: origin },
       ]);
       if (process.argv.includes("--customer-only"))
-        return await customerFlow(context, origin);
+        return await customerFlow(context, origin, partial);
       if (process.argv.includes("--creator-only"))
         return await creationFlow(context, origin, files);
       if (process.argv.includes("--voice-only"))
@@ -686,7 +691,7 @@ async function main() {
         userId: person.id,
         expires: new Date(Date.now() + 600000),
       });
-      return { email: person.email, token };
+      return { email: person.email, token, id };
     }
     const included = await fixture(),
       excluded = await fixture();
@@ -739,7 +744,25 @@ async function main() {
           fail(Error("Server exited"));
         });
       });
-      await edit(dir, included.token, excluded.token);
+      await edit(dir, included.token, excluded.token, async () => {
+        await root.query(
+          "update instagram_accounts set unranked=$1::jsonb where workspace_id=$2 and handle='first_fixture'",
+          [
+            JSON.stringify([
+              {
+                external: "ig:991",
+                title: "Studio walkthrough",
+                // Older partial imports predate the format field.
+                published: "2025-12-21T12:00:00.000Z",
+                likes: 0,
+                comments: 2,
+                permalink: null,
+              },
+            ]),
+            included.id,
+          ],
+        );
+      });
     } finally {
       if (server.exitCode === null) server.kill("SIGTERM");
       const timer = setTimeout(() => server.kill("SIGKILL"), 5000);

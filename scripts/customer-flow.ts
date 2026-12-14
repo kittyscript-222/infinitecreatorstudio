@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type { BrowserContext } from "playwright-core";
 
-export async function customerFlow(context: BrowserContext, origin: string) {
+export async function customerFlow(
+  context: BrowserContext,
+  origin: string,
+  partial: () => Promise<void>,
+) {
   const page = await context.newPage();
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -98,6 +103,19 @@ export async function customerFlow(context: BrowserContext, origin: string) {
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await reader.inputValue(), "");
     await open("/performance");
+    await button("Explore sample report").waitFor();
+    await shot("first-report");
+    await button("Explore sample report").click();
+    await button("Compare posts").click();
+    await page.getByRole("combobox", { name: "Post A", exact: true }).waitFor();
+    await button("Close example").click();
+    await page.setViewportSize({ width: 375, height: 840 });
+    await shot("first-report-mobile");
+    await button("Add one post").click();
+    await page.locator('[name="title"]').waitFor();
+    await page.getByText("+ Add past post").click();
+    await page.setViewportSize({ width: 1360, height: 940 });
+    await open("/performance");
     for (const [title, reach, likes, saves, comments, shares] of [
       ["Three ways to open a workshop", 1200, 100, 48, 21, 16],
       ["Choosing a venue", 900, 31, 6, 3, 1],
@@ -191,9 +209,79 @@ export async function customerFlow(context: BrowserContext, origin: string) {
       const imported = page
         .locator("article")
         .filter({ hasText: "Workshop recap" });
-      await imported.getByText(saves === 10 ? "20.60%" : "23.60%").waitFor();
+      await imported
+        .locator("b")
+        .filter({ hasText: saves === 10 ? "20.60%" : "23.60%" })
+        .waitFor();
       assert.equal(await imported.count(), 1);
     }
+    const recap = page.locator("article").filter({ hasText: "Workshop recap" });
+    await recap.getByText(/Metric history · 2 readings/).click();
+    await recap.getByText("+15 interactions").waitFor();
+    await shot("history-mobile");
+    await recap.getByRole("button", { name: "Update metrics" }).click();
+    const metrics = page.getByRole("dialog", { name: "Post metrics" });
+    await metrics.getByLabel("Saves").fill("30");
+    await metrics.getByText("24.60% engagement").waitFor();
+    await button("Save metrics").click();
+    await recap.getByText(/Metric history · 3 readings/).waitFor();
+    await partial();
+    await open("/performance");
+    await page.getByText(/Waiting for Insights/).click();
+    await button("Complete metrics").click();
+    assert.equal(await metrics.getByLabel(/Likes/).inputValue(), "0");
+    assert.equal(
+      await metrics.getByLabel(/Likes/).getAttribute("readonly"),
+      "",
+    );
+    await metrics.getByLabel("Post format").selectOption("Reel");
+    await metrics.getByLabel("Reach").fill("2000");
+    await metrics.getByLabel("Saves").fill("15");
+    await metrics.getByLabel("Shares").fill("8");
+    await shot("complete-mobile");
+    await button("Save metrics").click();
+    await page.getByText(/Completed manually/).waitFor();
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByText(/Completed manually/).waitFor();
+    assert.equal(await page.getByText(/Waiting for Insights/).count(), 0);
+    await page.getByRole("link", { name: "Reel", exact: true }).click();
+    await page.getByText("1 of 5 posts").waitFor();
+    await page.getByText("1.25%", { exact: true }).first().waitFor();
+    await button("Export report").click();
+    const report = page.getByRole("dialog", { name: "Export report" });
+    await report.getByText("2,000", { exact: true }).waitFor();
+    await report.getByText("Studio walkthrough").waitFor();
+    await shot("report-mobile");
+    const file = page.waitForEvent("download");
+    await button("Download CSV").click();
+    const downloaded = await file;
+    assert.ok(downloaded.suggestedFilename().endsWith(".csv"));
+    const csv = await readFile(await downloaded.path(), "utf8");
+    assert.match(csv, /Studio walkthrough/);
+    assert.match(csv, /Completed manually/);
+    assert.doesNotMatch(csv, /Workshop recap/);
+    assert.equal(csv.trim().split("\r\n").length, 2);
+    await button("Close report").click();
+    await page.getByRole("link", { name: "All formats", exact: true }).click();
+    await page.getByText("5 of 5 posts").waitFor();
+    await page.setViewportSize({ width: 1360, height: 940 });
+    await button("Export report").click();
+    await report.getByText("Workshop recap").waitFor();
+    await shot("report");
+    await page.emulateMedia({ media: "print" });
+    const table = page.locator('table[aria-label="Post breakdown"]');
+    await table.waitFor();
+    assert.equal(await table.locator("tbody tr").count(), 5);
+    assert.equal(await page.locator("#performance-start").isVisible(), false);
+    const pdf = await page.pdf({
+      format: "A4",
+      margin: { top: "12mm", bottom: "12mm", left: "12mm", right: "12mm" },
+      path: process.env.CREATOR_SHOTS ? "/tmp/av-report.pdf" : undefined,
+    });
+    assert.ok(pdf.length > 10000);
+    await page.emulateMedia({ media: "screen" });
+    await button("Close report").click();
+    await page.setViewportSize({ width: 375, height: 840 });
     await open("/customers");
     await shot("customer-mobile");
     console.log(

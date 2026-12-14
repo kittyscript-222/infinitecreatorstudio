@@ -1,4 +1,5 @@
 "use server";
+import { editRequest } from "@/lib/measurements";
 import { planning } from "@/lib/db/planning";
 import { batchSchema, eligibleAccount, recordKey } from "@/lib/post-import";
 import { context } from "@/lib/context";
@@ -81,4 +82,27 @@ export async function importResults(
   await planning(s.userId, s.id).importPosts(parsed.data, active?.id);
   revalidatePath("/performance");
   return { count: parsed.data.length };
+}
+
+export async function saveMetrics(
+  workspace: string,
+  account: string,
+  input: unknown,
+) {
+  const s = await context(workspace),
+    { active } = await currentAccount();
+  if ((active?.id ?? "") !== account)
+    return "Account changed. Reload before editing.";
+  const request = editRequest.safeParse(input);
+  if (!request.success)
+    return "Enter positive reach and whole numbers for every interaction.";
+  const saved = await planning(s.userId, s.id).measure(
+    request.data,
+    active?.id,
+  );
+  if (!saved)
+    return "The post changed or is no longer available. Reload for recent results.";
+  revalidatePath("/performance");
+  revalidatePath("/overview");
+  return "";
 }

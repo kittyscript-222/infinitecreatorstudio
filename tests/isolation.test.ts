@@ -300,6 +300,102 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       );
       await sync();
       assert.equal((await ig.list())[0].insightsIssue, null);
+      assert.equal((await ig.pendingPosts())[0].format, "Photo");
+      const analytics = planning(a.person.id, a.id);
+      const fill = {
+        type: "complete",
+        connection: conn.id,
+        external: "ig:2",
+        format: "Photo",
+        counts: { reach: 100, likes: 3, comments: 2, saves: 4, shares: 0 },
+      } as const;
+      assert.equal(await planning(b.person.id, b.id).measure(fill), false);
+      assert.equal(await analytics.measure(fill, b.id), false);
+      assert.equal(
+        await analytics.measure(
+          { ...fill, counts: { ...fill.counts, likes: 4 } },
+          conn.id,
+        ),
+        false,
+      );
+      assert.deepEqual(
+        (
+          await Promise.all([analytics.measure(fill), analytics.measure(fill)])
+        ).sort(),
+        [false, true],
+      );
+      const added = (await stats()).find((r) => r.external === "ig:2")!;
+      assert.equal(added.supplemented, true);
+      const edit = {
+        type: "edit",
+        id: added.id,
+        revision: added.revision,
+        counts: { ...fill.counts, saves: 10 },
+      } as const;
+      assert.equal(await analytics.measure(edit, b.id), false);
+      assert.equal(await analytics.measure(edit, conn.id), true);
+      assert.equal(await analytics.measure(edit, conn.id), false);
+      const changes = async () =>
+        (await analytics.changes([added.id], conn.id))[0];
+      assert.deepEqual(
+        (await changes()).history.map((p) => p.saves),
+        [4],
+      );
+      assert.deepEqual(
+        await planning(b.person.id, b.id).changes([added.id]),
+        [],
+      );
+      for (let saves = 10; saves <= 41; saves++) {
+        assert.ok(
+          await analytics.measure({
+            ...edit,
+            revision: (await changes()).revision,
+            counts: { ...edit.counts, saves },
+          }),
+        );
+        if (saves === 10) assert.equal((await changes()).history.length, 1);
+      }
+      assert.deepEqual(
+        (await changes()).history.map((p) => p.saves),
+        Array.from({ length: 30 }, (_, i) => 40 - i),
+      );
+      await root.query(
+        "update instagram_accounts set sync=null where account=$1",
+        [account],
+      );
+      assert.match(
+        await syncInsights(a.person.id, a.id, account, async () =>
+          Response.json({
+            data: [
+              {
+                id: "2",
+                media_type: "IMAGE",
+                timestamp: added.published.toISOString(),
+                like_count: 7,
+                comments_count: 3,
+                insights: {
+                  data: ["reach", "saved", "shares"].map((name) => ({
+                    name,
+                    values: [{ value: 14 }],
+                  })),
+                },
+              },
+            ],
+          }),
+        ),
+        /^synced&count=1/,
+      );
+      const recovered = (await stats()).filter((r) => r.external === "ig:2");
+      assert.equal(recovered.length, 1);
+      assert.equal(recovered[0].id, added.id);
+      assert.equal(recovered[0].supplemented, false);
+      assert.equal(recovered[0].likes, 7);
+      assert.equal((await changes()).history[0].saves, 41);
+      assert.equal(await analytics.measure(fill), false);
+      assert.equal(
+        await analytics.measure({ ...edit, revision: recovered[0].revision }),
+        false,
+      );
       const refresh = () =>
         renew(a.person.id, a.id, account, async () =>
           Response.json({ access_token: "next", expires_in: 5184000 }),

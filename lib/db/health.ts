@@ -76,6 +76,7 @@ export async function syncInsights(
             target: [results.workspaceId, results.external],
             set: {
               title: sql`excluded.title`,
+              supplemented: false,
               permalink: sql`excluded.permalink`,
               format: sql`excluded.format`,
               published: sql`excluded.published`,

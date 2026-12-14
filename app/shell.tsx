@@ -1,4 +1,5 @@
-import { currentAccount, remember } from "@/lib/account";
+import StudioPicker from "./studio-picker";
+import { currentAccount } from "@/lib/account";
 import { Brand } from "./brand";
 import {
   LayoutDashboard,
@@ -21,12 +22,10 @@ import {
   LogOut,
   UserPlus,
   Menu,
-  ChevronDown,
 } from "lucide-react";
 import Link from "next/link";
 import { requireWorkspace, signOut } from "@/lib/auth";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+
 const routes: Record<string, string> = {
   "AI agents": "/agents",
   Pipeline: "/pipeline",
@@ -95,94 +94,7 @@ export default async function Shell({
 }) {
   const { workspace, user, list } = await requireWorkspace();
   const { active: chosen, options } = await currentAccount();
-  const workspaceId = workspace.id;
-  async function choose(form: FormData) {
-    "use server";
-    const { workspace: w, user } = await requireWorkspace();
-    const id = String(form.get("account"));
-    if (
-      w.id !== workspaceId ||
-      w.role === "member" ||
-      (id && !(await currentAccount()).options.some((a) => a.id === id))
-    )
-      redirect("/settings/instagram");
-    await remember(user.id, w.id, id);
-  }
-  const useNavigation = [
-    "/agents",
-    "/pipeline",
-    "/performance",
-    "/settings/instagram",
-  ].includes(active);
-  const picker = () => (
-    <details className="picker">
-      <summary>
-        <span>
-          {workspace.name}
-          {chosen && (
-            <small>
-              @{chosen.handle}
-              {chosen.manual ? " · Manual" : chosen.expired ? " · Expired" : ""}
-            </small>
-          )}
-        </span>{" "}
-        <ChevronDown size={17} />
-      </summary>
-      {workspace.role !== "member" && (
-        <>
-          <div className="eyebrow">Instagram</div>
-          {[
-            { id: "", handle: "All accounts", manual: false, expired: false },
-            ...options,
-          ].map((a) => (
-            <form
-              key={a.id}
-              {...(useNavigation
-                ? { method: "post", action: "/api/instagram/selection" }
-                : { action: choose.bind(null) })}
-            >
-              <input type="hidden" name="workspace" value={workspaceId} />
-              <input type="hidden" name="page" value={active} />
-              <button
-                className="bare"
-                name="account"
-                value={a.id}
-                aria-pressed={(chosen?.id ?? "") === a.id}
-              >
-                {a.id ? "@" : ""}
-                {a.handle}
-                {a.manual ? " · Manual" : a.expired ? " · Expired" : ""}
-              </button>
-            </form>
-          ))}
-          <Link href="/settings/instagram#add-account">+ Add account</Link>
-        </>
-      )}
-      <div className="eyebrow">Workspaces</div>
-      {list.map((w) => (
-        <form
-          key={w.id}
-          action={async (data: FormData) => {
-            "use server";
-            const { list } = await requireWorkspace();
-            const id = String(data.get("id"));
-            if (!list.some((w) => w.id === id)) throw Error("No access");
-            (await cookies()).set("studio", id, {
-              httpOnly: true,
-              sameSite: "lax",
-              secure: process.env.APP_URL?.startsWith("https"),
-            });
-            redirect("/overview");
-          }}
-        >
-          <input type="hidden" name="id" value={w.id} />
-          <button type="submit" className="bare">
-            {w.name} · {w.role} · {w.id.slice(0, 6)}
-          </button>
-        </form>
-      ))}
-    </details>
-  );
+  const picker = { workspace, list, options, selected: chosen?.id, active };
   const visible = (title: string) =>
     workspace.role !== "member" ||
     ![
@@ -204,7 +116,7 @@ export default async function Shell({
           <summary>
             <Menu /> Menu
           </summary>
-          {picker()}
+          <StudioPicker {...picker} />
           <Link href="/overview">Overview</Link>
           {Object.entries(routes)
             .filter(([title]) => visible(title))
@@ -217,7 +129,7 @@ export default async function Shell({
           <Logout />
         </details>
         <div className="rail">
-          {picker()}
+          <StudioPicker {...picker} />
           <nav>
             <Link
               className={!team && active === "/overview" ? "current" : ""}

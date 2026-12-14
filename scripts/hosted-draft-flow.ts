@@ -25,7 +25,7 @@ export async function hostedDraftFlow(context: BrowserContext, origin: string) {
       }
       return route.continue();
     });
-    await a.locator("textarea[name=topic]").fill("How to film a scene");
+    await a.locator("textarea[name=topic]:visible").fill("How to film a scene");
     await a.getByLabel(/Use AI/).check();
     await button(a, "Build carousel").click();
     await button(a, "Check request").waitFor();
@@ -43,7 +43,7 @@ export async function hostedDraftFlow(context: BrowserContext, origin: string) {
       "Recovered a dropped generation reply after refresh with one charge",
     );
 
-    const first = (page: Page) => page.locator("textarea").first();
+    const first = (page: Page) => page.locator("textarea:visible").first();
     await first(a).fill("A new first slide");
     await button(a, "Save changes").click();
     await saved(a, 2);

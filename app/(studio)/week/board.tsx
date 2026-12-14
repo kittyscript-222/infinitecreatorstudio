@@ -20,6 +20,7 @@ import { rate } from "@/lib/calendar";
 import { Temporal } from "@js-temporal/polyfill";
 import Outcomes from "./outcomes";
 import Cloud, { type CloudProps } from "./cloud";
+import VoiceNote from "../voice-note";
 import Capture from "./capture";
 
 type Props = {
@@ -204,6 +205,59 @@ export default function WeekBoard({
       setBusy(false);
     }
   }
+  const [deck, setDeck] = useState<{
+    source: string;
+    platform: string;
+    key: string;
+    result?: string;
+    message?: string;
+  }>();
+  const currentDeck =
+    deck?.source === source && deck.platform === target ? deck : undefined;
+  async function fromNotes() {
+    if (locked.current) return;
+    const request = {
+      source,
+      platform: target,
+      key: currentDeck?.key ?? crypto.randomUUID(),
+    };
+    locked.current = true;
+    setBusy(true);
+    setDeck({ ...request, message: "Building carousel…" });
+    try {
+      const answer = await generate({
+        key: request.key,
+        kind: "carousel",
+        platform: target,
+        mode: "Teach",
+        intent: "Grow",
+        topic: source.trim(),
+        count: Math.max(
+          6,
+          Math.min(10, 3 + Math.ceil(source.trim().length / 210)),
+        ),
+        spoken: true,
+        ai: false,
+      });
+      setDeck(
+        "result" in answer
+          ? { ...request, result: answer.result }
+          : {
+              ...request,
+              key: answer.pending ? request.key : crypto.randomUUID(),
+              message: answer.error,
+            },
+      );
+    } catch {
+      setDeck({
+        ...request,
+        message: "Couldn’t confirm the draft. Retry to check the same request.",
+      });
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  }
   const pending = week.cards.some((c) => c.key);
   return (
     <div className="fields mt-5">
@@ -342,6 +396,33 @@ export default function WeekBoard({
                 placeholder="Paste a recording transcript to distribute excerpts across the week."
               />
             </label>
+            <div className="actions-inline">
+              <VoiceNote weekly value={source} apply={setSource} />
+              {source.trim().length < 2 ? (
+                <Link href="/carousels#voice" className="blue">
+                  Speak a carousel instead →
+                </Link>
+              ) : source.trim().length > 1800 ? (
+                <span className="hint">
+                  For a single carousel, shorten these notes to 1,800
+                  characters.
+                </span>
+              ) : currentDeck?.result ? (
+                <Link
+                  className="blue"
+                  href={"/carousels/" + currentDeck.result}
+                >
+                  Open carousel →
+                </Link>
+              ) : (
+                <button type="button" onClick={fromNotes}>
+                  Build carousel from notes · Free
+                </button>
+              )}
+              {currentDeck?.message && (
+                <span role="status">{currentDeck.message}</span>
+              )}
+            </div>
             <Capture onText={setSource} />
             <label>
               Voice preferences for Claude

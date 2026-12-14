@@ -1,4 +1,5 @@
 "use client";
+import VoiceNote from "./voice-note";
 import RadarIndex, { Research } from "./trends/radar";
 import { IntentChip } from "@/app/intent-chip";
 import { useEffect, useRef, useState } from "react";
@@ -65,6 +66,7 @@ export default function Shelf({
   const [topic, write] = useState(
       brief?.topic || winner || seed?.lines[0] || "",
     ),
+    [spoken, setSpoken] = useState(false),
     [intent, aim] = useState<Draft["intent"]>(
       brief?.intent || seed?.intent || "Grow",
     ),
@@ -172,7 +174,8 @@ export default function Shelf({
               key,
               account,
               sourceId,
-              formatId: brief?.formatId,
+              formatId: spoken ? undefined : brief?.formatId,
+              spoken,
               kind,
               topic:
                 kind === "trend"
@@ -241,6 +244,28 @@ export default function Shelf({
                 {reader ? reader.slice(0, 65) : "Define your reader →"}
               </Link>
             </div>
+            {kind === "carousel" && (
+              <div id="voice" className="actions-inline">
+                <VoiceNote
+                  value={topic}
+                  disabled={busy || pending !== null}
+                  apply={(text) => {
+                    write(text);
+                    setSpoken(true);
+                    say("");
+                  }}
+                />
+                {spoken && (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={() => setSpoken(false)}
+                  >
+                    Use as a regular topic
+                  </button>
+                )}
+              </div>
+            )}
             <label>
               What do you want to say?
               <textarea
@@ -254,6 +279,14 @@ export default function Shelf({
                 placeholder="For example, a ten-minute Sunday reset for busy team leads"
               />
             </label>
+            {spoken && (
+              <div className="hint">
+                {paid
+                  ? "Claude will adapt your transcript into slides."
+                  : "Your words will be split into slides for free. Use AI for a rewrite."}{" "}
+                Review the text, then choose Build carousel.
+              </div>
+            )}
             {pillars.length > 0 && (
               <div className="actions-inline">
                 {pillars.slice(0, 6).map((a, i) => (
@@ -261,7 +294,10 @@ export default function Shelf({
                     className="secondary small"
                     key={i}
                     type="button"
-                    onClick={() => write(a)}
+                    onClick={() => {
+                      write(a);
+                      setSpoken(false);
+                    }}
                   >
                     {a}
                   </button>

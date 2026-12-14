@@ -4,7 +4,7 @@ export default function Page() {
     <article>
       <div className="eyebrow blue">Infinite Creator Studio</div>
       <h1>Privacy notice</h1>
-      <p>Updated December 13, 2026</p>
+      <p>Updated December 14, 2026</p>
       <h2>Public video editor</h2>
       <p>
         The <a href="/editor">browser editor</a> processes clips, audio,
@@ -40,6 +40,14 @@ export default function Page() {
         account details, sessions, settings, drafts and activity records in
         Supabase to operate and protect workspaces. Workspace collaborators can
         see shared content according to their role.
+      </p>
+      <p>
+        In the signed-in studio, dictation uses your browser’s speech
+        recognition. Your browser may send microphone audio to its speech
+        service. Studio receives text when you submit a brief or save a draft.
+        Dictation audio is not uploaded to Studio. Review the transcript and
+        remove private details before sharing it with a workspace or choosing
+        AI.
       </p>
       <p>
         In the signed-in Image Library, choosing a photo creates a local

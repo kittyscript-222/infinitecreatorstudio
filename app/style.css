@@ -1430,3 +1430,16 @@ button.help-replay {
     display: none;
   }
 }
+
+@media (max-width: 600px) {
+  .studio-dialog.voice-dialog {
+    max-height: 94dvh;
+    padding: 16px;
+  }
+  .voice-dialog .fields {
+    gap: 10px;
+  }
+  .voice-dialog p {
+    margin: 8px 0;
+  }
+}

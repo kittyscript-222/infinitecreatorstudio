@@ -1,4 +1,5 @@
 "use server";
+import { spokenSlides } from "@/lib/ai/spoken";
 import { formats } from "@/lib/radar";
 import { currentAccount } from "@/lib/account";
 import { library } from "@/lib/db/images";
@@ -75,6 +76,19 @@ export async function createDraft(
   const offer = offers.find((o) => o.id === r.offerId);
   if ((r.offerId || r.intent === "Sell") && !offer)
     return { error: "Select an active offer before creating sales content." };
+  if (
+    r.kind === "carousel" &&
+    r.spoken &&
+    !r.ai &&
+    !spokenSlides(
+      r.topic,
+      r.count - (p.aboutEnabled && p.aboutHeadline && p.aboutBody ? 2 : 1),
+    )
+  )
+    return {
+      error:
+        "The transcript needs more space. Add slides, shorten long passages or select AI to condense it.",
+    };
   const state = await db.reserve(r.key, r.kind, r.ai);
   if ("result" in state && state.result) return { result: state.result };
   if (!state.ready)

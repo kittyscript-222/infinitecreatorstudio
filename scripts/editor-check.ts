@@ -1,3 +1,4 @@
+import { voiceFlow } from "./voice-flow";
 import { designFlow } from "./design-flow";
 import { radarFlow } from "./radar-flow";
 import { helpFlow } from "./help-flow";
@@ -117,6 +118,7 @@ async function edit(dir: string, token: string, denied: string) {
         : route.abort(),
     );
     if (
+      process.argv.includes("--voice-only") ||
       process.argv.includes("--design-only") ||
       process.argv.includes("--week-only") ||
       process.argv.includes("--radar-only")
@@ -124,6 +126,8 @@ async function edit(dir: string, token: string, denied: string) {
       await context.addCookies([
         { name: "authjs.session-token", value: token, url: origin },
       ]);
+      if (process.argv.includes("--voice-only"))
+        return await voiceFlow(context, origin);
       if (process.argv.includes("--design-only"))
         return await designFlow(context, origin);
       if (process.argv.includes("--radar-only"))
@@ -191,6 +195,7 @@ async function edit(dir: string, token: string, denied: string) {
       await weekFlow(context, origin);
       await radarFlow(context, origin);
       await designFlow(context, origin);
+      await voiceFlow(context, origin);
     }
     assert.equal(
       await page

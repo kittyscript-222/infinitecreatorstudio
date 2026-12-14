@@ -64,7 +64,7 @@ export const topics = [
     "/week",
     "Planning",
     "Capture voice notes and audience questions",
-    "Open Capture to record a note or import text. Check the transcript and remove private details before using it. Analyze this inbox looks for common topics in recent messages. Choose a question as your weekly topic.",
+    "Select Dictate weekly notes, start dictation, stop and review, then use your notes. Build carousel from notes creates a single free draft. Capture is for local playback or text imports. Check the transcript and remove private details before using it. Analyze this inbox looks for common topics in recent messages. Choose a question as your weekly topic.",
   ],
   [
     "/week",
@@ -118,7 +118,7 @@ export const topics = [
     "/carousels",
     "Design",
     "Build and export a carousel",
-    "Choose a topic and create a draft. Edit each slide, keeping the opening hook under 12 words. Review your caption and save changes. Export the PNG bundle and check the images in order before posting.",
+    "Choose Speak your carousel, start dictation, then stop and review the transcript. Select Use transcript and Build carousel. The free option splits your words into slides. Use AI to rewrite them. Your browser may process audio remotely. Edit each slide, keeping the opening hook under 12 words. Review your caption and save changes. Export the PNG bundle and check the images in order before posting.",
   ],
   [
     "/library",

@@ -8,6 +8,7 @@ export const requestSchema = z.object({
   account: z.string().max(64).optional(),
   sourceId: z.uuid().optional(),
   formatId: z.string().max(40).optional(),
+  spoken: z.boolean().optional(),
   weekIndex: z.number().int().min(0).max(6).optional(),
   kind: z.enum(kinds),
   topic: z.string().trim().min(2).max(1800),

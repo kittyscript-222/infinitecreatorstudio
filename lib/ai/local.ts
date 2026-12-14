@@ -1,3 +1,4 @@
+import { spokenSlides } from "./spoken";
 import { formats } from "../radar";
 import type { Profile } from "../brand";
 import type { Copy, Draft, RequestData } from "./model";
@@ -141,6 +142,13 @@ export function localDraft(
     ),
     cta,
   ];
+  if (r.spoken && r.kind === "carousel") {
+    const about = p.aboutEnabled && p.aboutHeadline && p.aboutBody;
+    const slides = spokenSlides(r.topic, r.count - (about ? 2 : 1));
+    if (!slides) throw Error("Transcript too long for this slide count");
+    lines.splice(0, slides.length, ...slides);
+    first = lines[0];
+  }
   const count = (p.voiceSamples || "")
     .split(/\n+/)
     .filter((x) => x.toLowerCase().includes(topic.toLowerCase())).length;
@@ -175,9 +183,11 @@ export function localDraft(
       ". It connects a familiar moment to one action.",
     caption: [
       first,
-      r.weekIndex === undefined && !format
-        ? opening
-        : body.slice(0, 3).join(" "),
+      r.spoken && r.kind === "carousel"
+        ? lines.slice(1, 4).join(" ")
+        : r.weekIndex === undefined && !format
+          ? opening
+          : body.slice(0, 3).join(" "),
       cta,
     ].join("\n\n"),
   };

@@ -349,9 +349,10 @@ export default function Shelf({
           </div>
         )}
         {recovered && (
-          <Link className="blue" href={paths[kind] + "/" + recovered}>
+          // Load the committed version independently of the interrupted router request.
+          <a className="blue" href={paths[kind] + "/" + recovered}>
             Open recovered draft →
-          </Link>
+          </a>
         )}
         {error && <p role="alert">{error}</p>}
       </form>

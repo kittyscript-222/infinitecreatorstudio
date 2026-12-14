@@ -203,6 +203,16 @@
 .notes > div:not(:last-child) {
   padding-top: 14px;
 }
+.opening {
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.opening p {
+  max-width: 85ch;
+  line-height: 1.6;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
 .notes strong {
   font-weight: 550;
 }

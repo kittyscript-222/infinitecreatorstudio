@@ -125,6 +125,10 @@ export async function customerFlow(context: BrowserContext, origin: string) {
     await best.getByText("15.42%").waitFor();
     await best.getByText("What worked").waitFor();
     await best.getByText("Where it lagged").waitFor();
+    const analysis = best.getByText("Analyze the opening · Numbered list");
+    await analysis.click();
+    await best.getByText(/There isn’t enough history/).waitFor();
+    await analysis.click();
     await shot("analytics");
     await page.getByLabel("Trend metric").selectOption("saves");
     const chart = page.getByRole("group", { name: "Saves by post" });

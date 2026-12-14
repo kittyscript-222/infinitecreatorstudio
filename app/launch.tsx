@@ -212,7 +212,7 @@ function Composer({
           (!member || saved.format !== "Newsletter")
         )
           choose(saved.format);
-        if (typeof saved.link === "string") attach(saved.link);
+        attach(typeof saved.link === "string" ? saved.link : undefined);
         if (typeof saved.id === "string") select(saved.id);
       }
     } catch {

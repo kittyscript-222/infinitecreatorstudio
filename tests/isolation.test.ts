@@ -278,6 +278,28 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         [3],
       );
       assert.equal((await planning(b.person.id, b.id).stats()).length, 0);
+      await root.query(
+        "update instagram_accounts set sync=null where account=$1",
+        [account],
+      );
+      assert.equal(
+        await syncInsights(a.person.id, a.id, account, async () =>
+          Response.json(
+            { error: { code: 190, message: "private" } },
+            { status: 400 },
+          ),
+        ),
+        "failed",
+      );
+      assert.equal((await ig.list())[0].insightsIssue, "access");
+      assert.equal((await stats())[0].likes, 3);
+      assert.equal((await ig.pendingPosts())[0].title, "Waiting for reach");
+      await root.query(
+        "update instagram_accounts set sync=null where account=$1",
+        [account],
+      );
+      await sync();
+      assert.equal((await ig.list())[0].insightsIssue, null);
       const refresh = () =>
         renew(a.person.id, a.id, account, async () =>
           Response.json({ access_token: "next", expires_in: 5184000 }),

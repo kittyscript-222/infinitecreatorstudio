@@ -6,6 +6,7 @@ import { context } from "@/lib/context";
 import { planning } from "@/lib/db/planning";
 import { intents, platform } from "@/lib/ai/model";
 import { patterns } from "@/lib/calendar";
+import { openingAnalysis } from "@/lib/opening-analysis";
 import { rankPosts, signals } from "@/lib/performance";
 import Link from "next/link";
 import {
@@ -393,6 +394,7 @@ export default async function Performance({
                     next,
                     focus,
                   }) => {
+                    const opening = openingAnalysis(r, eligible);
                     const synced = r.external?.startsWith("ig:"),
                       handle = connections.find(
                         (c) => c.id === r.sourceConnection,
@@ -467,6 +469,27 @@ export default async function Performance({
                             </div>
                           ))}
                         </div>
+                        {opening && (
+                          <details className={css.opening}>
+                            <summary>
+                              Analyze the opening · {opening.title}
+                            </summary>
+                            {opening.evidence && <p>{opening.evidence}</p>}
+                            <p>{opening.test}</p>
+                            <p className="hint">
+                              {opening.evidence
+                                ? "This comparison"
+                                : "A comparison"}{" "}
+                              uses the same account view, platform and format,
+                              with at least three other posts in each group.
+                              Only posts at least a day old with reach of 100 or
+                              more count.{" "}
+                              {opening.evidence
+                                ? "Topic and distribution can also affect engagement."
+                                : "There isn’t enough history for that comparison yet."}
+                            </p>
+                          </details>
+                        )}
                         <div className="row">
                           <div className="actions">
                             <CreateButton

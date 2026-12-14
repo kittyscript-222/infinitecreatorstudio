@@ -160,19 +160,34 @@ export function localDraft(
     }
   }
   if (r.focus && !source && !r.spoken && r.kind !== "trend") {
+    // Reuse a complete opening when it fits. Keep longer hooks intact in the
+    // caption instead of ending a generated sentence on an arbitrary word.
+    const original = r.topic.trim().split("\n")[0];
+    const subject = original.replace(/[.?!]+$/, "");
+    const fits = (n: number) =>
+      subject.length <= 135 && subject.split(/\s+/).length <= n;
     switch (r.focus) {
       case "opening":
-        first = "What would you change about “" + topic + "”?";
+        first = fits(7)
+          ? subject + ". Where would you start?"
+          : "What would you try first?";
         break;
       case "likes":
         first = p.audienceDesire
           ? short(goal, 10).slice(0, 200) + "."
-          : "Make “" + topic + "” easier in ten minutes.";
+          : fits(7)
+            ? "A ten-minute plan for “" + subject + "”"
+            : "One small change you can try in ten minutes.";
         break;
       case "shares":
-        first = p.audienceName
-          ? "For " + short(reader, 3) + " working on “" + topic + "”"
-          : "For anyone stuck on “" + topic + "”";
+        first =
+          p.audienceName &&
+          reader.split(/\s+/).length <= 7 &&
+          reader.length <= 130
+            ? "For " + reader + " planning ahead"
+            : fits(7)
+              ? "For anyone working on “" + subject + "”"
+              : "Know someone who could use this today?";
         break;
       case "comments": {
         const question = "What surprised you the first time you tried this?";
@@ -181,7 +196,9 @@ export function localDraft(
         break;
       }
       case "saves":
-        first = "Your checklist for “" + topic + "”";
+        first = fits(8)
+          ? "Your checklist for “" + subject + "”"
+          : "Three things to check before you start.";
         for (let i = 0; i < 3; i++) body[i] = i + 1 + ". " + body[i];
         break;
     }
@@ -247,6 +264,12 @@ export function localDraft(
       ". It connects a familiar moment to one action.",
     caption: [
       first,
+      ...(r.focus &&
+      !r.spoken &&
+      !source &&
+      !first.includes(r.topic.trim().replace(/[.?!]+$/, ""))
+        ? [r.topic.split("\n")[0].slice(0, 240)]
+        : []),
       r.spoken || source || customer || r.focus
         ? lines.slice(1, 4).join(" ")
         : r.weekIndex === undefined && !format

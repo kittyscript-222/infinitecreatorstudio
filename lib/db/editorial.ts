@@ -79,7 +79,7 @@ export function editorial(user: string, workspace: string) {
             title: pieces.title,
             version: pieces.version,
             kind: pieces.kind,
-            story: sql<boolean>`coalesce((${pieces.data}->>'story')::boolean,false)`,
+            story: sql<boolean>`coalesce(${pieces.data}->>'story','false')='true'`,
             style: sql<
               import("../ai/model").Draft["style"]
             >`${pieces.data}->'style'`,

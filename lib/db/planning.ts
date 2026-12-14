@@ -17,7 +17,7 @@ export function planning(user: string, id: string) {
             version: pieces.version,
             title: pieces.title,
             review: pieces.review,
-            story: sql<boolean>`coalesce((${pieces.data}->>'story')::boolean,false)`,
+            story: sql<boolean>`coalesce(${pieces.data}->>'story','false')='true'`,
             style: sql<
               import("../ai/model").Draft["style"]
             >`${pieces.data}->'style'`,

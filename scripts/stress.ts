@@ -10,7 +10,14 @@ import { adapter } from "../lib/auth/adapter";
 
 const host = "127.0.0.1:3187",
   origin = "http://" + host;
-const routes = ["/overview", "/planner", "/performance", "/ideas", "/reels"];
+const routes = [
+  "/overview",
+  "/planner",
+  "/performance",
+  "/ideas",
+  "/reels",
+  "/content",
+];
 async function main() {
   const { db, admin } = localBenchmark();
   const extended = process.argv.includes("--extended");
@@ -83,6 +90,8 @@ async function main() {
           id: person.id,
           cookie: "authjs.session-token=" + token,
         });
+        // Include old drafts without a style. Both gallery views must
+        // still render this user's cards and omit every other user's.
         await client.query(
           `insert into content_pieces(workspace_id,kind,intent,title,data)
         select $1,'carousel','Grow',$2::text || ' ' || i,jsonb_build_object('platform','Instagram','caption',repeat('sample ',80))
@@ -117,7 +126,8 @@ async function main() {
                 if (res.status !== 200) issue = String(res.status);
                 else if (
                   !body.includes(person.email) ||
-                  (route === "/planner" && !body.includes(person.marker)) ||
+                  (["/planner", "/overview", "/content"].includes(route) &&
+                    !body.includes(person.marker)) ||
                   people.some(
                     (p) =>
                       p !== person &&

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { type Draft, paths } from "@/lib/ai/model";
+import { type Draft, paths, styleSchema } from "@/lib/ai/model";
+import { themes } from "@/lib/themes";
 import { labels } from "@/lib/db/editorial";
 import { CreateButton } from "./launch";
 import {
@@ -18,7 +19,7 @@ type Card = {
   title: string;
   platform: string;
   review: keyof typeof labels;
-  style: Draft["style"];
+  style: unknown;
   intent: string;
   offerId: string | null;
   scheduledFor: Date | null;
@@ -46,7 +47,12 @@ export default function PostGallery({
   return (
     <div className={css.grid}>
       {items.map((item) => {
-        const { palette, fonts, photo, alignment } = item.style;
+        // A partial or older post can lack a visual style. Keep the preview
+        // readable without changing the underlying draft.
+        const style = styleSchema.safeParse(item.style).data;
+        const { palette, fonts } = style ?? themes[0];
+        const photo = style?.photo,
+          alignment = style?.alignment ?? "left";
         const Icon = symbols[item.kind],
           url = "/content/" + item.id;
         const edit =

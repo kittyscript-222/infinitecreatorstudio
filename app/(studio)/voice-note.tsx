@@ -18,11 +18,13 @@ export default function VoiceNote({
   value,
   apply,
   weekly = false,
+  brief = false,
   disabled = false,
 }: {
   value: string;
   apply: (text: string) => void;
   weekly?: boolean;
+  brief?: boolean;
   disabled?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -167,7 +169,11 @@ export default function VoiceNote({
         }}
       >
         <Mic size={17} />
-        {weekly ? "Dictate weekly notes" : "Speak your carousel"}
+        {brief
+          ? "Speak"
+          : weekly
+            ? "Dictate weekly notes"
+            : "Speak your carousel"}
       </button>
       <dialog
         className="studio-dialog voice-dialog"
@@ -192,7 +198,11 @@ export default function VoiceNote({
           </button>
         </div>
         <h2>
-          {weekly ? "Talk through your week" : "Talk through your slides"}
+          {brief
+            ? "Talk through your idea"
+            : weekly
+              ? "Talk through your week"
+              : "Talk through your slides"}
         </h2>
         <p>Start with a hook. Pause between key points.</p>
         <p className="hint">

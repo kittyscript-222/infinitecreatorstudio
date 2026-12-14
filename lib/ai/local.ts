@@ -9,6 +9,17 @@ const short = (s: string, n: number) =>
     .split(/\s+/)
     .slice(0, n)
     .join(" ");
+export class OutlineTooLong extends Error {}
+
+// Keep the opening and closing separate. Reflow the body at sentence or
+// word boundaries only if the new format has fewer available frames.
+export function fitOutline(body: string[], slots: number) {
+  if (body.length <= slots) return body;
+  const frames = spokenSlides(body.join(" "), slots, false);
+  if (!frames) throw new OutlineTooLong();
+  return frames;
+}
+
 export function localDraft(
   r: RequestData,
   p: Profile,
@@ -58,13 +69,6 @@ export function localDraft(
     "Write down the difference while you still remember it.",
     "Share the plan with someone who can check in next week.",
   ];
-  if (source?.kind === "idea" && source.lines[0] === r.topic) {
-    body.splice(
-      0,
-      Math.min(4, source.lines.length - 1),
-      ...source.lines.slice(1, 5),
-    );
-  }
   const format = r.formatId && formats.find((f) => f.id === r.formatId);
   if (format && (r.kind === "idea" || r.kind === "carousel")) {
     body.splice(
@@ -142,12 +146,24 @@ export function localDraft(
     ),
     cta,
   ];
-  if (r.spoken && r.kind === "carousel") {
-    const about = p.aboutEnabled && p.aboutHeadline && p.aboutBody;
-    const slides = spokenSlides(r.topic, r.count - (about ? 2 : 1));
-    if (!slides) throw Error("Transcript too long for this slide count");
+  const about =
+    r.kind === "carousel" && p.aboutEnabled && p.aboutHeadline && p.aboutBody;
+  if (r.spoken && r.kind !== "trend") {
+    const slides = spokenSlides(r.topic, lines.length - (about ? 2 : 1));
+    if (!slides) throw new OutlineTooLong();
     lines.splice(0, slides.length, ...slides);
     first = lines[0];
+  } else if (source && source.kind !== "trend" && r.kind !== "trend") {
+    // Radar examples contain a final talking point instead of a call to action.
+    const outline = source.lines.slice(1, source.radarKey ? undefined : -1);
+    const adapted = fitOutline(outline, lines.length - (about ? 3 : 2));
+    lines.splice(1, adapted.length, ...adapted);
+    if (
+      !source.radarKey &&
+      source.intent === r.intent &&
+      source.offerId === r.offerId
+    )
+      lines[lines.length - 1] = source.lines.at(-1)!;
   }
   const count = (p.voiceSamples || "")
     .split(/\n+/)
@@ -183,12 +199,12 @@ export function localDraft(
       ". It connects a familiar moment to one action.",
     caption: [
       first,
-      r.spoken && r.kind === "carousel"
+      r.spoken || source
         ? lines.slice(1, 4).join(" ")
         : r.weekIndex === undefined && !format
           ? opening
           : body.slice(0, 3).join(" "),
-      cta,
+      lines.at(-1)!,
     ].join("\n\n"),
   };
 }

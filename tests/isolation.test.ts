@@ -1,3 +1,4 @@
+import { accountKits } from "../lib/db/kits";
 import { ideaBank } from "../lib/db/idea-bank";
 import { campaigns } from "../lib/db/creator-plans";
 import { syncInsights, renew } from "../lib/db/health";
@@ -70,6 +71,34 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
   const a = await make(),
     b = await make(),
     owner = await make();
+  await t.test(
+    "Account kits stay in their profile and workspace and reject stale writes",
+    async () => {
+      const first = accountKits(a.person.id, a.id, "manual:first");
+      const kit = {
+        design: themes[0],
+        voice: "Use simple examples.",
+        reader: "Beginners",
+      };
+      assert.equal(await first.save(kit, 0), 1);
+      assert.equal(await first.save(kit, 0), null);
+      assert.deepEqual((await first.read()).kit, kit);
+      assert.equal(
+        (await accountKits(a.person.id, a.id, "manual:second").read()).kit,
+        null,
+      );
+      assert.equal(
+        (await accountKits(b.person.id, b.id, "manual:first").read()).kit,
+        null,
+      );
+      await assert.rejects(
+        accountKits(b.person.id, a.id, "manual:first").save(null, 1),
+      );
+      assert.equal(await first.save(null, 1), 2);
+      assert.equal((await first.read()).kit, null);
+      assert.equal(await first.save(kit, 1), null);
+    },
+  );
   const A = scopedDb(a.person.id, a.id),
     B = scopedDb(b.person.id, b.id);
   await t.test(
@@ -484,6 +513,10 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal(await other.move(id, 1, null, new Date(), "UTC"), false);
       const slot = new Date();
       assert.equal(await cal.move(id, 1, null, slot, "UTC"), true);
+      assert.match(
+        (await x.edit(id, 1, d, slot, true)).error ?? "",
+        /Automatic save paused/,
+      );
       const rescheduled = await x.edit(id, 1, d, null);
       assert.deepEqual(rescheduled.latest?.scheduledFor, slot);
       assert.equal(rescheduled.latest?.version, 1);

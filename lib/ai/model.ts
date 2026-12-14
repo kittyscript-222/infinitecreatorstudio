@@ -1,3 +1,4 @@
+import { referenceSchema } from "../compose";
 import { z } from "zod";
 import { lint } from "./lint";
 export const intents = ["Grow", "Brand", "Sell"] as const;
@@ -6,8 +7,16 @@ export const platform = ["Instagram", "TikTok", "YouTube"] as const;
 export const requestSchema = z.object({
   key: z.uuid(),
   account: z.string().max(64).optional(),
+  rewrite: z
+    .object({
+      prompt: z.string().trim().min(2).max(500),
+      version: z.number().int().positive(),
+    })
+    .optional(),
   sourceId: z.uuid().optional(),
   formatId: z.string().max(40).optional(),
+  reference: referenceSchema.optional(),
+  story: z.boolean().optional(),
   spoken: z.boolean().optional(),
   weekIndex: z.number().int().min(0).max(6).optional(),
   kind: z.enum(kinds),
@@ -35,6 +44,8 @@ export const styleSchema = z.object({
   size: z.number().int().min(48).max(114),
 });
 export const draftSchema = copySchema.extend({
+  reference: referenceSchema.optional(),
+  story: z.boolean().optional(),
   radarKey: z.string().max(80).optional(),
   brandId: z.string().max(64).optional(),
   parentId: z.uuid().optional(),

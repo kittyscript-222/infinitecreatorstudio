@@ -17,6 +17,11 @@ export function planning(user: string, id: string) {
             version: pieces.version,
             title: pieces.title,
             review: pieces.review,
+            story: sql<boolean>`coalesce((${pieces.data}->>'story')::boolean,false)`,
+            style: sql<
+              import("../ai/model").Draft["style"]
+            >`${pieces.data}->'style'`,
+            offerId: sql<string | null>`${pieces.data}->>'offerId'`,
             platform: sql<string>`${pieces.data}->>'platform'`,
             kind: pieces.kind,
             intent: pieces.intent,

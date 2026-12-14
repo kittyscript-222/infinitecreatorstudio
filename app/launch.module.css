@@ -1,0 +1,122 @@
+.dialog:global(.studio-dialog) {
+  background: white;
+  padding: clamp(17px, 3vw, 32px);
+  width: min(650px, 94vw);
+  box-shadow: 0 30px 100px #08153440;
+  overscroll-behavior: contain;
+}
+.dialog h2 {
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.045em;
+  margin: 14px 0 22px;
+  line-height: 1.2;
+}
+.group {
+  display: grid;
+  min-width: 0;
+  gap: 15px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.input {
+  border: 1px solid #c4d1ec;
+  border-radius: 14px;
+  padding: 12px;
+  background: #fbfcff;
+}
+.input:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #e9efff;
+}
+.dialog .input textarea {
+  border: 0;
+  box-shadow: none;
+  outline: 0 !important;
+  background: transparent;
+  padding: 5px;
+  resize: vertical;
+}
+.capture,
+.footer,
+.ai,
+.footer span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.capture button {
+  font-size: 13px;
+  padding: 6px 9px;
+  gap: 5px;
+  min-height: 36px;
+}
+.formats,
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 9px;
+}
+.formats button {
+  flex-direction: column;
+  padding: 16px 5px;
+  font-size: 14px;
+}
+.dialog button[aria-pressed="true"] {
+  color: var(--blue);
+  border-color: #8aa3ff;
+  background: #f1f5ff;
+  box-shadow: none;
+}
+.options {
+  margin-top: 10px;
+}
+.dialog label,
+.dialog summary,
+.footer {
+  font-size: 14px;
+}
+.dialog summary {
+  cursor: pointer;
+  color: #526182;
+}
+.dialog .ai {
+  display: flex;
+  gap: 10px;
+}
+.dialog .ai input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+.submit,
+.dialog > a {
+  width: 100%;
+  margin: 20px 0 12px;
+}
+.footer {
+  justify-content: space-between;
+  color: #586788;
+  font-size: 13px;
+}
+@media (max-width: 550px) {
+  .formats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .formats button {
+    flex-direction: row;
+    padding: 10px 4px;
+  }
+  .capture {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .capture button {
+    width: 100%;
+    padding: 5px 3px;
+  }
+  .options {
+    grid-template-columns: 1fr;
+  }
+}

@@ -138,6 +138,14 @@ export function content(user: string, id: string) {
         }
         return { state: "unavailable" } as const;
       }),
+    balance: () =>
+      run(async (tx) => {
+        const [row] = await tx
+          .select({ amount: creditTotal, count: sql<number>`count(*)::int` })
+          .from(credits)
+          .where(eq(credits.workspaceId, id));
+        return row.count ? row.amount : starter();
+      }),
     ledger: () =>
       run(async (tx) => {
         await reconcile(tx);
@@ -317,6 +325,7 @@ export function content(user: string, id: string) {
       version: number,
       input: unknown,
       expectedDate: Date | null,
+      autosave = false,
     ) =>
       run(async (tx) => {
         // Use the same lock order as library removal to avoid losing a
@@ -347,6 +356,11 @@ export function content(user: string, id: string) {
               data: old.data,
               scheduledFor: old.scheduledFor,
             },
+          };
+        if (autosave && (old.review !== "draft" || old.scheduledFor))
+          return {
+            error:
+              "Automatic save paused. Check review status and planned date before saving.",
           };
         const changes = editable.safeParse(input);
         if (!changes.success)

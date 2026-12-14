@@ -1593,3 +1593,49 @@ button.help-replay {
     padding: 16px;
   }
 }
+.shell .studio-divider {
+  border-top: 1px solid #ffffff20;
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.shell .rail nav a:hover,
+.shell .mobile nav a:hover {
+  background: #ffffff0c;
+  color: white;
+  text-decoration: none;
+}
+.shell .rail nav a[aria-current="page"],
+.shell .mobile nav a[aria-current="page"] {
+  color: white;
+  background: #3156d72e;
+  box-shadow: inset 3px 0 var(--blue);
+}
+.shell .credit-balance {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 15px;
+  color: white;
+}
+.shell .credit-balance svg {
+  color: #8ea8ff;
+}
+.shell .rail .studio-new {
+  min-height: 44px;
+}
+.shell .rail nav .nav-group a {
+  min-height: 36px;
+}
+.shell .rail nav a,
+.shell .nav-group > summary {
+  padding-block: 10px;
+}
+.shell .rail nav .nav-group a {
+  padding-block: 6px;
+}
+@media (max-width: 900px) {
+  .shell .mobile nav .nav-group a {
+    min-height: 44px;
+  }
+}

@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { content } from "@/lib/db/content";
+import { currentAccount } from "@/lib/account";
 import Shell from "@/app/shell";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,13 +11,22 @@ import { campaignReady } from "@/lib/commerce/mail";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ result?: string }>;
+  searchParams: Promise<{ result?: string; from?: string }>;
 }) {
   const c = await context(),
     id = c.id;
   if (c.role === "member") redirect("/overview");
   const rows = await campaigns(c.userId, id).list(),
-    { result } = await searchParams;
+    { result, from } = await searchParams;
+  const source =
+    from && z.uuid().safeParse(from).success
+      ? await content(c.userId, id).item(from)
+      : null;
+  const account = (await currentAccount()).active?.id;
+  const copy =
+    source && (!account || source.data.brandId === account)
+      ? source.data
+      : null;
   const ready = campaignReady();
   async function act(f: FormData) {
     "use server";
@@ -65,13 +77,27 @@ export default async function Page({
         <p role="status">Campaign {result}.</p>
       )}
       <div className="columns mt-6">
-        <form action={act} key={rows[0]?.id || "new"} className="panel fields">
+        <form
+          action={act}
+          key={(rows[0]?.id || "new") + (from ?? "")}
+          className="panel fields"
+        >
           <h2>New newsletter</h2>
+          {from && (
+            <p role="status">
+              {copy
+                ? "Adapted from a saved post. Review the subject and message before saving."
+                : "Source unavailable for this account."}
+            </p>
+          )}
           <label>
             Subject
             <input
               required
               name="subject"
+              defaultValue={copy?.lines[0]
+                .replace(/[\r\n]+/g, " ")
+                .slice(0, 140)}
               maxLength={140}
               placeholder="What I learned this week"
             />
@@ -81,6 +107,7 @@ export default async function Page({
             <textarea
               required
               name="body"
+              defaultValue={copy?.lines.slice(1).join("\n\n")}
               maxLength={10000}
               rows={10}
               placeholder="Write to one reader…"

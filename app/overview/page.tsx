@@ -5,13 +5,24 @@ import { currentAccount } from "@/lib/account";
 import { editorial } from "@/lib/db/editorial";
 import { inbox } from "@/lib/db/inbox";
 import { campaigns } from "@/lib/db/creator-plans";
-import { IntentChip } from "@/app/intent-chip";
+import { CreateButton } from "@/app/launch";
+import PostGallery from "@/app/post-gallery";
+import {
+  CalendarDays,
+  ListChecks,
+  MessagesSquare,
+  ClipboardCheck,
+  ArrowUpRight,
+  Radar,
+  Sparkles,
+} from "lucide-react";
+import { rate } from "@/lib/calendar";
 import Shell from "../shell";
 import Link from "next/link";
 import { context } from "@/lib/context";
 import { planning } from "@/lib/db/planning";
 import { completion, responses } from "@/lib/brand";
-import { paths, intents } from "@/lib/ai/model";
+import { intents } from "@/lib/ai/model";
 
 export default async function Overview() {
   const s = await context(),
@@ -41,6 +52,94 @@ export default async function Overview() {
     planned = items
       .filter((a) => a.scheduledFor && a.scheduledFor > new Date())
       .sort((a, b) => Number(a.scheduledFor) - Number(b.scheduledFor));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(Date.now() + i * 86400000),
+      date = day.toISOString().slice(0, 10);
+    return {
+      date,
+      label: day.toLocaleDateString("en-US", {
+        weekday: "short",
+        timeZone: "UTC",
+      }),
+      posts: planned.filter((p) =>
+        p.scheduledFor?.toISOString().startsWith(date),
+      ),
+    };
+  });
+  const empty = days.slice(1).find((d) => !d.posts.length);
+  const strongest = posts
+    .filter((r) => r.reach > 0)
+    .sort((a, b) => rate(b) - rate(a))[0];
+  const tasks = [
+    ...(handoffs.length
+      ? [
+          {
+            icon: MessagesSquare,
+            title: "Conversations need a reply",
+            action: "Open inbox",
+            url: "/agents?stage=Handoff",
+          },
+        ]
+      : []),
+    ...(queue.total
+      ? [
+          {
+            icon: ListChecks,
+            title: queue.total + " awaiting review",
+            action: "Review",
+            url: "/review",
+          },
+        ]
+      : []),
+    ...(unscheduled.length
+      ? [
+          {
+            icon: ClipboardCheck,
+            title: unscheduled.length + " approved without a date",
+            action: "Plan a post",
+            url:
+              "/planner?piece=" +
+              unscheduled[0].id +
+              (empty ? "&date=" + empty.date : ""),
+          },
+        ]
+      : []),
+    ...(items.length &&
+    !unscheduled.length &&
+    items.some((i) => !i.scheduledFor && i.review !== "review")
+      ? [
+          {
+            icon: CalendarDays,
+            title: empty
+              ? empty.label +
+                " " +
+                Number(empty.date.slice(-2)) +
+                " has no post yet"
+              : "Pick a date for a draft",
+            action: "Choose a draft",
+            url: "/planner" + (empty ? "?date=" + empty.date : ""),
+          },
+        ]
+      : []),
+    ...(!items.length
+      ? [
+          {
+            icon: Sparkles,
+            title: "Build your first week",
+            action: "Get started",
+            url: "/week#start",
+          },
+          {
+            icon: Radar,
+            title: ideas
+              ? ideas + " ideas ready to use"
+              : "Find your first idea",
+            action: ideas ? "Idea Bank" : "Trend Radar",
+            url: ideas ? "/ideas" : "/trends",
+          },
+        ]
+      : []),
+  ];
   return (
     <Shell>
       <div className="eyebrow blue">
@@ -49,69 +148,147 @@ export default async function Overview() {
           timeZone: "UTC",
         }).format(new Date())}
       </div>
-      <h1>{active ? "@" + active.handle : "Your studio"}</h1>
       <div className="row">
-        <p>
-          {plans.length
-            ? "Continue " + plans[0].name + " or start a new week."
-            : "Plan your week, review drafts and choose what goes live."}
-        </p>
+        <div>
+          <h1>{active ? "@" + active.handle : "Your studio"}</h1>
+          <p>
+            {plans.length
+              ? "Continue " + plans[0].name + " or start something new."
+              : items.length
+                ? "Pick up where you left off."
+                : "Start with a thought, a voice note or a video."}
+          </p>
+        </div>
         <div className="actions-inline">
-          <Link className="button" href="/week">
-            Create my week →
+          <Link href="/week" className="button secondary">
+            Create my week
           </Link>
-          <Link className="button secondary" href="/planner">
-            Open planner
-          </Link>
-          <Link className="button secondary" href="/trends">
-            Research trends
-          </Link>
+          <CreateButton>New post</CreateButton>
         </div>
       </div>
-      <section className="panel fields my-6">
-        <div className="eyebrow blue">Today’s priorities</div>
-        {queue.total > 0 && (
-          <Link className="row" href="/review">
-            <strong>{queue.total} awaiting review</strong>
-            <span className="blue">Review →</span>
-          </Link>
-        )}
-        {unscheduled.length > 0 && (
-          <Link className="row" href={"/planner?piece=" + unscheduled[0].id}>
-            <strong>{unscheduled.length} approved without a date</strong>
-            <span className="blue">Schedule →</span>
-          </Link>
-        )}
-        {handoffs.length > 0 && (
-          <Link className="row" href="/agents?stage=Handoff">
-            <strong>Conversations need a person</strong>
-            <span className="blue">Open inbox →</span>
-          </Link>
-        )}
-        {!items.length && (
-          <Link href="/week#start" className="row">
-            <strong>Build your first week in three questions</strong>
-            <span className="blue">Get started →</span>
-          </Link>
-        )}
-        {!!items.length &&
-          !queue.total &&
-          !unscheduled.length &&
-          !handoffs.length && (
-            <Link className="row" href={"/content/" + items[0].id}>
-              <strong>Continue · {items[0].title}</strong>
-              <span className="blue">Open →</span>
+      <div className={styles.focus}>
+        <section>
+          <h2>Today’s priorities</h2>
+          {tasks.map(({ icon: Icon, title, action, url }) => (
+            <Link className={styles.task} key={url} href={url}>
+              <Icon size={18} />
+              <strong>{title}</strong>
+              <span>{action} →</span>
+            </Link>
+          ))}
+          {!tasks.length && (
+            <Link className={styles.task} href="/trends">
+              <Radar size={18} />
+              <strong>You’re caught up</strong>
+              <span>Explore trends →</span>
             </Link>
           )}
-        {recent.length > 0 && (
-          <Link className="blue" href="/performance">
-            Last 7 days · {recent.length} posts ·{" "}
-            {recent.reduce((n, p) => n + p.saves, 0)} saves ·{" "}
-            {recent.reduce((n, p) => n + p.shares, 0)} shares →
+        </section>
+        <section className={styles.suggestion}>
+          <div className="eyebrow blue">
+            {strongest ? "Best engagement by reach" : "Suggested next step"}
+          </div>
+          {strongest ? (
+            <>
+              <h2>{strongest.title}</h2>
+              <p>
+                {rate(strongest).toFixed(1)}% engagement ·{" "}
+                {strongest.reach.toLocaleString("en-US")} reached on{" "}
+                {strongest.platform}. Try the same opening in another format.
+              </p>
+              <CreateButton
+                className="secondary"
+                seed={{
+                  title: strongest.title,
+                  format: strongest.format === "Reel" ? "Carousel" : "Reel",
+                }}
+              >
+                Reuse this opening <ArrowUpRight size={16} />
+              </CreateButton>
+            </>
+          ) : done < 100 ? (
+            <>
+              <h2>Give your drafts a voice.</h2>
+              <p>
+                Tell the studio who you write for and share a few posts that
+                sound like you.
+              </p>
+              <Link href="/onboarding" className="blue">
+                Train your voice · {done}% complete →
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2>Find a new angle.</h2>
+              <p>
+                Compare formats in Trend Radar and save a hook for your next
+                post.
+              </p>
+              <Link href="/trends" className="blue">
+                Explore trends →
+              </Link>
+            </>
+          )}
+        </section>
+      </div>
+      <section className={styles.calendar}>
+        <div className="row">
+          <h2>
+            Next seven days <small>UTC</small>
+          </h2>
+          <Link className="blue" href="/planner">
+            Open calendar →
           </Link>
-        )}
+        </div>
+        <div className={styles.days}>
+          {days.map(({ date, label, posts }, i) => (
+            <Link
+              key={date}
+              aria-current={!i ? "date" : undefined}
+              aria-label={
+                label + " " + date + ", " + posts.length + " upcoming posts"
+              }
+              href={
+                "/planner?date=" +
+                date +
+                (posts.length ? "&piece=" + posts[0].id : "")
+              }
+            >
+              <span>{label}</span>
+              <strong>{Number(date.slice(-2))}</strong>
+              <small>
+                {posts.length
+                  ? posts.length + " post" + (posts.length > 1 ? "s" : "")
+                  : "+"}
+              </small>
+            </Link>
+          ))}
+        </div>
       </section>
-      <hr />
+      {!!items.length && (
+        <section>
+          <div className="row">
+            <h2>Recent drafts</h2>
+            <Link href="/content" className="blue">
+              My content →
+            </Link>
+          </div>
+          <PostGallery items={items.slice(0, 3)} />
+        </section>
+      )}
+      {!items.length && (
+        <div className={styles.pair}>
+          <EmptySection calendar={false} />
+          <EmptySection calendar />
+        </div>
+      )}
+      <div className="row my-6">
+        <h2>At a glance</h2>
+        <Link className="blue" href="/performance">
+          Last 7 days · {recent.length} posts ·{" "}
+          {recent.reduce((n, p) => n + p.saves, 0)} saves →
+        </Link>
+      </div>
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {(
           [
@@ -144,53 +321,6 @@ export default async function Overview() {
             );
           })}
         </section>
-      </div>
-      <div className={!items.length ? styles.pair : undefined}>
-        {(
-          [
-            ["Next up", planned, "/planner", "Open planner"],
-            ["Recent drafts", items, "/carousels", "New carousel"],
-          ] as const
-        ).map(([label, list, url, action]) =>
-          !list.length ? (
-            <EmptySection key={label} calendar={label === "Next up"} />
-          ) : (
-            <section key={label}>
-              <div className="rule">
-                {label}
-                <Link href={url} className="ml-auto blue text-sm">
-                  {action} →
-                </Link>
-              </div>
-              {list.slice(0, 5).map((o) => (
-                <Link
-                  key={o.id}
-                  href={
-                    o.review === "review" || o.review === "approved"
-                      ? "/content/" + o.id
-                      : paths[o.kind] + "/" + o.id
-                  }
-                  className="row border-b py-5"
-                >
-                  <div>
-                    <strong>{o.title}</strong>
-                    <p className="hint">
-                      {o.platform} · {o.kind}{" "}
-                      {o.scheduledFor &&
-                        " · " +
-                          o.scheduledFor
-                            .toISOString()
-                            .slice(0, 16)
-                            .replace("T", " ") +
-                          " UTC"}
-                    </p>
-                  </div>
-                  <IntentChip intent={o.intent} />
-                </Link>
-              ))}
-            </section>
-          ),
-        )}
       </div>
       <Link className="blue inline-block mt-8" href="/team">
         Manage team →

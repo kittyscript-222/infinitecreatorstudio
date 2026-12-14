@@ -1,3 +1,5 @@
+import { kitFor } from "@/lib/kit";
+import { currentAccount } from "@/lib/account";
 import { designSchema } from "@/lib/design";
 import { configured } from "@/lib/ai/provider";
 import { designs } from "@/lib/db/schema";
@@ -7,8 +9,9 @@ import { context } from "@/lib/context";
 import Designer from "./designer";
 export default async function Design() {
   const s = await context();
-  const [current, recent] = await Promise.all([
-    s.design(),
+  const active = (await currentAccount()).active;
+  const [{ design, kit, revision, fallback }, recent] = await Promise.all([
+    kitFor(s.id, active?.id),
     s.run((tx) =>
       tx
         .select()
@@ -23,14 +26,23 @@ export default async function Design() {
       <div className="eyebrow">Setup · The look</div>
       <h1>How your content looks</h1>
       <p>
-        Choose a template, then describe your changes or edit it by hand. Save
-        to apply the design to new workspace drafts.
+        {active
+          ? "Save a look and writing preferences for @" +
+            active.handle +
+            ". Choose All accounts to edit the workspace default."
+          : "Choose a template and customize it for new workspace drafts. Select a profile in My studio for account-specific settings."}
       </p>
       <Designer
-        key={s.id}
+        key={s.id + (active?.id ?? "")}
+        account={active?.id}
+        initialRevision={revision}
+        reader={kit?.reader ?? ""}
+        voice={kit?.voice ?? ""}
+        fallback={fallback}
+        customized={!!kit}
         id={s.id}
         ai={configured()}
-        current={current ? designSchema.parse(current) : null}
+        current={design}
         recent={recent.map((r) => designSchema.parse(r))}
       />
     </Shell>

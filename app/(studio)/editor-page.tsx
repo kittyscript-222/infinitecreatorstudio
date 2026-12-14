@@ -1,3 +1,5 @@
+import { currentAccount } from "@/lib/account";
+import { configured } from "@/lib/ai/provider";
 import { sceneKey } from "@/lib/scene-config";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
@@ -26,6 +28,9 @@ export default async function EditPage({
   return (
     <Shell active={paths[kind]}>
       <Editor
+        ai={configured()}
+        account={(await currentAccount()).active?.id}
+        manager={s.role !== "member"}
         key={s.id + id}
         id={s.id}
         userId={s.userId}

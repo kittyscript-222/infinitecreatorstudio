@@ -35,6 +35,12 @@ test("Member navigation excludes private inbox, contacts and management tools", 
 test("Search prioritizes the tool itself over references in other descriptions", () => {
   const all = studioMap(false);
   for (const [query, href] of Object.entries({
+    home: "/overview",
+    discover: "/trends",
+    stories: "/carousels",
+    "saved posts": "/ideas",
+    "brand kit": "/settings/design",
+    "my content": "/content",
     slides: "/carousels",
     video: "/reels",
     calendar: "/planner",

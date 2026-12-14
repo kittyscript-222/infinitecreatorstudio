@@ -11,12 +11,14 @@ type Item = Awaited<ReturnType<Db["backlog"]>>[number];
 export default function Calendar({
   items,
   initial,
+  chosen,
   rows,
   move,
   today,
 }: {
   items: Item[];
   initial?: string;
+  chosen?: string;
   rows: Awaited<ReturnType<Db["stats"]>>;
   move: (
     key: string,
@@ -27,13 +29,20 @@ export default function Calendar({
   ) => Promise<string>;
   today: Date;
 }) {
-  const starting = initial ? items.find((a) => a.id === initial) : items[0];
-  const slot = starting?.scheduledFor
-    ? local(starting.scheduledFor, "UTC")
-    : "";
+  const starting = initial
+    ? items.find((a) => a.id === initial)
+    : (items.find((a) => !a.scheduledFor) ?? items[0]);
+  const slot =
+    chosen && !starting?.scheduledFor
+      ? chosen
+      : starting?.scheduledFor
+        ? local(starting.scheduledFor, "UTC")
+        : "";
   const [zone, setZone] = useState("UTC"),
     [month, view] = useState(
-      Temporal.PlainDate.from((slot || local(today, "UTC")).slice(0, 10)).with({
+      Temporal.PlainDate.from(
+        (chosen || slot || local(today, "UTC")).slice(0, 10),
+      ).with({
         day: 1,
       }),
     ),

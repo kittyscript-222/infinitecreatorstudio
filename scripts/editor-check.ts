@@ -1,3 +1,4 @@
+import { creationFlow } from "./creation-flow";
 import { voiceFlow } from "./voice-flow";
 import { designFlow } from "./design-flow";
 import { radarFlow } from "./radar-flow";
@@ -119,6 +120,7 @@ async function edit(dir: string, token: string, denied: string) {
     );
     if (
       process.argv.includes("--voice-only") ||
+      process.argv.includes("--creator-only") ||
       process.argv.includes("--design-only") ||
       process.argv.includes("--week-only") ||
       process.argv.includes("--radar-only")
@@ -126,6 +128,8 @@ async function edit(dir: string, token: string, denied: string) {
       await context.addCookies([
         { name: "authjs.session-token", value: token, url: origin },
       ]);
+      if (process.argv.includes("--creator-only"))
+        return await creationFlow(context, origin, files);
       if (process.argv.includes("--voice-only"))
         return await voiceFlow(context, origin);
       if (process.argv.includes("--design-only"))
@@ -196,6 +200,7 @@ async function edit(dir: string, token: string, denied: string) {
       await radarFlow(context, origin);
       await designFlow(context, origin);
       await voiceFlow(context, origin);
+      await creationFlow(context, origin, files);
     }
     assert.equal(
       await page
@@ -501,6 +506,22 @@ async function edit(dir: string, token: string, denied: string) {
     await click("Save on device");
     await page.getByText("Device copy saved").waitFor();
     await page.reload({ waitUntil: "networkidle" });
+    // The original tab saved under All accounts. The week planner in a
+    // different tab selected a profile, which takes effect here on reload.
+    const picker = page.locator(".rail .picker");
+    await picker.locator("summary").getByText("@first_fixture").waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Open saved cut", exact: true })
+        .count(),
+      0,
+    );
+    await picker.locator("summary").click();
+    await picker
+      .getByRole("button", { name: "All accounts", exact: true })
+      .click();
+    await picker.locator("summary small").waitFor({ state: "detached" });
+    await picker.locator("summary").click();
     await click("Open saved cut");
     await page.getByText("Opened the device copy").waitFor();
     assert.equal(await brief.inputValue(), "Focus on red and blue");

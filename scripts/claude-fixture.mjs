@@ -61,6 +61,13 @@ globalThis.fetch = async (input, init) => {
       ],
     });
   }
+  if (
+    data.context?.edit &&
+    (data.context.brand.voiceSummary !== "A direct friendly voice" ||
+      data.context.brand.audienceName !== "Studio photographers" ||
+      data.context.outline.lines[0] !== "Watch how the shadows change")
+  )
+    throw Error("Missing kit or draft context");
   if (++calls !== 1 || data.kind !== "carousel" || data.count !== 7)
     throw Error("Unexpected generation");
   const copy = {

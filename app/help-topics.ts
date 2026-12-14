@@ -16,7 +16,7 @@ export const topics = [
     "/overview",
     "Home",
     "Create and Assistant",
-    "Use Create to start a new project from any studio page. Open Assistant for advice on the current tool. Enter a topic and check the credit cost before asking Claude for a draft. Find the result in Idea Bank.",
+    "Choose Create, then Speak, Upload footage or Saved ideas. You can also type a brief and add a reference link. Summarize the link in your words. Choose a format and check the cost before creating. Your draft stays in My content.",
   ],
   [
     "/settings/instagram",
@@ -40,7 +40,7 @@ export const topics = [
     "/settings/design",
     "Setup",
     "Design system and brand colors",
-    "Choose one of ten templates and adjust the colors, type and guidance for free. Describe changes and select Generate variation to spend one credit with Claude. Reopen variations from Recent workspace designs. Save design sets the default for new drafts. Reference screenshots stay on your device.",
+    "Choose one of ten templates and adjust the colors, type and guidance for free. Describe changes and select Generate variation to spend one credit with Claude. Reopen variations from Recent workspace designs. Choose a profile in My studio before saving an account’s design, reader and voice guidance. Select All accounts to edit workspace defaults. Existing drafts keep their original look. Reference screenshots stay on your device.",
   ],
   [
     "/team",
@@ -112,13 +112,25 @@ export const topics = [
     "/reels",
     "Video",
     "Save footage or move devices",
-    "Save on device keeps your cut in this browser. Save the workspace script separately. Use Project backup to download a private .icsreel file including original footage. On the next device, open the same editor mode and choose Open backup.",
+    "Save on device keeps a separate quick cut in this browser for each profile. Select All accounts to open an older workspace cut. Save the workspace script separately. Use Project backup to download a private .icsreel file including original footage. On the next device, open the same editor mode and choose Open backup.",
   ],
   [
     "/carousels",
     "Design",
     "Build and export a carousel",
     "Choose Speak your carousel, start dictation, then stop and review the transcript. Select Use transcript and Build carousel. The free option splits your words into slides. Use AI to rewrite them. Your browser may process audio remotely. Edit each slide, keeping the opening hook under 12 words. Review your caption and save changes. Export the PNG bundle and check the images in order before posting.",
+  ],
+  [
+    "/carousels",
+    "Create",
+    "Export story frames",
+    "Choose Story in Create, or switch a carousel to 9:16. Export stories downloads a ZIP containing one vertical PNG per frame and a caption. Post the images manually.",
+  ],
+  [
+    "/content",
+    "Create",
+    "Save, compare and undo",
+    "Valid edits to unplanned carousel and reel drafts save after a short pause. Wait for Saved before leaving. Scheduled or reviewed drafts require Save changes. Use Refine copy to compare openings or preview a Claude variation. Apply replaces the wording. Undo rewrite restores your previous copy. Save footage separately.",
   ],
   [
     "/library",
@@ -130,7 +142,7 @@ export const topics = [
     "/content",
     "Publishing",
     "Find, repurpose and restore drafts",
-    "Search Content library by title or caption. Filter by format or review status. Open a draft to edit it or use Repurpose for seven channels to download alternative copy. Review & history shows changes. Restore archived items before editing.",
+    "Open My content and search by title or caption. Choose Repurpose to start a new draft from a saved post. Filter by format or review status. Open a draft to edit it or use Repurpose for seven channels to download alternative copy. Review & history shows changes. Restore archived items before editing.",
   ],
   [
     "/content",

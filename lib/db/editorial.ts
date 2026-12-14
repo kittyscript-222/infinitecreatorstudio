@@ -79,9 +79,15 @@ export function editorial(user: string, workspace: string) {
             title: pieces.title,
             version: pieces.version,
             kind: pieces.kind,
+            story: sql<boolean>`coalesce((${pieces.data}->>'story')::boolean,false)`,
+            style: sql<
+              import("../ai/model").Draft["style"]
+            >`${pieces.data}->'style'`,
+            offerId: sql<string | null>`${pieces.data}->>'offerId'`,
             platform: sql<string>`${pieces.data}->>'platform'`,
             intent: pieces.intent,
             review: pieces.review,
+            scheduledFor: pieces.scheduledFor,
             scheduled: pieces.scheduledFor,
           })
           .from(pieces)

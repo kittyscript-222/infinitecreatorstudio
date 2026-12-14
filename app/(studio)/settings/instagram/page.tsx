@@ -108,8 +108,11 @@ export default async function Instagram({
       <h1>Connect Instagram</h1>
       <p>
         Switch handles in My studio to view each account’s inbox, pipeline and
-        performance or choose where to publish. Drafts, voice samples and
-        automations are shared across this workspace.
+        performance or choose where to publish. Each account can have its own{" "}
+        <Link className="blue" href="/settings/design">
+          brand kit
+        </Link>
+        . Workspace access and automations stay shared.
       </p>
 
       {active?.manual && (

@@ -1,0 +1,157 @@
+import sharp from "sharp";
+import { unzipSync } from "fflate";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+import type { BrowserContext } from "playwright-core";
+
+export async function creationFlow(
+  context: BrowserContext,
+  origin: string,
+  files: string[],
+) {
+  const p = await context.newPage();
+  const button = (name: string) => p.getByRole("button", { name, exact: true });
+  const modal = p.getByRole("dialog", { name: "Create content" });
+  const shot = async (name: string) => {
+    if (process.env.CREATOR_SHOTS)
+      await p.screenshot({ path: "/tmp/creator-" + name + ".png" });
+  };
+  try {
+    p.setDefaultTimeout(12000);
+    await p.setViewportSize({ width: 360, height: 816 });
+    await p.goto(origin + "/overview", { waitUntil: "networkidle" });
+    if (await button("Skip guide").isVisible())
+      await button("Skip guide").click();
+    if (process.argv.includes("--creator-only")) {
+      await p.setViewportSize({ width: 1360, height: 920 });
+      await p.goto(origin + "/settings/design", { waitUntil: "networkidle" });
+      const nav = p.locator(".rail .picker");
+      await nav.locator("summary").click();
+      await nav
+        .getByRole("button", { name: "@first_fixture", exact: true })
+        .click();
+      await p.getByLabel("Voice for Claude").fill("A direct friendly voice");
+      await p
+        .getByLabel("Who reads this account?")
+        .fill("Studio photographers");
+      await button("Botanical").click();
+      await button("Save design").click();
+      await p.getByText("Saved for new drafts", { exact: true }).waitFor();
+      await p.reload({ waitUntil: "networkidle" });
+      assert.equal(
+        await p.getByLabel("Voice for Claude").inputValue(),
+        "A direct friendly voice",
+      );
+      await p.goto(origin + "/overview", { waitUntil: "networkidle" });
+      await p.setViewportSize({ width: 360, height: 816 });
+    }
+    await button("Create").click();
+    await modal.getByLabel("Your idea").fill("Three tips for window light");
+    await shot("mobile");
+    assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await p.setViewportSize({ width: 1360, height: 920 });
+    await shot("create");
+    await button("Story").click();
+    await modal.locator("summary").click();
+    await modal
+      .getByRole("combobox", { name: "Goal", exact: true })
+      .selectOption("Brand");
+    await modal
+      .getByRole("combobox", { name: "Platform", exact: true })
+      .selectOption("TikTok");
+    await p.keyboard.press("Escape");
+    await modal.waitFor({ state: "hidden" });
+    await button("Create").click();
+    await modal.getByText(/Customize · Brand.*TikTok/).waitFor();
+    assert.equal(
+      await modal.getByLabel("Your idea").inputValue(),
+      "Three tips for window light",
+    );
+    assert.equal(await button("Story").getAttribute("aria-pressed"), "true");
+    await button("Link").click();
+    await modal
+      .getByLabel(/Reference link/)
+      .fill("https://example.org/reference");
+    await button("Create draft · Free").click();
+    await p.waitForURL("**/carousels/*#stories");
+    await p
+      .getByRole("button", { name: "Export stories", exact: true })
+      .waitFor();
+    await p.waitForFunction(
+      () =>
+        document.querySelector("canvas.artboard")?.getAttribute("height") ===
+        "1920",
+    );
+    assert.equal(
+      await p.getByRole("link", { name: /Reference/ }).getAttribute("href"),
+      "https://example.org/reference",
+    );
+    await shot("story");
+    const [download] = await Promise.all([
+      p.waitForEvent("download", { timeout: 60000 }),
+      button("Export stories").click(),
+    ]);
+    const slides = unzipSync(await readFile(await download.path()));
+    const frame = await sharp(slides["slide-01.png"]).metadata();
+    assert.deepEqual([frame.width, frame.height], [1080, 1920]);
+    const first = p.getByRole("textbox", { name: "Slide 1", exact: true });
+    const original = await first.inputValue();
+    await button("Refine copy").click();
+    await button("Apply").click();
+    assert.notEqual(await first.inputValue(), original);
+    const variation = await first.inputValue();
+    await first.fill("A new opening");
+    assert.equal(await button("Undo rewrite").count(), 0);
+    await first.fill(variation);
+    await button("Undo rewrite").click();
+    assert.equal(await first.inputValue(), original);
+    await first.fill("Watch how the shadows change");
+    await p
+      .getByText(/Saved · v2/)
+      .first()
+      .waitFor();
+    await p.reload({ waitUntil: "networkidle" });
+    assert.equal(await first.inputValue(), "Watch how the shadows change");
+    if (process.argv.includes("--creator-only")) {
+      await button("Assistant").click();
+      await p
+        .getByLabel("What should Claude change?")
+        .fill("Show the example first");
+      await button("Preview rewrite · 5 credits").click();
+      await p.getByText("Claude’s variation").waitFor();
+      await button("Apply").click();
+      assert.equal(await first.inputValue(), "Film the first take");
+      await button("Undo rewrite").click();
+      assert.equal(await first.inputValue(), "Watch how the shadows change");
+    }
+    await button("Repurpose").click();
+    await modal.getByText(/Customize · Brand.*TikTok/).waitFor();
+    assert.equal(await button("Reel").getAttribute("aria-pressed"), "true");
+    await button("Create draft · Free").click();
+    await p.waitForURL("**/reels/*");
+    await p.getByRole("link", { name: /Adapt for email/ }).click();
+    await p.waitForURL("**/audience/campaigns?from=*");
+    assert.equal(
+      await p.getByLabel("Subject", { exact: true }).inputValue(),
+      "Watch how the shadows change",
+    );
+    await p.goto(origin + "/content", { waitUntil: "networkidle" });
+    await shot("library");
+    await button("Create").click();
+    await modal.getByLabel("Video files").setInputFiles(files);
+    await modal.getByRole("link", { name: /Continue to Reel Studio/ }).click();
+    await button("Build rough cut").click();
+    await p
+      .locator(".cut-drop")
+      .getByText(/Replace footage/)
+      .waitFor({ timeout: 25000 });
+    console.log(
+      "Create dialog, story canvas, reference, undo, autosave, repurposing and footage handoff passed",
+    );
+  } catch (e) {
+    await shot("failure");
+    throw e;
+  } finally {
+    await p.close();
+  }
+}

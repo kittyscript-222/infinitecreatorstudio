@@ -1,12 +1,13 @@
 import StudioEmpty from "@/app/studio-empty";
 import { currentAccount } from "@/lib/account";
-import { IntentChip } from "@/app/intent-chip";
+import PostGallery from "@/app/post-gallery";
+import { CreateButton } from "@/app/launch";
 import Link from "next/link";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { editorial, labels } from "@/lib/db/editorial";
 import { kinds } from "@/lib/ai/model";
-import { Search, ArrowRight } from "lucide-react";
+import { Search } from "lucide-react";
 export default async function Content({
   searchParams,
 }: {
@@ -41,9 +42,7 @@ export default async function Content({
           Find a draft, compare revisions and collect feedback before
           publishing.
         </p>
-        <Link className="button" href="/carousels">
-          + New carousel
-        </Link>
+        <CreateButton>New post</CreateButton>
       </div>
       <nav className="tabs" aria-label="Review status">
         {Object.entries(states).map(([key, title]) => (
@@ -85,27 +84,7 @@ export default async function Content({
           {total} {total === 1 ? "item" : "items"}
         </span>
       </div>
-      {rows.map((r) => (
-        <Link className="row content-row" key={r.id} href={"/content/" + r.id}>
-          <div className="min-w-0">
-            <div className="eyebrow">
-              {r.platform} · {r.kind} · v{r.version}
-            </div>
-            <h3>{r.title}</h3>
-            {r.scheduled && (
-              <span className="hint">
-                Planned{" "}
-                {r.scheduled.toISOString().slice(0, 16).replace("T", " ")} UTC
-              </span>
-            )}
-          </div>
-          <div className="actions-inline">
-            <IntentChip intent={r.intent} />
-            {state === "archived" ? "Archived" : labels[r.review]}
-            <ArrowRight size={16} />
-          </div>
-        </Link>
-      ))}
+      <PostGallery items={rows} archived={state === "archived"} />
       {!total &&
         (state === "all" && !f.q && !f.kind ? (
           <StudioEmpty

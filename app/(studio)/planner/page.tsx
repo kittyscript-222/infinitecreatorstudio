@@ -9,9 +9,11 @@ import Calendar from "./calendar";
 export default async function Planner({
   searchParams,
 }: {
-  searchParams: Promise<{ piece?: string }>;
+  searchParams: Promise<{ piece?: string; date?: string }>;
 }) {
-  const { piece } = await searchParams;
+  const { piece, date } = await searchParams;
+  const chosen =
+    date && z.iso.date().safeParse(date).success ? date : undefined;
   const s = await context(),
     id = s.id,
     account = (await currentAccount()).active?.id,
@@ -64,7 +66,8 @@ export default async function Planner({
       </p>
       <Calendar
         initial={piece}
-        key={id + (account ?? "all") + (piece ?? "")}
+        chosen={chosen}
+        key={id + (account ?? "all") + (piece ?? "") + (chosen ?? "")}
         items={items}
         rows={rows}
         move={move}

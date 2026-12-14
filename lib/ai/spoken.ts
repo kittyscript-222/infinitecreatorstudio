@@ -1,10 +1,10 @@
 // Preserve the transcript in order. Prefer sentence boundaries, then pauses
 // and word breaks. Reserve the final slide for the existing call to action.
-export function spokenSlides(text: string, slots: number) {
+export function spokenSlides(text: string, slots: number, opening = true) {
   let remaining = text.trim().replace(/\s+/g, " ");
   const slides: string[] = [];
   while (remaining && slides.length < slots) {
-    const first = slides.length === 0;
+    const first = opening && slides.length === 0;
     const left = slots - slides.length;
     const minimum = Math.max(1, remaining.length - 241 * (left - 1));
     const words = [...remaining.matchAll(/\S+/g)];

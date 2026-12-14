@@ -13,7 +13,6 @@ export async function backgroundFlow(
   const button = (page: Page, name: string) =>
     page.getByRole("button", { name, exact: true });
   const caption = editor.getByRole("textbox", { name: "Caption", exact: true });
-  await caption.fill("A photo in my draft");
   await library.goto(origin + "/library", { waitUntil: "networkidle" });
   await library.setViewportSize({ width: 375, height: 812 });
   const source = await sharp({
@@ -86,6 +85,7 @@ export async function backgroundFlow(
   } finally {
     await anonymous.close();
   }
+  await caption.fill("A photo in my draft");
   await button(editor, "Refresh photos").click();
   const select = editor.getByRole("combobox", {
     name: "Background",

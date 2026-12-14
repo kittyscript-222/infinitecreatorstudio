@@ -15,8 +15,8 @@ import {
   paths,
 } from "@/lib/ai/model";
 import { generate, configured } from "@/lib/ai/provider";
-import { localDraft } from "@/lib/ai/local";
-import { themes } from "@/lib/themes";
+import { localDraft, OutlineTooLong } from "@/lib/ai/local";
+import { kitFor } from "@/lib/kit";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 export async function listPhotos(workspace: string) {
@@ -55,9 +55,9 @@ export async function createDraft(
     db = content(s.userId, id);
   if (r.ai && !configured())
     return { error: "AI is not configured. Choose a template." };
-  const [p, design, offers, source] = await Promise.all([
+  const [profile, defaults, offers, source] = await Promise.all([
     s.profile(),
-    s.design(),
+    kitFor(id, account),
     s.offers(),
     r.sourceId ? db.item(r.sourceId) : undefined,
   ]);
@@ -67,7 +67,28 @@ export async function createDraft(
     return {
       error: "Choose the source in its original account or All accounts.",
     };
+  if (
+    r.rewrite &&
+    (!source ||
+      !r.ai ||
+      source.kind !== r.kind ||
+      !["reel", "carousel"].includes(r.kind) ||
+      source.version !== r.rewrite.version)
+  )
+    return {
+      error: "This version changed. Reload the draft to see the latest copy.",
+    };
   const brandId = account ?? source?.data.brandId;
+  const { design, kit } =
+    !account && brandId && s.role !== "member"
+      ? await kitFor(id, brandId)
+      : defaults;
+  const p = {
+    ...profile,
+    audienceName: kit?.reader || profile.audienceName,
+    voiceSummary: kit?.voice || profile.voiceSummary,
+    voiceSamples: kit?.voice ? "" : profile.voiceSamples,
+  };
   const brand = responses(p);
   if (!p.aboutEnabled) {
     brand.aboutHeadline = "";
@@ -77,12 +98,14 @@ export async function createDraft(
   if ((r.offerId || r.intent === "Sell") && !offer)
     return { error: "Select an active offer before creating sales content." };
   if (
-    r.kind === "carousel" &&
+    (r.kind === "carousel" || r.kind === "reel") &&
     r.spoken &&
     !r.ai &&
     !spokenSlides(
       r.topic,
-      r.count - (p.aboutEnabled && p.aboutHeadline && p.aboutBody ? 2 : 1),
+      r.kind === "reel"
+        ? 4
+        : r.count - (p.aboutEnabled && p.aboutHeadline && p.aboutBody ? 2 : 1),
     )
   )
     return {
@@ -104,6 +127,8 @@ export async function createDraft(
         }))
       : [];
     const base = {
+      story: (r.kind === "carousel" && r.story) || undefined,
+      reference: r.reference ?? source?.data.reference,
       brandId,
       parentId: source?.id,
       kind: r.kind,
@@ -121,14 +146,15 @@ export async function createDraft(
       reader: p.audienceName || p.audienceSummary || "",
       duration: 30,
       style: styleSchema.parse({
-        fonts: design?.fonts ?? themes[0].fonts,
-        palette: design?.palette ?? themes[0].palette,
+        fonts: design.fonts,
+        palette: design.palette,
         alignment: "left",
         size: 86,
       }),
     };
     const draft = r.ai
       ? await generate(r, base, {
+          edit: r.rewrite?.prompt,
           format: r.formatId
             ? formats.find((f) => f.id === r.formatId)
             : undefined,
@@ -169,8 +195,13 @@ export async function createDraft(
     );
     revalidatePath("/overview");
     return { result };
-  } catch {
+  } catch (error) {
     await db.finish(r.key);
+    if (error instanceof OutlineTooLong)
+      return {
+        error:
+          "This outline needs more space. Choose a longer carousel, shorten the source or use Claude to condense it.",
+      };
     // A committed save can outlive a dropped database response or a cache
     // invalidation error. Report the recorded outcome before promising a refund.
     const recorded = await db.generationStatus(r.key, r.kind);
@@ -194,6 +225,7 @@ export async function saveDraft(
   version: number,
   input: unknown,
   scheduledFor: Date | null,
+  autosave = false,
 ) {
   const s = await context(id);
   const result = await content(s.userId, id).edit(
@@ -201,6 +233,7 @@ export async function saveDraft(
     version,
     input,
     z.date().nullable().parse(scheduledFor),
+    autosave,
   );
   revalidatePath("/overview");
   return result;
@@ -210,4 +243,71 @@ export async function clearExamples(id: string) {
   if (s.role === "member") throw Error("Owner or admin required");
   await content(s.userId, id).reset();
   revalidatePath("/settings/design");
+}
+
+export async function launchOptions(workspace: string, account?: string) {
+  const s = await context(workspace);
+  if ((await currentAccount()).active?.id !== account)
+    throw Error("Account changed");
+  const [ideas, offers, { design }] = await Promise.all([
+    content(s.userId, s.id).list("idea", 40, account),
+    s.offers(),
+    kitFor(s.id, account),
+  ]);
+  return {
+    ideas: ideas.map(({ id, title, data }) => ({
+      id,
+      title,
+      intent: data.intent,
+      platform: data.platform,
+      offerId: data.offerId,
+    })),
+    offers: offers.map(({ id, name }) => ({ id, name })),
+    design: design.name,
+  };
+}
+
+export async function writeVariation(
+  id: string,
+  key: string,
+  account: string | undefined,
+  sourceId: string,
+  version: number,
+  prompt: string,
+) {
+  const s = await context(id),
+    db = content(s.userId, id);
+  const item = await db.item(z.uuid().parse(sourceId));
+  if (
+    !item ||
+    item.version !== version ||
+    item.data.brandId !== account ||
+    (await currentAccount()).active?.id !== account
+  )
+    return {
+      error: "Choose the original account and reload the latest saved version.",
+    } as const;
+  const d = item.data;
+  const response = await createDraft(id, {
+    key,
+    account,
+    sourceId,
+    kind: item.kind,
+    topic: d.topic,
+    story: d.story,
+    intent: d.intent,
+    platform: d.platform,
+    offerId: d.offerId,
+    mode: d.mode,
+    count: d.kind === "carousel" ? d.lines.length : 7,
+    ai: true,
+    rewrite: { prompt, version },
+  });
+  if ("error" in response) return response;
+  const next = await db.item(response.result);
+  if (!next || next.data.parentId !== sourceId || next.data.brandId !== account)
+    return {
+      error: "The variation is unavailable. Check My content.",
+    } as const;
+  return { lines: next.data.lines, caption: next.data.caption };
 }

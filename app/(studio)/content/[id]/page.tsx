@@ -1,3 +1,4 @@
+import { CreateButton } from "@/app/launch";
 import { IntentChip } from "@/app/intent-chip";
 import Release from "./release";
 import Preview from "./preview";
@@ -87,6 +88,38 @@ export default async function Review({
         )}
       </div>
       <h1 className="break-words">{p.title}</h1>
+      {!p.archived && (
+        <div className="actions-inline my-4">
+          <CreateButton
+            className="secondary"
+            seed={{
+              id: p.id,
+              title: p.title,
+              platform: d.platform,
+              intent: d.intent,
+              offerId: d.offerId,
+              format: p.kind === "carousel" ? "Reel" : "Carousel",
+            }}
+          >
+            Repurpose this post
+          </CreateButton>
+          {s.role !== "member" && (
+            <Link className="blue" href={"/audience/campaigns?from=" + p.id}>
+              Adapt for email →
+            </Link>
+          )}
+          {d.reference && (
+            <a
+              href={d.reference}
+              className="blue"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Reference ↗
+            </a>
+          )}
+        </div>
+      )}
       <div className="row">
         <div className="actions-inline">
           <IntentChip intent={d.intent} />

@@ -1,4 +1,6 @@
 "use client";
+import { CreateButton } from "../launch";
+import WritingAssistant from "./writing-assistant";
 import { packageText } from "@/lib/week";
 import { IntentChip } from "@/app/intent-chip";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -18,6 +20,9 @@ import { useEditExit } from "./use-edit-exit";
 export default function Editor({
   id,
   userId,
+  ai,
+  account,
+  manager,
   item,
   revisions,
   cloudScenes,
@@ -26,7 +31,10 @@ export default function Editor({
 }: {
   id: string;
   userId: string;
-  item: Revision & { id: string; scheduledFor: Date | null };
+  ai: boolean;
+  account?: string;
+  manager: boolean;
+  item: Revision & { review: string; id: string; scheduledFor: Date | null };
   revisions: Revision[];
   cloudScenes: boolean;
   transcription: boolean;
@@ -44,6 +52,7 @@ export default function Editor({
     [d, set] = useState(item.data),
     [i, go] = useState(0),
     [busy, wait] = useState(false),
+    [exportStatus, setExportStatus] = useState(""),
     [error, say] = useState(""),
     [broken, fail] = useState(false),
     [clip, load] = useState("");
@@ -54,6 +63,7 @@ export default function Editor({
     [percent, reportProgress] = useState<number | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  const [stories, vertical] = useState(!!item.data.story);
   const canvas = useRef<HTMLCanvasElement>(null);
   const reel = d.kind === "reel",
     style = d.style,
@@ -83,7 +93,7 @@ export default function Editor({
       fail(false);
       picture(d)
         .then((img) => {
-          if (alive && canvas.current) draw(canvas.current, d, i, img);
+          if (alive && canvas.current) draw(canvas.current, d, i, img, stories);
         })
         .catch(() => {
           if (alive) fail(true);
@@ -92,7 +102,7 @@ export default function Editor({
     return () => {
       alive = false;
     };
-  }, [i, d, reel]);
+  }, [i, d, reel, stories]);
   useEffect(
     () => () => {
       if (clip) URL.revokeObjectURL(clip);
@@ -107,12 +117,39 @@ export default function Editor({
   };
   const restyle = (v: Partial<typeof style>) =>
     set({ ...d, style: { ...style, ...v } });
-  async function run(save: boolean) {
+  const [undo, remember] = useState<{
+    before: typeof d;
+    applied: Pick<typeof d, "lines" | "caption">;
+  }>();
+
+  useEffect(() => {
+    const read = () =>
+      vertical(!!item.data.story || window.location.hash === "#stories");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [item.data.story]);
+  const automaticSave = !scheduled && item.review === "draft";
+  const ready =
+    automaticSave && dirty && !issue && !latest && !busy && !error && !cutBusy;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => void run(true, true), 4500);
+    return () => clearTimeout(timer);
+  });
+  async function run(save: boolean, automatic = false, story = false) {
     wait(true);
     say("");
     try {
       if (save) {
-        const r = await saveDraft(id, item.id, version, d, scheduled);
+        const r = await saveDraft(
+          id,
+          item.id,
+          version,
+          d,
+          scheduled,
+          automatic,
+        );
         if (r.latest) {
           conflict(r.latest);
         } else if (r.error) say(r.error);
@@ -124,10 +161,16 @@ export default function Editor({
           schedule(null);
         }
       } else if (reel) download(new Blob([subtitles(d)]), "captions.srt");
-      else await exportSlides(d);
+      else {
+        setExportStatus("Preparing images…");
+        await exportSlides(d, undefined, story, (frame, total) =>
+          setExportStatus("Exporting image " + frame + " of " + total),
+        );
+      }
     } catch {
       say("Could not finish. Check your connection and try again.");
     } finally {
+      setExportStatus("");
       wait(false);
     }
   }
@@ -139,7 +182,15 @@ export default function Editor({
       <h1>{reel ? "Edit your reel" : "Edit your carousel"}</h1>
       <div className="row">
         <span role="status">
-          {d.source} · {dirty ? "Unsaved changes" : "Saved · v" + version}
+          {d.source} ·{" "}
+          {exportStatus ||
+            (dirty
+              ? busy
+                ? "Saving…"
+                : ready
+                  ? "Autosave pending"
+                  : "Unsaved changes"
+              : "Saved · v" + version)}
         </span>
         <div className="actions-inline">
           {!dirty && (
@@ -156,10 +207,10 @@ export default function Editor({
           <button
             className="secondary"
             disabled={busy || !!issue || broken}
-            onClick={() => run(false)}
+            onClick={() => run(false, false, stories)}
           >
             <Download size={16} />
-            {reel ? "Export SRT" : "Export PNGs"}
+            {reel ? "Export SRT" : stories ? "Export stories" : "Export PNGs"}
           </button>
           {reel && !dirty && (
             <Link
@@ -184,6 +235,89 @@ export default function Editor({
             </button>
           )}
         </div>
+      </div>
+      <div className="actions-inline my-4" id="export-options">
+        <WritingAssistant
+          workspace={id}
+          id={item.id}
+          draft={d}
+          version={version}
+          ai={ai}
+          account={account}
+          locked={dirty || !!latest || busy || d.brandId !== account}
+          apply={(copy) => {
+            remember({ before: d, applied: copy });
+            set({ ...d, ...copy });
+            go(0);
+          }}
+        />
+        {undo &&
+          undo.applied.caption === d.caption &&
+          undo.applied.lines.join("\n") === d.lines.join("\n") && (
+            <button
+              className="secondary small"
+              onClick={() => {
+                set({
+                  ...d,
+                  lines: undo.before.lines,
+                  caption: undo.before.caption,
+                });
+                remember(undefined);
+                go(0);
+              }}
+            >
+              Undo rewrite
+            </button>
+          )}
+        {!reel && (
+          <button
+            className="secondary small"
+            aria-pressed={stories}
+            onClick={() => vertical(!stories)}
+          >
+            {stories
+              ? "9:16 stories · Switch to 4:5"
+              : "Export as stories · 9:16"}
+          </button>
+        )}
+        {!dirty && (
+          <>
+            <CreateButton
+              className="secondary small"
+              seed={{
+                id: item.id,
+                title: d.lines[0],
+                platform: d.platform,
+                intent: d.intent,
+                offerId: d.offerId,
+                format: reel ? "Carousel" : "Reel",
+              }}
+            >
+              Repurpose
+            </CreateButton>
+            <Link className="blue" href={"/planner?piece=" + item.id}>
+              Plan post →
+            </Link>
+            {manager && (
+              <Link
+                className="blue"
+                href={"/audience/campaigns?from=" + item.id}
+              >
+                Adapt for email →
+              </Link>
+            )}
+          </>
+        )}
+        {d.reference && (
+          <a
+            className="blue"
+            target="_blank"
+            rel="noreferrer"
+            href={d.reference}
+          >
+            Reference →
+          </a>
+        )}
       </div>
       {scheduled && (
         <p>

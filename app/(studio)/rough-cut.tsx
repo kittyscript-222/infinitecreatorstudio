@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useReducer } from "react";
 import { draftSignature } from "@/lib/reconcile-draft";
 import { useEditExit } from "./use-edit-exit";
+import { takeFootage } from "../footage";
 import { Film, Scissors, Upload } from "lucide-react";
 import { alternateCut } from "@/lib/rough-cut";
 import { cutDuration, history, historyFor } from "@/lib/reel-timeline";
@@ -30,6 +31,7 @@ import { openBackup, packReel } from "@/lib/reel-backup";
 import { encode } from "@/lib/reel";
 
 export default function RoughCut({
+  account,
   quick = false,
   draft,
   userId,
@@ -42,6 +44,7 @@ export default function RoughCut({
   transcription,
   onBusy,
 }: {
+  account?: string;
   quick?: boolean;
   draftDirty: boolean;
   userId: string;
@@ -75,7 +78,11 @@ export default function RoughCut({
   const [splitAt, split] = useState<number>();
   const [snapshot, setSnapshot] = useState<FinishState>();
   const finish = useRef<FinishState | null>(null);
-  const storageKey = projectKey(userId, workspace, reelId);
+  const storageKey = projectKey(
+    userId,
+    workspace,
+    quick && account ? reelId + ":" + account : reelId,
+  );
   const [revision, setRevision] = useState<string | null>(null);
   const exists = revision !== null;
   const [changedElsewhere, setChangedElsewhere] = useState(false);
@@ -124,6 +131,17 @@ export default function RoughCut({
   const canvas = useRef<HTMLCanvasElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const [incoming, receive] = useState<ReturnType<typeof takeFootage>>();
+  useEffect(() => {
+    if (!quick || userId === "guest") return;
+    function listen() {
+      const files = takeFootage([workspace, userId, account].join(":"));
+      if (files) receive(files);
+    }
+    listen();
+    window.addEventListener("studio-footage", listen);
+    return () => window.removeEventListener("studio-footage", listen);
+  }, [workspace, userId, account, quick]);
   const input = useRef<HTMLInputElement>(null);
   const times = beats(draft);
   const brief =
@@ -364,7 +382,7 @@ export default function RoughCut({
     update(0);
     return abort.signal;
   }
-  async function arrange(files?: File[], cloud = false) {
+  async function arrange(files?: File[], cloud = false, briefText = brief) {
     if (controller.current || rendering || storageBusy) return;
     if (
       files &&
@@ -397,11 +415,11 @@ export default function RoughCut({
       signal.throwIfAborted();
       run(quick ? "Arranging footage" : "Matching scenes");
       const picks =
-        quick && !cloud && !brief && next.length === 1
+        quick && !cloud && !briefText && next.length === 1
           ? undefined
           : await matchScenes(
               next,
-              quick ? montageBeats(times, brief) : times,
+              quick ? montageBeats(times, briefText) : times,
               AbortSignal.any([
                 signal,
                 AbortSignal.timeout(cloud ? 50000 : 20000),
@@ -419,8 +437,10 @@ export default function RoughCut({
         return;
       }
       const cut = quick
-        ? quickPlan(next, times, picks?.picks, picks?.directions, !!brief)
+        ? quickPlan(next, times, picks?.picks, picks?.directions, !!briefText)
         : plan(next, times, picks?.picks, picks?.directions);
+      if (files && quick && briefText !== brief)
+        restoreDraft({ ...draft, caption: "Brief:" + briefText });
       setSources(next);
       split(undefined);
       notify("");
@@ -543,6 +563,27 @@ export default function RoughCut({
   );
   return (
     <div className="fields">
+      {incoming && (
+        <div className="inset fields">
+          <strong>
+            {incoming.files.length} clips ready · {incoming.files[0].name}
+          </strong>
+          <div className="actions-inline">
+            <button
+              disabled={busy}
+              onClick={() => {
+                void arrange(incoming.files, false, incoming.brief);
+                receive(undefined);
+              }}
+            >
+              Build rough cut
+            </button>
+            <button className="secondary" onClick={() => receive(undefined)}>
+              Remove clips
+            </button>
+          </div>
+        </div>
+      )}
       <input
         ref={input}
         hidden

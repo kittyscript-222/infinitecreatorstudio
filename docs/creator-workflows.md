@@ -4,6 +4,21 @@
 
 Choose the workspace and profile in **My studio** before you begin. You can make and export a post without connecting Instagram. Open **Find a tool** with Ctrl+K or ⌘K, search for a task such as “slides”, and choose a result. Enter opens the first match. Escape closes the list. Use **?** for instructions and to replay the welcome guide.
 
+### From a note to a scheduled post
+
+1. Open **Create** from any studio page. Type or dictate the main idea, choose a saved idea or drop video clips into the box. Reference links stay attached to the draft. Include the important points in your own words because the studio does not fetch the linked page.
+2. Check the suggested format. Choose Carousel for a deck, Reel for a script, Story for 9:16 images or Newsletter for an email outline. Video files go to Reel Studio for review before the rough cut. The free option uses templates. Claude is optional and shows the cost before generation.
+3. Review the opening, sequence and caption. **Refine copy** previews alternatives. When Claude is enabled, a paid rewrite creates a separate version in My content. Apply its wording or keep the original. Undo rewrite restores your previous copy.
+4. Wait for the saved version number before leaving. Valid edits to unscheduled scripts and carousel drafts save automatically after a short pause. Reviewed or scheduled posts require manual saving because changes can reopen review and remove the planned date. Footage stays on the device. Back up video edits separately.
+5. Use **Review & history** for feedback or **Plan post** to pick a time. The seven days on Home use UTC. Each occupied day opens its first upcoming post. A calendar entry alone does not publish it.
+6. Open **My content** and choose **Repurpose** to start another format without overwriting the source. **Adapt for email** prefills a newsletter for managers. Check the subject and message before saving. Sending and scheduling are separate actions.
+
+After a production build, run `npm run test:editor -- --creator-only` against the local test database to rehearse profile selection, brand kit persistence, reference links, Story export, revision saving, a simulated Claude rewrite, repurposing, email review and local video import.
+
+### Account preferences
+
+In **My studio**, select a profile and open **Brand kit**. Save a template, reader and voice instructions. Blank writing preferences use workspace defaults. Use **All accounts** to edit shared defaults. The workspace profile, offers, recent design variations and access to drafts remain shared. Keep clients who need separate access in separate workspaces. Switching profiles filters drafts and analytics. Local quick cuts are stored per user, workspace and selected account. Use All accounts to open earlier workspace-wide quick cuts.
+
 | Tool             | What to do                                                                        | Where the work goes                                                                                                                               |
 | ---------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Overview         | Check upcoming work and unfinished drafts.                                        | Resume a draft or open Planner for an empty day.                                                                                                  |

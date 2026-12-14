@@ -27,12 +27,14 @@ const initial: Draft = {
 };
 
 export default function QuickCut({
+  account,
   workspace,
   userId,
   cloudScenes,
   transcription,
   guest = false,
 }: {
+  account?: string;
   workspace: string;
   userId: string;
   cloudScenes: boolean;
@@ -43,6 +45,7 @@ export default function QuickCut({
   const [busy, setBusy] = useState(false);
   return (
     <section
+      id="quick-cut"
       className="panel fields preview-pane quick-cut"
       aria-label="Quick cut"
     >
@@ -87,6 +90,7 @@ export default function QuickCut({
           : "The brief guides scene selection on browsers with image AI. Otherwise, the editor uses visual quality and variety. Rebuild after changing the brief."}
       </p>
       <RoughCut
+        account={account}
         key={workspace + userId}
         draft={draft}
         restoreDraft={setDraft}
@@ -103,7 +107,9 @@ export default function QuickCut({
       <p className="hint">
         {guest
           ? "Anyone using this browser profile can open the guest copy. Use Download backup instead on shared devices. Clearing browser storage deletes the guest copy."
-          : "One quick cut can be saved in this browser per workspace and account. For a separate project with a script, start below."}
+          : account
+            ? "This browser saves one quick cut for this profile. Choose All accounts in My studio to reopen a workspace cut."
+            : "This browser saves one quick cut for All accounts. Select a profile in My studio to open its own cut."}
       </p>
     </section>
   );

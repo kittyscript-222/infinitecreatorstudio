@@ -1,4 +1,4 @@
-import { designSchema, templates } from "@/lib/design";
+import { kitFor } from "@/lib/kit";
 import { ideaBank } from "@/lib/db/idea-bank";
 import Link from "next/link";
 import { formats } from "@/lib/radar";
@@ -59,7 +59,7 @@ export default async function Collection({
     s.offers(),
     from && z.uuid().safeParse(from).success ? db.item(from) : null,
     db.ledger(),
-    kind === "carousel" ? s.design() : null,
+    kind === "carousel" ? kitFor(s.id, account) : null,
     kind === "trend" ? ideaBank(s.userId, s.id, account).keys() : [],
   ]);
   const winner = expand
@@ -116,7 +116,8 @@ export default async function Collection({
             </a>
           </div>
           <QuickCut
-            key={s.userId + s.id}
+            account={account}
+            key={s.userId + s.id + (account ?? "")}
             workspace={s.id}
             userId={s.userId}
             cloudScenes={s.role !== "member" && !!sceneKey()}
@@ -135,11 +136,7 @@ export default async function Collection({
         </Link>
       )}
       <Shelf
-        design={
-          kind === "carousel"
-            ? (designSchema.safeParse(design).data ?? templates[0])
-            : undefined
-        }
+        design={kind === "carousel" ? design?.design : undefined}
         saved={saved}
         brief={brief}
         userId={s.userId}

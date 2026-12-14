@@ -21,25 +21,27 @@ export function draw(
   d: Deck,
   i: number,
   img?: HTMLImageElement,
+  story = false,
 ) {
   canvas.width = 1080;
-  canvas.height = 1350;
+  canvas.height = story ? 1920 : 1350;
   const c = canvas.getContext("2d")!,
     { alignment, fonts, palette, size } = d.style;
   c.fillStyle = palette[0];
-  c.fillRect(0, 0, 1080, 1350);
+  c.fillRect(0, 0, 1080, canvas.height);
   if (img) {
-    const s = Math.max(1080 / img.width, 1350 / img.height);
+    const s = Math.max(1080 / img.width, canvas.height / img.height);
     c.drawImage(
       img,
       (1080 - img.width * s) / 2,
-      (1350 - img.height * s) / 2,
+      (canvas.height - img.height * s) / 2,
       img.width * s,
       img.height * s,
     );
     c.fillStyle = "#000a";
-    c.fillRect(0, 0, 1080, 1350);
+    c.fillRect(0, 0, 1080, canvas.height);
   }
+  if (story) c.translate(0, 285);
   const ink = img ? "white" : palette[1],
     accent = img ? "white" : palette[2];
   c.fillStyle = ink;
@@ -90,7 +92,12 @@ export function draw(
   c.fillStyle = accent;
   c.fillRect(88, 1252, (904 * (i + 1)) / d.lines.length, 5);
 }
-export async function exportSlides(d: Deck, background?: HTMLImageElement) {
+export async function exportSlides(
+  d: Deck,
+  background?: HTMLImageElement,
+  story = false,
+  onFrame?: (number: number, total: number) => void,
+) {
   const { zipSync } = await import("fflate"),
     files: Record<string, Uint8Array> = {
       "caption.txt": new TextEncoder().encode(d.caption),
@@ -99,7 +106,8 @@ export async function exportSlides(d: Deck, background?: HTMLImageElement) {
   const img = background ?? (await picture(d)),
     canvas = document.createElement("canvas");
   for (let i = 0; i < d.lines.length; i++) {
-    draw(canvas, d, i, img);
+    onFrame?.(i + 1, d.lines.length);
+    draw(canvas, d, i, img, story);
     const file = await new Promise<Blob>((ok, fail) =>
       canvas.toBlob((b) => (b ? ok(b) : fail())),
     );
@@ -109,7 +117,7 @@ export async function exportSlides(d: Deck, background?: HTMLImageElement) {
   }
   download(
     new Blob([new Uint8Array(zipSync(files, { level: 0 }))]),
-    "carousel.zip",
+    story ? "stories.zip" : "carousel.zip",
   );
 }
 export function subtitles(d: Draft) {

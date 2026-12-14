@@ -67,3 +67,23 @@ export async function designAction(id: string, data: unknown) {
   });
   revalidatePath("/settings/design");
 }
+
+import { accountKits } from "@/lib/db/kits";
+import { currentAccount } from "@/lib/account";
+export async function saveKit(
+  id: string,
+  account: string,
+  revision: number,
+  kit: unknown,
+) {
+  const s = await context(id);
+  if (
+    !account ||
+    (await currentAccount()).active?.id !== account ||
+    s.role === "member"
+  )
+    throw Error("Select an account");
+  const next = await accountKits(s.userId, id, account).save(kit, revision);
+  if (next) revalidatePath("/settings/design");
+  return next;
+}

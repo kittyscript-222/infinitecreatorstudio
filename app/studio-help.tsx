@@ -13,11 +13,11 @@ const guide = [
   ],
   [
     "Make it sound like you",
-    "In Settings, open Train your voice. Add a few posts you wrote and describe who you want to reach. You can do this later and start with a free template now.",
+    "Open Brand kit, then Train your voice. Add a few posts you wrote and describe who you want to reach. You can do this later and start with a free template now.",
   ],
   [
     "Make your first draft",
-    "Choose Create. Try Create my week for seven briefs, or drop a clip into Reel Studio for a quick cut. Review the template before saving. AI options show their credit cost.",
+    "Choose Create, speak or type one idea and pick a format. Start with a free draft, or upload footage for a quick cut. You can change the result in the editor.",
   ],
   [
     "Review before you share",

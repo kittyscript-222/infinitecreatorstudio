@@ -183,15 +183,19 @@ export function studioMap(member: boolean) {
 }
 
 const aliases: Record<string, string> = {
-  "/carousels": "slides deck voice dictation microphone png",
+  "/overview": "home today priorities dashboard",
+  "/trends": "discover research trends",
+  "/ideas": "saved ideas saved posts",
+  "/content": "my content gallery versions drafts history repurpose",
+  "/carousels": "slides deck voice dictation microphone png story stories 9:16",
   "/reels": "video clips edit captions subtitles trim",
-  "/settings/design": "branding templates colors palette fonts",
+  "/settings/design": "brand kit branding templates colors palette fonts",
   "/planner": "calendar schedule date time",
   "/agents": "inbox messages dms comments",
   "/billing": "credits subscription billing",
   "/performance": "analytics metrics insights",
   "/onboarding": "brand voice training",
-  "/content": "history versions drafts",
+
   "/audience/campaigns": "newsletter email",
   "/settings/instagram": "connect instagram profile meta",
 };

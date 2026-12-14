@@ -1,3 +1,5 @@
+import { CreateButton, Launch } from "./launch";
+import { content } from "@/lib/db/content";
 import StudioHelp from "./studio-help";
 import StudioPicker from "./studio-picker";
 import { currentAccount } from "@/lib/account";
@@ -7,28 +9,46 @@ import {
   CalendarDays,
   ChartColumn,
   MessageSquare,
-  Store,
+  Compass,
+  FolderOpen,
+  Palette,
+  Zap,
   LogOut,
   Menu,
   Settings,
-  SquarePen,
+  Coins,
 } from "lucide-react";
 import Link from "next/link";
 import { requireWorkspace, signOut } from "@/lib/auth";
 import { configured } from "@/lib/ai/provider";
 import StudioTools from "./studio-tools";
 
-import { studioGroups, studioMap } from "./studio-map";
+import { studioMap } from "./studio-map";
 import ToolFinder from "./tool-finder";
-const icons = {
-  Home: LayoutDashboard,
-  Create: SquarePen,
-  Calendar: CalendarDays,
-  Inbox: MessageSquare,
-  Grow: ChartColumn,
-  Business: Store,
-  Settings,
-};
+const primary = [
+  ["Home", "/overview", LayoutDashboard, []],
+  ["Discover", "/trends", Compass, ["/ideas"]],
+  [
+    "My content",
+    "/content",
+    FolderOpen,
+    ["/carousels", "/reels", "/week", "/library", "/review"],
+  ],
+  ["Calendar", "/planner", CalendarDays, []],
+  ["Inbox", "/agents", MessageSquare, ["/pipeline"]],
+  ["Analytics", "/performance", ChartColumn, []],
+  ["Brand kit", "/settings/design", Palette, ["/onboarding"]],
+  ["Automations", "/automations", Zap, []],
+] as const;
+const auxiliary = [
+  "/settings/instagram",
+  "/team",
+  "/billing",
+  "/offers",
+  "/store",
+  "/audience",
+  "/audience/campaigns",
+];
 export function Logout() {
   return (
     <form
@@ -65,45 +85,59 @@ export default async function Shell({
     advice: directory.find((t) => t.href === route)?.description,
     ai: configured(),
   };
+  const balance = await content(user.id, workspace.id).balance();
+  const extra = auxiliary.flatMap((href) =>
+    directory.filter((t) => t.href === href),
+  );
   const nav = (
     <nav aria-label="Studio navigation">
-      {studioGroups.map(([label]) => {
-        const Icon = icons[label];
-        const links = directory
-          .filter((t) => t.group === label)
-          .map((t) => [t.name, t.href]);
-        if (!links.length) return null;
-        const selected = links.some(([, url]) => url === route);
-        if (links.length === 1)
-          return (
+      {primary.map(([label, url, Icon, sub]) => {
+        if (!directory.some((t) => t.href === url)) return null;
+        const selected = route === url || sub.some((p) => p === route);
+        return (
+          <div
+            key={url}
+            className={url === "/settings/design" ? "studio-divider" : ""}
+          >
             <Link
-              key={label}
-              className={selected ? "current" : ""}
-              aria-current={selected ? "page" : undefined}
-              href={links[0][1]}
+              href={url}
+              aria-current={route === url ? "page" : undefined}
+              className={selected && route === url ? "current" : ""}
             >
               <Icon />
-              {links[0][0]}
-            </Link>
-          );
-        return (
-          <details key={label} open={selected} className="nav-group">
-            <summary className={selected ? "current" : ""}>
-              <Icon />
               {label}
-            </summary>
-            {links.map(([name, url]) => (
-              <Link
-                href={url}
-                key={url}
-                aria-current={url === route ? "page" : undefined}
-              >
-                {name}
-              </Link>
-            ))}
-          </details>
+            </Link>
+            {selected && sub.length > 0 && (
+              <div className="nav-group">
+                {sub.map((href) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={route === href ? "page" : undefined}
+                  >
+                    {directory.find((t) => t.href === href)?.name}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         );
       })}
+      <details className="nav-group" open={auxiliary.includes(route)}>
+        <summary>
+          <Settings />
+          Settings
+        </summary>
+        {extra.map((t) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            aria-current={route === t.href ? "page" : undefined}
+          >
+            {t.name}
+          </Link>
+        ))}
+      </details>
     </nav>
   );
   return (
@@ -123,11 +157,13 @@ export default async function Shell({
         </details>
         <div className="rail">
           <StudioPicker {...picker} />
-          <StudioTools mode="create" {...tool} />
+          <CreateButton className="studio-new" />
           {nav}
           <footer>
-            <div className="eyebrow">Early access</div>
-            <p>Drafts stay inside your workspace.</p>
+            <Link href="/billing" className="credit-balance">
+              <Coins size={16} />
+              {balance} credits
+            </Link>
             <div className="flex items-center justify-between gap-2">
               <span className="truncate">{user.email}</span>
               <Logout />
@@ -141,7 +177,7 @@ export default async function Shell({
       >
         <div className="row studio-tools">
           <ToolFinder member={member} active={route} />
-          <StudioTools mode="assist" {...tool} />
+          <StudioTools {...tool} />
         </div>
         {chosen?.expired && active !== "/settings/instagram" && (
           <p role="status" className="panel mb-4">
@@ -153,6 +189,16 @@ export default async function Shell({
         )}
         {children}
       </main>
+      <Launch
+        key={[workspace.id, user.id, chosen?.id].join(":")}
+        workspace={workspace.id}
+        user={user.id}
+        account={chosen?.id}
+        handle={chosen?.handle}
+        ai={tool.ai}
+        member={member}
+        balance={balance}
+      />
       <StudioHelp userId={user.id} member={member} />
       <nav className="studio-dock" aria-label="Quick navigation">
         <Link
@@ -167,9 +213,9 @@ export default async function Shell({
           href="/planner"
         >
           <CalendarDays />
-          Planner
+          Calendar
         </Link>
-        <StudioTools mode="mobile" {...tool} />
+        <CreateButton className="secondary small" />
         <Link
           aria-current={
             route === (member ? "/review" : "/agents") ? "page" : undefined
@@ -184,7 +230,7 @@ export default async function Shell({
           href="/performance"
         >
           <ChartColumn />
-          Results
+          Analytics
         </Link>
       </nav>
     </div>

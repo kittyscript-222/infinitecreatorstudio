@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { designAction } from "../../actions";
+import { designAction, saveKit } from "../../actions";
 import { templates, contrast, type Design } from "@/lib/design";
 import { costs } from "@/lib/credits";
 import { vary } from "./generate";
@@ -29,15 +29,31 @@ const examples = [
 
 export default function Designer({
   current,
+  account,
+  initialRevision,
+  reader,
+  voice,
+  fallback,
+  customized,
   id,
   ai,
   recent,
 }: {
+  account?: string;
+  initialRevision: number;
+  reader: string;
+  voice: string;
+  fallback: Design;
+  customized: boolean;
   current: Design | null;
   id: string;
   ai: boolean;
   recent: Design[];
 }) {
+  const [rev, revision] = useState(initialRevision),
+    [audience, setAudience] = useState(reader),
+    [tone, setTone] = useState(voice),
+    [custom, setCustom] = useState(customized);
   const [v, update] = useState(current ?? templates[0]);
   const [msg, say] = useState(""),
     [ref, setRef] = useState(""),
@@ -70,7 +86,7 @@ export default function Designer({
       choose(r.design);
       write("");
       say(
-        "Variation added to recent designs. Save to make it the workspace default.",
+        "Variation added to recent designs. Save to use it for future drafts.",
       );
     } catch {
       say(
@@ -220,7 +236,31 @@ export default function Designer({
             work("save");
             say("Saving…");
             try {
-              await designAction(id, v);
+              if (account) {
+                const clear =
+                  (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                    "name",
+                  ) === "resetKit";
+                const next = await saveKit(
+                  id,
+                  account,
+                  rev,
+                  clear ? null : { reader: audience, voice: tone, design: v },
+                );
+                if (!next) {
+                  say(
+                    "Could not save. This kit changed elsewhere. Reload before trying again.",
+                  );
+                  return;
+                }
+                revision(next);
+                setCustom(!clear);
+                if (clear) {
+                  setAudience("");
+                  setTone("");
+                  update(fallback);
+                }
+              } else await designAction(id, v);
               say("Saved for new drafts");
             } catch {
               say("Could not save. Try again.");
@@ -229,6 +269,41 @@ export default function Designer({
             }
           }}
         >
+          {account && (
+            <div className="inset fields">
+              <strong>Account preferences</strong>
+              <p className="hint">
+                Leave blank to inherit the workspace reader and voice. These
+                overrides apply to new drafts. Other profile answers stay
+                shared.
+              </p>
+              <label>
+                Who reads this account?
+                <input
+                  maxLength={240}
+                  value={audience}
+                  onChange={(e) => {
+                    say("");
+                    setAudience(e.target.value);
+                  }}
+                  placeholder="First-time founders with a small team"
+                />
+              </label>
+              <label>
+                Voice for Claude
+                <textarea
+                  rows={3}
+                  maxLength={800}
+                  value={tone}
+                  onChange={(e) => {
+                    say("");
+                    setTone(e.target.value);
+                  }}
+                  placeholder="Use short sentences, concrete examples and a little dry humor."
+                />
+              </label>
+            </div>
+          )}
           <div className={styles.fields}>
             <label>
               Style name
@@ -304,6 +379,24 @@ export default function Designer({
           )}
           <div className="row">
             <button disabled={msg === "Saving…"}>Save design</button>
+            {account && custom && (
+              <button
+                type="submit"
+                className="secondary"
+                name="resetKit"
+                disabled={!!busy}
+                onClick={(e) => {
+                  if (
+                    !confirm(
+                      "Clear this account’s design, reader and voice overrides?",
+                    )
+                  )
+                    e.preventDefault();
+                }}
+              >
+                Use workspace defaults
+              </button>
+            )}
             <span role="status">
               {msg === "Saved for new drafts" ||
               msg.startsWith("Could not save")

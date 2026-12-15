@@ -58,6 +58,36 @@ export function inbox(user: string, id: string, connection?: string) {
       inArray(messages.state, ["sending", "unknown"]),
     );
   return {
+    deliveryActivity: () =>
+      run(async (tx, role) => {
+        if (role === "member") return [];
+        const recent = sql`${messages.sent} >= now()-interval '7 days'`;
+        const confirmed = sql`${recent} and ${messages.state} in ('sent','verified')`;
+        return tx
+          .select({
+            connection: leads.connection,
+            inbound: sql<number>`count(*) filter(where ${recent} and ${messages.state}='inbound')::int`,
+            confirmed: sql<number>`count(*) filter(where ${confirmed})::int`,
+            audio: sql<number>`count(*) filter(where ${confirmed} and ${messages.automated} and ${messages.channel}='DM' and ${messages.body}='[Voice note]')::int`,
+            review: sql<number>`count(*) filter(where ${uncertain})::int`,
+          })
+          .from(messages)
+          .innerJoin(
+            leads,
+            and(
+              eq(messages.workspaceId, leads.workspaceId),
+              eq(messages.lead, leads.id),
+            ),
+          )
+          .where(
+            and(
+              scope,
+              ne(leads.connection, "practice"),
+              sql`(${recent} or ${uncertain})`,
+            ),
+          )
+          .groupBy(leads.connection);
+      }),
     reviews: () =>
       run(async (tx, role) => {
         if (role === "member") return [];

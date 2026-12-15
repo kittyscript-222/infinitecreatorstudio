@@ -44,7 +44,7 @@ export type NoteActions = {
   ) => Promise<string>;
   listen: (offer: string, id: string) => Promise<Uint8Array | undefined>;
 };
-function Player({ audio }: { audio: Blob }) {
+export function Player({ audio }: { audio: Blob }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(audio);

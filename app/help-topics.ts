@@ -238,7 +238,7 @@ export const topics = [
     "/automations",
     "Business",
     "Send a voice note for a DM keyword",
-    "Set a keyword in Offers. In Automations, open Voice note under that offer. Record or upload up to one minute, play it back and save. Test with Direct message selected. Enable Autopilot and save your rules. A matching DM receives audio instead of a generated text reply. Comments still get private text. Use Remove note to return to text replies.",
+    "Set a keyword in Offers. In Automations, open Voice note under that offer. Record or upload up to one minute, play it back and save. Select Test voice reply to simulate a fresh DM at the start of your reply hours. Choose Preview matched recording to hear the result. Testing leaves your reply mode unchanged. To send automatically, enable Autopilot and save your rules. A matching DM receives audio instead of a generated text reply. Comments still get private text. Use Remove note to return to text replies.",
   ],
   [
     "/automations",

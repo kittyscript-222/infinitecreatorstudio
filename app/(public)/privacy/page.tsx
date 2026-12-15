@@ -72,6 +72,17 @@ export default function Page() {
         accounts can supply profile information, captions, comments and messages
         when those functions are enabled.
       </p>
+      <h2>Instagram voice replies</h2>
+      <p>
+        In Automations, recording and previewing a new voice note happens on
+        your device. Saving uploads an MP3 to your workspace in Supabase.
+        Workspace owners and admins can play, replace or remove it. Changing the
+        keyword or archiving the offer removes the saved recording. With
+        automatic replies enabled, Meta receives a temporary link to fetch the
+        audio for matching direct messages. Recipients can keep copies after you
+        remove a recording. We keep delivery status and manual review decisions
+        in the conversation history.
+      </p>
       <h2>Feedback and support</h2>
       <p>
         When you submit feedback, we store it in Supabase with your account,

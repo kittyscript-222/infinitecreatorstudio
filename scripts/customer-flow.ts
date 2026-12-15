@@ -491,6 +491,19 @@ export async function customerFlow(
     await open("/automations");
     await note.locator("summary").click();
     await page.setViewportSize({ width: 375, height: 840 });
+    await button("Test voice reply · SEATS").click();
+    await page.getByText("Voice note selected", { exact: true }).waitFor();
+    assert.equal(await page.getByLabel("Reply mode").inputValue(), "assisted");
+    await button("Preview matched recording").click();
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll("audio")).some(
+        (a) => a.duration > 0.8,
+      ),
+    );
+    await button("STOP").click();
+    await page.getByText("Opted out").waitFor();
+    assert.equal(await page.locator("audio").count(), 0);
+    await page.getByLabel("Simulate Autopilot").uncheck();
     await button("Listen to saved note").click();
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll("audio")).some(

@@ -11,7 +11,7 @@ import {
   type defaults,
   type RuleOffer,
 } from "@/lib/reply-rules";
-import Voice, { type NoteActions } from "./voice";
+import Voice, { Player, type NoteActions } from "./voice";
 type Product = RuleOffer & { note?: string };
 import styles from "./rules.module.css";
 
@@ -24,6 +24,7 @@ const hours = Array.from({ length: 25 }, (_, i) => (
 export default function Rules({
   saveNote,
   listen,
+  connected,
   initial,
   revision,
   save,
@@ -32,6 +33,7 @@ export default function Rules({
   publicReply,
   delivery,
 }: NoteActions & {
+  connected: boolean;
   initial: Settings;
   revision: number;
   products: Product[];
@@ -248,11 +250,57 @@ export default function Rules({
       <Preview
         saveNote={saveNote}
         listen={listen}
-        live={auto && saved.value.automatic}
+        live={auto && connected && saved.value.automatic}
         rule={parsed.data}
         products={products}
       />
     </div>
+  );
+}
+function ListenToMatch({
+  listen,
+  offer,
+  id,
+}: {
+  listen: NoteActions["listen"];
+  offer: string;
+  id: string;
+}) {
+  const [clip, setClip] = useState<Blob>();
+  const [waiting, setWaiting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function load() {
+    setFailed(false);
+    setWaiting(true);
+    try {
+      const data = await listen(offer, id);
+      if (!data) throw Error("Recording unavailable");
+      setClip(new Blob([new Uint8Array(data)], { type: "audio/mpeg" }));
+    } catch (error) {
+      reportFailure("automation.voice", error);
+      setFailed(true);
+    } finally {
+      setWaiting(false);
+    }
+  }
+  return clip ? (
+    <Player audio={clip} />
+  ) : (
+    <>
+      <button
+        type="button"
+        className="secondary small"
+        disabled={waiting}
+        onClick={load}
+      >
+        {waiting ? "Loading recording…" : "Preview matched recording"}
+      </button>
+      {failed && (
+        <p role="alert">
+          Couldn’t load the recording. Refresh to check for changes.
+        </p>
+      )}
+    </>
   );
 }
 function Preview({
@@ -263,6 +311,7 @@ function Preview({
   products,
 }: NoteActions & { live: boolean; rule?: Settings; products: Product[] }) {
   const active = products.filter((o) => cleanKeyword(o.keyword));
+  const [simulate, simulateAuto] = useState(false);
   const [body, write] = useState(active[0]?.keyword || "Tell me more");
   const [channel, choose] = useState("Comment");
   const [age, setAge] = useState(0),
@@ -281,13 +330,16 @@ function Preview({
           { body, channel, sent: new Date(+now - age * 3600000) },
           { turns, stage: "New", product: null, blocked: false, paused: false },
           products,
-          rule,
+          simulate ? { ...rule, enabled: true } : rule,
           now,
           hour < 0 ? current : hour,
         )
       : null;
   const audio =
-    rule?.automatic && !plan?.reason && !plan?.comment && plan?.offer?.note;
+    (simulate || rule?.automatic) &&
+    !plan?.reason &&
+    !plan?.comment &&
+    plan?.offer?.note;
   return (
     <div className={styles.stack}>
       <section className="panel fields">
@@ -299,6 +351,20 @@ function Preview({
           Try a new conversation with your current settings before saving.
           Samples stay on this device. No messages sent or credits used.
         </p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={simulate}
+            onChange={(e) => simulateAuto(e.target.checked)}
+          />
+          Simulate Autopilot without changing my rules
+        </label>
+        {simulate && (
+          <p className="hint">
+            Preview uses your hours and reply limit. Live settings stay
+            unchanged.
+          </p>
+        )}
         <div className="pair">
           <label>
             Incoming message
@@ -384,12 +450,24 @@ function Preview({
                 {plan.reason ||
                   (plan.comment && !plan.suggestion
                     ? "Offer text needs review"
-                    : rule?.automatic
-                      ? "Eligible for automatic review"
-                      : "Ready for your review")}
+                    : audio
+                      ? "Voice note selected"
+                      : simulate || rule?.automatic
+                        ? "Eligible for automatic review"
+                        : "Ready for your review")}
               </strong>
               {plan.offer && <p>Offer · {plan.offer.name}</p>}
-              {audio && <p>Saved voice note · no AI credit used</p>}
+              {audio && plan.offer && (
+                <>
+                  <p>Saved voice note · no AI credit used</p>
+                  <ListenToMatch
+                    key={audio}
+                    listen={listen}
+                    offer={plan.offer.id}
+                    id={audio}
+                  />
+                </>
+              )}
               {!audio && !plan.reason && plan.suggestion && (
                 <p>
                   {plan.comment ? "Private reply" : "Example before AI writing"}{" "}
@@ -441,6 +519,23 @@ function Preview({
                 )}
               </span>
             </div>
+            {o.note && (
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  choose("DM");
+                  write(o.keyword);
+                  setAge(0);
+                  setTurns(0);
+                  setHour(rule?.opens ?? -1);
+                  simulateAuto(true);
+                  document.getElementById("rule-sample")?.focus();
+                }}
+              >
+                Test voice reply · {o.keyword}
+              </button>
+            )}
             {cleanKeyword(o.keyword) && (
               <Voice
                 key={o.keyword}

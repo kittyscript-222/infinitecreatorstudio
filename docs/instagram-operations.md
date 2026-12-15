@@ -86,3 +86,16 @@ Owners and admins can open Conversations and select **Check delivery in Instagra
 - Choose **Unsure · pause replies** if you cannot verify it. Investigate in Instagram before manually resuming the thread.
 
 Both decisions add an internal entry. Neither decision resends the original or triggers a reply to intervening messages. Review those messages manually. Attempts still count toward rate limits.
+
+## Validate the recording before enabling delivery
+
+1. Leave live sending disabled. Save a recording against a test offer and choose **Test voice reply**. This sets a fresh direct message at the opening hour in the preview only.
+2. Choose **Preview matched recording** and check the words and audio. Change the sample to STOP and confirm that playback disappears. Try a message age of 24 hours and a second matching keyword. Both must prevent automatic replies.
+3. Switch the preview to Comment. Verify the proposed private text response. Reload the page to confirm the actual reply mode has stayed the same.
+4. Use **Instagram activity** in Automations to check account expiry, seven-day incoming and confirmed counts and outstanding reviews. Counts include verified manual outcomes. Practice and imported history are excluded. A voice note is also counted in the reply total. Connection expiry is independent of the account's delivery permissions.
+
+### Release and rollback
+
+Apply migration 0038 before deploying the web service and workers. The migration adds a separate table and leaves existing replies and rules in place. Run the Supabase rehearsal and the isolated restore test. The build must reject absent recording storage, disabled row security, unexpected API grants or missing application privileges. Verify the readiness endpoint and the signed-link rejection check after rollout.
+
+If delivery is uncertain, pause the workspace automation and check the original thread. To stop sends across the service, disable INSTAGRAM_SEND and INSTAGRAM_AUTOMATIC on all workers and web deployments, then restart or redeploy them. Keep sends disabled during a rollback to an older build, which might otherwise substitute text for voice notes. Preserve the new table and migration history for the next deployment.

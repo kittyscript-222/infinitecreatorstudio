@@ -29,11 +29,12 @@ export default async function Page() {
   const s = await context(),
     id = s.id;
   if (s.role === "member") redirect("/overview");
-  const [r, products, { rows }, notes] = await Promise.all([
+  const [r, products, { rows }, notes, activity] = await Promise.all([
     inbox(s.userId, id).policy(),
     s.offers(),
     currentAccount(),
     voiceNotes(s.userId, id).list(),
+    inbox(s.userId, id).deliveryActivity(),
   ]);
   const available = capabilities();
   const runs = await workerStatus();
@@ -202,8 +203,58 @@ export default async function Page() {
           →
         </Link>
       </div>
+      {rows.length > 0 && (
+        <details className="panel fields">
+          <summary>Instagram activity · last 7 days</summary>
+          <p className="hint">
+            Counts include direct messages and comments. Confirmed replies
+            include those verified manually. Reviews include older unresolved
+            sends.
+          </p>
+          {rows.map((account) => {
+            const a = activity.find((item) => item.connection === account.id);
+            const remaining = account.expires.getTime() - Date.now();
+            return (
+              <div key={account.id} className="row">
+                <div>
+                  <strong>@{account.handle}</strong>
+                  <p className="hint">
+                    {a?.inbound ?? 0} incoming · {a?.confirmed ?? 0} replies
+                    confirmed · {a?.audio ?? 0} voice notes confirmed
+                  </p>
+                  <p className="hint">
+                    {remaining <= 0
+                      ? "Connection expired"
+                      : remaining < 86400000
+                        ? "Access expires within 24 hours"
+                        : "Connected until " +
+                          account.expires.toISOString().slice(0, 10) +
+                          " UTC"}
+                  </p>
+                </div>
+                <div className="actions-inline">
+                  {a?.review ? (
+                    <Link className="blue" href="/agents">
+                      {a.review} to review →
+                    </Link>
+                  ) : null}
+                  {remaining < 86400000 && (
+                    <Link className="blue" href="/settings/instagram">
+                      Reconnect →
+                    </Link>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          <p className="hint">
+            Select the same account in My studio when reviewing a conversation.
+          </p>
+        </details>
+      )}
       <Rules
         key={id}
+        connected={count > 0}
         initial={policy.parse(r)}
         revision={r.revision}
         {...available}

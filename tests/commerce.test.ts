@@ -382,6 +382,18 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
                 (r) => r.handle === "790",
               )!;
               assert.ok(review);
+              const [activity] = await box.deliveryActivity();
+              assert.equal(activity.audio, 1);
+              assert.equal(activity.review, 2);
+              assert.equal(activity.confirmed, 4);
+              assert.deepEqual(
+                await inbox(b.person.id, b.id).deliveryActivity(),
+                [],
+              );
+              assert.deepEqual(
+                await inbox(a.person.id, w, "practice").deliveryActivity(),
+                [],
+              );
               assert.ok((await box.detail(review.lead))?.pending);
               assert.equal(
                 await inbox(b.person.id, b.id).review(

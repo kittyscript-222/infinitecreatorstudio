@@ -146,6 +146,13 @@ export async function customerFlow(
       await page.locator(".choices select").first().inputValue(),
       selectedDraft,
     );
+    const searchDraft = page.getByRole("searchbox", {
+      name: "Search unscheduled drafts",
+    });
+    await searchDraft.fill("unlikely_draft_999999");
+    await page.getByText("No matching drafts.").waitFor();
+    await button("Clear search").click();
+    assert.equal(await searchDraft.inputValue(), "");
     const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
     await page.locator('.choices input[type="date"]').fill(day);
     await page.locator(".choices select").last().selectOption("America/Lima");
@@ -170,6 +177,24 @@ export async function customerFlow(
       await page.locator('.choices input[type="time"]').inputValue(),
       "17:30",
     );
+    const agenda = page.getByRole("region", { name: "Monthly agenda" });
+    await agenda.waitFor();
+    const scheduled = agenda
+      .locator("article")
+      .filter({
+        has: page.locator('a[href="/content/' + selectedDraft + '"]'),
+      });
+    assert.equal(await scheduled.locator("time").innerText(), "17:30");
+    await scheduled.getByRole("button", { name: "Reschedule" }).click();
+    assert.ok(
+      await page
+        .locator('.choices input[type="date"]')
+        .evaluate((el) => el === document.activeElement),
+    );
+    await button("Month").click();
+    await page.locator(".month-grid").waitFor();
+    await button("Agenda").click();
+    await scheduled.scrollIntoViewIfNeeded();
     await shot("calendar-export");
     const [calendar] = await Promise.all([
       page.waitForEvent("download"),

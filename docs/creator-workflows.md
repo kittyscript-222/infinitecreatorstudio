@@ -108,6 +108,8 @@ Open Content library to search by title, topic or caption across all saved items
 
 Members can submit carousels and reels, add comments and archive drafts. Workspace owners and admins can also request changes with a required note, approve the submitted revision, reopen it, archive reviewed items and restore archived items. A solo owner can submit and approve their own work. A stale review action fails if another change wins the race. The activity feed starts at migration 0008. Earlier actions have no attributed events.
 
+**Planner** opens in Agenda view on phones. Use Reschedule to load a post into the form, then Plan post to save. Month view supports dragging. Search the unscheduled list by title, goal, platform or format. If two visible posts fall less than 15 minutes apart, the planner suggests a later time. You can still choose Plan anyway. The warning covers the loaded account view (up to 500 drafts), so check other accounts or recent team changes before posting.
+
 Editing content clears its approval and calendar slot. Changing a linked offer or removing a linked photo clears both as well. Declining a submission or reopening an approved post removes the planned time. Calendar slots can be tentative and exports remain available for drafts. Approval records team sign-off only. It does not send anything to a platform or restrict manual posting outside the studio.
 
 ## Finish your edit

@@ -1,7 +1,9 @@
 "use client";
 import { reportFailure, withReference } from "@/lib/failures";
 import StudioEmpty from "@/app/studio-empty";
-import { useState } from "react";
+import { overlap } from "@/lib/planner-slots";
+import styles from "./agenda.module.css";
+import { useState, useSyncExternalStore, useMemo } from "react";
 import { Temporal } from "@js-temporal/polyfill";
 import { plannerExport } from "@/lib/planner-export";
 import { download } from "@/lib/render";
@@ -11,6 +13,25 @@ import type { planning } from "@/lib/db/planning";
 import Link from "next/link";
 type Db = ReturnType<typeof planning>;
 type Item = Awaited<ReturnType<Db["backlog"]>>[number];
+const query = "(max-width: 760px)";
+function subscribe(listener: () => void) {
+  const media = window.matchMedia(query);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+const reviewLabels: Record<string, string> = {
+  approved: "Approved",
+  changes: "Changes requested",
+  review: "In review",
+  draft: "Draft",
+};
+function focusPlan() {
+  const form = document.getElementById("plan-post");
+  form?.scrollIntoView({ block: "center" });
+  form
+    ?.querySelector<HTMLInputElement>('input[type="date"]')
+    ?.focus({ preventScroll: true });
+}
 export default function Calendar({
   items,
   initial,
@@ -61,6 +82,32 @@ export default function Calendar({
     [date, setDate] = useState(slot.slice(0, 10)),
     [notice, say] = useState(""),
     [busy, wait] = useState(false);
+  const narrow = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+  const [mode, setMode] = useState<"Agenda" | "Month">();
+  const agenda = (mode ?? (narrow ? "Agenda" : "Month")) === "Agenda";
+  const [filter, search] = useState("");
+  const unscheduled = items.filter((a) => !a.scheduledFor);
+  const matches = unscheduled.filter((a) =>
+    [a.title, a.kind, a.platform, a.intent]
+      .join(" ")
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
+  const days = useMemo(() => {
+    const byDate = new Map<string, Item[]>();
+    for (const item of items
+      .filter((a) => a.scheduledFor)
+      .sort((a, b) => Number(a.scheduledFor) - Number(b.scheduledFor))) {
+      const day = local(item.scheduledFor!, zone).slice(0, 10);
+      if (!byDate.has(day)) byDate.set(day, []);
+      byDate.get(day)!.push(item);
+    }
+    return byDate;
+  }, [items, zone]);
   const current = items.find((a) => a.id === selected);
   if (initial && !starting)
     return (
@@ -87,19 +134,23 @@ export default function Calendar({
       view(Temporal.PlainDate.from(value.slice(0, 10)).with({ day: 1 }));
   }
   const best = current && peak(rows, zone, current.platform);
-  const days = new Map<string, Item[]>();
-  for (const a of items)
-    if (a.scheduledFor) {
-      const day = local(a.scheduledFor, zone).slice(0, 10);
-      days.set(day, [...(days.get(day) || []), a]);
-    }
   const monthKey = month.toString().slice(0, 7);
-  for (const day of days.values())
-    day.sort((a, b) => Number(a.scheduledFor) - Number(b.scheduledFor));
-  const monthly = Array.from(days)
-    .filter(([day]) => day.startsWith(monthKey))
-    .flatMap(([, posts]) => posts);
+  const groups = Array.from(days).filter(([day]) => day.startsWith(monthKey));
+  const monthly = groups.flatMap(([, posts]) => posts);
+  const todayKey = local(today, zone).slice(0, 10);
+  const selectedTime = time || best || "09:00";
+  const collision =
+    current && date
+      ? overlap(items, current.id, date + "T" + selectedTime, zone)
+      : undefined;
+  function selectSlot(value: string) {
+    setDate(value.slice(0, 10));
+    setTime(value.slice(11, 16));
+    say("");
+    view(Temporal.PlainDate.from(value.slice(0, 10)).with({ day: 1 }));
+  }
   function changeZone(next: string) {
+    say("");
     setZone(next);
     if (!current?.scheduledFor) return;
     const saved = local(current.scheduledFor, zone);
@@ -132,6 +183,7 @@ export default function Calendar({
             : "Returned to unscheduled"),
       );
       if (!result) {
+        search("");
         setDate(d);
         setTime(d ? hour : "");
         if (d) view(Temporal.PlainDate.from(d).with({ day: 1 }));
@@ -159,7 +211,10 @@ export default function Calendar({
         e.dataTransfer.setData("text/plain", a.id);
         if (a.id !== selected) choose(a.id);
       }}
-      onClick={() => choose(a.id)}
+      onClick={() => {
+        choose(a.id);
+        if (narrow || agenda) focusPlan();
+      }}
     >
       <span className="hint">
         {a.scheduledFor ? local(a.scheduledFor, zone).slice(11) : a.kind} ·{" "}
@@ -171,7 +226,15 @@ export default function Calendar({
   const drop = (e: React.DragEvent, d: string) => {
     e.preventDefault();
     const a = items.find((a) => a.id === e.dataTransfer.getData("text/plain"));
-    if (a) plan(d, a);
+    if (!a || busy) return;
+    const hour = time || peak(rows, zone, a.platform) || "09:00";
+    if (d && overlap(items, a.id, d + "T" + hour, zone)) {
+      pick(a.id);
+      selectSlot(d + "T" + hour);
+      focusPlan();
+      return;
+    }
+    plan(d, a);
   };
   return (
     <>
@@ -179,6 +242,18 @@ export default function Calendar({
         <h2>
           {month.toLocaleString("en-US", { month: "long", year: "numeric" })}
         </h2>
+        <div className={styles.views} role="group" aria-label="Planner view">
+          {(["Month", "Agenda"] as const).map((label) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={agenda === (label === "Agenda")}
+              onClick={() => setMode(label)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="actions-inline">
           <button
             className="secondary small"
@@ -237,8 +312,8 @@ export default function Calendar({
       )}
       {items.length === 500 && (
         <p className="hint">
-          This calendar shows up to 500 posts. Open an older post from My
-          content to include it.
+          Overlap warnings and exports cover only the 500 posts shown. Open
+          another post from Content library to include it.
         </p>
       )}
       {current && (
@@ -269,23 +344,36 @@ export default function Calendar({
               Date
               <input
                 type="date"
+                disabled={busy}
+                min={todayKey}
                 required
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  say("");
+                  setDate(e.target.value);
+                }}
               />
             </label>
             <label>
               Time
               <input
                 type="time"
+                disabled={busy}
                 required
-                value={time || best || "09:00"}
-                onChange={(e) => setTime(e.target.value)}
+                value={selectedTime}
+                onChange={(e) => {
+                  say("");
+                  setTime(e.target.value);
+                }}
               />
             </label>
             <label>
               Time zone
-              <select value={zone} onChange={(e) => changeZone(e.target.value)}>
+              <select
+                disabled={busy}
+                value={zone}
+                onChange={(e) => changeZone(e.target.value)}
+              >
                 <option>UTC</option>
                 {supportedZones.map((v) => (
                   <option key={v}>{v}</option>
@@ -293,8 +381,39 @@ export default function Calendar({
               </select>
             </label>
           </div>
+          {collision && (
+            <div className={styles.warning} role="status">
+              <strong>Another post is planned within 15 minutes</strong>
+              <span>
+                {collision.conflicts
+                  .slice(0, 3)
+                  .map(
+                    (a) =>
+                      local(a.scheduledFor!, zone).replace("T", " ") +
+                      " · " +
+                      a.title,
+                  )
+                  .join(" / ")}
+                {collision.conflicts.length > 3
+                  ? " and " + (collision.conflicts.length - 3) + " more"
+                  : ""}
+              </span>
+              {collision.suggestion && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="secondary small"
+                  onClick={() => selectSlot(collision.suggestion!)}
+                >
+                  Try {collision.suggestion.replace("T", " at ")}
+                </button>
+              )}
+            </div>
+          )}
           <div className="actions-inline">
-            <button disabled={busy}>Plan post</button>
+            <button disabled={busy}>
+              {collision ? "Plan anyway" : "Plan post"}
+            </button>
             {current.scheduledFor && (
               <button
                 type="button"
@@ -326,90 +445,186 @@ export default function Calendar({
                 current.platform +
                 " by average engagement · " +
                 best
-              : "No timing estimate yet. Log eight posts on " +
+              : "Timing estimates need eight posts on " +
                 current.platform +
                 " with at least two in the same hour."}
           </div>
           <span role="status">{notice}</span>
         </form>
       )}
-      <section
-        className="inset"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => drop(e, "")}
-      >
-        <div className="eyebrow">Unscheduled · latest 500 drafts</div>
-        <div className="flex gap-2 overflow-x-auto py-3">
-          {items.filter((a) => !a.scheduledFor).map(card)}
-          {!items.some((a) => !a.scheduledFor) && (
+      {agenda && (
+        <section aria-label="Monthly agenda" className={styles.agenda}>
+          {!groups.length && (
             <StudioEmpty
               compact
               icon="planner"
-              title="No drafts waiting"
+              title="No posts planned this month"
               actions={
-                <>
-                  <Link className="blue" href="/carousels">
-                    Create a carousel →
+                current ? (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={focusPlan}
+                  >
+                    Choose a date
+                  </button>
+                ) : (
+                  <Link href="/ideas" className="blue">
+                    Explore ideas →
                   </Link>
-                  <Link className="blue" href="/reels">
-                    Make a reel →
-                  </Link>
-                </>
+                )
               }
             >
-              Save a post to choose its date and time here.
+              Choose a draft and set a time to see it here.
             </StudioEmpty>
           )}
-        </div>
-      </section>
-      <div className="overflow-x-auto">
-        <div className="month-grid">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((v) => (
-            <div key={v} className="eyebrow text-center p-3">
-              {v}
-            </div>
+          {groups.map(([day, posts]) => (
+            <section key={day} className={styles.group}>
+              <h3>
+                {Temporal.PlainDate.from(day).toLocaleString("en-US", {
+                  weekday: "long",
+                  month: "short",
+                  day: "numeric",
+                })}
+                {day === todayKey && <span>Today</span>}
+              </h3>
+              {posts.map((a) => (
+                <article key={a.id} className={styles.post}>
+                  <time dateTime={a.scheduledFor!.toISOString()}>
+                    {local(a.scheduledFor!, zone).slice(11, 16)}
+                  </time>
+                  <div>
+                    <strong>{a.title}</strong>
+                    <span className="hint">
+                      {a.platform} · {a.kind} · {a.intent} ·{" "}
+                      {reviewLabels[a.review] ?? "Draft"}
+                    </span>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="secondary small"
+                      onClick={() => {
+                        choose(a.id);
+                        focusPlan();
+                      }}
+                    >
+                      Reschedule
+                    </button>
+                    <Link className="blue" href={"/content/" + a.id}>
+                      Review →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </section>
           ))}
-          {Array.from(
-            {
-              length:
-                Math.ceil((month.dayOfWeek - 1 + month.daysInMonth) / 7) * 7,
-            },
-            (_, i) => {
-              const day = start.add({ days: i }),
-                iso = day.toString();
-              return (
-                <div
-                  key={iso}
-                  className={day.month === month.month ? "day" : "day outside"}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => drop(e, iso)}
-                >
-                  <button
-                    aria-label={"Choose " + iso}
-                    onClick={() => {
-                      setDate(iso);
-                      say("");
-                      if (window.innerWidth < 768)
-                        document
-                          .getElementById("plan-post")
-                          ?.scrollIntoView({ block: "center" });
-                    }}
-                    className={
-                      date === iso ||
-                      (!date && iso === local(today, zone).slice(0, 10))
-                        ? "small"
-                        : "bare small"
-                    }
-                  >
-                    {day.day}
-                  </button>
-                  {days.get(iso)?.map(card)}
-                </div>
-              );
-            },
+        </section>
+      )}
+      {(!agenda || unscheduled.length > 0) && (
+        <section
+          className="inset"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => drop(e, "")}
+        >
+          <div className="row">
+            <div className="eyebrow">Unscheduled · {unscheduled.length}</div>
+            {(unscheduled.length > 0 || filter) && (
+              <input
+                type="search"
+                className={styles.search}
+                aria-label="Search unscheduled drafts"
+                placeholder="Search title, platform or goal"
+                value={filter}
+                onChange={(e) => search(e.target.value)}
+              />
+            )}
+          </div>
+          {!matches.length && unscheduled.length > 0 && (
+            <div className="row">
+              <span role="status">No matching drafts.</span>
+              <button className="secondary small" onClick={() => search("")}>
+                Clear search
+              </button>
+            </div>
           )}
+          <div className="flex gap-2 overflow-x-auto py-3">
+            {matches.map(card)}
+            {!items.some((a) => !a.scheduledFor) && (
+              <StudioEmpty
+                compact
+                icon="planner"
+                title="No drafts waiting"
+                actions={
+                  <>
+                    <Link className="blue" href="/carousels">
+                      Create a carousel →
+                    </Link>
+                    <Link className="blue" href="/reels">
+                      Make a reel →
+                    </Link>
+                  </>
+                }
+              >
+                Save a post to choose its date and time here.
+              </StudioEmpty>
+            )}
+          </div>
+        </section>
+      )}
+      {!agenda && (
+        <div className="overflow-x-auto">
+          <div className="month-grid">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((v) => (
+              <div key={v} className="eyebrow text-center p-3">
+                {v}
+              </div>
+            ))}
+            {Array.from(
+              {
+                length:
+                  Math.ceil((month.dayOfWeek - 1 + month.daysInMonth) / 7) * 7,
+              },
+              (_, i) => {
+                const day = start.add({ days: i }),
+                  iso = day.toString();
+                return (
+                  <div
+                    key={iso}
+                    className={
+                      day.month === month.month ? "day" : "day outside"
+                    }
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => drop(e, iso)}
+                  >
+                    <button
+                      aria-label={"Choose " + iso}
+                      onClick={() => {
+                        setDate(iso);
+                        say("");
+                        if (window.innerWidth < 768)
+                          document
+                            .getElementById("plan-post")
+                            ?.scrollIntoView({ block: "center" });
+                      }}
+                      className={
+                        date === iso ||
+                        (!date && iso === local(today, zone).slice(0, 10))
+                          ? "small"
+                          : "bare small"
+                      }
+                    >
+                      {day.day}
+                    </button>
+                    {days.get(iso)?.map(card)}
+                  </div>
+                );
+              },
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

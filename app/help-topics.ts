@@ -166,7 +166,7 @@ export const topics = [
     "/planner",
     "Publishing",
     "Calendar and scheduling",
-    "Set your time zone first. Choose a draft from the backlog and assign a date and time. Check the target account. Export month downloads reminders for the posts shown. The file includes titles and private links. Import it into your calendar and replace old entries if dates change. A calendar slot is a plan. Export and post manually unless you separately queue an approved post for a supported connection.",
+    "Set your time zone first. Search unscheduled drafts by title, format, platform or goal. Choose a draft and set a date and time. Check the target account. Agenda lists posts in time order and opens by default on phones. Choose Reschedule to change a time, or Review to open a post. Month lets you drag drafts onto dates. If another visible post is within 15 minutes, try the suggested time or choose Plan anyway. Suggestions only change the form. Choose Plan post to save. Export month downloads reminders for the posts shown. The file includes titles and private links. Import it into your calendar and replace old entries if dates change. A calendar slot is a plan. Export and post manually unless you separately queue an approved post for a supported connection.",
   ],
   [
     "/agents",

@@ -3,7 +3,7 @@ import { reportFailure, withReference } from "@/lib/failures";
 import StudioEmpty from "@/app/studio-empty";
 import { overlap } from "@/lib/planner-slots";
 import styles from "./agenda.module.css";
-import { useState, useSyncExternalStore, useMemo } from "react";
+import { useEffect, useState, useSyncExternalStore, useMemo } from "react";
 import { Temporal } from "@js-temporal/polyfill";
 import { plannerExport } from "@/lib/planner-export";
 import { download } from "@/lib/render";
@@ -32,8 +32,67 @@ function focusPlan() {
     ?.querySelector<HTMLInputElement>('input[type="date"]')
     ?.focus({ preventScroll: true });
 }
+type MonthLoader = (
+  month: string,
+  after?: string,
+) => ReturnType<Db["monthPage"]>;
+function useSchedule(base: Item[], month: string, load: MonthLoader) {
+  const [attempt, retry] = useState(0);
+  const [page, setPage] = useState<{
+    base: Item[];
+    attempt: number;
+    month: string;
+    rows: Item[];
+    error?: string;
+  }>();
+  const large = base.length === 500;
+  useEffect(() => {
+    if (!large) return;
+    let cancelled = false;
+    async function read() {
+      const rows: Item[] = [];
+      try {
+        let after: string | undefined;
+        do {
+          const batch = await load(month, after);
+          if (cancelled) return;
+          rows.push(...batch.rows);
+          after = batch.after;
+        } while (after);
+        setPage({ base, attempt, month, rows });
+      } catch (error) {
+        if (!cancelled)
+          setPage({
+            base,
+            attempt,
+            month,
+            rows: [],
+            error: withReference(
+              "Could not load the full schedule. Check your account and retry.",
+              reportFailure("planner.month", error),
+            ),
+          });
+      }
+    }
+    void read();
+    return () => {
+      cancelled = true;
+    };
+  }, [large, base, month, load, attempt]);
+  const active =
+    page?.base === base && page.month === month && page.attempt === attempt
+      ? page
+      : undefined;
+  return {
+    ready: !large || (!!active && !active.error),
+    rows: active?.rows,
+    error: active?.error,
+    retry: () => retry((n) => n + 1),
+  };
+}
 export default function Calendar({
-  items,
+  items: base,
+  loadMonth,
   initial,
   chosen,
   rows,
@@ -41,6 +100,7 @@ export default function Calendar({
   today,
 }: {
   items: Item[];
+  loadMonth: MonthLoader;
   initial?: string;
   chosen?: string;
   rows: Awaited<ReturnType<Db["stats"]>>;
@@ -50,12 +110,13 @@ export default function Calendar({
     prior: Date | null,
     slot: string,
     zone: string,
+    acknowledged: string[],
   ) => Promise<string>;
   today: Date;
 }) {
   const starting = initial
-    ? items.find((a) => a.id === initial)
-    : (items.find((a) => !a.scheduledFor) ?? items[0]);
+    ? base.find((a) => a.id === initial)
+    : (base.find((a) => !a.scheduledFor) ?? base[0]);
   const supportedZones = Intl.supportedValuesOf("timeZone");
   const savedZone =
     starting?.scheduledFor &&
@@ -72,7 +133,10 @@ export default function Calendar({
   const [zone, setZone] = useState(savedZone),
     [month, view] = useState(
       Temporal.PlainDate.from(
-        (chosen || slot || local(today, "UTC")).slice(0, 10),
+        (starting?.scheduledFor
+          ? slot
+          : chosen || slot || local(today, "UTC")
+        ).slice(0, 10),
       ).with({
         day: 1,
       }),
@@ -82,6 +146,17 @@ export default function Calendar({
     [date, setDate] = useState(slot.slice(0, 10)),
     [notice, say] = useState(""),
     [busy, wait] = useState(false);
+  const monthKey = month.toString().slice(0, 7);
+  const schedule = useSchedule(base, monthKey, loadMonth);
+  const [pinned, pin] = useState<Item>();
+  const items = useMemo(() => {
+    if (base.length < 500) return base;
+    const unique = new Map(base.map((item) => [item.id, item]));
+    if (pinned && pinned.id === selected && !unique.has(pinned.id))
+      unique.set(pinned.id, pinned);
+    for (const row of schedule.rows ?? []) unique.set(row.id, row);
+    return Array.from(unique.values());
+  }, [base, schedule.rows, pinned, selected]);
   const narrow = useSyncExternalStore(
     subscribe,
     () => window.matchMedia(query).matches,
@@ -97,9 +172,10 @@ export default function Calendar({
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
+  const scheduled = schedule.rows ?? base;
   const days = useMemo(() => {
     const byDate = new Map<string, Item[]>();
-    for (const item of items
+    for (const item of scheduled
       .filter((a) => a.scheduledFor)
       .sort((a, b) => Number(a.scheduledFor) - Number(b.scheduledFor))) {
       const day = local(item.scheduledFor!, zone).slice(0, 10);
@@ -107,7 +183,7 @@ export default function Calendar({
       byDate.get(day)!.push(item);
     }
     return byDate;
-  }, [items, zone]);
+  }, [scheduled, zone]);
   const current = items.find((a) => a.id === selected);
   if (initial && !starting)
     return (
@@ -126,6 +202,7 @@ export default function Calendar({
   function choose(id: string) {
     const item = items.find((a) => a.id === id);
     const value = item?.scheduledFor ? local(item.scheduledFor, zone) : "";
+    pin(item);
     pick(id);
     say("");
     setDate(value.slice(0, 10));
@@ -134,14 +211,15 @@ export default function Calendar({
       view(Temporal.PlainDate.from(value.slice(0, 10)).with({ day: 1 }));
   }
   const best = current && peak(rows, zone, current.platform);
-  const monthKey = month.toString().slice(0, 7);
+
   const groups = Array.from(days).filter(([day]) => day.startsWith(monthKey));
   const monthly = groups.flatMap(([, posts]) => posts);
   const todayKey = local(today, zone).slice(0, 10);
   const selectedTime = time || best || "09:00";
+  const checkMonth = base.length === 500 && date && !date.startsWith(monthKey);
   const collision =
-    current && date
-      ? overlap(items, current.id, date + "T" + selectedTime, zone)
+    current && date && !checkMonth && schedule.ready
+      ? overlap(scheduled, current.id, date + "T" + selectedTime, zone)
       : undefined;
   function selectSlot(value: string) {
     setDate(value.slice(0, 10));
@@ -163,7 +241,7 @@ export default function Calendar({
   }
   const start = month.subtract({ days: month.dayOfWeek - 1 });
   async function plan(d: string, item = current) {
-    if (!item || busy) return;
+    if (!item || busy || !schedule.ready) return;
     pick(item.id);
     wait(true);
     say("");
@@ -175,6 +253,9 @@ export default function Calendar({
         item.scheduledFor,
         d ? d + "T" + hour : "",
         zone,
+        d && d === date && item.id === selected
+          ? (collision?.conflicts.map((a) => a.id) ?? [])
+          : [],
       );
       say(
         result ||
@@ -183,6 +264,7 @@ export default function Calendar({
             : "Returned to unscheduled"),
       );
       if (!result) {
+        pin(undefined);
         search("");
         setDate(d);
         setTime(d ? hour : "");
@@ -226,9 +308,10 @@ export default function Calendar({
   const drop = (e: React.DragEvent, d: string) => {
     e.preventDefault();
     const a = items.find((a) => a.id === e.dataTransfer.getData("text/plain"));
-    if (!a || busy) return;
+    if (!a || busy || !schedule.ready) return;
     const hour = time || peak(rows, zone, a.platform) || "09:00";
-    if (d && overlap(items, a.id, d + "T" + hour, zone)) {
+    if (d && overlap(scheduled, a.id, d + "T" + hour, zone)) {
+      pin(a);
       pick(a.id);
       selectSlot(d + "T" + hour);
       focusPlan();
@@ -286,7 +369,7 @@ export default function Calendar({
           </Link>
         </div>
       </div>
-      {monthly.length > 0 && (
+      {schedule.ready && monthly.length > 0 && (
         <div className="row mb-5">
           <span className="hint">
             {monthly.length} {monthly.length === 1 ? "post" : "posts"} shown ·{" "}
@@ -310,10 +393,29 @@ export default function Calendar({
           </button>
         </div>
       )}
-      {items.length === 500 && (
+      {!schedule.ready &&
+        (schedule.error ? (
+          <div role="alert" className={styles.warning}>
+            {schedule.error}
+            <button
+              type="button"
+              className="secondary small"
+              onClick={schedule.retry}
+            >
+              Retry schedule
+            </button>
+          </div>
+        ) : (
+          <p role="status">Loading planned posts…</p>
+        ))}
+      {base.length === 500 && (
         <p className="hint">
-          Overlap warnings and exports cover only the 500 posts shown. Open
-          another post from Content library to include it.
+          The draft picker includes recent posts and the displayed schedule.
+          Find older drafts in the{" "}
+          <Link className="blue" href="/content?plan=undated">
+            Content library
+          </Link>
+          .
         </p>
       )}
       {current && (
@@ -322,6 +424,10 @@ export default function Calendar({
           className="panel fields"
           onSubmit={(e) => {
             e.preventDefault();
+            if (checkMonth) {
+              selectSlot(date + "T" + selectedTime);
+              return;
+            }
             plan(date);
           }}
         >
@@ -350,7 +456,10 @@ export default function Calendar({
                 value={date}
                 onChange={(e) => {
                   say("");
-                  setDate(e.target.value);
+                  const value = e.target.value;
+                  setDate(value);
+                  if (/^[1-9]\d{3}-/.test(value))
+                    view(Temporal.PlainDate.from(value).with({ day: 1 }));
                 }}
               />
             </label>
@@ -411,14 +520,18 @@ export default function Calendar({
             </div>
           )}
           <div className="actions-inline">
-            <button disabled={busy}>
-              {collision ? "Plan anyway" : "Plan post"}
+            <button disabled={busy || !schedule.ready}>
+              {checkMonth
+                ? "Check selected month"
+                : collision
+                  ? "Plan anyway"
+                  : "Plan post"}
             </button>
             {current.scheduledFor && (
               <button
                 type="button"
                 className="secondary"
-                disabled={busy}
+                disabled={busy || !schedule.ready}
                 onClick={() => plan("")}
               >
                 Unschedule
@@ -452,7 +565,7 @@ export default function Calendar({
           <span role="status">{notice}</span>
         </form>
       )}
-      {agenda && (
+      {schedule.ready && agenda && (
         <section aria-label="Monthly agenda" className={styles.agenda}>
           {!groups.length && (
             <StudioEmpty
@@ -573,7 +686,7 @@ export default function Calendar({
           </div>
         </section>
       )}
-      {!agenda && (
+      {schedule.ready && !agenda && (
         <div className="overflow-x-auto">
           <div className="month-grid">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((v) => (

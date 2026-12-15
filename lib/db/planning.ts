@@ -8,6 +8,12 @@ import {
   eq,
   inArray,
   desc,
+  gt,
+  lt,
+  gte,
+  ne,
+  notInArray,
+  count,
   isNull,
   sql,
   getTableColumns,
@@ -17,6 +23,24 @@ const accountResults = (account?: string) =>
   account
     ? sql`(${results.sourceConnection}::text=${account} or starts_with(${results.external},${"recorded:" + account + ":"}))`
     : undefined;
+const slotColumns = {
+  id: pieces.id,
+  version: pieces.version,
+  title: pieces.title,
+  review: pieces.review,
+  platform: sql<string>`coalesce(${pieces.data}->>'platform','Instagram')`,
+  kind: pieces.kind,
+  intent: pieces.intent,
+  scheduledFor: pieces.scheduledFor,
+  zone: pieces.zone,
+};
+const cardColumns = {
+  ...slotColumns,
+  story: sql<boolean>`coalesce(${pieces.data}->>'story','false')='true'`,
+  style: sql<import("../ai/model").Draft["style"]>`${pieces.data}->'style'`,
+  avatarId: sql<string | null>`${pieces.data}->>'avatarId'`,
+  offerId: sql<string | null>`${pieces.data}->>'offerId'`,
+};
 export function planning(user: string, id: string) {
   const { run } = scopedDb(user, id);
   const visible = and(
@@ -24,7 +48,99 @@ export function planning(user: string, id: string) {
     eq(pieces.archived, false),
     inArray(pieces.kind, ["carousel", "reel"]),
   );
+  const scope = (account?: string) =>
+    and(
+      visible,
+      account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
+    );
   return {
+    dashboard: (now: Date, account?: string) =>
+      run(async (tx) => {
+        const where = scope(account);
+        const drafts = await tx
+          .select(cardColumns)
+          .from(pieces)
+          .where(
+            and(
+              where,
+              isNull(pieces.scheduledFor),
+              inArray(pieces.review, ["draft", "changes"]),
+            ),
+          )
+          .orderBy(desc(pieces.updatedAt), desc(pieces.id))
+          .limit(3);
+        const approved = and(
+          isNull(pieces.scheduledFor),
+          eq(pieces.review, "approved"),
+        );
+        const totals = await tx
+          .select({
+            intent: pieces.intent,
+            n: count(),
+            future: sql<number>`count(*) filter(where ${gt(pieces.scheduledFor, now)})::int`,
+            undated: sql<number>`count(*) filter(where ${approved})::int`,
+            first: sql<
+              string | null
+            >`min(${pieces.id}::text) filter(where ${approved})`,
+          })
+          .from(pieces)
+          .where(where)
+          .groupBy(pieces.intent);
+        const end = new Date(now);
+        end.setUTCHours(0, 0, 0, 0);
+        end.setUTCDate(end.getUTCDate() + 7);
+        const day = sql<string>`to_char(${pieces.scheduledFor} at time zone 'UTC','YYYY-MM-DD')`;
+        const week = await tx
+          .select({
+            date: day,
+            n: count(),
+            first: sql<string>`(array_agg(${pieces.id} order by ${pieces.scheduledFor},${pieces.id}))[1]`,
+          })
+          .from(pieces)
+          .where(
+            and(
+              where,
+              gt(pieces.scheduledFor, now),
+              lt(pieces.scheduledFor, end),
+            ),
+          )
+          .groupBy(day);
+        return {
+          drafts,
+          week,
+          totals,
+          total: totals.reduce((n, r) => n + r.n, 0),
+          planned: totals.reduce((n, r) => n + r.future, 0),
+          approved: totals.reduce((n, r) => n + r.undated, 0),
+          firstApproved: totals.find((r) => r.first)?.first,
+        };
+      }),
+    // Include adjacent grid days and all time zones. Use a stable cursor for ties.
+    monthPage: (month: string, account?: string, after?: string) =>
+      run(async (tx) => {
+        const start = new Date(month + "-01T00:00:00Z");
+        const end = new Date(start);
+        end.setUTCMonth(end.getUTCMonth() + 1);
+        start.setUTCDate(start.getUTCDate() - 8);
+        end.setUTCDate(end.getUTCDate() + 8);
+        const rows = await tx
+          .select(slotColumns)
+          .from(pieces)
+          .where(
+            and(
+              scope(account),
+              gte(pieces.scheduledFor, start),
+              lt(pieces.scheduledFor, end),
+              after ? gt(pieces.id, after) : undefined,
+            ),
+          )
+          .orderBy(pieces.id)
+          .limit(251);
+        return {
+          rows: rows.slice(0, 250),
+          after: rows.length > 250 ? rows[249].id : undefined,
+        };
+      }),
     occupied: (account?: string) =>
       run(async (tx) =>
         (
@@ -60,30 +176,9 @@ export function planning(user: string, id: string) {
     backlog: (account?: string, selected?: string) =>
       run((tx) =>
         tx
-          .select({
-            id: pieces.id,
-            version: pieces.version,
-            title: pieces.title,
-            review: pieces.review,
-            story: sql<boolean>`coalesce(${pieces.data}->>'story','false')='true'`,
-            style: sql<
-              import("../ai/model").Draft["style"]
-            >`${pieces.data}->'style'`,
-            avatarId: sql<string | null>`${pieces.data}->>'avatarId'`,
-            offerId: sql<string | null>`${pieces.data}->>'offerId'`,
-            platform: sql<string>`${pieces.data}->>'platform'`,
-            kind: pieces.kind,
-            intent: pieces.intent,
-            scheduledFor: pieces.scheduledFor,
-            zone: pieces.zone,
-          })
+          .select(slotColumns)
           .from(pieces)
-          .where(
-            and(
-              visible,
-              account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
-            ),
-          )
+          .where(scope(account))
           .orderBy(
             // Keep an explicitly requested draft in the bounded planner list.
             ...(selected ? [desc(eq(pieces.id, selected))] : []),
@@ -99,8 +194,31 @@ export function planning(user: string, id: string) {
       next: Date | null,
       zone: string,
       account?: string,
+      acknowledged?: string[],
     ) =>
       run(async (tx) => {
+        if (next && acknowledged) {
+          // Serialize the overlap check with other planner writes in this workspace.
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${"planner:" + id},0))`,
+          );
+          const [other] = await tx
+            .select({ id: pieces.id })
+            .from(pieces)
+            .where(
+              and(
+                scope(account),
+                ne(pieces.id, key),
+                gt(pieces.scheduledFor, new Date(next.getTime() - 900000)),
+                lt(pieces.scheduledFor, new Date(next.getTime() + 900000)),
+                acknowledged.length
+                  ? notInArray(pieces.id, acknowledged)
+                  : undefined,
+              ),
+            )
+            .limit(1);
+          if (other) return "overlap" as const;
+        }
         const [row] = await tx
           .update(pieces)
           .set({ scheduledFor: next, zone: next ? zone : null })

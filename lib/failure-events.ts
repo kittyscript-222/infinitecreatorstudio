@@ -88,6 +88,7 @@ export const operations = [
   "plan.simulate",
   "plan.transcript",
   "plan.write",
+  "planner.month",
   "planner.save",
   "privacy.request",
   "profile.save",

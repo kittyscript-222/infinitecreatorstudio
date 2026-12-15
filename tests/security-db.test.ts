@@ -335,3 +335,98 @@ test("Google verification requires the linked subject and exact verified address
   assert.deepEqual((await read())?.emailVerified, verified);
   assert.equal(await mayLogin(email, true, false), false);
 });
+
+test("Home and calendar include older plans beyond the picker limit and isolate accounts", async () => {
+  const a = await account(),
+    b = await account(),
+    brand = randomUUID(),
+    other = randomUUID();
+  const db = planning(a.person.id, a.id);
+  const now = new Date("2032-01-30T09:00Z");
+  const {
+    rows: [first],
+  } = await root.query(
+    `insert into content_pieces (workspace_id,kind,intent,title,data,scheduled_for,updated_at) values ($1,'carousel','Grow','First',jsonb_build_object('brandId',$2::text),'2032-01-30T10:00Z','2021-01-01') returning id`,
+    [a.id, brand],
+  );
+  await root.query(
+    `insert into content_pieces(workspace_id,kind,intent,title,data,scheduled_for,archived)
+ select $1,'reel','Brand','Fixture '||n,jsonb_build_object('brandId',case when n=504 then $3::text else $2::text end),
+ case when n>505 then null when n=503 then '2032-03-01'::timestamptz else '2032-02-01T12:00Z'::timestamptz end,n=505
+ from generate_series(1,510) n`,
+    [a.id, brand, other],
+  );
+  const backlog = await db.backlog(brand);
+  assert.equal(backlog.length, 500);
+  assert.ok(!backlog.some((r) => r.id === first.id));
+  const summary = await db.dashboard(now, brand);
+  assert.equal(summary.total, 509);
+  assert.equal(summary.planned, 504);
+  assert.equal(summary.drafts.length, 3);
+  assert.equal(
+    summary.week.find((d) => d.date === "2032-01-30")?.first,
+    first.id,
+  );
+  assert.equal(summary.week.find((d) => d.date === "2032-02-01")?.n, 502);
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await db.monthPage("2032-02", brand, cursor);
+    assert.ok(page.rows.length <= 250);
+    for (const item of page.rows) ids.add(item.id);
+    cursor = page.after;
+  } while (cursor);
+  assert.equal(ids.size, 504);
+  assert.ok(ids.has(first.id));
+  assert.equal((await db.monthPage("2032-02", other)).rows.length, 1);
+  assert.equal(
+    (await planning(b.person.id, b.id).monthPage("2032-02")).rows.length,
+    0,
+  );
+  await assert.rejects(
+    planning(b.person.id, a.id).monthPage("2032-02"),
+    /Access denied/,
+  );
+});
+
+test("Concurrent planner requests check conflicts under the workspace lock and require acknowledgement", async () => {
+  const a = await account(),
+    db = planning(a.person.id, a.id);
+  const { rows } = await root.query(
+    "insert into content_pieces(workspace_id,kind,intent,title,data) select $1,'carousel','Grow','Test','{}' from generate_series(1,3) returning id",
+    [a.id],
+  );
+  const when = new Date("2031-03-01T10:00Z");
+  const outcomes = await Promise.all(
+    rows
+      .slice(0, 2)
+      .map((r) => db.move(r.id, 1, null, when, "UTC", undefined, [])),
+  );
+  const winner = outcomes.indexOf(true),
+    loser = outcomes.indexOf("overlap");
+  assert.ok(winner >= 0 && loser >= 0);
+  assert.equal(
+    await db.move(rows[loser].id, 1, null, when, "UTC", undefined, [
+      rows[winner].id,
+    ]),
+    true,
+  );
+  assert.equal(
+    await db.move(rows[2].id, 1, null, when, "UTC", undefined, [
+      rows[winner].id,
+    ]),
+    "overlap",
+  );
+  assert.equal(
+    await db.move(
+      rows[2].id,
+      1,
+      null,
+      new Date(+when + 900000),
+      "UTC",
+      undefined,
+      [],
+    ),
+    true,
+  );
+});

@@ -25,12 +25,30 @@ export default async function Planner({
     db.backlog(account, z.uuid().safeParse(piece).data),
     db.stats(account),
   ]);
+  async function loadMonth(month: string, after?: string) {
+    "use server";
+    return track("action.planner.loadMonth", async () => {
+      const c = await context(id);
+      if ((await currentAccount()).active?.id !== account)
+        throw Error("Account changed");
+      const key = z
+        .string()
+        .regex(/^[1-9]\d{3}-(0[1-9]|1[012])$/)
+        .parse(month);
+      return planning(c.userId, id).monthPage(
+        key,
+        account,
+        z.uuid().optional().parse(after),
+      );
+    });
+  }
   async function move(
     key: string,
     version: number,
     prior: Date | null,
     slot: string,
     zone: string,
+    acknowledged: string[],
   ) {
     "use server";
     return track("action.planner.move", async () => {
@@ -44,17 +62,21 @@ export default async function Planner({
         return "Choose a valid zone and an unambiguous hour.";
       }
       if (next && next <= new Date()) return "Choose a time in the future.";
-      if (
-        !(await planning(c.userId, id).move(
-          z.uuid().parse(key),
-          version,
-          prior,
-          next,
-          zone,
-          account,
-        ))
-      )
-        return "This draft changed. Reload the planner.";
+      const moved = await planning(c.userId, id).move(
+        z.uuid().parse(key),
+        version,
+        prior,
+        next,
+        zone,
+        account,
+        z.array(z.uuid()).max(5000).parse(acknowledged),
+      );
+      if (moved !== true) {
+        revalidatePath("/planner");
+        return moved === "overlap"
+          ? "Another post now overlaps that time. Check the updated calendar before confirming."
+          : "This draft changed. Reload the planner.";
+      }
       revalidatePath("/planner");
       revalidatePath("/content");
       revalidatePath("/overview");
@@ -76,6 +98,7 @@ export default async function Planner({
         key={id + (account ?? "all") + (piece ?? "") + (chosen ?? "")}
         items={items}
         rows={rows}
+        loadMonth={loadMonth}
         move={move}
         today={new Date()}
       />

@@ -35,10 +35,11 @@ export default async function Overview() {
   const { active, connection } = await currentAccount(),
     account = active?.id;
   const library = editorial(s.userId, s.id);
-  const [profile, items, ideas, queue, posts, plans, handoffs] =
+  const now = new Date();
+  const [profile, summary, ideas, queue, posts, plans, handoffs] =
     await Promise.all([
       s.profile(),
-      db.backlog(account),
+      db.dashboard(now, account),
       ideaBank(s.userId, s.id, account).count(),
       library.search({ state: "review" }, account),
       db.stats(account),
@@ -47,35 +48,28 @@ export default async function Overview() {
         ? []
         : inbox(s.userId, s.id, connection).list("Handoff", "", 0, 5),
     ]);
-  const drafts = items.filter(
-    (i) => !i.scheduledFor && (i.review === "draft" || i.review === "changes"),
-  );
+  const { drafts, week, planned, total, approved, firstApproved, totals } =
+    summary;
   const resume = drafts[0];
   const recent = posts.filter(
     (p) => p.published.valueOf() >= Date.now() - 7 * 86400000,
   );
-  const unscheduled = items.filter(
-    (i) => i.review === "approved" && !i.scheduledFor,
-  );
-  const done = completion(responses(profile)),
-    planned = items
-      .filter((a) => a.scheduledFor && a.scheduledFor > new Date())
-      .sort((a, b) => Number(a.scheduledFor) - Number(b.scheduledFor));
+  const done = completion(responses(profile));
   const days = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(Date.now() + i * 86400000),
+    const day = new Date(now.getTime() + i * 86400000),
       date = day.toISOString().slice(0, 10);
+    const entry = week.find((w) => w.date === date);
     return {
       date,
       label: day.toLocaleDateString("en-US", {
         weekday: "short",
         timeZone: "UTC",
       }),
-      posts: planned.filter((p) =>
-        p.scheduledFor?.toISOString().startsWith(date),
-      ),
+      posts: entry?.n ?? 0,
+      first: entry?.first,
     };
   });
-  const empty = days.slice(1).find((d) => !d.posts.length);
+  const empty = days.slice(1).find((d) => !d.posts);
   const strongest = posts
     .filter((r) => r.reach > 0)
     .sort((a, b) => rate(b) - rate(a))[0];
@@ -100,22 +94,22 @@ export default async function Overview() {
           },
         ]
       : []),
-    ...(unscheduled.length
+    ...(approved
       ? [
           {
             icon: ClipboardCheck,
-            title: unscheduled.length + " approved without a date",
-            action: unscheduled.length > 1 ? "Choose a post" : "Plan a post",
+            title: approved + " approved without a date",
+            action: approved > 1 ? "Choose a post" : "Plan a post",
             url:
-              unscheduled.length > 1
+              approved > 1
                 ? "/content?state=approved&plan=undated"
                 : "/planner?piece=" +
-                  unscheduled[0].id +
+                  firstApproved +
                   (empty ? "&date=" + empty.date : ""),
           },
         ]
       : []),
-    ...(drafts.length > 0 && !unscheduled.length
+    ...(drafts.length > 0 && !approved
       ? [
           {
             icon: CalendarDays,
@@ -130,7 +124,7 @@ export default async function Overview() {
           },
         ]
       : []),
-    ...(!items.length && !plans.length
+    ...(!total && !plans.length
       ? [
           {
             icon: Sparkles,
@@ -140,7 +134,7 @@ export default async function Overview() {
           },
         ]
       : []),
-    ...(!items.length
+    ...(!total
       ? [
           {
             icon: Radar,
@@ -197,7 +191,7 @@ export default async function Overview() {
       <div className={styles.focus}>
         <section>
           <h2>
-            {!items.length && !plans.length && !handoffs.length && !queue.total
+            {!total && !plans.length && !handoffs.length && !queue.total
               ? "Start with an idea"
               : "Today’s priorities"}
           </h2>
@@ -286,25 +280,17 @@ export default async function Overview() {
           </Link>
         </div>
         <div className={styles.days}>
-          {days.map(({ date, label, posts }, i) => (
+          {days.map(({ date, label, posts, first }, i) => (
             <Link
               key={date}
               aria-current={!i ? "date" : undefined}
-              aria-label={
-                label + " " + date + ", " + posts.length + " upcoming posts"
-              }
-              href={
-                "/planner?date=" +
-                date +
-                (posts.length ? "&piece=" + posts[0].id : "")
-              }
+              aria-label={label + " " + date + ", " + posts + " upcoming posts"}
+              href={"/planner?date=" + date + (posts ? "&piece=" + first : "")}
             >
               <span>{label}</span>
               <strong>{Number(date.slice(-2))}</strong>
               <small>
-                {posts.length
-                  ? posts.length + " post" + (posts.length > 1 ? "s" : "")
-                  : "+"}
+                {posts ? posts + " post" + (posts > 1 ? "s" : "") : "+"}
               </small>
             </Link>
           ))}
@@ -332,7 +318,7 @@ export default async function Overview() {
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {(
           [
-            ["Planned", planned.length, "/planner", "upcoming posts"],
+            ["Planned", planned, "/planner", "upcoming posts"],
             ["Ideas in the bank", ideas, "/ideas", "ready to develop"],
             [
               "Brand profile",
@@ -351,11 +337,11 @@ export default async function Overview() {
         <section className="panel metric">
           <div className="eyebrow">Content mix</div>
           {intents.map((k) => {
-            const n = items.filter((a) => a.intent === k).length;
+            const n = totals.find((a) => a.intent === k)?.n ?? 0;
             return (
               <div key={k} className="mix">
                 {k}
-                <progress max={items.length || 1} value={n} />
+                <progress max={total || 1} value={n} />
                 {n}
               </div>
             );

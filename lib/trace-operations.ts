@@ -39,6 +39,7 @@ export const operations = [
   "action.performance.actions.refreshInsights",
   "action.performance.actions.saveMetrics",
   "action.performance.remove",
+  "action.planner.loadMonth",
   "action.planner.move",
   "action.review.act",
   "action.s.handle.join",

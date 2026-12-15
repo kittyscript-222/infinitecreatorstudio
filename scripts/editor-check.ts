@@ -1,3 +1,4 @@
+import { plannerFlow } from "./planner-flow";
 import { homeFlow } from "./home-flow";
 import { customerFlow } from "./customer-flow";
 import { creationFlow } from "./creation-flow";
@@ -86,6 +87,7 @@ async function edit(
   token: string,
   denied: string,
   partial: () => Promise<void>,
+  largeCalendar: (page: import("playwright-core").Page) => Promise<void>,
 ) {
   const files = ["red", "blue"].map((color) => {
     if (stress && color === "red") {
@@ -156,6 +158,7 @@ async function edit(
         : route.abort(),
     );
     if (
+      process.argv.includes("--planner-only") ||
       process.argv.includes("--home-only") ||
       process.argv.includes("--customer-only") ||
       process.argv.includes("--voice-only") ||
@@ -167,9 +170,12 @@ async function edit(
       await context.addCookies([
         { name: "authjs.session-token", value: token, url: origin },
       ]);
+      if (process.argv.includes("--planner-only"))
+        return await largeCalendar(page);
       if (process.argv.includes("--customer-only")) {
         await customerFlow(context, origin, partial);
-        return await homeFlow(context, origin, files);
+        await homeFlow(context, origin, files);
+        return await largeCalendar(page);
       }
       if (process.argv.includes("--home-only"))
         return await homeFlow(context, origin, files);
@@ -880,25 +886,31 @@ async function main() {
           fail(Error("Server exited"));
         });
       });
-      await edit(dir, included.token, excluded.token, async () => {
-        await root.query(
-          "update instagram_accounts set unranked=$1::jsonb where workspace_id=$2 and handle='first_fixture'",
-          [
-            JSON.stringify([
-              {
-                external: "ig:991",
-                title: "Studio walkthrough",
-                // Older partial imports predate the format field.
-                published: "2025-12-21T12:00:00.000Z",
-                likes: 0,
-                comments: 2,
-                permalink: null,
-              },
-            ]),
-            included.id,
-          ],
-        );
-      });
+      await edit(
+        dir,
+        included.token,
+        excluded.token,
+        async () => {
+          await root.query(
+            "update instagram_accounts set unranked=$1::jsonb where workspace_id=$2 and handle='first_fixture'",
+            [
+              JSON.stringify([
+                {
+                  external: "ig:991",
+                  title: "Studio walkthrough",
+                  // Older partial imports predate the format field.
+                  published: "2025-12-21T12:00:00.000Z",
+                  likes: 0,
+                  comments: 2,
+                  permalink: null,
+                },
+              ]),
+              included.id,
+            ],
+          );
+        },
+        (page) => plannerFlow(page, origin, root, included.id),
+      );
     } finally {
       if (server.exitCode === null) server.kill("SIGTERM");
       const timer = setTimeout(() => server.kill("SIGKILL"), 5000);

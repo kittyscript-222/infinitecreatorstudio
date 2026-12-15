@@ -67,9 +67,12 @@ export default async function Collection({
       kind === "trend" ? [] : customerProfiles(s.userId, s.id).list(),
     ]);
   const winner = expand
-    ? (await planning(s.userId, s.id).stats(account)).find(
-        (row) => row.id === expand,
-      )
+    ? (
+        await planning(s.userId, s.id).stats(
+          account,
+          z.uuid().safeParse(expand).data,
+        )
+      ).find((row) => row.id === expand)
     : undefined;
   if (expand && !winner) notFound();
   if (from && (!source || (account && source.data.brandId !== account)))

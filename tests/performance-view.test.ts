@@ -1,6 +1,7 @@
+import { reportQuery } from "../lib/report-query";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { orderValue, postOrder, postWindow } from "../lib/performance-view";
+import { orderValue, postOrder } from "../lib/performance-view";
 
 const today = Date.UTC(2026, 11, 14);
 function at(age: number, format = "Reel") {
@@ -17,33 +18,24 @@ function at(age: number, format = "Reel") {
   };
 }
 
-test("compare adjacent lifetime post cohorts without double counting, crossing formats or using truncated windows", () => {
-  const rows = [
-    at(2),
-    at(7),
-    at(7.01),
-    at(14),
-    at(14.01),
-    at(8, "Photo"),
-    at(3, "Photo"),
-  ];
-  const { filtered, previous } = postWindow(rows, 7, "Reel", today);
-  assert.deepEqual(filtered, rows.slice(0, 2));
-  assert.deepEqual(
-    previous,
-    rows.slice(2, 4).map((r) => r.post),
-  );
-  assert.equal(postWindow(rows, 0, "", today).filtered.length, rows.length);
-  assert.equal(postWindow(rows, 0, "", today).previous.length, 0);
+test("custom dates include the full last UTC day and override rolling windows", () => {
+  const filter = reportQuery({
+    from: "2024-02-28",
+    to: "2024-02-29",
+    days: "7",
+    batch: "-1",
+    channel: "other",
+  });
+  assert.equal(filter.days, 0);
+  assert.equal(filter.start?.toISOString(), "2024-02-28T00:00:00.000Z");
+  assert.equal(filter.end?.toISOString(), "2024-03-01T00:00:00.000Z");
+  assert.equal(filter.batch, 1);
+  assert.equal(filter.channel, "");
+  assert.equal(reportQuery({ from: "2025-02-29" }).invalidDates, true);
   assert.equal(
-    postWindow(rows, 7, "", today, +at(12).post.published).previous.length,
-    0,
+    reportQuery({ days: "7" }, today).start?.getTime(),
+    +at(7).post.published,
   );
-  assert.equal(
-    postWindow(rows, 7, "", today, +at(16).post.published).previous.length,
-    3,
-  );
-  assert.equal(postWindow(rows, 7, "Story", today).filtered.length, 0);
 });
 
 test("ranking by volume and by response rate can surface different posts", () => {

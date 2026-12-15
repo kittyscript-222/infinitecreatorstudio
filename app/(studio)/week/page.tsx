@@ -44,7 +44,7 @@ export default async function WeekPage({
     people,
     occupied,
   ] = await Promise.all([
-    planning(user, id).stats(account),
+    planning(user, id).stats(account, z.uuid().safeParse(post).data),
     s.offers(),
     db.list("idea", 12, account),
     db.list("trend", 5, account),

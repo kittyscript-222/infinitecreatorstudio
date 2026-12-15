@@ -35,32 +35,3 @@ export function orderValue(p: Post, order: PostOrder) {
       return p[order];
   }
 }
-export function postWindow<T extends { post: Post }>(
-  ranked: T[],
-  days: number,
-  format: string,
-  now: number,
-  oldestAtLimit?: number,
-) {
-  const length = days * 86400000,
-    start = now - length,
-    prior = start - length;
-  const matches = format
-    ? ranked.filter((r) => r.post.format === format)
-    : ranked;
-  const filtered = days
-    ? matches.filter((r) => +r.post.published >= start)
-    : [...matches];
-  // Don't compare against a truncated older window when we hit the query cap.
-  const previous =
-    days &&
-    filtered.length &&
-    (oldestAtLimit === undefined || oldestAtLimit < prior)
-      ? matches
-          .filter(
-            (r) => +r.post.published >= prior && +r.post.published < start,
-          )
-          .map((r) => r.post)
-      : [];
-  return { filtered, previous };
-}

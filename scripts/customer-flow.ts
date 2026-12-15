@@ -372,6 +372,17 @@ export async function customerFlow(
     await page.reload({ waitUntil: "networkidle" });
     await page.getByText(/Completed manually/).waitFor();
     assert.equal(await page.getByText(/Waiting for Insights/).count(), 0);
+    await page
+      .getByLabel("Search posts", { exact: true })
+      .fill("Workshop recap");
+    await button("Apply filters").click();
+    await page.getByText("1 of 5 posts").waitFor();
+    await recap.waitFor();
+    await shot("history-mobile");
+    await page
+      .getByRole("link", { name: "Clear filters", exact: true })
+      .click();
+    await page.getByText("5 of 5 posts").waitFor();
     await page.getByRole("link", { name: "Reel", exact: true }).click();
     await page.getByText("1 of 5 posts").waitFor();
     await page.getByText("1.25%", { exact: true }).first().waitFor();

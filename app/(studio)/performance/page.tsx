@@ -1,3 +1,10 @@
+import Form from "next/form";
+import {
+  periods,
+  reportSize,
+  reportQuery,
+  type ReportParams,
+} from "@/lib/report-query";
 import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
@@ -9,12 +16,7 @@ import { planning } from "@/lib/db/planning";
 import { intents, platform } from "@/lib/ai/model";
 import { patterns } from "@/lib/calendar";
 import { openingAnalysis } from "@/lib/opening-analysis";
-import {
-  postOrder,
-  postOrders,
-  orderValue,
-  postWindow,
-} from "@/lib/performance-view";
+import { postOrders, orderValue } from "@/lib/performance-view";
 import { change } from "@/lib/measurements";
 import SortPosts from "./sort-posts";
 import { totals } from "@/lib/performance-report";
@@ -82,39 +84,60 @@ export const metadata = workspacePage("Performance Analytics");
 export default async function Performance({
   searchParams,
 }: {
-  searchParams: Promise<{
-    invalid?: string;
-    manual?: string;
-    page?: string;
-    sort?: string;
-    format?: string;
-    days?: string;
-  }>;
+  searchParams: Promise<
+    ReportParams & {
+      invalid?: string;
+      manual?: string;
+      page?: string;
+      sort?: string;
+      format?: string;
+      days?: string;
+    }
+  >;
 }) {
   const s = await context(),
     id = s.id,
     { active, rows: connections } = await currentAccount(),
     account = active?.id,
-    [rows, params, pending] = await Promise.all([
-      planning(s.userId, id).stats(account),
+    [params, pending] = await Promise.all([
       searchParams,
       connections.length && !active?.manual
         ? social(s.userId, id).pendingPosts(account)
         : [],
     ]),
     { invalid, manual } = params;
-  const covered = new Set(
-    rows.flatMap((row) => {
-      if (row.supplemented) return [row.external];
-      const imported = row.external?.match(/:csv:(ig:\d+)$/);
-      return imported ? [imported[1]] : [];
-    }),
+  const query = reportQuery(params);
+  const { days, sort, q, channel, goal, from, to, invalidDates } = query;
+  const {
+    rows: eligible,
+    covered,
+    benchmark,
+    choices,
+    format,
+    matched,
+    batch,
+    previous,
+  } = await planning(s.userId, id).performance(
+    query,
+    account,
+    pending.map((p) => p.external),
   );
+  const count = benchmark.count,
+    offset = (batch - 1) * reportSize;
+  const rangeLabel =
+    matched > reportSize
+      ? "Posts " +
+        num(offset + 1) +
+        "–" +
+        num(offset + eligible.length) +
+        " of " +
+        num(matched)
+      : "";
   const waiting = pending
     .filter((p) => !covered.has(p.external))
     .map((p) => ({ ...p, permalink: postLink(p.permalink) }))
     .sort((a, b) => b.published.localeCompare(a.published));
-  const missing = new Set(waiting.map((p) => p.external));
+
   const selected = connections.filter((c) => !account || c.id === account),
     ready = selected.filter((c) => c.expires > new Date());
   const enabled = process.env.INSTAGRAM_INSIGHTS === "true" && !!config(),
@@ -128,20 +151,10 @@ export default async function Performance({
       (!c.insightsAt || +c.insightsAt < Date.now() - 3600000) &&
       (!c.sync || +c.sync < Date.now() - 300000),
   );
-  const eligible = rows.filter((r) => !r.external || !missing.has(r.external));
-  const { ranked } = rankPosts(eligible);
-  const choices = [...new Set(eligible.map((r) => r.format))].sort(),
-    format = choices.find((f) => f === params.format) ?? "",
-    sort = postOrder(params.sort);
-  const periods = [7, 30, 90];
-  const days = periods.find((d) => String(d) === params.days) ?? 0;
-  const { filtered, previous } = postWindow(
-    ranked,
-    days,
-    format,
-    Date.now(),
-    rows.length === 200 ? +rows[rows.length - 1].published : undefined,
-  );
+  const filtered = rankPosts(eligible, benchmark).ranked.map((row) => ({
+    ...row,
+    rank: row.post.position,
+  }));
   const prior = previous.length ? totals(previous) : null;
   const subset = filtered.map((r) => r.post);
   const { reach, total, average } = totals(subset);
@@ -150,10 +163,20 @@ export default async function Performance({
     subtitle: [
       active ? "@" + active.handle : "All accounts",
       format || "All formats",
-      days ? "Last " + days + " days" : "All dates",
+      days
+        ? "Last " + days + " days"
+        : from || to
+          ? (from || "Start") + " – " + (to || "Today") + " UTC"
+          : "All dates",
+      channel,
+      goal,
+      q && "“" + q + "”",
+      rangeLabel,
       postOrders[sort],
-    ].join(" · "),
-    benchmark: ranked.length,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    benchmark: count,
     bestId: filtered[0]?.post.id,
     sort,
     next: filtered[0]?.next ?? "",
@@ -177,10 +200,23 @@ export default async function Performance({
       : []
     ).map((row) => [row.id, row]),
   );
-  function href(f = format, order = sort, p = 1, range = days) {
+  function href(
+    f = format,
+    order = sort,
+    p = 1,
+    range = days,
+    set = batch,
+    custom = true,
+  ) {
     return (
       "/performance?" +
       new URLSearchParams({
+        q,
+        channel,
+        goal,
+        from: custom ? from : "",
+        to: custom ? to : "",
+        batch: String(set),
         format: f,
         sort: order,
         page: String(p),
@@ -196,7 +232,7 @@ export default async function Performance({
           <h1>Post performance</h1>
           {active && <p>Instagram · @{active.handle}</p>}
         </div>
-        {ranked.length > 0 && (
+        {count > 0 && (
           <div className="actions">
             <AddResults />
           </div>
@@ -297,15 +333,114 @@ export default async function Performance({
           workspace={id}
           account={account ?? ""}
           posts={waiting}
-          expanded={!ranked.length}
+          expanded={!count}
         />
       )}
-      {!ranked.length ? (
+      {!count ? (
         waiting.length ? null : (
           <Welcome data={examplePosts()} />
         )
       ) : (
         <>
+          <Form
+            action="/performance"
+            scroll={false}
+            role="search"
+            aria-label="Search post history"
+            className={css.archive}
+            key={JSON.stringify([q, channel, goal, from, to, days, format])}
+          >
+            <input type="hidden" name="format" value={format} />
+            <input type="hidden" name="sort" value={sort} />
+            <input type="hidden" name="days" value={days} />
+            <label>
+              Search posts
+              <input
+                name="q"
+                type="search"
+                placeholder="Search by hook or title"
+                maxLength={120}
+                defaultValue={q}
+              />
+            </label>
+            <label>
+              Platform
+              <select name="channel" defaultValue={channel}>
+                <option value="">All platforms</option>
+                {platform.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Goal
+              <select name="goal" defaultValue={goal}>
+                <option value="">All goals</option>
+                {intents.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              From (UTC)
+              <input type="date" name="from" defaultValue={from} />
+            </label>
+            <label>
+              Through (UTC)
+              <input type="date" name="to" defaultValue={to} />
+            </label>
+            <div className="actions">
+              <button type="submit">Apply filters</button>
+              {days ||
+              format ||
+              q ||
+              channel ||
+              goal ||
+              from ||
+              to ||
+              invalidDates ? (
+                <Link className="blue" href="/performance" scroll={false}>
+                  Clear filters
+                </Link>
+              ) : null}
+            </div>
+          </Form>
+          {invalidDates && (
+            <p role="alert">
+              Choose valid dates with the start on or before the end.
+            </p>
+          )}
+          {rangeLabel && (
+            <nav className="panel row" aria-label="Report sets">
+              <div>
+                <strong>{rangeLabel}</strong>
+                <p className="hint">
+                  Totals, charts and exports cover this set. Narrow your dates
+                  for a smaller report.
+                </p>
+              </div>
+              <div className="actions">
+                {batch > 1 && (
+                  <Link
+                    className="blue"
+                    scroll={false}
+                    href={href(format, sort, 1, days, batch - 1)}
+                  >
+                    ← Previous set
+                  </Link>
+                )}
+                {offset + eligible.length < matched && (
+                  <Link
+                    className="blue"
+                    scroll={false}
+                    href={href(format, sort, 1, days, batch + 1)}
+                  >
+                    Next set →
+                  </Link>
+                )}
+              </div>
+            </nav>
+          )}
           <div
             className={css.totals}
             role="group"
@@ -369,8 +504,8 @@ export default async function Performance({
                 <Link
                   key={d}
                   scroll={false}
-                  href={href(format, sort, 1, d)}
-                  aria-current={days === d ? "true" : undefined}
+                  href={href(format, sort, 1, d, 1, false)}
+                  aria-current={!from && !to && days === d ? "true" : undefined}
                 >
                   {d ? d + " days" : "All dates"}
                 </Link>
@@ -380,7 +515,7 @@ export default async function Performance({
               {["", ...choices].map((f) => (
                 <Link
                   key={f}
-                  href={href(f)}
+                  href={href(f, sort, 1, days, 1)}
                   scroll={false}
                   aria-current={format === f ? "true" : undefined}
                 >
@@ -389,14 +524,26 @@ export default async function Performance({
               ))}
             </div>
           </div>
-          {(days > 0 || format) && (
+          {(matched !== count || rangeLabel) && (
             <p className="hint">
               Totals and patterns reflect your filters. Ranks and scores still
-              compare all {ranked.length} posts.
+              compare all {count} posts.
             </p>
           )}
           <Explorer
-            key={[id, account, days, format].join(":")}
+            key={JSON.stringify([
+              id,
+              account,
+              days,
+              format,
+              q,
+              channel,
+              goal,
+              from,
+              to,
+              batch,
+              rangeLabel && sort,
+            ])}
             report={report}
             posts={filtered.map(({ post: p, engagement, rank, score }) => {
               const handle = connections.find(
@@ -426,7 +573,7 @@ export default async function Performance({
               <details className={css.explain}>
                 <summary>How scoring works</summary>
                 <p>
-                  Rank compares engagement across the latest 200 posts in this
+                  Rank compares engagement across all measured posts in this
                   account view. Engagement adds likes, comments, saves and
                   shares, then divides by reach. Total reach adds each post’s
                   reach, so people can count more than once.
@@ -445,20 +592,14 @@ export default async function Performance({
             </div>
             <div className="row">
               <span className="hint">
-                {filtered.length} of {ranked.length} posts
+                {matched} of {count} posts
               </span>
-              {filtered.length > 1 && (
-                <SortPosts sort={sort} days={days} format={format} />
-              )}
+              {matched > 1 && <SortPosts sort={sort} />}
             </div>
             {!filtered.length && (
               <section className={css.empty}>
                 <h3>No posts match these filters</h3>
-                <Link
-                  href={href("", sort, 1, 0)}
-                  scroll={false}
-                  className="blue"
-                >
+                <Link href="/performance" scroll={false} className="blue">
                   Show all posts →
                 </Link>
               </section>
@@ -547,7 +688,7 @@ export default async function Performance({
                         })}
                       </div>
                       {(r.reach < 100 ||
-                        ranked.length < 3 ||
+                        benchmark.count < 3 ||
                         +r.published > Date.now() - 86400000) && (
                         <p className="hint">
                           Early result · A new post, small reach or few
@@ -583,10 +724,10 @@ export default async function Performance({
                             {opening.evidence
                               ? "This comparison"
                               : "A comparison"}{" "}
-                            uses the same account view, platform and format,
-                            with at least three other posts in each group. Only
-                            posts at least a day old with reach of 100 or more
-                            count.{" "}
+                            uses this report set, the same account view,
+                            platform and format, with at least three other posts
+                            in each group. Only posts at least a day old with
+                            reach of 100 or more count.{" "}
                             {opening.evidence
                               ? "Topic and distribution can also affect engagement."
                               : "There isn’t enough history for that comparison yet."}

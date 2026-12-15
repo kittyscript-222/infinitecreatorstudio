@@ -430,3 +430,97 @@ test("Concurrent planner requests check conflicts under the workspace lock and r
     true,
   );
 });
+
+import { reportQuery } from "../lib/report-query";
+import { rankPosts } from "../lib/performance";
+test("Analytics ranks the whole account before filtering or paging archived results", async () => {
+  const a = await account(),
+    db = planning(a.person.id, a.id);
+  const accountId = randomUUID();
+  await root.query(
+    `insert into post_results(workspace_id,external,title,platform,format,intent,published,reach,likes,comments,saves,shares)
+ select $1, 'recorded:'||$2::text||':'||i, 'Lesson '||i||'%','TikTok','Reel','Brand','2025-01-01 23:59:59+00'::timestamptz+i*interval '1 day',1000,i,0,0,0 from generate_series(0,205) i`,
+    [a.id, accountId],
+  );
+  const first = await db.performance(reportQuery({}), accountId);
+  assert.equal(first.rows.length, 200);
+  assert.equal(first.rows[0].position, 1);
+  const last = await db.performance(reportQuery({ batch: "999" }), accountId);
+  assert.equal(last.rows.length, 6);
+  assert.equal(last.batch, 2);
+  const filtered = await db.performance(
+    reportQuery({
+      q: "LESSON 1%",
+      channel: "TikTok",
+      goal: "Brand",
+      format: "Reel",
+      from: "2025-01-02",
+      to: "2025-01-02",
+    }),
+    accountId,
+  );
+  assert.equal(filtered.matched, 1);
+  const [post] = filtered.rows;
+  assert.equal(post.position, 205);
+  assert.equal(post.id, last.rows[4].id);
+  assert.equal(rankPosts([post], filtered.benchmark).ranked[0].score, 1);
+  assert.equal((await db.stats(accountId, post.id))[0].id, post.id);
+  assert.equal(
+    (await db.performance(reportQuery({}), randomUUID())).benchmark.count,
+    0,
+  );
+  assert.equal(
+    (await db.performance(reportQuery({ goal: "Sell" }), accountId)).matched,
+    0,
+  );
+  assert.equal(
+    (
+      await db.performance(
+        reportQuery({ from: "2025-03-01", to: "2025-01-01" }),
+        accountId,
+      )
+    ).matched,
+    0,
+  );
+  const recent = await db.performance(
+    reportQuery({ days: "7", sort: "recent" }, Date.parse("2025-07-26T00:00Z")),
+    accountId,
+  );
+  assert.equal(recent.rows.length, 7);
+  assert.equal(recent.previous.length, 7);
+});
+
+test("Analytics keeps pending metrics and duplicate CSV posts out of the benchmark", async () => {
+  const a = await account(),
+    db = planning(a.person.id, a.id);
+  const accountId = randomUUID();
+  await root.query(
+    `insert into post_results(workspace_id,source_connection,external,title,platform,format,intent,published,reach,likes,comments,saves,shares,supplemented)
+ select $1,$2,ref,ref,'Instagram','Reel','Grow',now(),100,10,0,0,0,ref='ig:12' from unnest($3::text[]) ref`,
+    [
+      a.id,
+      accountId,
+      [
+        "ig:10",
+        "ig:11",
+        "ig:12",
+        "recorded:" + accountId + ":csv:ig:10",
+        "recorded:" + accountId + ":csv:ig:13",
+      ],
+    ],
+  );
+  const data = await db.performance(
+    reportQuery({ sort: "savesRate" }),
+    accountId,
+    ["ig:11", "ig:12", "ig:13"],
+  );
+  assert.deepEqual(data.covered, new Set(["ig:12", "ig:13"]));
+  assert.equal(data.benchmark.count, 3);
+  assert.equal(data.benchmark.likes, 30);
+  assert.deepEqual(data.rows.map((p) => p.external).sort(), [
+    "ig:10",
+    "ig:12",
+    "recorded:" + accountId + ":csv:ig:13",
+  ]);
+  assert.ok(data.rows.every((p) => p.position === 1));
+});

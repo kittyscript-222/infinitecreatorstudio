@@ -443,3 +443,34 @@ label.sort {
     min-width: 0;
   }
 }
+
+.archive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.8rem;
+  margin-block: 1.25rem;
+}
+.archive label {
+  flex: 1 1 9rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.archive label:first-of-type {
+  flex: 2 1 14rem;
+}
+.archive :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: 2.8rem;
+}
+@media (max-width: 540px) {
+  .archive label {
+    flex-basis: calc(50% - 0.5rem);
+  }
+  .archive label:first-of-type {
+    flex-basis: 100%;
+  }
+}

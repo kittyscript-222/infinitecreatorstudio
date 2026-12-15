@@ -103,8 +103,8 @@ export default function ExportReport({ posts, report }: Props) {
               {posts.length === 1
                 ? "the post"
                 : "all " + posts.length + " posts"}{" "}
-              matching your filters, across all pages. Review the account before
-              sharing.
+              in this report set, across all its pages. Review the account
+              before sharing.
             </p>
             <div className={css.actions}>
               <button

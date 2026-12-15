@@ -5,15 +5,7 @@ import { ArrowDownWideNarrow } from "lucide-react";
 import { postOrders, type PostOrder } from "@/lib/performance-view";
 import css from "./performance.module.css";
 
-export default function SortPosts({
-  sort,
-  format,
-  days,
-}: {
-  sort: PostOrder;
-  format: string;
-  days: number;
-}) {
+export default function SortPosts({ sort }: { sort: PostOrder }) {
   const router = useRouter(),
     [busy, start] = useTransition();
   return (
@@ -26,12 +18,10 @@ export default function SortPosts({
         defaultValue={sort}
         disabled={busy}
         onChange={(e) => {
-          const params = new URLSearchParams({
-            format,
-            days: String(days),
-            sort: e.currentTarget.value,
-            page: "1",
-          });
+          const params = new URLSearchParams(window.location.search);
+          params.set("sort", e.currentTarget.value);
+          params.delete("batch");
+          params.delete("page");
           start(() => router.push("/performance?" + params, { scroll: false }));
         }}
       >

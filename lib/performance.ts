@@ -17,7 +17,10 @@ const limits = {
 };
 export const interactions = (post: Post) =>
   signals.reduce((n, key) => n + post[key], 0);
-export function rankPosts<T extends Post>(rows: T[]) {
+export function rankPosts<T extends Post>(
+  rows: T[],
+  benchmark?: Pick<Post, "reach" | (typeof signals)[number]>,
+) {
   const posts = rows
     .filter((r) => r.reach > 0)
     .sort(
@@ -26,8 +29,10 @@ export function rankPosts<T extends Post>(rows: T[]) {
         +b.published - +a.published ||
         a.id.localeCompare(b.id),
     );
-  const reach = posts.reduce((sum, p) => sum + p.reach, 0);
-  const totals = signals.map((key) => posts.reduce((n, p) => n + p[key], 0));
+  const reach = benchmark?.reach ?? posts.reduce((sum, p) => sum + p.reach, 0);
+  const totals = signals.map(
+    (key) => benchmark?.[key] ?? posts.reduce((n, p) => n + p[key], 0),
+  );
   const total = totals.reduce((a, b) => a + b, 0);
   const average = reach ? total / reach : 0;
   let rank = 0;

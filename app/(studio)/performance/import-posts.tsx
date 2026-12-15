@@ -67,7 +67,7 @@ export default function ImportPosts({
           "Imported " +
             result.count +
             (result.count === 1 ? " post" : " posts") +
-            ". Existing matches were refreshed. Rankings show the latest 200 results.",
+            ". Existing matches were refreshed. Search your full history in Analytics.",
         );
         setPreview(undefined);
         if (input.current) input.current.value = "";

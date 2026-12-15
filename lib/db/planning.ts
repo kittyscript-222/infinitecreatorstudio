@@ -1,3 +1,4 @@
+import { reportSize, type reportQuery } from "../report-query";
 import { createHash } from "node:crypto";
 import { recordKey, type ImportRow } from "../post-import";
 import { scopedDb } from "./scoped";
@@ -5,6 +6,7 @@ import { matchesObserved, type EditRequest } from "../measurements";
 import { instagram, pieces, results } from "./schema";
 import {
   and,
+  or,
   eq,
   inArray,
   desc,
@@ -52,6 +54,19 @@ export function planning(user: string, id: string) {
     and(
       visible,
       account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
+    );
+  const resultScope = (account?: string) =>
+    and(
+      eq(results.workspaceId, id),
+      // Prefer the live measurements when the same Instagram media ID
+      // also appears in a historical export.
+      sql`not exists (select 1 from post_results live
+                  where live.workspace_id=${results.workspaceId}
+                    and ${results.external} like 'recorded:%:csv:ig:%'
+                    and live.external=substring(${results.external} from '(ig:[0-9]+)$')
+                    and live.source_connection is not null
+                    and (${results.sourceConnection} is null or live.source_connection=${results.sourceConnection}))`,
+      accountResults(account),
     );
   return {
     dashboard: (now: Date, account?: string) =>
@@ -234,28 +249,175 @@ export function planning(user: string, id: string) {
           .returning({ id: pieces.id });
         return !!row;
       }),
-    stats: (account?: string) =>
+    stats: (account?: string, includeId?: string) =>
       run((tx) =>
         tx
           .select(resultColumns)
           .from(results)
-          .where(
-            and(
-              eq(results.workspaceId, id),
-              // Prefer the live measurements when the same Instagram media ID
-              // also appears in a historical export.
-              sql`not exists (select 1 from post_results live
-                  where live.workspace_id=${results.workspaceId}
-                    and ${results.external} like 'recorded:%:csv:ig:%'
-                    and live.external=substring(${results.external} from '(ig:[0-9]+)$')
-                    and live.source_connection is not null
-                    and (${results.sourceConnection} is null or live.source_connection=${results.sourceConnection}))`,
-              accountResults(account),
-            ),
+          .where(resultScope(account))
+          .orderBy(
+            ...(includeId ? [desc(eq(results.id, includeId))] : []),
+            desc(results.published),
+            results.id,
           )
-          .orderBy(desc(results.published))
           .limit(200),
       ),
+    performance: (
+      query: ReturnType<typeof reportQuery>,
+      account?: string,
+      pending: string[] = [],
+    ) =>
+      run(async (tx) => {
+        const scope = resultScope(account);
+        const importedId = sql<string>`substring(${results.external} from ':csv:(ig:[0-9]+)$')`;
+        const covered = new Set(
+          pending.length
+            ? (
+                await tx
+                  .select({ external: results.external, imported: importedId })
+                  .from(results)
+                  .where(
+                    and(
+                      scope,
+                      or(
+                        and(
+                          eq(results.supplemented, true),
+                          inArray(results.external, pending),
+                        ),
+                        inArray(importedId, pending),
+                      ),
+                    ),
+                  )
+              ).map((r) => r.imported ?? r.external)
+            : [],
+        );
+        const missing = pending.filter((key) => !covered.has(key));
+        const eligible = and(
+          scope,
+          gt(results.reach, 0),
+          missing.length
+            ? or(
+                isNull(results.external),
+                notInArray(results.external, missing),
+              )
+            : undefined,
+        );
+        const { channel, goal, q, start, end, days, sort } = query;
+        const sum = (
+          column:
+            | typeof results.likes
+            | typeof results.comments
+            | typeof results.shares
+            | typeof results.saves
+            | typeof results.reach,
+        ) => sql<number>`coalesce(sum(${column}),0)`.mapWith(Number);
+        const [benchmark] = await tx
+          .select({
+            count: count(),
+            formats: sql<
+              string[]
+            >`array_agg(distinct ${results.format} order by ${results.format})`,
+            reach: sum(results.reach),
+            likes: sum(results.likes),
+            shares: sum(results.shares),
+            comments: sum(results.comments),
+            saves: sum(results.saves),
+          })
+          .from(results)
+          .where(eligible);
+        const choices = benchmark.formats ?? [];
+        const format = choices.includes(query.format) ? query.format : "";
+        // Rank before filtering so the same post always has the same benchmark.
+        const rate = sql`100::float8*(${results.likes}::float8+${results.saves}+${results.comments}+${results.shares})/nullif(${results.reach},0)`;
+        const ranked = tx
+          .select({
+            ...resultColumns,
+            position: sql<number>`rank() over(order by ${rate} desc)::int`.as(
+              "position",
+            ),
+            engagement: sql<number>`${rate}`.as("engagement"),
+          })
+          .from(results)
+          .where(eligible)
+          .as("ranked");
+        const matches = (
+          r: Pick<
+            typeof results | typeof ranked,
+            "format" | "intent" | "platform" | "title"
+          >,
+        ) =>
+          and(
+            format ? eq(r.format, format) : undefined,
+            channel ? eq(r.platform, channel) : undefined,
+            goal ? eq(r.intent, goal) : undefined,
+            q ? sql`strpos(lower(${r.title}),lower(${q}::text))>0` : undefined,
+          );
+        const dates = (r: Pick<typeof results | typeof ranked, "published">) =>
+          and(
+            query.invalidDates ? sql`false` : undefined,
+            start ? gte(r.published, start) : undefined,
+            end ? lt(r.published, end) : undefined,
+          );
+        const [{ matched }] = await tx
+          .select({ matched: count() })
+          .from(results)
+          .where(and(eligible, matches(results), dates(results)));
+        const batch = Math.max(
+          1,
+          Math.min(query.batch, Math.ceil(matched / reportSize)),
+        );
+        const metric = {
+          recent: ranked.published,
+          rank: ranked.engagement,
+          likes: ranked.likes,
+          comments: ranked.comments,
+          saves: ranked.saves,
+          shares: ranked.shares,
+          reach: ranked.reach,
+          savesRate: sql`${ranked.saves}::float8/${ranked.reach}`,
+          sharesRate: sql`${ranked.shares}::float8/${ranked.reach}`,
+          commentsRate: sql`${ranked.comments}::float8/${ranked.reach}`,
+        }[sort];
+        const rows = matched
+          ? await tx
+              .select()
+              .from(ranked)
+              .where(and(matches(ranked), dates(ranked)))
+              .orderBy(
+                desc(metric),
+                desc(ranked.engagement),
+                desc(ranked.published),
+                ranked.id,
+              )
+              .offset((batch - 1) * reportSize)
+              .limit(reportSize)
+          : [];
+        const previous =
+          days && start && matched && matched <= reportSize
+            ? await tx
+                .select(resultColumns)
+                .from(results)
+                .where(
+                  and(
+                    eligible,
+                    matches(results),
+                    gte(results.published, new Date(+start - days * 86400000)),
+                    lt(results.published, start),
+                  ),
+                )
+                .limit(reportSize + 1)
+            : [];
+        return {
+          rows,
+          covered,
+          benchmark,
+          choices,
+          format,
+          matched,
+          batch,
+          previous: previous.length > reportSize ? [] : previous,
+        };
+      }),
     changes: (ids: string[], account?: string) =>
       run((tx) =>
         tx

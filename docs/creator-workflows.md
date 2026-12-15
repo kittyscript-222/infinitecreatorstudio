@@ -185,3 +185,9 @@ Open **Idea Bank** to filter saved posts by purpose or take a hook into **Carous
 In Carousels, select **Speak your carousel**. Choose a spoken language, start dictation and allow microphone access. Your browser may process the audio remotely. Dictation stops after two minutes or when the tab becomes hidden. You can add another segment or correct the transcript before selecting **Use transcript**. If speech recognition is unavailable, use keyboard dictation in the transcript field.
 
 Choose 6 to 10 slides and select **Build carousel**. The free template divides the text between slides and supplies prompts for any remaining slides. Select **Use AI** for a Claude rewrite at the displayed credit cost. Review the saved draft before sharing it.
+
+## Search past results
+
+Choose an account in **My studio** and open **Analytics**. Search by hook or title, then choose a platform, goal or date range and select **Apply filters**. Both dates are inclusive in UTC. Choose **All dates** to remove a custom range while keeping the other filters.
+
+Rank and score compare all complete results in this account view. Filters change which posts appear. Sorting applies to all matches before the report is split into sets of 200. Each set has its own totals, charts and export. Use **Next set** for more matches. For one export, narrow the dates until 200 or fewer posts match. Rolling 7, 30 and 90 day comparisons appear when both periods have results and fit in a single set each.

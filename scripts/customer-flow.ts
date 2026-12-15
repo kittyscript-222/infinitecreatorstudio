@@ -179,11 +179,9 @@ export async function customerFlow(
     );
     const agenda = page.getByRole("region", { name: "Monthly agenda" });
     await agenda.waitFor();
-    const scheduled = agenda
-      .locator("article")
-      .filter({
-        has: page.locator('a[href="/content/' + selectedDraft + '"]'),
-      });
+    const scheduled = agenda.locator("article").filter({
+      has: page.locator('a[href="/content/' + selectedDraft + '"]'),
+    });
     assert.equal(await scheduled.locator("time").innerText(), "17:30");
     await scheduled.getByRole("button", { name: "Reschedule" }).click();
     assert.ok(

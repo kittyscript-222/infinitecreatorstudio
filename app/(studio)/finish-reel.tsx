@@ -37,6 +37,7 @@ import {
   retimeWords,
 } from "@/lib/reel-subtitles";
 import type { FinishState } from "@/lib/reel-project";
+import { chooseOutput, savePicker, writeToDisk } from "@/lib/disk-render";
 import { download } from "@/lib/render";
 
 export type FinishControls = {
@@ -67,7 +68,12 @@ type Result = {
   srt?: string;
   pcm?: ArrayBuffer;
 };
-function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
+function render(
+  job: Job,
+  signal: AbortSignal,
+  progress: (p: number) => void,
+  writer?: FileSystemWritableFileStream,
+) {
   return new Promise<Result>((resolve, reject) => {
     signal.throwIfAborted();
     const unavailable =
@@ -80,7 +86,11 @@ function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
       return;
     }
     let timer: number;
+    let stopped = false;
+    const channel = writer ? new MessageChannel() : undefined;
     function stop() {
+      stopped = true;
+      channel?.port1.close();
       window.clearTimeout(timer);
       signal.removeEventListener("abort", abort);
       worker.terminate();
@@ -94,6 +104,7 @@ function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
       reject(Error(unavailable));
     }
     function watch() {
+      if (stopped) return;
       // Slow encoders may take minutes overall. Only bound inactivity.
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
@@ -123,7 +134,10 @@ function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
     };
     watch();
     try {
-      worker.postMessage(job);
+      if (channel && writer) {
+        writeToDisk(channel.port1, writer, watch);
+        worker.postMessage(job, [channel.port2]);
+      } else worker.postMessage(job);
     } catch {
       failed();
     }
@@ -155,6 +169,9 @@ export default function FinishReel({
   const [command, type] = useState("");
   const [music, load] = useState<File | undefined>(snapshot?.music);
   const musicInput = useRef<HTMLInputElement>(null);
+  const [canSave, allowSave] = useState(false);
+  const [direct, setDirect] = useState(false);
+  useEffect(() => allowSave(typeof savePicker() === "function"), []);
   const [progress, update] = useState(0);
   const [status, tell] = useState("");
   const [error, fail] = useState("");
@@ -321,6 +338,8 @@ export default function FinishReel({
     fail("");
     tell("");
     update(0);
+    let disk: Awaited<ReturnType<typeof chooseOutput>> | undefined;
+    let committed = false;
     try {
       if (action !== "speech" && words.some((w) => !w.word.trim()))
         throw Error("Fill in each word before rendering.");
@@ -337,6 +356,9 @@ export default function FinishReel({
         if (!s.file) throw Error("Drop your clips again.");
         return s.file;
       });
+      if (direct && (action === "hd" || action === "4k")) {
+        disk = await chooseOutput(mp4, abort.signal);
+      }
       const data = await render(
         {
           action,
@@ -353,8 +375,18 @@ export default function FinishReel({
         },
         abort.signal,
         update,
+        disk?.writer,
       );
       abort.signal.throwIfAborted();
+      if (disk) {
+        if (!data.duration) throw Error("The render did not finish.");
+        await disk.writer.close();
+        committed = true;
+        tell("Saved " + disk.handle.name + " to disk.");
+        // The user can revoke read access after a successful save.
+        data.file = await disk.handle.getFile().catch(() => undefined);
+        if (!data.file) show(undefined);
+      }
       if (mode === "align" || mode === "captions") {
         if (!data.pcm) throw Error("Could not read audio from this cut.");
         const timed =
@@ -410,12 +442,17 @@ export default function FinishReel({
           srt: data.srt,
           duration: data.duration,
         });
-        if (filename) download(data.file, filename);
+        if (filename && !disk) download(data.file, filename);
       }
     } catch (e) {
-      if (abort.signal.aborted) tell("Canceled. Your edit is unchanged.");
+      if (
+        abort.signal.aborted ||
+        (e instanceof DOMException && e.name === "AbortError")
+      )
+        tell("Canceled. Your edit is unchanged.");
       else fail(e instanceof Error ? e.message : "Render failed.");
     } finally {
+      if (disk && !committed) await disk.writer.abort().catch(() => {});
       controller.current = null;
       run(undefined);
       onBusy(false);
@@ -893,6 +930,22 @@ export default function FinishReel({
             </>
           )}
         </details>
+        {canSave && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={direct}
+              onChange={(e) => setDirect(e.target.checked)}
+            />
+            Save directly to disk
+          </label>
+        )}
+        {canSave && direct && (
+          <p className="hint">
+            Choose a new file when you render. Video writes in small chunks to
+            reduce memory use. Keep your original footage separate.
+          </p>
+        )}
         <div
           className="actions-inline"
           ref={output}
@@ -947,7 +1000,16 @@ export default function FinishReel({
         · {mp4 ? "MP4" : "WebM"} · Speed changes affect pitch.
       </p>
       {active && (
-        <div role="status">
+        <div role="status" className="render-progress">
+          <span>
+            {progress >= 99
+              ? "Finishing export"
+              : active === "hd" || active === "4k"
+                ? "Rendering video"
+                : active === "preview"
+                  ? "Building preview"
+                  : "Preparing captions"}
+          </span>
           <progress aria-label="Render progress" max={100} value={progress} />
           <button
             className="secondary"

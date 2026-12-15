@@ -326,6 +326,20 @@ export class SceneRequestError extends Error {
     );
   }
 }
+// Give the director a view of the whole take, even when the three
+// sharpest samples all come from the same moment.
+export function sceneFrames(samples: Sample[]) {
+  const ordered = [...samples].sort((a, b) => a.time - b.time);
+  const n = Math.min(3, ordered.length);
+  return Array.from({ length: n }, (_, i) =>
+    ordered
+      .slice(
+        Math.floor((i * ordered.length) / n),
+        Math.floor(((i + 1) * ordered.length) / n),
+      )
+      .reduce((best, s) => (s.quality > best.quality ? s : best)),
+  );
+}
 export async function matchScenes(
   sources: Source[],
   beats: Beat[],
@@ -349,9 +363,7 @@ export async function matchScenes(
   )
     return;
   const all = sources.flatMap((s) => s.samples);
-  const frames = sources.flatMap((s) =>
-    [...s.samples].sort((a, b) => b.quality - a.quality).slice(0, 3),
-  );
+  const frames = sources.flatMap((s) => sceneFrames(s.samples));
   const sheet = document.createElement("canvas");
   sheet.width = 3 * 160;
   sheet.height = sources.length * 144;

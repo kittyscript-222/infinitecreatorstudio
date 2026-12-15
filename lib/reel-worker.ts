@@ -1,3 +1,4 @@
+import { encodeToPort } from "./disk-render";
 import { cutDuration } from "./reel-timeline";
 import {
   ALL_FORMATS,
@@ -7,6 +8,7 @@ import {
   AudioSampleSource,
   AudioSample,
   BufferTarget,
+  StreamTarget,
   CanvasSink,
   CanvasSource,
   Output,
@@ -192,7 +194,7 @@ function analyzer() {
     };
   };
 }
-async function render(job: Job, inputs: Input[]) {
+async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const pcm = await soundtrack(job, inputs);
   if (job.action === "speech") {
     const data = new Int16Array(Math.floor(pcm.length / 3));
@@ -291,10 +293,17 @@ async function render(job: Job, inputs: Input[]) {
           ? "This device cannot render WebM at this size. Try Render HD."
           : "WebM rendering is unavailable. Try Export MP4 with Render HD or a current desktop browser.",
     );
-  const target = new BufferTarget();
+  const target = port
+    ? new StreamTarget(encodeToPort(port), {
+        chunked: true,
+        chunkSize: 2 * 1024 * 1024,
+      })
+    : new BufferTarget();
   const output = new Output({
     target,
-    format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat(),
+    format: mp4
+      ? new Mp4OutputFormat(port ? { fastStart: false } : {})
+      : new WebMOutputFormat(),
   });
   const canvas = new OffscreenCanvas(width, height),
     c = canvas.getContext("2d")!;
@@ -431,25 +440,30 @@ async function render(job: Job, inputs: Input[]) {
         audioIndex = until;
       }
       if (frame % 5 === 0)
-        postMessage({ progress: Math.round((frame / frameCount) * 100) });
+        postMessage({
+          progress: Math.min(99, Math.round((frame / frameCount) * 100)),
+        });
     }
     if (frame !== last) throw Error("Incomplete video track.");
   }
   if (frame !== frameCount) throw Error("Incomplete timeline.");
   await output.finalize();
   postMessage({
-    file: new Blob([target.buffer!], {
-      type: mp4 ? "video/mp4" : "video/webm",
-    }),
+    file:
+      target instanceof BufferTarget
+        ? new Blob([target.buffer!], {
+            type: mp4 ? "video/mp4" : "video/webm",
+          })
+        : undefined,
     srt: subtitles,
     duration,
   });
 }
-self.onmessage = async ({ data }: MessageEvent<Job>) => {
+self.onmessage = async ({ data, ports }: MessageEvent<Job>) => {
   const inputs: Input[] = [];
   try {
     for (const file of data.files) inputs.push(open(file));
-    await render(data, inputs);
+    await render(data, inputs, ports[0]);
   } catch (e) {
     postMessage({ error: e instanceof Error ? e.message : "Render failed." });
   } finally {

@@ -466,7 +466,13 @@ export default function RoughCut({
         next.push({ ...(await scan(url, file.name, signal)), file });
       }
       signal.throwIfAborted();
-      run(quick ? "Arranging footage" : "Matching scenes");
+      run(
+        cloud
+          ? "Matching scenes with Claude"
+          : quick
+            ? "Arranging footage"
+            : "Matching scenes",
+      );
       const picks =
         quick && !cloud && !briefText && next.length === 1
           ? undefined
@@ -508,14 +514,14 @@ export default function RoughCut({
         shots: cut,
         plan: {
           timing: key,
-          script: picks ? sceneKey : "",
+          script: picks ? (quick ? briefText.trim() : sceneKey) : "",
           message: picks
             ? (cloud ? "Claude" : "On-device AI") +
               " matched scenes and suggested framing, color and transitions."
             : quick
-              ? next.length === 1 && !brief
+              ? next.length === 1 && !briefText
                 ? "Single take in recording order."
-                : brief
+                : briefText
                   ? cloudScenes
                     ? "Local cut ready. Choose Edit with Claude to apply your brief."
                     : "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
@@ -871,11 +877,11 @@ export default function RoughCut({
               <details>
                 <summary>Edit with Claude</summary>
                 <p className="hint">
-                  Send three small frames per clip and{" "}
-                  {quick ? "the editing brief" : "five script lines"} to Claude
-                  (Anthropic). Provider charges may apply. Full videos stay on
-                  this device. Use Undo cut and Redo cut to compare edits
-                  without sending frames again.
+                  Send one small frame from the start, middle and end of each
+                  clip and {quick ? "the editing brief" : "five script lines"}{" "}
+                  to Claude (Anthropic). Provider charges may apply. Full videos
+                  stay on this device. Use Undo cut and Redo cut to compare
+                  edits without sending frames again.
                 </p>
                 <button
                   className="secondary"

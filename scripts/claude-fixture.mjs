@@ -1,6 +1,8 @@
 // Installed only in the disposable editor rehearsal. No real API calls.
 if (
-  process.env.APP_URL !== "http://127.0.0.1:3192" ||
+  !["http://127.0.0.1:3192", "http://127.0.0.1:3193"].includes(
+    process.env.APP_URL,
+  ) ||
   process.env.ANTHROPIC_API_KEY !== "browser-test-only"
 )
   throw Error("Local browser fixture only");

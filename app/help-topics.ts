@@ -112,7 +112,7 @@ export const topics = [
     "/reels",
     "Video",
     "Music, framing and export",
-    "In Finish your edit, balance music against speech. Choose vertical, feed, square or landscape. Fit preserves the frame. Fill crops it. Preview punch-ins and captions. Render HD first, then try 4K on a supported device. Keep the tab visible and check the downloaded MP4 or WebM.",
+    "In Finish your edit, balance music against speech. Choose vertical, feed, square or landscape. Fit preserves the frame. Fill crops it. Preview punch-ins and captions. Render HD first, then try 4K on a supported device. For larger files, select Save directly to disk if your browser offers it. Choose a new filename. Keep the tab visible and check the finished MP4 or WebM.",
   ],
   [
     "/reels",

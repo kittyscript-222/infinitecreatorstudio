@@ -13,7 +13,7 @@ import { guestFlow } from "./guest-flow";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdtemp, rm, symlink, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { once } from "node:events";
 import { chromium } from "playwright-core";
@@ -24,7 +24,8 @@ import { localBenchmark } from "./local-benchmark";
 
 const signupEmail = randomUUID() + "@example.test";
 const stress = process.env.EDITOR_STRESS === "1";
-const host = "127.0.0.1:3192",
+const port = stress ? "3193" : "3192";
+const host = "127.0.0.1:" + port,
   origin = "http://" + host;
 // The edited fixture retains only the red take. Its caption is visible
 // at 0.5 seconds and gone at 1.5 seconds. Sample both frames and the tone.
@@ -87,6 +88,35 @@ async function edit(
   partial: () => Promise<void>,
 ) {
   const files = ["red", "blue"].map((color) => {
+    if (stress && color === "red") {
+      const path = resolve(dir, "motion.mp4");
+      execFileSync("ffmpeg", [
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=1080x1920:rate=30",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:sample_rate=48000",
+        "-t",
+        "61",
+        "-c:v",
+        "libx264",
+        "-threads",
+        "2",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "21",
+        "-c:a",
+        "aac",
+        path,
+      ]);
+      return path;
+    }
     const path = resolve(dir, color + ".webm");
     execFileSync("ffmpeg", [
       "-loglevel",
@@ -100,7 +130,7 @@ async function edit(
       "-i",
       "sine=frequency=440:sample_rate=48000",
       "-t",
-      stress && color === "red" ? "61" : "4",
+      "4",
       "-c:v",
       "libvpx-vp9",
       "-threads",
@@ -279,6 +309,81 @@ async function edit(
       ]);
       return file.path();
     }
+    async function renderToDisk(name: string, filename: string) {
+      // Only replace the native picker. Chromium writes to a real isolated
+      // file, without opening an OS dialog or accessing personal files.
+      await page.evaluate(`Object.defineProperty(window, "showSaveFilePicker", {
+        configurable:true,
+        value:async ({suggestedName}) => {
+          const dir=await navigator.storage.getDirectory();
+          return dir.getFileHandle(suggestedName,{create:true});
+        }
+      }); true`);
+      const toggle = page.getByLabel("Save directly to disk");
+      await toggle.check();
+      if (!stress) {
+        // Cancel an actual render while an existing destination is open.
+        await page.evaluate(async (name) => {
+          const dir = await navigator.storage.getDirectory();
+          const file = await dir.getFileHandle(name, { create: true });
+          const stream = await file.createWritable();
+          await stream.write("previous export");
+          await stream.close();
+        }, filename);
+        await page.setViewportSize({ width: 360, height: 800 });
+        await click(name);
+        const progress = page.getByRole("progressbar", {
+          name: "Render progress",
+        });
+        await page.waitForFunction(
+          () =>
+            Number(
+              document
+                .querySelector(".render-progress progress")
+                ?.getAttribute("value"),
+            ) > 0,
+        );
+        assert.ok(await progress.isVisible());
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        );
+        await page.getByRole("button", { name: /Cancel hd/ }).click();
+        await page.getByText("Canceled. Your edit is unchanged.").waitFor();
+        assert.equal(
+          await page.evaluate(async (name) => {
+            const dir = await navigator.storage.getDirectory();
+            const file = await dir.getFileHandle(name);
+            return (await file.getFile()).text();
+          }, filename),
+          "previous export",
+        );
+        await page.setViewportSize({ width: 1280, height: 850 });
+      }
+      await click(name);
+      await Promise.race([
+        page
+          .getByText("Saved " + filename + " to disk.", { exact: true })
+          .waitFor({ timeout: stress ? 900000 : 120000 }),
+        page
+          .getByRole("alert")
+          .filter({ hasText: /./ })
+          .first()
+          .waitFor({ timeout: stress ? 900000 : 120000 })
+          .then(async () => {
+            throw Error(
+              (await page.getByRole("alert").allInnerTexts()).join(" "),
+            );
+          }),
+      ]);
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("link", { name: "Download again" }).click(),
+      ]);
+      await toggle.uncheck();
+      return file.path();
+    }
     if (stress) {
       await click("Use file order");
       await page.getByLabel("Export MP4").check();
@@ -287,7 +392,27 @@ async function edit(
         .selectOption("natural");
       console.log("Rendering one minute of portrait 4K MP4");
       const start = Date.now();
-      const file = await download("Render 4K");
+      const file = await renderToDisk("Render 4K", "reel.mp4");
+      const bytes = (await stat(file)).size;
+      console.log(
+        "Source bytes",
+        (await stat(files[0])).size,
+        "export bytes",
+        bytes,
+      );
+      assert.ok(bytes > 4 * 1024 * 1024, "Expected multiple disk writes");
+      execFileSync("ffmpeg", [
+        "-v",
+        "error",
+        "-xerror",
+        "-i",
+        file,
+        "-threads",
+        "2",
+        "-f",
+        "null",
+        "-",
+      ]);
       const report = JSON.parse(
         execFileSync(
           "ffprobe",
@@ -361,7 +486,12 @@ async function edit(
     await click("Redo cut");
     assert.deepEqual(await order(), proposed);
     assert.equal(sceneRequests, 2);
-    const sample = await download("Render HD");
+    const sample = await renderToDisk(
+      "Render HD",
+      (await page.getByLabel("Export MP4").isChecked())
+        ? "reel.mp4"
+        : "reel.webm",
+    );
     const pixel = execFileSync("ffmpeg", [
       "-v",
       "error",
@@ -711,7 +841,7 @@ async function main() {
         "-H",
         "127.0.0.1",
         "-p",
-        "3192",
+        port,
       ],
       {
         cwd: dir,
@@ -723,7 +853,7 @@ async function main() {
           ANTHROPIC_MODEL: "fixture",
           STUDIO_TRIAL_CREDITS: "10",
           REEL_SCENE_MATCHING: "true",
-          ADMIN_HOST: "admin.localhost:3192",
+          ADMIN_HOST: "admin.localhost:" + port,
           DATABASE_URL: db,
           AUTH_SECRET: randomBytes(32).toString("hex"),
           STUDIO_ACCESS: "invite",

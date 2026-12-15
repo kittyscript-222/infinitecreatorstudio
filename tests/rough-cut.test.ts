@@ -1,4 +1,4 @@
-import { modelReady } from "../lib/rough-cut";
+import { modelReady, sceneFrames } from "../lib/rough-cut";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { beats, type Draft } from "../lib/ai/model";
@@ -132,4 +132,17 @@ test("model discovery respects cancellation and does not request downloads", asy
   const pending = modelReady(new Promise<string>(() => {}), c.signal);
   c.abort();
   assert.equal(await pending, false);
+});
+
+test("scene matching samples each third and keeps the best frame in each", () => {
+  const frames = [99, 100, 98, 20, 45, 22, 60, 23, 15].map((quality, time) => ({
+    quality,
+    time,
+    image: "",
+  }));
+  const reversed = [...frames].reverse();
+  assert.deepEqual(sceneFrames(reversed), [frames[1], frames[4], frames[6]]);
+  assert.equal(reversed[0].time, 8);
+  assert.deepEqual(sceneFrames(frames.slice(0, 3)), frames.slice(0, 3));
+  assert.deepEqual(sceneFrames([]), []);
 });

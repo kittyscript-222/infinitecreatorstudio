@@ -14,6 +14,7 @@ docker exec -i "$name" node --import tsx <<'NODE'
 const {request}=require("node:http")
 const assert=require("node:assert/strict")
 const fs=require("node:fs")
+assert.ok(fs.existsSync(".next/server/instrumentation.js"),"Missing request diagnostics")
 const get=path=>new Promise((resolve,reject)=>{
  const req=request({host:"127.0.0.1",port:3000,path,headers:{host:"studio.example.test"}},r=>{
  r.resume()

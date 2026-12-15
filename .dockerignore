@@ -4,6 +4,7 @@
 !tsconfig.json
 !*.config.*
 !middleware.ts
+!instrumentation.ts
 !app/
 !app/**
 !lib/

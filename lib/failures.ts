@@ -121,6 +121,13 @@ export function reportFailure(operation: Operation, error: unknown) {
       const now = Date.now();
       if (now - (recent.get(key) ?? 0) < 30000) return;
       recent.set(key, now);
+      // Public creation tools are local-only, even when editing fails.
+      if (
+        /^\/(editor|carousel|prompter)(?:\/|$)/.test(window.location.pathname)
+      ) {
+        logReport("browser", report);
+        return report.reference;
+      }
       // No cookies or referrer. Failed reporting must not start another error cycle.
       void fetch("/api/diagnostics", {
         method: "POST",

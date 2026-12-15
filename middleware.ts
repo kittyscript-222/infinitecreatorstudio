@@ -32,10 +32,10 @@ function route(req: NextRequest) {
     admin = host === process.env.ADMIN_HOST;
   if (!host) return new NextResponse(null, { status: 421 });
   const path = req.nextUrl.pathname;
-  // Vercel schedules requests on the deployment hostname. Only this endpoint
-  // may use it, and the route still authenticates the job's bearer token.
+  // Vercel schedules requests on the deployment hostname. Only these endpoints
+  // may use it, and each route still authenticates the job's bearer token.
   const scheduled =
-    path === "/api/cron/insights" &&
+    (path === "/api/cron/insights" || path === "/api/cron/delivery") &&
     req.method === "GET" &&
     process.env.VERCEL_ENV === "production" &&
     host === process.env.VERCEL_URL;

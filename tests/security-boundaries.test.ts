@@ -233,9 +233,8 @@ test("Only the isolated AAC worker can compile WebAssembly", () => {
   assert.equal(page(custom, path).status, 404);
 });
 
-test("Only the authenticated Insights endpoint accepts scheduled GETs at the exact production deployment host", (t) => {
-  const host = "studio-release-123.vercel.app",
-    path = "/api/cron/insights";
+test("Only authenticated cron endpoints accept scheduled GETs at the exact production deployment host", (t) => {
+  const host = "studio-release-123.vercel.app";
   for (const [k, v] of Object.entries({
     VERCEL_ENV: "production",
     VERCEL_URL: host,
@@ -247,11 +246,15 @@ test("Only the authenticated Insights endpoint accepts scheduled GETs at the exa
       else process.env[k] = old;
     });
   }
-  assert.equal(page(host, path).headers.get("x-middleware-next"), "1");
   assert.equal(page(host, "/performance").status, 404);
-  assert.equal(page(host, path, "POST").status, 404);
-  assert.equal(page(custom, path).status, 404);
-  assert.equal(page("another.vercel.app", path).status, 404);
-  process.env.VERCEL_ENV = "preview";
-  assert.equal(page(host, path).status, 404);
+  assert.equal(page(host, "/api/cron/other").status, 404);
+  for (const path of ["/api/cron/insights", "/api/cron/delivery"]) {
+    process.env.VERCEL_ENV = "production";
+    assert.equal(page(host, path).headers.get("x-middleware-next"), "1");
+    assert.equal(page(host, path, "POST").status, 404);
+    assert.equal(page(custom, path).status, 404);
+    assert.equal(page("another.vercel.app", path).status, 404);
+    process.env.VERCEL_ENV = "preview";
+    assert.equal(page(host, path).status, 404);
+  }
 });

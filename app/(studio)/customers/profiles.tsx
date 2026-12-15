@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState, useRef } from "react";
 import Link from "next/link";
 import {
@@ -150,7 +151,8 @@ export default function Profiles({
             ? "Profile restored."
             : "Profile saved. Choose it in Create or set it on an offer.",
       );
-    } catch {
+    } catch (failure) {
+      reportFailure("profile.save", failure);
       fail("Couldn’t save. Your answers are still here. Try again.");
     } finally {
       wait(false);

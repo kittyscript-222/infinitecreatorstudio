@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { readLimited } from "@/lib/body";
 import { verifiedMailEvent, suppress } from "@/lib/mail-events";
 export async function POST(req: Request) {
@@ -9,7 +10,8 @@ export async function POST(req: Request) {
     return new Response(null, { status: 403 });
   try {
     await suppress(raw);
-  } catch {
+  } catch (failure) {
+    reportFailure("webhook.resend", failure);
     return new Response(null, { status: 503 });
   }
   return new Response(null, { status: 204 });

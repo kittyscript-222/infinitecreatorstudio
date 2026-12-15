@@ -1,3 +1,4 @@
+import { reportFailure } from "./failures";
 import { z } from "zod";
 
 const subscriptions = z.object({
@@ -53,7 +54,8 @@ export async function callbackStatus(
     return row.active
       ? "active matching both"
       : "matching both activity unknown";
-  } catch {
+  } catch (error) {
+    reportFailure("instagram.diagnostics", error);
     return "unavailable";
   }
 }

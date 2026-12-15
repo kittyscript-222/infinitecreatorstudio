@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState } from "react";
 import { attribution, compare, type Post, type Receipt } from "@/lib/week";
 import { rate } from "@/lib/calendar";
@@ -36,7 +37,8 @@ export default function Outcomes({
           .parse(JSON.parse(localStorage.getItem(name) || "{}")),
       );
       setLoaded(true);
-    } catch {
+    } catch (failure) {
+      reportFailure("outcomes.read", failure);
       setError("Saved links unavailable. Check browser storage.");
     }
   }
@@ -52,7 +54,8 @@ export default function Outcomes({
       localStorage.setItem(name, JSON.stringify(next));
       setLinks(next);
       setError("");
-    } catch {
+    } catch (failure) {
+      reportFailure("outcomes.write", failure);
       setError("Couldn’t save the change on this device.");
     }
   }

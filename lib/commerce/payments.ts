@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import Stripe from "stripe";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -267,7 +268,8 @@ export async function receive(
   try {
     await handler(event);
     return new Response(null, { status: 200 });
-  } catch {
+  } catch (failure) {
+    reportFailure("webhook.payment", failure);
     return new Response(null, { status: 503 });
   }
 }

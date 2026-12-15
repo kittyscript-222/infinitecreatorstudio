@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState, useRef, useEffect } from "react";
 import { ArrowLeft, ArrowRight, Download, Plus, Trash2 } from "lucide-react";
 import { download, draw, exportSlides } from "@/lib/render";
@@ -69,7 +70,8 @@ export default function Designer() {
     tell("");
     try {
       await action();
-    } catch {
+    } catch (failure) {
+      reportFailure("carousel.export", failure);
       fail(message);
     } finally {
       wait("");

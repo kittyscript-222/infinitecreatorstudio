@@ -1,4 +1,5 @@
 "use server";
+import { reportFailure } from "@/lib/failures";
 import { editRequest } from "@/lib/measurements";
 import { planning } from "@/lib/db/planning";
 import { batchSchema, eligibleAccount, recordKey } from "@/lib/post-import";
@@ -43,7 +44,8 @@ export async function refreshInsights(
       const data = new URLSearchParams(result);
       count += Number(data.get("count"));
       skipped += Number(data.get("skipped"));
-    } catch {
+    } catch (failure) {
+      reportFailure("analytics.sync", failure);
       failed++;
     }
   }

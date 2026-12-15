@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { drawCrop, flatten, height, width } from "@/lib/canvas-background";
@@ -68,7 +69,8 @@ export default function Background({
       moveY(50);
       job.current = crypto.randomUUID();
       choose(image);
-    } catch {
+    } catch (failure) {
+      reportFailure("library.read", failure);
       fail("Choose a readable JPG, PNG or WebP up to 10 MB and 50 megapixels.");
     } finally {
       wait(false);
@@ -134,7 +136,8 @@ export default function Background({
       if (folder && group !== folder)
         router.replace("/library?folder=" + encodeURIComponent(group));
       else router.refresh();
-    } catch {
+    } catch (failure) {
+      reportFailure("library.save", failure);
       fail(
         "Save interrupted. Retry this crop without changing it to avoid a second copy.",
       );

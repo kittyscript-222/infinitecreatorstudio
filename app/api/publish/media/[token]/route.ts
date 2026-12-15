@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { queue } from "@/lib/db/releases";
 import { enabled, verifyMedia } from "@/lib/publication";
 import { slide } from "@/lib/slide";
@@ -61,7 +62,8 @@ export async function GET(
         "X-Robots-Tag": "noindex",
       },
     });
-  } catch {
+  } catch (failure) {
+    reportFailure("publishing.media", failure);
     return missing();
   }
 }

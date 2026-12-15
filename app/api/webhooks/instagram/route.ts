@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { readLimited } from "@/lib/body";
 import { signed, parseEvents, ingest } from "@/lib/inbound";
 export function GET(req: Request) {
@@ -33,7 +34,8 @@ export async function POST(req: Request) {
   }
   try {
     await ingest(events);
-  } catch {
+  } catch (failure) {
+    reportFailure("webhook.instagram", failure);
     return new Response(null, { status: 503 });
   }
   return new Response(null, { status: 200 });

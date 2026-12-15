@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState } from "react";
 export default function Composer({
   suggestion,
@@ -60,7 +61,8 @@ export default function Composer({
                 const result = await write();
                 if (result.text) set(result.text);
                 else say(result.error || "No draft returned.");
-              } catch {
+              } catch (failure) {
+                reportFailure("inbox.reply", failure);
                 say("Refresh to check this conversation.");
               } finally {
                 wait(false);

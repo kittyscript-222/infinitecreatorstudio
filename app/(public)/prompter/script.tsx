@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useRef, useState } from "react";
 import { download } from "@/lib/render";
 import { openScript } from "@/lib/prompter";
@@ -27,7 +28,8 @@ export default function Script() {
         return;
       setText(result);
       setSaved(result);
-    } catch {
+    } catch (failure) {
+      reportFailure("script.read", failure);
       fail(
         "Choose a UTF-8 text file with 1 to 12,000 characters. Your writing is unchanged.",
       );

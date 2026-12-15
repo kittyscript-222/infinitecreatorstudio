@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useEffect, useRef, useState } from "react";
 import { localRetakes } from "@/lib/local-retakes";
 import type { Word } from "@/lib/edit";
@@ -53,7 +54,8 @@ export function RetakeReview({
       show(options);
       if (!options.length)
         tell("No new cuts suggested. Your edit is unchanged.");
-    } catch {
+    } catch (error) {
+      if (!abort.signal.aborted) reportFailure("video.retakes", error);
       tell(
         abort.signal.aborted
           ? "Review cancelled."

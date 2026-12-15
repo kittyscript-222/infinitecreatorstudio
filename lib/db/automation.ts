@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { sql } from "drizzle-orm";
 import { db, scopedDb } from "./scoped";
 import { inbox, live } from "./inbox";
@@ -84,7 +85,8 @@ export async function handle(job: Work, send: typeof fetch = fetch) {
         send,
       );
       if (!(await ledger.finishReply(expected, expected))) return handoff();
-    } catch {
+    } catch (failure) {
+      reportFailure("automation.generate", failure);
       await ledger.finish(expected);
       return handoff();
     }

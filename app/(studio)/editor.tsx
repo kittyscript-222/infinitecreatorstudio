@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure, withReference } from "@/lib/failures";
 import CustomerPicker from "@/app/customer-picker";
 import type { Choice } from "@/lib/customers";
 import { CreateButton } from "../launch";
@@ -99,7 +100,8 @@ export default function Editor({
         .then((img) => {
           if (alive && canvas.current) draw(canvas.current, d, i, img, stories);
         })
-        .catch(() => {
+        .catch((failure: unknown) => {
+          reportFailure("editor.preview", failure);
           if (alive) fail(true);
         });
     }
@@ -171,8 +173,13 @@ export default function Editor({
           setExportStatus("Exporting image " + frame + " of " + total),
         );
       }
-    } catch {
-      say("Could not finish. Check your connection and try again.");
+    } catch (failure) {
+      say(
+        withReference(
+          "Could not confirm the change. Keep a copy of your edits and check the saved version before retrying.",
+          reportFailure("editor.save", failure),
+        ),
+      );
     } finally {
       setExportStatus("");
       wait(false);
@@ -711,7 +718,9 @@ export default function Editor({
                                 punch,
                                 mp4,
                               );
-                            } catch {
+                            } catch (failure) {
+                              if (!abort.signal.aborted)
+                                reportFailure("editor.export", failure);
                               if (!abort.signal.aborted)
                                 say(
                                   "Video export failed. Check the start time, keep this tab visible and use a browser with WebM recording.",
@@ -862,7 +871,8 @@ export default function Editor({
                             const updated = await listPhotos(id);
                             setImages(updated);
                             say("");
-                          } catch {
+                          } catch (failure) {
+                            reportFailure("editor.photos", failure);
                             say(
                               "Photos could not refresh. Check the workspace and try again.",
                             );

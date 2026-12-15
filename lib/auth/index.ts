@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { loginOptions } from "./access";
 import { cache } from "react";
 import NextAuth from "next-auth";
@@ -93,7 +94,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
     },
     logger: {
       error(e) {
-        console.error("Authentication failed", e.name);
+        reportFailure("auth.login", e);
       },
     },
   };

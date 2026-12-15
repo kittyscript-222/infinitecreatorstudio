@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useEffect, useRef, useState, type KeyboardEvent as Key } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -67,7 +68,8 @@ function useWorkSearch(
           if (!res.ok) throw Error();
           const items: WorkItem[] = await res.json();
           if (!signal.aborted) show({ term, items });
-        } catch {
+        } catch (failure) {
+          if (!signal.aborted) reportFailure("finder.search", failure);
           if (!signal.aborted)
             show({
               term,

@@ -1,4 +1,5 @@
 "use server";
+import { reportFailure } from "@/lib/failures";
 import { headers } from "next/headers";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -28,7 +29,8 @@ export async function join(_: string, data: FormData) {
       sql`select public.join_studio_waitlist(${email.data},null)`,
     );
     return "You’re on the waitlist. We’ll use your email for early access.";
-  } catch {
+  } catch (failure) {
+    reportFailure("waitlist.join", failure);
     return "We couldn’t save your spot. Please try again shortly.";
   }
 }

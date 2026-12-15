@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { reserve } from "@/lib/db/limits";
 import { cookies } from "next/headers";
 import { affiliate } from "@/lib/commerce/partners";
@@ -24,7 +25,10 @@ export async function POST(req: Request) {
     String(form.get("file")),
     undefined,
     await affiliate((await cookies()).get("partner")?.value),
-  ).catch(() => null);
+  ).catch((failure: unknown) => {
+    reportFailure("store.checkout", failure);
+    return null;
+  });
   return url
     ? Response.redirect(url, 303)
     : new Response(

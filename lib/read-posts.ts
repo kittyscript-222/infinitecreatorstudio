@@ -1,3 +1,4 @@
+import { UserError } from "./user-error";
 import { parse } from "csv-parse/browser/esm/sync";
 import { Temporal } from "@js-temporal/polyfill";
 import {
@@ -55,7 +56,7 @@ function timestamp(value: string, zone: string) {
       iso,
     )
   )
-    throw Error("date");
+    throw new UserError("date");
   const instant = /(Z|[+-]\d\d:?\d\d)$/.test(iso)
     ? Temporal.Instant.from(iso)
     : Temporal.PlainDateTime.from(iso)
@@ -65,7 +66,7 @@ function timestamp(value: string, zone: string) {
 }
 export function readPosts(text: string, zone: string, account?: string) {
   if (text.length > 524288 || text.includes("\0"))
-    throw Error("Choose a UTF-8 CSV under 512 KB.");
+    throw new UserError("Choose a UTF-8 CSV under 512 KB.");
   let records: string[][];
   try {
     records = parse(text, {
@@ -75,10 +76,12 @@ export function readPosts(text: string, zone: string, account?: string) {
       to: 202,
     });
   } catch {
-    throw Error("Check for missing columns or unclosed quotes in your CSV.");
+    throw new UserError(
+      "Check for missing columns or unclosed quotes in your CSV.",
+    );
   }
   if (records.length < 2 || records.length > 201)
-    throw Error("Include a header and 1 to 200 posts per file.");
+    throw new UserError("Include a header and 1 to 200 posts per file.");
   const headers = records[0].map(normalize);
   const index = new Map<keyof typeof names, number>();
   for (const key of Object.keys(names) as (keyof typeof names)[]) {
@@ -86,14 +89,16 @@ export function readPosts(text: string, zone: string, account?: string) {
       names[key].includes(header) ? [i] : [],
     );
     if (hits.length > 1)
-      throw Error("More than one column matches " + key + ". Keep just one.");
+      throw new UserError(
+        "More than one column matches " + key + ". Keep just one.",
+      );
     if (hits.length) index.set(key, hits[0]);
   }
   const missing = (
     ["title", "published", "format", ...metrics] as const
   ).filter((k) => !index.has(k));
   if (missing.length)
-    throw Error("Missing columns — " + missing.join(", ") + ".");
+    throw new UserError("Missing columns — " + missing.join(", ") + ".");
   const rows: ImportRow[] = [],
     errors: string[] = [];
   const seen = new Set<string>();

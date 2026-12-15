@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState, useEffect } from "react";
 import { saveRadar } from "../ideas/save";
 import Link from "next/link";
@@ -195,7 +196,8 @@ export default function RadarIndex({
     try {
       const ids: unknown = JSON.parse(localStorage.getItem(storage) || "[]");
       if (Array.isArray(ids)) hide(ids.filter((x) => typeof x === "string"));
-    } catch {
+    } catch (failure) {
+      reportFailure("radar.read", failure);
       warn(true);
     }
   }, [storage]);
@@ -206,7 +208,8 @@ export default function RadarIndex({
     hide(next);
     try {
       localStorage.setItem(storage, JSON.stringify(next));
-    } catch {
+    } catch (failure) {
+      reportFailure("radar.write", failure);
       warn(true);
     }
   }
@@ -408,7 +411,8 @@ export default function RadarIndex({
                           add((prev) => [...prev, mark]);
                         else
                           report("Your account changed. Reload before saving.");
-                      } catch {
+                      } catch (failure) {
+                        reportFailure("radar.research", failure);
                         report(
                           "Could not confirm this save. Check Idea Bank or try again.",
                         );

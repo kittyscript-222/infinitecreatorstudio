@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import {
@@ -77,7 +78,8 @@ export default function Rules({
         setSaved({ value: parsed.data, rev: saved.rev + 1 });
         set(parsed.data);
       }
-    } catch {
+    } catch (failure) {
+      reportFailure("automation.save", failure);
       fail("Could not confirm the save. Reload to check the latest rules.");
     } finally {
       busy(false);

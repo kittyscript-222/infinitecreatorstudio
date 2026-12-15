@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import {
   useState,
   useRef,
@@ -217,7 +218,8 @@ function Composer({
       .then((data) => {
         if (live) setOptions(data);
       })
-      .catch(() => {
+      .catch((failure: unknown) => {
+        reportFailure("launch.load", failure);
         if (live)
           say(
             "Couldn’t load your saved ideas. Check your account and reopen Create.",
@@ -373,7 +375,8 @@ function Composer({
       }
       store(null);
       done(destination(output, response.result));
-    } catch {
+    } catch (failure) {
+      reportFailure("launch.create", failure);
       say(
         "The connection dropped. Retry the same request to check the result.",
       );

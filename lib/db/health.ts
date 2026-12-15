@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { and, eq, sql, lt, isNull, or, gt } from "drizzle-orm";
 import {
   config,
@@ -92,6 +93,7 @@ export async function syncInsights(
       return "synced&count=" + rows.length + "&skipped=" + skipped;
     });
   } catch (error) {
+    reportFailure("insights.import", error);
     const issue = error instanceof InsightError ? error.issue : phase;
     await run((tx) =>
       tx.update(instagram).set({ insightsIssue: issue }).where(sameConnection),
@@ -142,7 +144,8 @@ export async function renew(
       refreshed: new Date(),
       retry: null,
     };
-  } catch {
+  } catch (failure) {
+    reportFailure("instagram.refresh", failure);
     update = { problem: true };
   }
   const changed = await run((tx) =>

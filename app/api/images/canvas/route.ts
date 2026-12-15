@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { revalidatePath } from "next/cache";
 import { context } from "@/lib/context";
 import { library } from "@/lib/db/images";
@@ -36,7 +37,8 @@ export async function POST(req: Request) {
       { id: image.id },
       { headers: { "Cache-Control": "private, no-store" } },
     );
-  } catch {
+  } catch (failure) {
+    reportFailure("canvas.fetch", failure);
     return new Response(null, { status: 503 });
   }
 }

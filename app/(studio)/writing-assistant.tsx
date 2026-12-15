@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import type { Draft } from "@/lib/ai/model";
@@ -69,7 +70,8 @@ export default function WritingAssistant({
         show(r);
         key("");
       }
-    } catch {
+    } catch (failure) {
+      reportFailure("writing.revise", failure);
       say("Check your connection and retry the same request.");
     } finally {
       wait(false);

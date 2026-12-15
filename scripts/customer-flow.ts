@@ -71,6 +71,11 @@ export async function customerFlow(
     await form.locator('[name="keyword"]').fill("STOP");
     await form.getByText(/opts people out/).waitFor();
     await form.locator('[name="keyword"]').fill("SEATS");
+    await form.locator('[name="name"]').fill("   ");
+    await button("Add offer").click();
+    await form.getByText("Enter a product or service name.").waitFor();
+    assert.equal(await form.locator('[name="keyword"]').inputValue(), "SEATS");
+    await form.locator('[name="name"]').fill("Workshop series");
     await button("Add offer").click();
     await page.getByText("For Workshop hosts", { exact: true }).waitFor();
     await open("/customers");

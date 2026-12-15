@@ -1,3 +1,4 @@
+import { reportFailure } from "./failures";
 import { createConnection } from "node:net";
 import { once } from "node:events";
 import { accessPolicy } from "./auth/access";
@@ -64,7 +65,8 @@ async function clamd(bytes?: Buffer) {
       socket.write(Buffer.alloc(4));
     }
     return await result;
-  } catch {
+  } catch (error) {
+    reportFailure("upload.scan", error);
     return false;
   } finally {
     clearTimeout(timer);

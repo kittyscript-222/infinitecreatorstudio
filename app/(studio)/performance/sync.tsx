@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useCallback, useEffect, useState, useRef, useTransition } from "react";
 import { RefreshCw } from "lucide-react";
 import { refreshInsights } from "./actions";
@@ -19,7 +20,8 @@ export default function Sync({
       start(async () => {
         try {
           set(await refreshInsights(workspace, connection, auto));
-        } catch {
+        } catch (failure) {
+          reportFailure("analytics.refresh", failure);
           set("Refresh failed. Check your connection and try again.");
         }
       });

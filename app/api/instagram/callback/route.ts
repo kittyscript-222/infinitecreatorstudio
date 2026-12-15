@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { remember } from "@/lib/account";
 import { ProfileLookupError } from "@/lib/instagram-assets";
 import { context } from "@/lib/context";
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
     }
     return back(ok ? "connected" : "taken");
   } catch (e) {
+    reportFailure("instagram.callback", e);
     if (e instanceof ProfileLookupError) {
       console.warn("Meta profile lookup failed", e.diagnostic);
       return back("profile&reason=" + e.diagnostic);

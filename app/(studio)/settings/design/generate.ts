@@ -1,4 +1,5 @@
 "use server";
+import { reportFailure } from "@/lib/failures";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { context } from "@/lib/context";
@@ -49,7 +50,8 @@ export async function vary(
   try {
     design = await generateDesign(input.data.base, input.data.prompt);
     await ledger.finishDesign(key, design);
-  } catch {
+  } catch (failure) {
+    reportFailure("design.generate", failure);
     await ledger.finish(key);
     return {
       error:

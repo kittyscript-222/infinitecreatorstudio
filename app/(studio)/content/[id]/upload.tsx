@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useEffect, useState } from "react";
 export default function ReelUpload({
   accounts,
@@ -58,7 +59,8 @@ export default function ReelUpload({
           );
           if (r.status !== 201) throw Error();
           location.assign("/content/" + piece);
-        } catch {
+        } catch (failure) {
+          reportFailure("content.upload", failure);
           say(
             "Check your MP4, approval and calendar slot. Up to 20 reels can wait in the queue.",
           );

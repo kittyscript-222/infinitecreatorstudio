@@ -1,4 +1,6 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
+import { UserError, feedback } from "@/lib/user-error";
 import {
   useEffect,
   useState,
@@ -82,7 +84,7 @@ function render(
     try {
       worker = new Worker(new URL("../../lib/reel-worker.ts", import.meta.url));
     } catch {
-      reject(Error(unavailable));
+      reject(new UserError(unavailable));
       return;
     }
     let timer: number;
@@ -101,7 +103,7 @@ function render(
     }
     function failed() {
       stop();
-      reject(Error(unavailable));
+      reject(new UserError(unavailable));
     }
     function watch() {
       if (stopped) return;
@@ -110,7 +112,7 @@ function render(
       timer = window.setTimeout(() => {
         stop();
         reject(
-          Error(
+          new UserError(
             "Rendering stopped responding. Your edit is still here. Retry with the tab open, or try a smaller size.",
           ),
         );
@@ -129,7 +131,7 @@ function render(
         return;
       }
       stop();
-      if (data.error) reject(Error(data.error));
+      if (data.error) reject(new UserError(data.error));
       else resolve(data);
     };
     watch();
@@ -233,13 +235,19 @@ export default function FinishReel({
     tell("");
     try {
       if (file.size > 256000)
-        throw Error("Choose a caption file under 256 KB.");
+        throw new UserError("Choose a caption file under 256 KB.");
       const imported = importSrt(await file.text(), duration);
       choose(0);
       save({ ...anchor, words: imported });
       tell("Imported captions. Word timing is estimated within each cue.");
     } catch (e) {
-      fail(e instanceof Error ? e.message : "Could not read captions.");
+      reportFailure("captions.read", e);
+      fail(
+        feedback(
+          e,
+          "Could not read captions. Choose a readable SRT or WebVTT file.",
+        ),
+      );
     }
   }
   const key = JSON.stringify([
@@ -342,9 +350,9 @@ export default function FinishReel({
     let committed = false;
     try {
       if (action !== "speech" && words.some((w) => !w.word.trim()))
-        throw Error("Fill in each word before rendering.");
+        throw new UserError("Fill in each word before rendering.");
       if (action !== "speech" && settings.fillers && !words.length)
-        throw Error(
+        throw new UserError(
           "Time a transcript, import captions or transcribe the current cut first, or turn off filler removal.",
         );
       const sequence = settings.broll
@@ -353,7 +361,7 @@ export default function FinishReel({
           : cutaways(sources, shots, beats(draft))
         : shots;
       const files = sources.map((s) => {
-        if (!s.file) throw Error("Drop your clips again.");
+        if (!s.file) throw new UserError("Drop your clips again.");
         return s.file;
       });
       if (direct && (action === "hd" || action === "4k")) {
@@ -379,7 +387,7 @@ export default function FinishReel({
       );
       abort.signal.throwIfAborted();
       if (disk) {
-        if (!data.duration) throw Error("The render did not finish.");
+        if (!data.duration) throw new UserError("The render did not finish.");
         await disk.writer.close();
         committed = true;
         tell("Saved " + disk.handle.name + " to disk.");
@@ -388,7 +396,8 @@ export default function FinishReel({
         if (!data.file) show(undefined);
       }
       if (mode === "align" || mode === "captions") {
-        if (!data.pcm) throw Error("Could not read audio from this cut.");
+        if (!data.pcm)
+          throw new UserError("Could not read audio from this cut.");
         const timed =
           mode === "captions"
             ? await localCaptions(new Int16Array(data.pcm), abort.signal)
@@ -411,19 +420,20 @@ export default function FinishReel({
           signal: abort.signal,
         });
         if (!response.ok)
-          throw Error(
+          throw new UserError(
             response.status === 429
               ? "Transcription limit reached. Try again later."
               : "Transcription unavailable. Check your workspace permissions and provider settings.",
           );
         const timed: Word[] = await response.json();
         if (!timed.length)
-          throw Error("No words detected. Try a clearer recording.");
+          throw new UserError("No words detected. Try a clearer recording.");
         choose(0);
         save({ ...anchor, words: timed });
         tell("Speech captions ready. Preview to check the timing.");
       } else if (action === "srt" || action === "vtt") {
-        if (!data.srt) throw Error("No captions available for this cut.");
+        if (!data.srt)
+          throw new UserError("No captions available for this cut.");
         downloadCaptions(data.srt, action);
         tell(
           "Exported " +
@@ -450,9 +460,20 @@ export default function FinishReel({
         (e instanceof DOMException && e.name === "AbortError")
       )
         tell("Canceled. Your edit is unchanged.");
-      else fail(e instanceof Error ? e.message : "Render failed.");
+      else {
+        reportFailure("video.render", e);
+        fail(
+          feedback(
+            e,
+            "Could not finish this export. Keep your edit open, check file permissions and try a smaller size.",
+          ),
+        );
+      }
     } finally {
-      if (disk && !committed) await disk.writer.abort().catch(() => {});
+      if (disk && !committed)
+        await disk.writer.abort().catch((error: unknown) => {
+          reportFailure("video.cleanup", error);
+        });
       controller.current = null;
       run(undefined);
       onBusy(false);

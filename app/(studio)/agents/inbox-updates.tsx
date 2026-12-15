@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -23,7 +24,8 @@ export default function InboxUpdates({
       try {
         const next = await check();
         if (!disposed) setStatus(next);
-      } catch {
+      } catch (failure) {
+        reportFailure("inbox.poll", failure);
         if (!disposed) setStatus("offline");
       } finally {
         pending = false;

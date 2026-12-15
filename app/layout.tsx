@@ -1,3 +1,4 @@
+import RuntimeErrors from "./runtime-errors";
 import { brand, siteTitle, summary } from "@/lib/site-metadata";
 import "@fontsource-variable/inter/index.css";
 import "./studio-fonts.css";
@@ -12,7 +13,10 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <RuntimeErrors />
+      </body>
     </html>
   );
 }

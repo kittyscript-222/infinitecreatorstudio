@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/lib/user-error";
+import { reportFailure } from "@/lib/failures";
 import { useState, useTransition, useRef } from "react";
 import { UploadCloud, Download } from "lucide-react";
 import type { readPosts } from "@/lib/read-posts";
@@ -42,7 +44,13 @@ export default function ImportPosts({
         const text = await file.text();
         setPreview(readPosts(text, zone.trim(), handle));
       } catch (e) {
-        say(e instanceof Error ? e.message : "The file could not be read.");
+        reportFailure("analytics.read", e);
+        say(
+          feedback(
+            e,
+            "The file could not be read. Choose a UTF-8 CSV and try again.",
+          ),
+        );
       }
     });
   }
@@ -63,7 +71,8 @@ export default function ImportPosts({
         );
         setPreview(undefined);
         if (input.current) input.current.value = "";
-      } catch {
+      } catch (failure) {
+        reportFailure("analytics.import", failure);
         say(
           "Import could not be confirmed. Reload and retry the same file to refresh matching posts.",
         );

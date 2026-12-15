@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import StudioEmpty from "@/app/studio-empty";
 import { storedUploadsDisabled } from "@/lib/scanner";
 import { domains } from "@/lib/commerce/domains";
@@ -38,7 +39,10 @@ export default async function Page({
         : f.has("remove")
           ? d.remove(String(f.get("remove")))
           : d.add(String(f.get("hostname")))
-    ).catch(() => false);
+    ).catch((failure: unknown) => {
+      reportFailure("store.domain", failure);
+      return false;
+    });
     redirect("/store?result=" + (ok ? "saved" : "dns") + "#domain");
   }
   const rev = page?.revision || 0;
@@ -55,7 +59,10 @@ export default async function Page({
         },
         rev,
       )
-      .catch(() => false);
+      .catch((failure: unknown) => {
+        reportFailure("store.save", failure);
+        return false;
+      });
     redirect("/store?result=" + (ok ? "saved" : "error"));
   }
   async function change(f: FormData) {
@@ -73,13 +80,19 @@ export default async function Page({
         String(f.get("offer")),
         f.has("remove") ? undefined : (file as File),
       )
-      .catch(() => false);
+      .catch((failure: unknown) => {
+        reportFailure("store.file", failure);
+        return false;
+      });
     redirect("/store?result=" + (ok ? "saved" : "error"));
   }
   async function connect() {
     "use server";
     const c = await context(id);
-    const url = await onboarding(c.userId, id).catch(() => null);
+    const url = await onboarding(c.userId, id).catch((failure: unknown) => {
+      reportFailure("store.onboarding", failure);
+      return null;
+    });
     redirect(url || "/store?result=error");
   }
   return (

@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState, useEffect } from "react";
 
 export default function Connect({
@@ -60,6 +61,7 @@ export default function Connect({
             const { url } = await res.json();
             window.location.assign(url);
           } catch (e) {
+            reportFailure("instagram.connect", e);
             say(
               e instanceof Error && e.message === "workspace"
                 ? "Refresh and check that you’re in the correct workspace with owner or admin access."

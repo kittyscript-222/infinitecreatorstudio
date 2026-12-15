@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
 import Pager, { pageNumber, pageSize } from "../pager";
@@ -199,7 +200,8 @@ export default async function Page({
         p.voiceSummary || "",
       );
       if (await ledger.finishReply(job, row.incoming.id)) return { text };
-    } catch {
+    } catch (failure) {
+      reportFailure("inbox.generate", failure);
       await ledger.finish(job);
     }
     return {

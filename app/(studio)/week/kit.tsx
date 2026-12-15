@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState } from "react";
 import Link from "next/link";
 import { packageText, type Card } from "@/lib/week";
@@ -29,7 +30,8 @@ export default function Kit({ cards, read }: { cards: Card[]; read: ReadKit }) {
         say(
           "Some drafts are unavailable. Check your account and refresh before exporting.",
         );
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.review", failure);
       say("Could not load saved drafts. Check the account and try again.");
     } finally {
       wait(false);

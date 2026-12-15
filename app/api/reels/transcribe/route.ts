@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { context } from "@/lib/context";
 import { readLimited } from "@/lib/body";
 import { reserve } from "@/lib/db/limits";
@@ -28,7 +29,8 @@ export async function POST(req: Request) {
     return Response.json(await transcribe(pcm, key), {
       headers: { "Cache-Control": "private, no-store" },
     });
-  } catch {
+  } catch (failure) {
+    reportFailure("reels.transcribe", failure);
     return new Response(null, { status: 502 });
   }
 }

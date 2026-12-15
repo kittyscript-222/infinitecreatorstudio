@@ -1,3 +1,4 @@
+import { UserError } from "./user-error";
 import { modelReady, type LocalModel } from "./rough-cut";
 import { alignTranscript } from "./reel-subtitles";
 
@@ -19,7 +20,7 @@ export async function localCaptions(pcm: Int16Array, cancel: AbortSignal) {
       AbortSignal.any([cancel, AbortSignal.timeout(3000)]),
     ).catch(() => false))
   )
-    throw Error(unavailable);
+    throw new UserError(unavailable);
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(90000)]);
   const audio = new AudioBuffer({
     length: pcm.length,
@@ -31,7 +32,7 @@ export async function localCaptions(pcm: Int16Array, cancel: AbortSignal) {
     0,
   );
   const session = await model.create({ ...options, signal }).catch(() => {
-    throw Error(unavailable);
+    throw new UserError(unavailable);
   });
   try {
     signal.throwIfAborted();
@@ -62,10 +63,10 @@ export async function localCaptions(pcm: Int16Array, cancel: AbortSignal) {
     signal.throwIfAborted();
     const text = JSON.parse(response)?.transcript;
     if (typeof text !== "string" || !text.trim() || text.length > 12000)
-      throw Error();
+      throw new UserError();
     return alignTranscript(text, pcm);
   } catch {
-    throw Error(
+    throw new UserError(
       "Couldn’t caption this audio locally. Try a shorter, clearer clip or paste a transcript.",
     );
   } finally {

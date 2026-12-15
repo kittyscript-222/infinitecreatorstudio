@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { currentAccount } from "@/lib/account";
 import { z } from "zod";
 import { context } from "@/lib/context";
@@ -52,7 +53,8 @@ export async function POST(req: Request) {
       },
     );
     return back(ok ? "verified" : "reconnect");
-  } catch {
+  } catch (failure) {
+    reportFailure("instagram.check", failure);
     return back("reconnect");
   }
 }

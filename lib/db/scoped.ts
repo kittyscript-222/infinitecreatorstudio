@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { connectionOptions } from "./connection";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -11,6 +12,11 @@ export const pool = (cache.studioPool ??= new Pool({
   connectionTimeoutMillis: 5000,
   statement_timeout: 8000,
 }));
+// pg emits idle connection errors outside the transaction promise.
+if (!pool.listenerCount("error"))
+  pool.on("error", (error) => {
+    reportFailure("database.idle", error);
+  });
 export const db = drizzle(pool);
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const digest = (value: string) =>

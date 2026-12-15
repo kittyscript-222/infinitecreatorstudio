@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState } from "react";
 import Link from "next/link";
 import { designAction, saveKit } from "../../actions";
@@ -88,7 +89,8 @@ export default function Designer({
       say(
         "Variation added to recent designs. Save to use it for future drafts.",
       );
-    } catch {
+    } catch (failure) {
+      reportFailure("design.apply", failure);
       say(
         "Couldn’t confirm the result. Retry the same prompt to check this request.",
       );
@@ -262,7 +264,8 @@ export default function Designer({
                 }
               } else await designAction(id, v);
               say("Saved for new drafts");
-            } catch {
+            } catch (failure) {
+              reportFailure("design.save", failure);
               say("Could not save. Try again.");
             } finally {
               work(null);

@@ -1,3 +1,4 @@
+import { UserError } from "./user-error";
 import type { Word } from "./edit";
 import type { Shot } from "./rough-cut";
 
@@ -23,7 +24,7 @@ export function audioSequence(shots: Shot[]) {
 
 function seconds(stamp: string) {
   const parts = /^(\d{2}):([0-5]\d):([0-5]\d)[,.](\d{3})$/.exec(stamp);
-  if (!parts) throw Error("Expected valid caption timestamps.");
+  if (!parts) throw new UserError("Expected valid caption timestamps.");
   return +parts[1] * 3600 + +parts[2] * 60 + +parts[3] + +parts[4] / 1000;
 }
 export function importSrt(text: string, duration: number) {
@@ -43,13 +44,13 @@ export function importSrt(text: string, duration: number) {
       ?.trim()
       .split(/\s+-->\s+/);
     if (!times || times.length !== 2)
-      throw Error("Choose an SRT or WebVTT file with timed captions.");
+      throw new UserError("Choose an SRT or WebVTT file with timed captions.");
     const stamp = (t: string) =>
       seconds(vtt && /^\d{2}:\d{2}\./.test(t) ? "00:" + t : t);
     const start = stamp(times[0]),
       end = stamp(vtt ? times[1].split(/\s/)[0] : times[1]);
     if (start < last || end <= start || end > duration + 0.001)
-      throw Error(
+      throw new UserError(
         "Use ordered, non-overlapping captions within the original cut.",
       );
     const content = lines
@@ -69,7 +70,7 @@ export function importSrt(text: string, duration: number) {
       pieces.some((w) => w.length > 100) ||
       words.length + pieces.length > 1000
     )
-      throw Error("Use captions with 1 to 1,000 short words in total.");
+      throw new UserError("Use captions with 1 to 1,000 short words in total.");
     const boundary = (i: number) => start + ((end - start) * i) / pieces.length;
     pieces.forEach((word, i) =>
       words.push({
@@ -80,7 +81,7 @@ export function importSrt(text: string, duration: number) {
     );
     last = end;
   }
-  if (!words.length) throw Error("Choose a file with timed captions.");
+  if (!words.length) throw new UserError("Choose a file with timed captions.");
   return words;
 }
 
@@ -144,11 +145,13 @@ export function alignTranscript(text: string, pcm: Int16Array): Word[] {
     tokens.length > 1000 ||
     tokens.some((t) => t.length > 100)
   )
-    throw Error("Paste between 1 and 1,000 words, each up to 100 characters.");
+    throw new UserError(
+      "Paste between 1 and 1,000 words, each up to 100 characters.",
+    );
   const rate = 16000,
     block = 320;
   if (!pcm.length || pcm.length > 60 * rate)
-    throw Error("Use a cut up to 60 seconds long.");
+    throw new UserError("Use a cut up to 60 seconds long.");
   const energy: number[] = [];
   for (let i = 0; i < pcm.length; i += block) {
     const end = Math.min(i + block, pcm.length);
@@ -176,9 +179,9 @@ export function alignTranscript(text: string, pcm: Int16Array): Word[] {
   const spans = runs.filter((r) => r.end - r.start >= rate * 0.06);
   const total = spans.reduce((a, r) => a + r.end - r.start, 0);
   if (!total)
-    throw Error("No clear audio found. Import timed captions instead.");
+    throw new UserError("No clear audio found. Import timed captions instead.");
   if (total < tokens.length * rate * 0.06)
-    throw Error(
+    throw new UserError(
       "Too many words for the audible part of this cut. Shorten the transcript.",
     );
   // Weight longer words lightly. Snap each pause to the closest word

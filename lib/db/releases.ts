@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { cleanUpload } from "../scanner";
 import { reserve } from "./limits";
 import { sql, eq, and, inArray, gt } from "drizzle-orm";
@@ -374,7 +375,8 @@ export async function processJob({ actor_id, workspace, job: id }: Job) {
       active: () => store.active(job),
       beforePublish: () => store.active(job, true),
     });
-  } catch {
+  } catch (failure) {
+    reportFailure("publishing.delivery", failure);
     /* Do not include provider payloads, media URLs or access tokens in logs. */
   }
   await store.finish(job, remote);

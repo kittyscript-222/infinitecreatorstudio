@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 
 import { useState, useRef, useTransition, type FormEvent } from "react";
 import { ArrowRight, Check, PencilLine, X } from "lucide-react";
@@ -107,7 +108,8 @@ function Form({
         const message = await saveMetrics(workspace, account, request);
         if (message) setError(message);
         else close(true);
-      } catch {
+      } catch (failure) {
+        reportFailure("analytics.edit", failure);
         setError(
           "Couldn’t confirm your changes. Reload to check the latest results.",
         );

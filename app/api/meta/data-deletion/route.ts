@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { readLimited } from "../../../../lib/body";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -49,7 +50,8 @@ export async function POST(req: Request) {
     await db.execute(
       sql`select erase_instagram(${data.user_id},to_timestamp(${data.issued_at}),${digest(code)})`,
     );
-  } catch {
+  } catch (failure) {
+    reportFailure("meta.deletion", failure);
     return new Response(null, { status: 503 });
   }
   return Response.json(

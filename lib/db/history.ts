@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { graphAccess } from "../instagram-assets";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -145,7 +146,8 @@ export async function importHistory(
         }
         url.searchParams.set("after", cursor);
       }
-    } catch {
+    } catch (failure) {
+      reportFailure("inbox.history", failure);
       partial = true;
     }
   }

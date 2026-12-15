@@ -65,3 +65,15 @@ Record latency percentiles on equivalent hardware before setting deployment thre
 The Compose worker probe reads the shared schedule every 30 seconds. Alert on unhealthy status. A missing enabled job, an expired lease, a job overdue by more than two minutes or three consecutive failures fails the probe. Inspect the owner portal and provider delivery records before retrying jobs. The schedule reflects the worker fleet. Monitor process restarts and individual replica availability separately.
 
 Web readiness checks that the runtime login has no role memberships or replication privileges. Public application tables need row security, a policy and a separate owner by default. The narrow exception list in lib/db/runtime.ts covers shared authentication and operational tables. A workspace_id column always requires protection. Keep extension tables outside public. The restore rehearsal verifies both a healthy schema and rejection of a new unprotected fixture table.
+
+## Investigating a failure
+
+Search the Vercel runtime logs for the support reference shown on the recovery screen, with the approximate time and deployment. For a container deployment use the application’s stderr stream. Numeric Next.js digests may recur for the same error. A reference is a lookup aid and cannot authorize an action.
+
+- `studio.request_failed` identifies an uncaught framework request by area and operation. It omits request paths, headers, exception text and stack traces.
+- `studio.failure` identifies a handled operation or a browser report. Filter by source, operation and category. Browser reports are untrusted. Corroborate them with server events and saved state before taking action.
+- Check the saved draft, payment record or delivery status before retrying a write. An interrupted response can follow a successful commit. Never replay an uncertain send automatically.
+
+Client reports use a same-origin POST to `/api/diagnostics` without cookies or referrer. Only predefined operations and categories plus a random reference are accepted. Reports are best effort. The browser suppresses the same operation and category for 30 seconds. Each server instance accepts up to five per pair and 60 total per minute. These limits protect logging volume and do not replace edge rate limits. Blocked requests, offline devices and origins other than APP_URL can prevent delivery.
+
+When adding a recovery path, use `reportFailure` with a fixed operation from `lib/failure-events.ts`. Keep expected validation feedback inline. Use `UserError` only for messages written for users. Never pass database errors, provider responses, raw exception text or imported content to the UI. Configure access controls, retention and redaction separately for platform and framework logs.

@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { config } from "@/lib/instagram";
 import { syncDaily } from "@/lib/db/insights";
@@ -33,7 +34,8 @@ export async function GET(req: Request) {
     const stopAt = Date.now() + 70_000;
     await runDue(selected("insights")[0], () => syncDaily(stopAt));
     return empty(204);
-  } catch {
+  } catch (failure) {
+    reportFailure("cron.insights", failure);
     return empty(503);
   }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useEffect, useState, useRef } from "react";
 import type { Campaign } from "@/lib/db/creator-plans";
 import type { Week } from "@/lib/week";
@@ -71,7 +72,8 @@ export default function Cloud({
         select(next);
         update([next, ...remaining]);
       }
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.cloud", failure);
       sync(false);
       warn(
         "Couldn’t confirm the save. Reload before retrying to check the cloud version.",

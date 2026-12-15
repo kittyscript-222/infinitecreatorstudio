@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { checkKitConsent } from "./kit";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -312,13 +313,16 @@ export async function dispatch(
       },
       body: JSON.stringify(payload.body),
     });
+    if (!res.ok) reportFailure("mail.rejected", undefined);
     if (res.ok)
       provider = z
         .string()
         .min(1)
         .max(200)
         .parse((await res.json()).id);
-  } catch {}
+  } catch (failure) {
+    reportFailure("mail.send", failure);
+  }
   const ok = !!provider;
   await run((tx) =>
     tx.execute(

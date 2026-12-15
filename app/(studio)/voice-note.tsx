@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, X } from "lucide-react";
 
@@ -146,7 +147,8 @@ export default function VoiceNote({
       say("");
       stage("listening");
       r.start();
-    } catch {
+    } catch (failure) {
+      reportFailure("audio.record", failure);
       cancel();
       stage("idle");
       say(

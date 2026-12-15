@@ -1,4 +1,5 @@
 "use server";
+import { reportFailure } from "@/lib/failures";
 import { experiments } from "@/lib/follow-up";
 import { spokenSlides } from "@/lib/ai/spoken";
 import { formats } from "@/lib/radar";
@@ -235,7 +236,17 @@ export async function createDraft(
     revalidatePath("/overview");
     return { result };
   } catch (error) {
-    await db.finish(r.key);
+    reportFailure("draft.create", error);
+    try {
+      await db.finish(r.key);
+    } catch (recovery) {
+      reportFailure("draft.recovery", recovery);
+      return {
+        pending: true,
+        error:
+          "We couldn’t confirm the draft or credit balance. Check the original request before starting another.",
+      };
+    }
     if (error instanceof OutlineTooLong)
       return {
         error:
@@ -243,14 +254,19 @@ export async function createDraft(
       };
     // A committed save can outlive a dropped database response or a cache
     // invalidation error. Report the recorded outcome before promising a refund.
-    const recorded = await db.generationStatus(r.key, r.kind);
+    const recorded = await db
+      .generationStatus(r.key, r.kind)
+      .catch((failure: unknown) => {
+        reportFailure("draft.recovery", failure);
+        return { state: "unknown" as const };
+      });
     if (recorded.state === "done") return { result: recorded.result };
     if (recorded.state !== "failed")
       return {
         pending: true,
         error: "Check the draft status before trying again.",
       };
-    console.warn(JSON.stringify({ event: "draft.failed", kind: r.kind }));
+
     return {
       error: r.ai
         ? "Generation failed. Credits were refunded. Try again or choose a template."

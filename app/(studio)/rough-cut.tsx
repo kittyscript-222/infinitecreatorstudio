@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useEffect, useRef, useState, useReducer } from "react";
 import { draftSignature } from "@/lib/reconcile-draft";
 import { useEditExit } from "./use-edit-exit";
@@ -114,7 +115,8 @@ export default function RoughCut({
       .then((found) => {
         if (live) setRevision(revisionOf(found));
       })
-      .catch(() => {
+      .catch((failure: unknown) => {
+        reportFailure("cut.restore", failure);
         if (live) notify("Device storage unavailable. Export before leaving.");
       });
     // Cross-tab notices protect the unsaved-changes prompt, even before
@@ -401,6 +403,7 @@ export default function RoughCut({
         );
       }
     } catch (error) {
+      if (!controller.current?.signal.aborted) reportFailure("cut.save", error);
       if (error instanceof CopyConflict) {
         setRevision(error.latest);
         setChangedElsewhere(false);
@@ -530,6 +533,7 @@ export default function RoughCut({
         },
       });
     } catch (error) {
+      if (!signal.aborted) reportFailure("cut.match", error);
       if (error instanceof SceneRequestError) {
         fail(error.message + " Your cut is unchanged.");
       } else if (!signal.aborted)
@@ -573,7 +577,8 @@ export default function RoughCut({
         exporting ? undefined : canvas.current!,
         quick,
       );
-    } catch {
+    } catch (failure) {
+      if (!signal.aborted) reportFailure("cut.process", failure);
       if (!signal.aborted)
         fail(
           "Playback failed. Keep this tab visible and use a browser that can play your clips and record WebM.",

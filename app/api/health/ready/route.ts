@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { runtimeChecks } from "@/lib/deployment";
 import { databaseAccess } from "@/lib/db/runtime";
 import { uploadPolicyReady } from "@/lib/scanner";
@@ -9,17 +10,21 @@ async function ready() {
     databaseAccess(),
     uploadPolicyReady(),
   ]);
-  return (
+  const ok =
     access.restricted &&
     access.migrated &&
     scan &&
-    runtimeChecks().every((c) => c.ok)
-  );
+    runtimeChecks().every((c) => c.ok);
+  if (!ok) reportFailure("health.unavailable", undefined);
+  return ok;
 }
 export async function GET() {
   if (!cached || Date.now() >= expires) {
     expires = Date.now() + 5000;
-    cached = ready().catch(() => false);
+    cached = ready().catch((failure: unknown) => {
+      reportFailure("health.ready", failure);
+      return false;
+    });
   }
   return new Response(null, {
     status: (await cached) ? 204 : 503,

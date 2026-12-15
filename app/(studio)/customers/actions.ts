@@ -1,4 +1,5 @@
 "use server";
+import { reportFailure } from "@/lib/failures";
 import { revalidatePath } from "next/cache";
 import { context } from "@/lib/context";
 import { customerProfiles } from "@/lib/db/customers";
@@ -26,6 +27,7 @@ export async function changeProfile(
     } else if (!(await db.save(parsed.data)))
       return "This profile changed. Reload to review it before saving.";
   } catch (e) {
+    reportFailure("profile.write", e);
     if ((e as { cause?: { code?: string } }).cause?.code === "23505")
       return "An active profile already has that name. Choose another name.";
     return "Couldn’t save the profile. Check your connection and try again.";

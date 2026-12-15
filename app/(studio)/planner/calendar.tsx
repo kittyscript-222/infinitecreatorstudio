@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure, withReference } from "@/lib/failures";
 import StudioEmpty from "@/app/studio-empty";
 import { useState } from "react";
 import { Temporal } from "@js-temporal/polyfill";
@@ -135,8 +136,13 @@ export default function Calendar({
         setTime(d ? hour : "");
         if (d) view(Temporal.PlainDate.from(d).with({ day: 1 }));
       }
-    } catch {
-      say("Could not save. Reload to check your calendar.");
+    } catch (failure) {
+      say(
+        withReference(
+          "Could not confirm this change. Check the calendar before trying again.",
+          reportFailure("planner.save", failure),
+        ),
+      );
     } finally {
       wait(false);
     }

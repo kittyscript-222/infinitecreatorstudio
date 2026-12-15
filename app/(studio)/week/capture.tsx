@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { transcriptText } from "@/lib/week";
 import { useEffect, useRef, useState } from "react";
 
@@ -78,7 +79,8 @@ export default function Capture({
       };
       r.start();
       setRecording(true);
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.capture", failure);
       stream?.getTracks().forEach((t) => t.stop());
       warn("Microphone unavailable. Paste your notes instead.");
     } finally {
@@ -137,7 +139,8 @@ export default function Capture({
                   throw Error();
                 onText(transcriptText(f.name, text));
                 warn("");
-              } catch {
+              } catch (failure) {
+                reportFailure("plan.transcript", failure);
                 warn(
                   "Choose a UTF-8 text, SRT or WebVTT file with up to 50,000 characters.",
                 );

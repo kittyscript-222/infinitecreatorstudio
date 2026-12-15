@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -35,7 +36,8 @@ export default function Feed({
       const list: unknown = JSON.parse(localStorage.getItem(storage) ?? "[]");
       if (Array.isArray(list))
         setHidden(list.filter((i) => typeof i === "string"));
-    } catch {
+    } catch (failure) {
+      reportFailure("ideas.read", failure);
       /* Browser storage is optional. */
     }
   }, [storage]);
@@ -46,7 +48,8 @@ export default function Feed({
     setHidden(next);
     try {
       localStorage.setItem(storage, JSON.stringify(next));
-    } catch {
+    } catch (failure) {
+      reportFailure("ideas.persist", failure);
       warn("Hidden cards will reappear when you reload.");
     }
   }
@@ -182,7 +185,8 @@ export default function Feed({
                           wait("");
                           return;
                         }
-                      } catch {
+                      } catch (failure) {
+                        reportFailure("ideas.update", failure);
                         /* A dropped response may have committed. */
                       }
                       wait("");

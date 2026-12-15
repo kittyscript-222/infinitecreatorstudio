@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
@@ -66,11 +67,12 @@ export default function StudioTools({
             ref.current?.showModal();
             void customerOptions(workspace)
               .then(setCustomers)
-              .catch(() =>
+              .catch((failure: unknown) => {
+                reportFailure("tools.profiles", failure);
                 say(
                   "Couldn’t load customer profiles. Reopen the assistant to try again.",
-                ),
-              );
+                );
+              });
           }
         }}
       >
@@ -137,7 +139,8 @@ export default function StudioTools({
                   show(reply.result);
                   keep(undefined);
                 }
-              } catch {
+              } catch (failure) {
+                reportFailure("tools.action", failure);
                 say(
                   "Connection interrupted. Retry to check the original request.",
                 );

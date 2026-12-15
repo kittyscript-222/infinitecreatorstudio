@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState, useRef, useEffect } from "react";
 import type { Draft } from "@/lib/ai/model";
 import { picture, draw } from "@/lib/render";
@@ -15,7 +16,8 @@ export default function Preview({ draft }: { draft: Draft }) {
           fail(false);
         }
       })
-      .catch(() => {
+      .catch((failure: unknown) => {
+        reportFailure("content.preview", failure);
         if (live) fail(true);
       });
     return () => {

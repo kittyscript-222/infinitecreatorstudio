@@ -1,4 +1,5 @@
 "use server";
+import { reportFailure } from "@/lib/failures";
 import { headers } from "next/headers";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -32,7 +33,8 @@ export async function requestPrivacy(_: string, data: FormData) {
       sql`select public.submit_studio_privacy_request(${email.data},${purpose.data})`,
     );
     return "Request received for manual review. We’ll need to verify your identity before releasing or changing any data.";
-  } catch {
+  } catch (failure) {
+    reportFailure("privacy.request", failure);
     return "Your request could not be saved. Please try again shortly.";
   }
 }

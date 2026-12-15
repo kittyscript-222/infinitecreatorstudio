@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import CustomerPicker from "@/app/customer-picker";
 import type { Choice } from "@/lib/customers";
 import StudioEmpty from "../studio-empty";
@@ -105,7 +106,8 @@ export default function Shelf({
   useEffect(() => {
     try {
       setPending(sessionStorage.getItem(storage) || null);
-    } catch {
+    } catch (failure) {
+      reportFailure("shelf.read", failure);
       setPending(null);
     }
   }, [storage]);
@@ -114,7 +116,8 @@ export default function Shelf({
     try {
       if (key) sessionStorage.setItem(storage, key);
       else sessionStorage.removeItem(storage);
-    } catch {
+    } catch (failure) {
+      reportFailure("shelf.write", failure);
       // A blocked Storage API still allows recovery while this page is open.
     }
   }
@@ -154,7 +157,8 @@ export default function Shelf({
           break;
       }
       remember(null);
-    } catch {
+    } catch (failure) {
+      reportFailure("shelf.status", failure);
       say("Could not check the request. Try again when connected.");
     } finally {
       setBusy(false);
@@ -215,7 +219,8 @@ export default function Shelf({
                 mark(result.result);
                 router.refresh();
               } else router.push(paths[kind] + "/" + result.result);
-            } catch {
+            } catch (failure) {
+              reportFailure("shelf.generate", failure);
               say(
                 "Connection interrupted. Check the original request before creating another draft.",
               );

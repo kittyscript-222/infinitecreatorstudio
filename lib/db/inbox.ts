@@ -1,3 +1,4 @@
+import { reportFailure } from "../failures";
 import { and, desc, eq, sql, inArray, exists, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -436,7 +437,8 @@ export function inbox(user: string, id: string, connection?: string) {
                 body,
                 send,
               );
-      } catch {
+      } catch (failure) {
+        reportFailure("inbox.delivery", failure);
         /* An uncertain provider result must never be retried automatically. */
       }
       const state = remote ? "sent" : "unknown";

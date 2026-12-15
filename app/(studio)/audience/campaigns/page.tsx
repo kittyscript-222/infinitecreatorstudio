@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { z } from "zod";
 import { content } from "@/lib/db/content";
 import { currentAccount } from "@/lib/account";
@@ -43,7 +44,8 @@ export default async function Page({
         (await api.schedule(key, String(f.get("date")), String(f.get("zone"))))
       )
         result = "scheduled";
-    } catch {
+    } catch (failure) {
+      reportFailure("audience.campaign", failure);
       result = "error";
     }
     redirect("/audience/campaigns?result=" + result);

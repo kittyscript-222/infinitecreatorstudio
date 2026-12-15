@@ -14,6 +14,34 @@ export async function helpFlow(context: BrowserContext, origin: string) {
     await button("Skip guide").click();
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await dialog.count(), 0);
+    // A browser failure must not replace the page or send the rejected payload.
+    const response = page.waitForResponse(
+      (r) => r.url() === origin + "/api/diagnostics",
+    );
+    await page.evaluate(() => {
+      const event = new PromiseRejectionEvent("unhandledrejection", {
+        promise: Promise.resolve(),
+        reason: new Error("private sample transcript"),
+      });
+      window.dispatchEvent(event);
+      window.dispatchEvent(event);
+    });
+    const result = await response;
+    assert.equal(result.status(), 204);
+    const event = result.request().postDataJSON();
+    assert.deepEqual(Object.keys(event).sort(), [
+      "category",
+      "operation",
+      "reference",
+    ]);
+    assert.equal(event.operation, "browser.promise");
+    const alert = page
+      .locator("aside")
+      .filter({ hasText: "Support reference" });
+    await alert.getByText(new RegExp(event.reference)).waitFor();
+    assert.ok(!(await alert.innerText()).includes("private sample transcript"));
+    await alert.getByRole("button", { name: "Dismiss" }).click();
+    await alert.waitFor({ state: "hidden" });
     const dock = await page.locator(".studio-dock").boundingBox();
     const help = await button("Open help").boundingBox();
     assert.ok(help && dock && help.y + help.height < dock.y && help.x > 300);
@@ -51,6 +79,14 @@ export async function helpFlow(context: BrowserContext, origin: string) {
     await button("Open help").click();
     await dialog.getByText("Guest video editor").click();
     await dialog.getByText(/Guest edits stay on this device/).waitFor();
+    await page.goto(origin + "/content/00000000-0000-4000-8000-000000000000", {
+      waitUntil: "networkidle",
+    });
+    await page
+      .getByRole("heading", { name: "This item isn’t available" })
+      .waitFor();
+    await page.getByRole("link", { name: "Return to workspace" }).click();
+    await page.waitForURL(origin + "/overview");
     console.log(
       "Welcome, skip, replay, help search, mobile dock, keyboard and public editor help passed",
     );

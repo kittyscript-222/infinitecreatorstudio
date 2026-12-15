@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -275,7 +276,8 @@ export default function Start({
         .then((found) => {
           if (active) setSaved(found);
         })
-        .catch(() => {
+        .catch((failure: unknown) => {
+          reportFailure("home.save", failure);
           if (active) setSaved(false);
         });
     };

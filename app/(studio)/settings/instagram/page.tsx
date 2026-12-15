@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { currentAccount, remember } from "@/lib/account";
 
 import { importHistory } from "@/lib/db/history";
@@ -242,7 +243,8 @@ export default async function Instagram({
                       return await inboxSubscription(settings, token, account);
                     await subscribe(settings, token, account);
                     return "subscribed";
-                  } catch {
+                  } catch (failure) {
+                    reportFailure("instagram.subscription", failure);
                     return operation === "check" ? "unknown" : "failed";
                   }
                 }}
@@ -258,7 +260,10 @@ export default async function Instagram({
                     c.userId,
                     id,
                     account,
-                  ).catch(() => null);
+                  ).catch((failure: unknown) => {
+                    reportFailure("instagram.history", failure);
+                    return null;
+                  });
                   if (!result)
                     redirect(
                       "/settings/instagram?status=" +
@@ -298,7 +303,8 @@ export default async function Instagram({
                   let status = "failed";
                   try {
                     status = await syncInsights(c.userId, id, account);
-                  } catch {
+                  } catch (failure) {
+                    reportFailure("instagram.sync", failure);
                     status = "failed";
                   }
                   revalidatePath("/performance");
@@ -336,7 +342,8 @@ export default async function Instagram({
                     c,
                     openToken(sealed, c.key, id + ":" + account),
                   );
-                } catch {
+                } catch (failure) {
+                  reportFailure("instagram.import", failure);
                   redirect("/settings/instagram?status=failed");
                 }
                 const p = await owner.profile(),

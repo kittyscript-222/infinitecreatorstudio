@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
 import { cookies } from "next/headers";
 import { affiliate } from "@/lib/commerce/partners";
@@ -29,7 +30,10 @@ export default async function Page({
       String(form.get("key")),
       undefined,
       await affiliate((await cookies()).get("partner")?.value),
-    ).catch(() => null);
+    ).catch((failure: unknown) => {
+      reportFailure("billing.session", failure);
+      return null;
+    });
     redirect(url || "/billing?error=yes");
   }
   return (

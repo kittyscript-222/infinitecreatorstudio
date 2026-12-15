@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import Director from "./director";
 import Kit, { type ReadKit } from "./kit";
 import CustomerPicker from "@/app/customer-picker";
@@ -102,7 +103,8 @@ export default function WeekBoard({
         }
         setRemember(true);
       }
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.read", failure);
       warn(
         "Browser storage unavailable or saved data invalid. Keep a separate copy.",
       );
@@ -123,7 +125,8 @@ export default function WeekBoard({
       previous.current = text;
       setRemember(true);
       warn("");
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.write", failure);
       warn("Unable to save the plan on this browser.");
     }
   }
@@ -142,7 +145,8 @@ export default function WeekBoard({
       localStorage.removeItem(key);
       previous.current = null;
       warn("");
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.clear", failure);
       warn("Couldn’t remove the browser copy.");
       return;
     }
@@ -242,7 +246,8 @@ export default function WeekBoard({
         update({ result: answer.result, key: undefined, paid: undefined });
       }
       say("Drafts saved to the workspace. Review each one before scheduling.");
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.draft", failure);
       say(
         "Connection interrupted. Retry the same request to check for a saved draft.",
       );
@@ -302,7 +307,8 @@ export default function WeekBoard({
               message: answer.error,
             },
       );
-    } catch {
+    } catch (failure) {
+      reportFailure("plan.notes", failure);
       setDeck({
         ...request,
         message: "Couldn’t confirm the draft. Retry to check the same request.",
@@ -695,7 +701,8 @@ export default function WeekBoard({
                     setBusy(true);
                     try {
                       setTopics(await insights());
-                    } catch {
+                    } catch (failure) {
+                      reportFailure("plan.insights", failure);
                       say(
                         "Couldn’t check this inbox. Refresh and confirm the account.",
                       );
@@ -748,7 +755,8 @@ export default function WeekBoard({
                           String(f.get("channel")),
                         ),
                       );
-                    } catch {
+                    } catch (failure) {
+                      reportFailure("plan.simulate", failure);
                       setPreview("Test unavailable. Check the account.");
                     } finally {
                       setBusy(false);

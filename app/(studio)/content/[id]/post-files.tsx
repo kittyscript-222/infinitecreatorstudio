@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 
 import { useState } from "react";
 import { Copy, Download } from "lucide-react";
@@ -22,7 +23,8 @@ export default function PostFiles({
     try {
       await navigator.clipboard.writeText(draft.caption);
       notify("Caption copied.");
-    } catch {
+    } catch (failure) {
+      reportFailure("clipboard.copy", failure);
       manual(true);
       notify("Select the caption below and copy it from your device.");
     }
@@ -50,7 +52,8 @@ export default function PostFiles({
         );
       }
       notify("Download started for version " + version + ".");
-    } catch {
+    } catch (failure) {
+      reportFailure("content.export", failure);
       notify(
         reel
           ? "Could not prepare this script. Please retry."

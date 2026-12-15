@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { sceneKey } from "@/lib/scene-config";
 import { context } from "@/lib/context";
 import { readLimited } from "@/lib/body";
@@ -27,7 +28,8 @@ export async function POST(req: Request) {
     return Response.json(await matchSheet(sheet, key), {
       headers: { "Cache-Control": "private, no-store" },
     });
-  } catch {
+  } catch (failure) {
+    reportFailure("reels.scenes", failure);
     return new Response(null, { status: 502 });
   }
 }

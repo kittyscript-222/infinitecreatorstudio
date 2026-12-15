@@ -1,3 +1,4 @@
+import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import Background from "./background";
@@ -59,7 +60,8 @@ export default async function Library({
         String(form.get("folder")).trim().slice(0, 48) || "Unsorted",
         bytes,
       );
-    } catch {
+    } catch (failure) {
+      reportFailure("library.image", failure);
       redirect("/library?error=image");
     }
     if (!ok) redirect("/library?error=full");

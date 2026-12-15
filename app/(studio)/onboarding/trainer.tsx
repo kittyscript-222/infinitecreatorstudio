@@ -1,4 +1,5 @@
 "use client";
+import { reportFailure } from "@/lib/failures";
 import { useState, useRef, useEffect } from "react";
 import type { Profile, Key } from "@/lib/brand";
 import {
@@ -69,7 +70,8 @@ export default function Trainer({ profile }: { profile: Profile }) {
         stored.current = form;
         rev.current = next;
         if (!cancelled) setStatus("Saved");
-      } catch {
+      } catch (failure) {
+        reportFailure("onboarding.save", failure);
         if (!cancelled) setStatus("Save failed");
       } finally {
         busy.current = false;
@@ -125,7 +127,8 @@ export default function Trainer({ profile }: { profile: Profile }) {
       r.start();
       record(key);
       message("Listening… Pause when you finish speaking.");
-    } catch {
+    } catch (failure) {
+      reportFailure("onboarding.mic", failure);
       mic.current = null;
       message("Microphone unavailable.");
     }
@@ -264,7 +267,8 @@ export default function Trainer({ profile }: { profile: Profile }) {
                         message(
                           "Imported up to 12,000 characters. Review your sample below.",
                         );
-                      } catch {
+                      } catch (failure) {
+                        reportFailure("onboarding.train", failure);
                         message(
                           "Choose a text file or a JSON array of posts with captions.",
                         );

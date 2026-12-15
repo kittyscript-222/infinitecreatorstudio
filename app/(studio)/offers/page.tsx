@@ -5,7 +5,7 @@ import { customerProfiles } from "@/lib/db/customers";
 import StudioEmpty from "@/app/studio-empty";
 import { context } from "@/lib/context";
 import Shell from "@/app/shell";
-import { offerAction } from "../actions";
+import OfferForm from "./offer-form";
 import type { offers } from "@/lib/db/schema";
 export const metadata = workspacePage("Offers");
 export default async function Offers() {
@@ -16,7 +16,7 @@ export default async function Offers() {
     ]);
   function editor(o?: typeof offers.$inferSelect) {
     return (
-      <form action={offerAction.bind(null, s.id)} className="fields">
+      <OfferForm workspace={s.id}>
         {o && (
           <p className="hint">
             Saving or archiving clears approvals and planned times for linked
@@ -117,7 +117,7 @@ export default async function Offers() {
             </button>
           )}
         </div>
-      </form>
+      </OfferForm>
     );
   }
   return (

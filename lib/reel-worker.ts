@@ -1,3 +1,4 @@
+import { UserError } from "./user-error";
 import { encodeToPort } from "./disk-render";
 import { cutDuration } from "./reel-timeline";
 import {
@@ -206,7 +207,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         ) * 32767,
       );
     if (!data.some((x) => Math.abs(x) > 100))
-      throw Error("No audible speech track found.");
+      throw new UserError("No audible speech track found.");
     postMessage({ pcm: data.buffer });
     return;
   }
@@ -217,7 +218,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     try {
       const bed = await audio(music, 0, duration);
       if (!bed.some((v) => Math.abs(v) > 0.001))
-        throw Error("Music track is empty or unsupported.");
+        throw new UserError("Music track is empty or unsupported.");
       if (settings.musicSync) syncCuts(clips, attacks(bed));
       for (let i = 0; i < sound.length; i++)
         sound[i] = Math.max(
@@ -239,7 +240,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       : srt(job.words.length ? words : scriptCues(clips, job.draft.lines));
   if (job.action === "srt" || job.action === "vtt") {
     if (!subtitles)
-      throw Error(
+      throw new UserError(
         "No captions remain after cleanup. Check your timing and trim settings.",
       );
     postMessage({ srt: subtitles, duration });
@@ -286,7 +287,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       numberOfChannels: 1,
     }))
   )
-    throw Error(
+    throw new UserError(
       mp4
         ? "This device cannot render that MP4. Uncheck Export MP4 and retry in WebM."
         : job.action === "4k"
@@ -319,7 +320,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const frameCount = Math.round(duration * fps);
   for (const clip of clips) {
     const track = await inputs[clip.source].getPrimaryVideoTrack();
-    if (!track) throw Error("Video track missing.");
+    if (!track) throw new UserError("Video track missing.");
     const sink = new CanvasSink(track, { poolSize: 2 });
     const last = Math.min(frameCount, Math.round(clip.until * fps));
     const stamps = Array.from(
@@ -348,7 +349,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     for await (const result of sink.canvasesAtTimestamps(
       stamps.map((t) => Math.max(t, origin)),
     )) {
-      if (!result) throw Error("A frame could not be decoded.");
+      if (!result) throw new UserError("A frame could not be decoded.");
       const image = result.canvas,
         t = frame / fps;
       const zoom = job.punch && (clip.beat === 1 || clip.beat === 3) ? 1.09 : 1;
@@ -444,9 +445,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           progress: Math.min(99, Math.round((frame / frameCount) * 100)),
         });
     }
-    if (frame !== last) throw Error("Incomplete video track.");
+    if (frame !== last) throw new UserError("Incomplete video track.");
   }
-  if (frame !== frameCount) throw Error("Incomplete timeline.");
+  if (frame !== frameCount) throw new UserError("Incomplete timeline.");
   await output.finalize();
   postMessage({
     file:
@@ -465,7 +466,12 @@ self.onmessage = async ({ data, ports }: MessageEvent<Job>) => {
     for (const file of data.files) inputs.push(open(file));
     await render(data, inputs, ports[0]);
   } catch (e) {
-    postMessage({ error: e instanceof Error ? e.message : "Render failed." });
+    postMessage({
+      error:
+        e instanceof UserError
+          ? e.message
+          : "Could not render this clip. Check the video format and available space, then try a shorter cut.",
+    });
   } finally {
     inputs.forEach((i) => i.dispose());
   }

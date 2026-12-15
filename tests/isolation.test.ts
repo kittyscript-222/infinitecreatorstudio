@@ -696,13 +696,32 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       const cal = planning(a.person.id, a.id),
         other = planning(b.person.id, b.id);
       assert.equal(await other.move(id, 1, null, new Date(), "UTC"), false);
-      const slot = new Date();
+      const team = editorial(a.person.id, a.id);
+      const slot = new Date(Date.now() + 86400000);
+      assert.ok(
+        (await team.search({ plan: "undated" })).rows.some(
+          (row) => row.id === id,
+        ),
+      );
       assert.equal(await cal.move(id, 1, null, slot, "UTC"), true);
       assert.match(
         (await x.edit(id, 1, d, slot, true)).error ?? "",
         /Automatic save paused/,
       );
       const rescheduled = await x.edit(id, 1, d, null);
+      const planned = await team.search({ plan: "upcoming" });
+      assert.ok(planned.rows.some((row) => row.id === id));
+      assert.equal(planned.counts.upcoming, planned.total);
+      assert.equal(
+        (await editorial(b.person.id, b.id).search({ plan: "upcoming" })).counts
+          .upcoming,
+        0,
+      );
+      assert.ok(
+        !(await team.search({ plan: "undated" })).rows.some(
+          (row) => row.id === id,
+        ),
+      );
       assert.deepEqual(rescheduled.latest?.scheduledFor, slot);
       assert.equal(rescheduled.latest?.version, 1);
       assert.deepEqual((await x.item(id)).scheduledFor, slot);
@@ -768,7 +787,6 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       await otherLib.remove(keyImage);
       assert.equal((await lib.read(keyImage))?.toString(), "crop");
       await lib.remove(keyImage);
-      const team = editorial(a.person.id, a.id);
       const outsider = editorial(b.person.id, b.id);
       const detail = async () => {
         const row = await team.detail(id);

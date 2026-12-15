@@ -21,7 +21,7 @@ export default async function Planner({
     account = (await currentAccount()).active?.id,
     db = planning(s.userId, id);
   const [items, rows] = await Promise.all([
-    db.backlog(account),
+    db.backlog(account, z.uuid().safeParse(piece).data),
     db.stats(account),
   ]);
   async function move(
@@ -54,6 +54,7 @@ export default async function Planner({
     )
       return "This draft changed. Reload the planner.";
     revalidatePath("/planner");
+    revalidatePath("/content");
     revalidatePath("/overview");
     return "";
   }

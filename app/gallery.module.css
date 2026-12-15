@@ -78,3 +78,23 @@
   font-size: 12px;
   gap: 4px;
 }
+.calendar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border-top: 1px solid var(--line);
+  color: var(--blue);
+  background: var(--paper);
+}
+.calendar time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.calendar:is(:hover, :focus-visible) {
+  background: var(--wash);
+}

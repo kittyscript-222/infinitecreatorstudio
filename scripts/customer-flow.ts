@@ -122,7 +122,44 @@ export async function customerFlow(
       id,
     );
     await page.locator("article").first().waitFor();
+    await page.getByRole("link", { name: /Needs a date\s*1/ }).click();
+    await page.waitForURL(/plan=undated/);
+    const queue = page.url();
+    assert.equal(new URL(queue).searchParams.get("reader"), id);
     await shot("filtered-library");
+    await page
+      .getByRole("link", { name: /Choose a date/ })
+      .first()
+      .click();
+    await page.waitForURL(/planner\?piece=/);
+    const selectedDraft = new URL(draftUrl).pathname.split("/").pop();
+    assert.equal(new URL(page.url()).searchParams.get("piece"), selectedDraft);
+    assert.equal(
+      await page.locator(".choices select").first().inputValue(),
+      selectedDraft,
+    );
+    const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    await page.locator('.choices input[type="date"]').fill(day);
+    await button("Plan post").click();
+    await button("Unschedule").waitFor();
+    await page.goBack();
+    await page.waitForURL(queue);
+    await page.getByRole("link", { name: /Upcoming\s*1/ }).click();
+    await page.waitForURL(/plan=upcoming/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const dated = page.getByRole("link", { name: /View in planner/ });
+    await dated.scrollIntoViewIfNeeded();
+    await shot("dated-mobile");
+    assert.ok((await dated.innerText()).includes(day));
+    await dated.click();
+    await page.waitForURL(/planner\?piece=/);
+    await button("Unschedule").click();
+    await page.getByText("Returned to unscheduled").waitFor();
+    await page.goBack();
+    await page.setViewportSize({ width: 1360, height: 940 });
+    await page.getByRole("link", { name: /Needs a date\s*1/ }).click();
+    await page.waitForURL(queue);
+    await page.getByRole("link", { name: /Choose a date/ }).waitFor();
     const loaded = await page.evaluate(() => performance.timeOrigin);
     await page.getByLabel("Content goal").selectOption("Grow");
     await button("Search").click();

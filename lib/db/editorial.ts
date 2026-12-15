@@ -28,8 +28,15 @@ const command = z.object({
   ]),
   note: z.string().trim().max(1200).default(""),
 });
+export const calendarViews = {
+  all: "All dates",
+  undated: "Needs a date",
+  upcoming: "Upcoming",
+  past: "Past dates",
+} as const;
 export const filters = z.object({
   q: z.string().trim().max(120).catch(""),
+  plan: z.enum(["undated", "upcoming", "past"]).optional().catch(undefined),
   reader: z.uuid().optional().catch(undefined),
   goal: z.enum(intents).optional().catch(undefined),
   kind: z.enum(kinds).optional().catch(undefined),
@@ -103,6 +110,7 @@ export function editorial(user: string, workspace: string) {
       run(async (tx) => {
         const f = filters.parse(input),
           term = f.q.toLowerCase();
+        if (f.state === "archived") f.plan = undefined;
         const where = and(
           scope,
           account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
@@ -121,11 +129,32 @@ export function editorial(user: string, workspace: string) {
               )
             : undefined,
         );
-        const [total] = await tx
-          .select({ n: count() })
+        // Calculate counts against the same account, search and review filters
+        // as the gallery. Ideas and trends are source material, not drafts.
+        const dates = {
+          undated: sql`${pieces.kind} in ('carousel','reel') and ${pieces.scheduledFor} is null`,
+          upcoming: sql`${pieces.scheduledFor} > now()`,
+          past: sql`${pieces.scheduledFor} <= now()`,
+        };
+        const [counts] = await tx
+          .select({
+            all: count(),
+            undated:
+              sql<number>`count(*) filter (where ${dates.undated})`.mapWith(
+                Number,
+              ),
+            upcoming:
+              sql<number>`count(*) filter (where ${dates.upcoming})`.mapWith(
+                Number,
+              ),
+            past: sql<number>`count(*) filter (where ${dates.past})`.mapWith(
+              Number,
+            ),
+          })
           .from(pieces)
           .where(where);
-        const pages = Math.max(1, Math.ceil(total.n / 20)),
+        const total = counts[f.plan ?? "all"];
+        const pages = Math.max(1, Math.ceil(total / 20)),
           page = Math.min(pages, f.page);
         const rows = await tx
           .select({
@@ -146,11 +175,18 @@ export function editorial(user: string, workspace: string) {
             scheduled: pieces.scheduledFor,
           })
           .from(pieces)
-          .where(where)
-          .orderBy(desc(pieces.updatedAt), desc(pieces.id))
+          .where(and(where, f.plan && dates[f.plan]))
+          .orderBy(
+            f.plan === "upcoming"
+              ? pieces.scheduledFor
+              : f.plan === "past"
+                ? desc(pieces.scheduledFor)
+                : desc(pieces.updatedAt),
+            desc(pieces.id),
+          )
           .limit(20)
           .offset((page - 1) * 20);
-        return { rows, pages, total: total.n, filter: { ...f, page } };
+        return { rows, pages, total, counts, filter: { ...f, page } };
       }),
     detail: (id: string, before = 2147483647) =>
       run(async (tx) => {

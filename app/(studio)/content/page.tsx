@@ -7,7 +7,7 @@ import { CreateButton } from "@/app/launch";
 import Link from "next/link";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
-import { editorial, labels } from "@/lib/db/editorial";
+import { editorial, labels, calendarViews } from "@/lib/db/editorial";
 import { customerProfiles } from "@/lib/db/customers";
 import { kinds, intents } from "@/lib/ai/model";
 import { Search } from "lucide-react";
@@ -18,19 +18,21 @@ export default async function Content({
   searchParams: Promise<Record<string, string>>;
 }) {
   const s = await context();
-  const [{ rows, total, pages, filter: f }, customers] = await Promise.all([
-    editorial(s.userId, s.id).search(
-      await searchParams,
-      (await currentAccount()).active?.id,
-    ),
-    customerProfiles(s.userId, s.id).list(true),
-  ]);
+  const [{ rows, total, counts, pages, filter: f }, customers] =
+    await Promise.all([
+      editorial(s.userId, s.id).search(
+        await searchParams,
+        (await currentAccount()).active?.id,
+      ),
+      customerProfiles(s.userId, s.id).list(true),
+    ]);
   const reader = customers.find((c) => c.id === f.reader);
-  const filtered = !!(f.reader || f.goal || f.q || f.kind);
+  const filtered = !!(f.reader || f.goal || f.q || f.kind || f.plan);
   const states = { all: "All content", ...labels, archived: "Archived" };
-  function url(state: string, page = 1) {
+  function url(state: string, page = 1, plan: string = f.plan ?? "all") {
     const q = new URLSearchParams();
     if (state !== "all") q.set("state", state);
+    if (state !== "archived" && plan !== "all") q.set("plan", plan);
     if (f.reader) q.set("reader", f.reader);
     if (f.goal) q.set("goal", f.goal);
     if (f.kind) q.set("kind", f.kind);
@@ -45,8 +47,7 @@ export default async function Content({
       <h1>Content library</h1>
       <div className="row">
         <p>
-          Find a draft, compare revisions and collect feedback before
-          publishing.
+          Find a draft, collect feedback and choose a date for your next post.
         </p>
         <CreateButton
           seed={
@@ -75,6 +76,7 @@ export default async function Content({
         ))}
       </nav>
       <Form className="panel library-search" key={url(state)} action="/content">
+        {f.plan && <input type="hidden" name="plan" value={f.plan} />}
         {f.state && <input type="hidden" name="state" value={state} />}
         <input
           name="q"
@@ -122,6 +124,24 @@ export default async function Content({
           Search
         </button>
       </Form>
+      {state !== "archived" && (
+        <nav className="tabs calendar-views" aria-label="Calendar status">
+          {Object.entries(calendarViews).map(([key, label]) => (
+            <Link
+              key={key}
+              href={url(state, 1, key)}
+              scroll={false}
+              className="button small secondary"
+              aria-current={(f.plan ?? "all") === key ? "page" : undefined}
+            >
+              {label}{" "}
+              <span className="tabular-nums opacity-80">
+                {counts[key as keyof typeof counts]}
+              </span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {filtered && (
         <div className="row my-4">
           <span className="hint">
@@ -130,6 +150,7 @@ export default async function Content({
               f.goal,
               f.kind,
               f.q,
+              f.plan && calendarViews[f.plan],
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -171,7 +192,11 @@ export default async function Content({
         ) : (
           <StudioEmpty
             icon="search"
-            title="No matching posts"
+            title={
+              f.plan === "undated" && counts.all
+                ? "No drafts need a date"
+                : "No matching posts"
+            }
             actions={
               <Link className="blue" href="/content">
                 Show all content →

@@ -148,7 +148,7 @@ export const topics = [
     "/content",
     "Publishing",
     "Find, repurpose and restore drafts",
-    "Open My content and search by title or caption. Choose Repurpose to start a new draft from a saved post. Filter by format or review status. Open a draft to edit it or use Repurpose for seven channels to download alternative copy. Review & history shows changes. Restore archived items before editing.",
+    "Search by title or caption, then filter by customer, goal or review status. Needs a date shows unscheduled carousels and reels. Choose a date opens that draft in Planner. Saving a date does not publish it. Upcoming shows the nearest plans first. Open a draft to edit it or use Repurpose for seven channels to download alternative copy. Review & history shows changes. Restore archived items before editing.",
   ],
   [
     "/content",

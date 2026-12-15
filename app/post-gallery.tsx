@@ -5,6 +5,7 @@ import { themes } from "@/lib/themes";
 
 import { CreateButton } from "./launch";
 import {
+  CalendarDays,
   Clapperboard,
   GalleryHorizontal,
   Bookmark,
@@ -91,14 +92,7 @@ export default function PostGallery({
             <div className={css.meta}>
               <Link href={url}>
                 {archived ? "Archived" : labels[item.review]} · v{item.version}
-                <small>
-                  {item.scheduledFor
-                    ? item.scheduledFor
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ") + " UTC"
-                    : item.intent + " · Review & history"}
-                </small>
+                <small>{item.intent} · Review & history</small>
               </Link>
               {!archived && (
                 <CreateButton
@@ -118,6 +112,29 @@ export default function PostGallery({
                 </CreateButton>
               )}
             </div>
+            {!archived &&
+              (item.kind === "carousel" || item.kind === "reel") && (
+                <Link
+                  className={css.calendar}
+                  href={"/planner?piece=" + item.id}
+                >
+                  <CalendarDays size={16} aria-hidden />
+                  {item.scheduledFor ? (
+                    <time dateTime={item.scheduledFor.toISOString()}>
+                      {item.scheduledFor
+                        .toISOString()
+                        .slice(0, 16)
+                        .replace("T", " ")}{" "}
+                      UTC
+                    </time>
+                  ) : (
+                    "Choose a date"
+                  )}
+                  <span className="ml-auto">
+                    {item.scheduledFor ? "View in planner →" : "→"}
+                  </span>
+                </Link>
+              )}
           </article>
         );
       })}

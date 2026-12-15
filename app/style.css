@@ -1652,3 +1652,12 @@ button.help-replay {
     min-height: 44px;
   }
 }
+.calendar-views .button.secondary {
+  border-radius: 999px;
+  box-shadow: none;
+}
+.calendar-views .button[aria-current] {
+  color: var(--blue);
+  background: hsl(var(--primary) / 0.08);
+  border-color: hsl(var(--primary) / 0.45);
+}

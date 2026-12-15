@@ -105,11 +105,13 @@ export default async function Overview() {
           {
             icon: ClipboardCheck,
             title: unscheduled.length + " approved without a date",
-            action: "Plan a post",
+            action: unscheduled.length > 1 ? "Choose a post" : "Plan a post",
             url:
-              "/planner?piece=" +
-              unscheduled[0].id +
-              (empty ? "&date=" + empty.date : ""),
+              unscheduled.length > 1
+                ? "/content?state=approved&plan=undated"
+                : "/planner?piece=" +
+                  unscheduled[0].id +
+                  (empty ? "&date=" + empty.date : ""),
           },
         ]
       : []),

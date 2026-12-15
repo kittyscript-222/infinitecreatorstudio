@@ -25,7 +25,7 @@ export function planning(user: string, id: string) {
     inArray(pieces.kind, ["carousel", "reel"]),
   );
   return {
-    backlog: (account?: string) =>
+    backlog: (account?: string, selected?: string) =>
       run((tx) =>
         tx
           .select({
@@ -51,7 +51,12 @@ export function planning(user: string, id: string) {
               account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
             ),
           )
-          .orderBy(desc(pieces.updatedAt), desc(pieces.id))
+          .orderBy(
+            // Keep an explicitly requested draft in the bounded planner list.
+            ...(selected ? [desc(eq(pieces.id, selected))] : []),
+            desc(pieces.updatedAt),
+            desc(pieces.id),
+          )
           .limit(500),
       ),
     move: (

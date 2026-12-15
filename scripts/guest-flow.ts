@@ -230,6 +230,21 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
     const gallery = galleryPage.getByRole("region", { name: "Reel picks" });
     await gallery.locator("video").nth(1).waitFor({ timeout: 120000 });
     assert.equal(await gallery.locator("article").count(), 2);
+    await gallery.getByLabel("Include in batch").last().uncheck();
+    await gallery.getByText("Render 1 in HD").waitFor();
+    const pick = gallery.locator("article").first();
+    await pick.getByText("Trim & review").click();
+    await pick.getByLabel("Start within pick").fill("5");
+    await pick.getByLabel("End within pick").fill("14");
+    await pick.getByText(/9.0s before cleanup/).waitFor();
+    await pick.getByText("Apply & preview").click();
+    await pick.getByText(/Custom trim/).waitFor({ timeout: 60000 });
+    await galleryPage.waitForFunction(() => {
+      const v = document.querySelector<HTMLVideoElement>(
+        'video[aria-label="Reel 1"]',
+      );
+      return v && Math.abs(v.duration - 9) < 0.2;
+    });
     galleryPage.once("dialog", (dialog) => dialog.accept());
     await gallery.getByText("Edit clip", { exact: true }).first().click();
     await galleryPage

@@ -56,37 +56,69 @@ export function moments(
   words: Word[] = [],
 ): Moment[] {
   if (!Number.isFinite(duration) || duration < 60 || duration > 7200) return [];
-  // Quarter-second audio bins. Split at pauses or sentence endings, keeping
-  // enough material on both sides even when a talk has no breaks.
+  // Reserve at least 15 seconds per pick. Search around each nominal
+  // boundary for the end of a thought and the beginning of the next one.
   const count = Math.round(duration / 30),
+    step = duration / count,
     cuts = [0];
-  const endings = new Map(
-    words
-      .filter((w) => /[.!?]["”']?$/.test(w.word))
-      .map((w) => [Math.round(w.end * 4), w.end]),
-  );
+  const radius = (step - 15) / 2;
+  let nextWord = 0;
   for (let i = 1; i < count; i++) {
-    const target = (duration * i) / count;
+    const target = i * step,
+      low = target - radius,
+      high = target + radius;
     let best = target,
       score = -Infinity;
-    for (let j = Math.ceil((target - 4) * 4); j <= (target + 4) * 4; j++) {
-      const s =
-        (endings.has(j) ? 4 : 0) +
-        ((levels[j] ?? 1) < 0.01 ? 1 : 0) -
-        Math.abs(j / 4 - target) * 0.15;
-      if (s > score) {
-        score = s;
-        best = endings.get(j) ?? j / 4;
+    function consider(at: number, strength: number) {
+      if (at < low || at > high) return;
+      const value = strength - Math.abs(at - target) * 0.12;
+      if (value > score) {
+        best = at;
+        score = value;
       }
     }
-    // Never slice through a timed word when a caption boundary is available.
-    const crossing = words.find((w) => w.start < best && w.end > best);
+    for (let j = Math.ceil(low * 4); j <= high * 4; j++) {
+      const quiet = (levels[j] ?? 1) < 0.01;
+      const gap = quiet && levels[j - 1] < 0.01 && levels[j + 1] < 0.01;
+      consider(j / 4, gap ? 1.7 : quiet ? 1 : 0);
+    }
+    while (nextWord < words.length && words[nextWord].end < low) nextWord++;
+    for (
+      let j = Math.max(0, nextWord - 1);
+      j < words.length && words[j].end <= high;
+      j++
+    ) {
+      const word = words[j],
+        next = words[j + 1];
+      // A long break belongs at the tail of the preceding take. Otherwise
+      // the next preview would begin several seconds before its first word.
+      if (next && next.start - word.end > 2) {
+        consider(next.start, 4);
+        continue;
+      }
+      const sentence = /[.!?。！？]["”']?$/.test(word.word);
+      const pause = next && next.start - word.end >= 0.45;
+      const hook =
+        next && /^(why|how|stop|never|what|here's|imagine)\b/i.test(next.word);
+      // Keep a question with its answer when another clean break is close.
+      const question = /[?？]["”']?$/.test(word.word);
+      consider(
+        word.end,
+        (sentence ? (question ? 1 : 4) : 0) +
+          (pause ? 2 : 0) +
+          (hook && sentence ? 2 : 0),
+      );
+    }
+    let pointer = nextWord;
+    while (pointer < words.length && words[pointer].end <= best) pointer++;
+    const crossing = words[pointer]?.start < best ? words[pointer] : undefined;
     if (crossing) {
-      const edge =
-        best - crossing.start < crossing.end - best
-          ? crossing.start
-          : crossing.end;
-      if (Math.abs(edge - target) <= 5) best = edge;
+      const sides = [crossing.start, crossing.end].filter(
+        (t) => t >= low && t <= high,
+      );
+      best =
+        sides.sort((a, b) => Math.abs(a - best) - Math.abs(b - best))[0] ??
+        best;
     }
     cuts.push(best);
   }
@@ -140,7 +172,19 @@ export function moments(
       score: density * 2 + change + quality / 35 + Number(hook),
     };
   });
-  // Round-robin across the recording to avoid clustering near the intro.
+  // Demote repeated takes with the same opening. Always retain alternatives
+  // when the recording has fewer distinct openings than available slots.
+  const seenHooks = new Set<string>();
+  for (const c of candidates.sort((a, b) => b.score - a.score)) {
+    if (c.words.length < 5) continue;
+    const opening = c.words
+      .slice(0, 5)
+      .map((w) => w.word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""))
+      .join(" ");
+    if (seenHooks.has(opening)) c.score -= 4;
+    seenHooks.add(opening);
+  }
+  // Preserve some coverage across the recording.
   const sorted = candidates.sort((a, b) => b.score - a.score);
   const seen = new Set<number>();
   const first = sorted.filter((c) => {
@@ -162,4 +206,38 @@ export function momentShots({ start, length }: Moment) {
     { beat: 1, source: 0, start: start + first, length: second - first },
     { beat: 2, source: 0, start: start + second, length: length - second },
   ];
+}
+
+// Always trim against the original pick, even after successive previews.
+// Snap outwards so a partial word does not become a clipped caption.
+export function trimMoment(original: Moment, from: number, to: number): Moment {
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(to) ||
+    from < 0 ||
+    to > original.length ||
+    to - from < 1
+  )
+    throw new RangeError("Invalid trim");
+  const kept = original.words.filter((w) => w.end > from && w.start < to);
+  if (kept.length) {
+    from = Math.min(from, kept[0].start);
+    to = Math.max(to, kept[kept.length - 1].end);
+  }
+  const words = kept.map((w) => ({
+    ...w,
+    start: w.start - from,
+    end: w.end - from,
+  }));
+  return {
+    start: original.start + from,
+    length: to - from,
+    words,
+    title:
+      words
+        .slice(0, 16)
+        .map((w) => w.word)
+        .join(" ") || original.title,
+    reason: "Custom trim · Preview the opening and ending before export.",
+  };
 }

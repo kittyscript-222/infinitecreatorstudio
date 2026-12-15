@@ -89,3 +89,36 @@
 .panel details p {
   margin: 12px 0;
 }
+.trim {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px 0 0;
+  border: 0;
+}
+.panel .grid .trim video {
+  aspect-ratio: 16/9;
+  max-height: 190px;
+}
+.trim input[type="range"] {
+  width: 100%;
+  padding: 0;
+  accent-color: #3459df;
+  cursor: pointer;
+}
+.trim label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.panel .trim .script {
+  max-height: 10em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+  background: #f3f6fc;
+  padding: 10px;
+  border-radius: 10px;
+  margin: 0;
+}

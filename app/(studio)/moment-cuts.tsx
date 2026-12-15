@@ -4,7 +4,12 @@ import { Sparkles, Download } from "lucide-react";
 import { defaults, type Word, type Job } from "@/lib/edit";
 import type { Source } from "@/lib/rough-cut";
 import type { Draft } from "@/lib/ai/model";
-import { moments, momentShots, type Moment } from "@/lib/reel-moments";
+import {
+  trimMoment,
+  moments,
+  momentShots,
+  type Moment,
+} from "@/lib/reel-moments";
 import { review, scanLevels } from "@/lib/moment-scan";
 import { localCaptions } from "@/lib/local-captions";
 import { importSrt } from "@/lib/reel-subtitles";
@@ -13,13 +18,173 @@ import { reportFailure } from "@/lib/failures";
 import { render } from "./finish-reel";
 import css from "./moment-cuts.module.css";
 
-type Pick = Moment & { preview?: string; hd?: string; problem?: string };
+type Pick = Moment & {
+  original?: Moment;
+  skipped?: boolean;
+  preview?: string;
+  hd?: string;
+  problem?: string;
+};
 function stamp(n: number) {
   return Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 }
 export function polishSettings(c: Moment) {
   return { ...defaults, silence: true, fillers: c.words.length > 0 };
 }
+function TrimPick({
+  clip,
+  source,
+  disabled,
+  apply,
+}: {
+  clip: Pick;
+  source: Source;
+  disabled: boolean;
+  apply: (m: Moment) => void;
+}) {
+  const original = clip.original ?? clip;
+  const [from, start] = useState(clip.start - original.start);
+  const [to, end] = useState(
+    Math.min(original.length, clip.start - original.start + clip.length),
+  );
+  const player = useRef<HTMLVideoElement>(null);
+  const [error, fail] = useState("");
+  const [expanded, expand] = useState(false);
+  const cut =
+    from >= 0 && to <= original.length && to - from >= 1
+      ? trimMoment(original, from, to)
+      : undefined;
+  function seek(at: number) {
+    const v = player.current;
+    if (v) {
+      v.pause();
+      v.currentTime = original.start + at;
+    }
+  }
+  return (
+    <details
+      onToggle={(e) => {
+        expand(e.currentTarget.open);
+        if (!e.currentTarget.open) player.current?.pause();
+      }}
+    >
+      <summary>Trim & review</summary>
+      {expanded && (
+        <fieldset disabled={disabled} className={css.trim}>
+          <video
+            ref={player}
+            aria-label="Original footage"
+            playsInline
+            muted={false}
+            src={source.url}
+            preload="metadata"
+            onPlay={(e) => {
+              const v = e.currentTarget;
+              v.closest("section")
+                ?.querySelectorAll("video")
+                .forEach((other) => {
+                  if (other !== v) other.pause();
+                });
+            }}
+            onLoadedMetadata={() => seek(from)}
+            onTimeUpdate={(e) => {
+              const v = e.currentTarget;
+              if (cut && !v.paused && v.currentTime >= cut.start + cut.length)
+                v.pause();
+            }}
+          />
+          {(["Start", "End"] as const).map((name, i) => (
+            <label key={name}>
+              {name} · {(i ? to : from).toFixed(1)}s
+              <input
+                type="range"
+                aria-label={name + " within pick"}
+                step={0.1}
+                min={i ? Math.min(from + 1, original.length) : 0}
+                max={i ? original.length : Math.max(0, to - 1)}
+                value={i ? to : from}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  if (i) end(value);
+                  else start(value);
+                  seek(value);
+                }}
+              />
+            </label>
+          ))}
+          {cut && (
+            <>
+              <small>
+                {cut.length.toFixed(1)}s before cleanup
+                {original.words.length ? " · Snaps to whole words" : ""}
+              </small>
+              {cut.words.length > 0 && (
+                <p className={css.script}>
+                  {cut.words.map((w) => w.word).join(" ")}
+                </p>
+              )}
+              <div className={css.row}>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    const v = player.current;
+                    if (!v) return;
+                    if (!v.paused) {
+                      v.pause();
+                      return;
+                    }
+                    fail("");
+                    v.currentTime = cut.start;
+                    void v.play().catch((e) => {
+                      if (e.name !== "AbortError") {
+                        reportFailure("video.moments", e);
+                        fail(
+                          "Source playback unavailable. Try the edited preview.",
+                        );
+                      }
+                    });
+                  }}
+                >
+                  Play / pause source
+                </button>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => {
+                    start(0);
+                    end(original.length);
+                    seek(0);
+                  }}
+                >
+                  Reset
+                </button>
+              </div>
+              {clip.hd && (
+                <small>
+                  Save HD first to keep the current export. Applying a trim
+                  replaces it.
+                </small>
+              )}
+              {error && <p role="alert">{error}</p>}
+              <button
+                type="button"
+                onClick={() => {
+                  player.current?.pause();
+                  apply(from === 0 && to === original.length ? original : cut);
+                }}
+              >
+                Apply & preview
+              </button>
+            </>
+          )}
+          {!cut && <p>Keep at least one second.</p>}
+        </fieldset>
+      )}
+    </details>
+  );
+}
+
 export default function MomentCuts({
   source,
   autoRank,
@@ -50,6 +215,7 @@ export default function MomentCuts({
   const levels = useRef<Float32Array | null>(null);
   const running = !!status;
   const selected = clips.slice(0, number);
+  const batch = selected.filter((c) => !c.skipped);
   function clear() {
     urls.current.forEach((u) => URL.revokeObjectURL(u));
     urls.current.clear();
@@ -58,6 +224,7 @@ export default function MomentCuts({
     action: "scan" | "claude" | "hd" | "preview",
     file?: File,
     only?: Pick,
+    revision?: Moment,
   ) {
     if (controller.current) return;
     const abort = new AbortController(),
@@ -166,7 +333,7 @@ export default function MomentCuts({
       }
       const mode = action === "hd" ? "hd" : "preview";
       const queue = (only ? [only] : picks.slice(0, number)).filter(
-        (c) => !c[mode],
+        (c) => (only || !c.skipped) && (!c[mode] || revision),
       );
       for (const [i, c] of queue.entries()) {
         const message =
@@ -177,15 +344,37 @@ export default function MomentCuts({
           queue.length;
         tell(message);
         try {
-          const result = await render(job(c, mode), signal, (p) =>
+          const result = await render(job(revision ?? c, mode), signal, (p) =>
             tell(message + " · " + Math.round(p) + "%"),
           );
           signal.throwIfAborted();
           if (!result.file) throw Error("Missing media");
           const url = URL.createObjectURL(result.file);
           urls.current.add(url);
+          if (revision) {
+            for (const previous of [c.hd, c.preview])
+              if (previous) {
+                URL.revokeObjectURL(previous);
+                urls.current.delete(previous);
+              }
+          }
           picks = picks.map((item) =>
-            item === c ? { ...item, [mode]: url, problem: undefined } : item,
+            item !== c
+              ? item
+              : revision
+                ? {
+                    ...revision,
+                    original: c.original ?? {
+                      start: c.start,
+                      length: c.length,
+                      title: c.title,
+                      reason: c.reason,
+                      words: c.words,
+                    },
+                    skipped: c.skipped,
+                    preview: url,
+                  }
+                : { ...item, [mode]: url, problem: undefined },
           );
         } catch (e) {
           signal.throwIfAborted();
@@ -281,6 +470,14 @@ export default function MomentCuts({
                     preload="metadata"
                     aria-label={"Reel " + (i + 1)}
                     src={c.preview || c.hd}
+                    onPlay={(e) => {
+                      const v = e.currentTarget;
+                      v.closest("section")
+                        ?.querySelectorAll("video")
+                        .forEach((other) => {
+                          if (other !== v) other.pause();
+                        });
+                    }}
                   />
                 ) : (
                   <div className={css.placeholder}>
@@ -293,6 +490,30 @@ export default function MomentCuts({
                 </small>
                 <strong>{c.title}</strong>
                 <p className="hint">{c.reason}</p>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!c.skipped}
+                    disabled={disabled || running}
+                    onChange={() =>
+                      set(
+                        clips.map((item) =>
+                          item === c ? { ...c, skipped: !c.skipped } : item,
+                        ),
+                      )
+                    }
+                  />{" "}
+                  Include in batch
+                </label>
+                <TrimPick
+                  key={String(c.start) + ":" + c.length + ":" + c.preview}
+                  clip={c}
+                  source={source}
+                  disabled={disabled || running}
+                  apply={(revision) =>
+                    void run("preview", undefined, c, revision)
+                  }
+                />
                 {c.problem && <p role="alert">{c.problem}</p>}
                 <div className={css.row}>
                   <button
@@ -338,7 +559,7 @@ export default function MomentCuts({
                 Show all {clips.length}
               </button>
             )}
-            {selected.some((c) => !c.preview) && (
+            {batch.some((c) => !c.preview) && (
               <button
                 type="button"
                 className="secondary"
@@ -368,10 +589,12 @@ export default function MomentCuts({
             </select>
             <button
               type="button"
-              disabled={selected.every((c) => c.hd)}
+              disabled={batch.every((c) => c.hd)}
               onClick={() => void run("hd")}
             >
-              Render all {selected.length} in HD
+              {batch.length === 0
+                ? "Select clips to render"
+                : "Render " + batch.length + " in HD"}
             </button>
           </fieldset>
           <details>

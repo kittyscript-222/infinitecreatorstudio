@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { moments, momentShots, ranking } from "../lib/reel-moments";
+import { trimMoment, moments, momentShots, ranking } from "../lib/reel-moments";
 import { parseMoments, rankMoments } from "../lib/moment-provider";
 import { cutDuration } from "../lib/reel-timeline";
 import { importSrt } from "../lib/reel-subtitles";
@@ -60,4 +60,53 @@ test("Claude can reorder but cannot introduce arbitrary source ranges", async ()
     });
   });
   assert.deepEqual(result, [{ ...row, row: 1 }, row]);
+});
+
+test("A sentence break six seconds before the nominal split can open a new reel", () => {
+  const words = importSrt(
+    "1\n00:00:20,000 --> 00:00:24,000\nThe story ends.\n\n2\n00:00:24,100 --> 00:00:26,000\nWhy wait?\n\n3\n00:00:26,100 --> 00:00:34,000\nHere is my answer.",
+    60,
+  );
+  const [first] = moments(60, new Float32Array(0), [], words);
+  assert.equal(first.start, 24);
+  assert.equal(first.title, "Why wait? Here is my answer.");
+});
+test("Repeated opening takes rank below a distinct clip", () => {
+  const words = [0, 30, 60].flatMap((time, i) =>
+    (i < 2 ? "How do I make this work" : "An original way of looking at it")
+      .split(" ")
+      .map((word, j) => ({ word, start: time + j, end: time + j + 1 })),
+  );
+  const picks = moments(90, new Float32Array(0), [], words);
+  assert.equal(picks[1].start, 60);
+});
+test("Trims retain whole words and rebase timestamps without mutating the source pick", () => {
+  const original = {
+    start: 123,
+    length: 30,
+    title: "A",
+    reason: "B",
+    words: [
+      { word: "First", start: 0, end: 1 },
+      { word: "Next", start: 5, end: 6 },
+      { word: "Last", start: 7, end: 8 },
+    ],
+  };
+  const cut = trimMoment(original, 5.4, 7.5);
+  assert.equal(cut.start, 128);
+  assert.equal(cut.length, 3);
+  assert.deepEqual(cut.words, [
+    { word: "Next", start: 0, end: 1 },
+    { word: "Last", start: 2, end: 3 },
+  ]);
+  assert.equal(original.words[1].start, 5);
+  assert.equal(trimMoment(original, 2, 4).words.length, 0);
+  for (const [a, b] of [
+    [-1, 4],
+    [0, 31],
+    [0, 0.5],
+    [NaN, 3],
+    [3, 1],
+  ])
+    assert.throws(() => trimMoment(original, a, b));
 });

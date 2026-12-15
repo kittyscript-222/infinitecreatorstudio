@@ -56,6 +56,8 @@ export type Product = {
   filename: string;
 };
 export type Order = {
+  origin_post: string | null;
+  origin_title: string | null;
   id: string;
   label: string;
   currency: string;
@@ -147,12 +149,29 @@ export function store(user: string, id: string) {
         return true;
       });
     },
+    byPost: (ids: string[]) =>
+      run(async (tx, role) => {
+        if (role === "member" || !ids.length) return [];
+        return (
+          await tx.execute<{
+            post: string;
+            amount: string;
+            currency: string;
+            n: number;
+          }>(
+            sql`select origin_post as post,sum(amount)::text as amount,currency,count(*)::int as n from purchases where workspace_id=${id} and paid_at is not null and revoked_at is null and origin_post in (${sql.join(
+              ids.map((i) => sql`${i}::uuid`),
+              sql`, `,
+            )}) group by origin_post,currency order by currency`,
+          )
+        ).rows;
+      }),
     orders: () =>
       run(
         async (tx) =>
           (
             await tx.execute<Order>(
-              sql`select id,label,currency,amount,paid_at,revoked_at,downloaded_at from purchases where workspace_id=${id} and paid_at is not null order by paid_at desc limit 50`,
+              sql`select o.id,o.label,o.currency,o.amount,o.paid_at,o.revoked_at,o.downloaded_at,o.origin_post,p.title as origin_title from purchases o left join post_results p on p.workspace_id=o.workspace_id and p.id=o.origin_post where o.workspace_id=${id} and paid_at is not null order by paid_at desc limit 50`,
             )
           ).rows,
       ),

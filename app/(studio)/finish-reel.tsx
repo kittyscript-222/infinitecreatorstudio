@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { queueRecording } from "@/app/recording";
 import { reportFailure } from "@/lib/failures";
 import { UserError, feedback } from "@/lib/user-error";
 import {
@@ -47,6 +49,7 @@ export type FinishControls = {
 };
 type Props = {
   controls: Ref<FinishControls>;
+  recordingScope?: string;
   quick: boolean;
   snapshot?: FinishState;
   snapshotRef: Ref<FinishState>;
@@ -148,6 +151,7 @@ function render(
 export default function FinishReel({
   controls,
   quick,
+  recordingScope,
   snapshot,
   snapshotRef,
   sources,
@@ -250,20 +254,27 @@ export default function FinishReel({
       );
     }
   }
-  const key = JSON.stringify([
-    speechKey,
-    shots,
-    draft.lines,
-    draft.cuts,
-    draft.style,
-    mp4,
-    settings,
-    punch,
-    focus,
-    music?.name,
-    music?.lastModified,
-    words,
-  ]);
+  const renderKey = (settings: Settings, words: Word[]) =>
+    JSON.stringify([
+      speechKey,
+      shots,
+      draft.lines,
+      draft.cuts,
+      draft.style,
+      mp4,
+      settings,
+      punch,
+      focus,
+      music?.name,
+      music?.lastModified,
+      words,
+    ]);
+  const key = renderKey(settings, words);
+  const recording = words
+    .filter((w) => !omitWord(w, settings.fillers))
+    .map((w) => w.word.trim())
+    .join(" ")
+    .trim();
   const ready = result?.key === key ? result : null;
   const commandInput = useRef<HTMLInputElement>(null);
   const captions = useRef<HTMLDetailsElement>(null);
@@ -336,7 +347,10 @@ export default function FinishReel({
     if (ready?.srt) downloadCaptions(ready.srt, format);
     else void start(format);
   }
-  async function start(mode: Job["action"] | "align" | "captions") {
+  async function start(
+    mode: Job["action"] | "align" | "captions",
+    polish = false,
+  ) {
     const action = mode === "align" || mode === "captions" ? "speech" : mode;
     if (controller.current) return;
     const abort = new AbortController();
@@ -351,7 +365,7 @@ export default function FinishReel({
     try {
       if (action !== "speech" && words.some((w) => !w.word.trim()))
         throw new UserError("Fill in each word before rendering.");
-      if (action !== "speech" && settings.fillers && !words.length)
+      if (!polish && action !== "speech" && settings.fillers && !words.length)
         throw new UserError(
           "Time a transcript, import captions or transcribe the current cut first, or turn off filler removal.",
         );
@@ -367,22 +381,80 @@ export default function FinishReel({
       if (direct && (action === "hd" || action === "4k")) {
         disk = await chooseOutput(mp4, abort.signal);
       }
+      let outputWords = words;
+      const outputSettings = polish
+        ? {
+            ...settings,
+            format: "portrait" as const,
+            fit: false,
+            track: true,
+            highlight: true,
+            grade: "auto" as const,
+            silence: true,
+            fillers: true,
+          }
+        : settings;
+      if (polish && !words.length) {
+        try {
+          const audio = await render(
+            {
+              action: "speech",
+              scriptless: quick,
+              settings,
+              music,
+              shots: sequence,
+              files,
+              words,
+              focus,
+              punch,
+              mp4,
+              draft,
+            },
+            abort.signal,
+            (n) => update(n * 0.25),
+          );
+          if (!audio.pcm)
+            throw new UserError(
+              "Couldn’t read speech. Import captions or use Preview edits.",
+            );
+          outputWords = await localCaptions(
+            new Int16Array(audio.pcm),
+            abort.signal,
+          );
+          abort.signal.throwIfAborted();
+          if (!outputWords.length)
+            throw new UserError(
+              "No speech found. Import captions or use Preview edits.",
+            );
+        } catch (error) {
+          abort.signal.throwIfAborted();
+          reportFailure("video.render", error);
+          outputSettings.fillers = false;
+          outputWords = [];
+        }
+      }
+      if (
+        polish &&
+        outputWords.length &&
+        outputWords.every((w) => omitWord(w, true))
+      )
+        throw new UserError("Keep at least one spoken word before polishing.");
       const data = await render(
         {
           action,
           scriptless: quick,
-          settings,
+          settings: outputSettings,
           music,
           shots: sequence,
           files,
-          words,
+          words: outputWords,
           focus,
           punch,
           mp4,
           draft,
         },
         abort.signal,
-        update,
+        polish && !words.length ? (n) => update(25 + n * 0.75) : update,
         disk?.writer,
       );
       abort.signal.throwIfAborted();
@@ -443,12 +515,24 @@ export default function FinishReel({
             "s).",
         );
       } else if (data.file && data.duration) {
+        if (polish) {
+          if (!words.length) {
+            choose(0);
+            save({ ...anchor, words: outputWords });
+          }
+          configure(outputSettings);
+          tell(
+            outputWords.length
+              ? "Preview ready. Check captions and cuts before rendering HD."
+              : "Preview ready without speech cleanup. Paste a transcript or import subtitles in Captions to remove fillers and create weekly drafts.",
+          );
+        }
         const filename =
           action === "preview" ? undefined : mp4 ? "reel.mp4" : "reel.webm";
         show({
           url: URL.createObjectURL(data.file),
           filename,
-          key,
+          key: renderKey(outputSettings, outputWords),
           srt: data.srt,
           duration: data.duration,
         });
@@ -519,6 +603,46 @@ export default function FinishReel({
         </p>
       )}
       <fieldset className="fields" disabled={!!active || disabled}>
+        <div className="inset fields">
+          <div className="row">
+            <strong>Ready for Reels</strong>
+            <button type="button" onClick={() => start("preview", true)}>
+              <Sparkles size={16} /> Polish & preview
+            </button>
+          </div>
+          <p className="hint">
+            Crop to portrait, follow motion, balance color, trim pauses and
+            fillers, and highlight speech.{" "}
+            {words.length
+              ? "Uses your current captions."
+              : "Tries on-device English captions. If unavailable, preview without speech cleanup or import subtitles."}{" "}
+            Review before exporting.
+          </p>
+          {recordingScope &&
+            recording.length >= 2 &&
+            recording.length <= 50000 && (
+              <Link
+                className="blue"
+                href="/week?recording=1#recording"
+                onClick={(e) => {
+                  if (
+                    disabled ||
+                    active ||
+                    e.ctrlKey ||
+                    e.metaKey ||
+                    e.shiftKey ||
+                    e.altKey
+                  ) {
+                    e.preventDefault();
+                    return;
+                  }
+                  queueRecording(recordingScope, recording);
+                }}
+              >
+                Turn kept caption words into a week →
+              </Link>
+            )}
+        </div>
         <label>
           Edit with text
           <input

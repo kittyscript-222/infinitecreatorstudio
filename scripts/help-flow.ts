@@ -9,6 +9,12 @@ export async function helpFlow(context: BrowserContext, origin: string) {
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await dialog.getByText("Welcome to your studio").waitFor();
+    await dialog
+      .getByLabel("What do you teach or sell?")
+      .fill("building a portfolio");
+    await dialog
+      .getByText(/Where should you start with building a portfolio/)
+      .waitFor();
     await button("Next").click();
     await button("Back").click();
     await button("Skip guide").click();

@@ -11,13 +11,14 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ handle: string }>;
-  searchParams: Promise<{ check?: string }>;
+  searchParams: Promise<{ ref?: string; check?: string }>;
 }) {
   const { handle } = await params,
     s = await resolve("public", handle);
   if (!s) notFound();
   const { page, products } = await store(s.user, s.id).read();
   if (!page?.published || page.handle !== handle) notFound();
+  const ref = (await searchParams).ref;
   async function join(f: FormData) {
     "use server";
     return track("action.s.handle.join", async () => {
@@ -35,6 +36,7 @@ export default async function Page({
     >
       <h1 className="sr-only">{page.name}</h1>
       <ShopView
+        origin={typeof ref === "string" && ref.length === 80 ? ref : undefined}
         page={page}
         products={products}
         checkout={page.ready && canSell()}

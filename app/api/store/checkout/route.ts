@@ -27,6 +27,7 @@ export async function POST(req: Request) {
       String(form.get("file")),
       undefined,
       await affiliate((await cookies()).get("partner")?.value),
+      form.get("origin"),
     ).catch((failure: unknown) => {
       reportFailure("store.checkout", failure);
       return null;

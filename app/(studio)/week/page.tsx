@@ -226,13 +226,16 @@ export default async function WeekPage({
           !account && s.role !== "member"
             ? orders
                 .filter((o) => !o.revoked_at)
-                .map(({ id, label, amount, currency, paid_at }) => ({
-                  id,
-                  label,
-                  amount,
-                  currency,
-                  paid: paid_at,
-                }))
+                .map(
+                  ({ id, label, amount, currency, paid_at, origin_post }) => ({
+                    origin: origin_post,
+                    id,
+                    label,
+                    amount,
+                    currency,
+                    paid: paid_at,
+                  }),
+                )
             : undefined
         }
         customers={choices(people)}

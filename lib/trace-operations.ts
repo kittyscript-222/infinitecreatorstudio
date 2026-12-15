@@ -67,6 +67,7 @@ export const operations = [
   "api.audience.unsubscribe.POST",
   "api.auth.nextauth.GET",
   "api.auth.nextauth.POST",
+  "api.cron.delivery.GET",
   "api.cron.insights.GET",
   "api.diagnostics.POST",
   "api.health.live.GET",

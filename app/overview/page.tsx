@@ -1,3 +1,4 @@
+import { strategy } from "@/lib/strategy";
 import { workspacePage } from "@/lib/site-metadata";
 import Start from "./start";
 import { formatName, workPath } from "@/lib/work-links";
@@ -70,9 +71,8 @@ export default async function Overview() {
     };
   });
   const empty = days.slice(1).find((d) => !d.posts);
-  const strongest = posts
-    .filter((r) => r.reach > 0)
-    .sort((a, b) => rate(b) - rate(a))[0];
+  const recommendation = strategy(posts, now);
+  const strongest = recommendation?.winner;
   const tasks = [
     ...(handoffs.length
       ? [
@@ -219,24 +219,45 @@ export default async function Overview() {
         </section>
         <section className={styles.suggestion}>
           <div className="eyebrow blue">
-            {strongest ? "Best engagement by reach" : "Suggested next step"}
+            {strongest
+              ? "Today’s draft · " + recommendation?.format
+              : "Suggested next step"}
           </div>
-          {strongest ? (
+          {strongest && recommendation ? (
             <>
               <h2>{strongest.title}</h2>
               <p>
                 {rate(strongest).toFixed(1)}% engagement ·{" "}
                 {strongest.reach.toLocaleString("en-US")} reached on{" "}
-                {strongest.platform}. Try the same opening in another format.
+                {strongest.platform}. {recommendation.why}
               </p>
+              <p>{recommendation.analysis.next}</p>
+              <details>
+                <summary>Why this post?</summary>
+                <p className="hint">
+                  {recommendation.qualified
+                    ? "Among recent posts aged 1–90 days with at least 100 reached, this had the highest adjusted engagement."
+                    : "Early suggestion based on available posts."}{" "}
+                  Each rate includes 100 extra impressions at the sample average
+                  to reduce the influence of small audiences. Based on up to 200
+                  recent results.
+                </p>
+              </details>
+              <p className="hint">Review the brief before generating.</p>
               <CreateButton
                 className="secondary"
                 seed={{
                   title: strongest.title,
-                  format: strongest.format === "Reel" ? "Carousel" : "Reel",
+                  format: recommendation.format,
+                  platform: strongest.platform,
+                  intent: strongest.intent,
+                  followUp: {
+                    id: strongest.id,
+                    focus: recommendation.analysis.focus,
+                  },
                 }}
               >
-                Reuse this opening <ArrowUpRight size={16} />
+                Draft this follow-up <ArrowUpRight size={16} />
               </CreateButton>
               <Link
                 className="blue"

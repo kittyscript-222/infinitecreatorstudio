@@ -9,6 +9,7 @@ type Item = {
 export function ShopView({
   page,
   products,
+  origin,
   checkout = false,
   preview = false,
   canonical,
@@ -21,6 +22,7 @@ export function ShopView({
     handle: string;
   };
   products: Item[];
+  origin?: string;
   checkout?: boolean;
   preview?: boolean;
   canonical?: string;
@@ -79,6 +81,7 @@ export function ShopView({
           ) : (
             <form method="post" action="/api/store/checkout" target="_top">
               <input type="hidden" name="handle" value={page.handle} />
+              {origin && <input type="hidden" name="origin" value={origin} />}
               <input type="hidden" name="file" value={p.file} />
               <button
                 style={{ background: accent }}

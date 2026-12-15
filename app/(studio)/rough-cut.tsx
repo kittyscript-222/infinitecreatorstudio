@@ -1283,6 +1283,11 @@ export default function RoughCut({
             </fieldset>
           </div>
           <FinishReel
+            recordingScope={
+              userId === "guest"
+                ? undefined
+                : JSON.stringify([userId, workspace, account])
+            }
             controls={controls}
             quick={quick}
             key={sources[0]?.url}

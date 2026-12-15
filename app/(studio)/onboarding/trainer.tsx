@@ -288,8 +288,9 @@ export default function Trainer({ profile }: { profile: Profile }) {
                     setForm({ ...form, learnEdits: e.target.checked })
                   }
                 />
-                Use my accepted copy edits as future writing examples for this
-                brand
+                Use accepted edits as examples and adapt new AI drafts to recent
+                post performance. Only the suggested writing technique is shared
+                from Analytics.
               </label>
             )}
             {key === "aboutBody" && (

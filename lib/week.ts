@@ -16,6 +16,7 @@ export type Post = {
   comments: number;
 };
 export type Receipt = {
+  origin?: string | null;
   id: string;
   label: string;
   currency: string;
@@ -36,7 +37,8 @@ export function attribution(
     if (seen.has(order.id)) continue;
     seen.add(order.id);
     const post = posts.find(
-      (p) => p.id === links[order.id] && p.published <= order.paid,
+      (p) =>
+        p.id === (order.origin ?? links[order.id]) && p.published <= order.paid,
     );
     const key = (post?.id || "unknown") + ":" + order.currency;
     const group = totals.get(key) ?? {
@@ -99,10 +101,23 @@ export function planWeek(
   sell: boolean,
 ): Card[] {
   const day = Temporal.PlainDate.from(z.iso.date().parse(start));
-  const lines = source
+  let lines = source
     .split(/\n+|(?<=[.?!])\s+/u)
     .map((x) => x.trim())
     .filter(Boolean);
+  // Speech models often return a continuous paragraph without punctuation.
+  if (lines.length < 7) {
+    const words = source.trim().split(/\s+/);
+    if (words.length >= 49)
+      lines = Array.from({ length: 7 }, (_, i) =>
+        words
+          .slice(
+            Math.floor((words.length * i) / 7),
+            Math.floor((words.length * (i + 1)) / 7),
+          )
+          .join(" "),
+      );
+  }
   const focus = topic.trim().slice(0, 150);
   if (focus.length < 2) throw Error("Choose a topic.");
   const prompts = [

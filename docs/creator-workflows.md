@@ -191,3 +191,16 @@ Choose 6 to 10 slides and select **Build carousel**. The free template divides t
 Choose an account in **My studio** and open **Analytics**. Search by hook or title, then choose a platform, goal or date range and select **Apply filters**. Both dates are inclusive in UTC. Choose **All dates** to remove a custom range while keeping the other filters.
 
 Rank and score compare all complete results in this account view. Filters change which posts appear. Sorting applies to all matches before the report is split into sets of 200. Each set has its own totals, charts and export. Use **Next set** for more matches. For one export, narrow the dates until 200 or fewer posts match. Rolling 7, 30 and 90 day comparisons appear when both periods have results and fit in a single set each.
+
+## From a recording to a week of drafts
+
+1. In Reel Studio, add a take and review the selected clips. Choose **Polish & preview** for a vertical edit with motion tracking, color correction, shorter pauses and highlighted captions. This uses your captions or the on-device English model. If the model is unavailable, import SRT or WebVTT first.
+2. Correct the timing, check words marked for removal and save the cut on your device before leaving. Render HD to download the video.
+3. Select **Turn kept caption words into a week**. This transfers only the current kept words in the same tab and profile. The transfer expires in one minute. You can edit the text before creating drafts.
+4. **Create seven drafts** saves four scripts and three carousels to the shared studio using templates. Review each draft before scheduling. If generation stops, check the displayed status and resume the remaining templates.
+
+Home suggests a post using recent engagement adjusted for audience size. It prefers posts aged 1–90 days with at least 100 reached. When learning is on, new AI carousel and reel drafts can use a writing technique selected from the latest performance gap among at least four matching posts. Analytics does not send past titles or measurements to the model for this step. An explicit follow-up objective takes priority.
+
+## Track store revenue
+
+Managers with a published, checkout-ready store can expand **Track store sales** on a measured Analytics post. Share the signed link. A paid purchase started on that page counts toward the source post. A forwarded link still counts for that post. Direct visits and unrelated checkouts stay unassigned. Totals are gross by currency, exclude revoked orders and do not establish causation. Removing the result clears its attribution without removing orders.

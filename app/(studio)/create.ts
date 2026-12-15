@@ -1,4 +1,6 @@
 "use server";
+import { planning } from "@/lib/db/planning";
+import { learningFocus } from "@/lib/strategy";
 import { track } from "@/lib/trace";
 
 import { reportFailure } from "@/lib/failures";
@@ -152,6 +154,20 @@ export async function createDraft(
         pending: state.pending,
       };
     try {
+      const focus =
+        r.focus ??
+        (r.ai &&
+        p.learnEdits &&
+        !r.rewrite &&
+        !r.sourceId &&
+        (r.kind === "carousel" || r.kind === "reel")
+          ? learningFocus(
+              await planning(s.userId, id).stats(brandId),
+              r.platform,
+              r.kind,
+              new Date(),
+            )
+          : undefined);
       const examples = p.learnEdits
         ? (await db.examples(brandId, avatarId)).map((x) => ({
             hook: x.copy.lines[0],
@@ -192,8 +208,8 @@ export async function createDraft(
         }),
       };
       const draft = r.ai
-        ? await generate(r, base, {
-            followUp: r.focus ? experiments[r.focus] : undefined,
+        ? await generate({ ...r, focus }, base, {
+            followUp: focus ? experiments[focus] : undefined,
             edit: r.rewrite?.prompt,
             format: r.formatId
               ? formats.find((f) => f.id === r.formatId)

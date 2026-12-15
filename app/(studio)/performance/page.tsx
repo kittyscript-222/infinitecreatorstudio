@@ -1,3 +1,6 @@
+import { store, money } from "@/lib/commerce/store";
+import { storeOrigin } from "@/lib/commerce/origin";
+import { canSell } from "@/lib/commerce/payments";
 import Form from "next/form";
 import {
   periods,
@@ -191,6 +194,20 @@ export default async function Performance({
       Math.min(pages, Number.parseInt(params.page ?? "") || 1),
     );
   const visible = filtered.slice((page - 1) * 12, page * 12);
+  const shop = store(s.userId, id);
+  const [sales, storefront] =
+    manager && visible.length
+      ? await Promise.all([
+          shop.byPost(visible.map((r) => r.post.id)),
+          canSell() ? shop.read() : null,
+        ])
+      : ([[], null] as const);
+  const shopHandle =
+    storefront?.page?.published &&
+    storefront.page.ready &&
+    storefront.products.length
+      ? storefront.page.handle
+      : null;
   const changes = new Map(
     (visible.length
       ? await planning(s.userId, id).changes(
@@ -791,12 +808,45 @@ export default async function Performance({
                             View on Instagram ↗
                           </a>
                         )}
+                        {sales
+                          .filter((g) => g.post === r.id)
+                          .map((g) => (
+                            <strong key={g.currency}>
+                              {money(Number(g.amount), g.currency)} gross ·{" "}
+                              {g.n} tracked {g.n === 1 ? "order" : "orders"}
+                            </strong>
+                          ))}
+                        {shopHandle && (
+                          <details>
+                            <summary>Track store sales</summary>
+                            <p className="hint">
+                              Share this link with this post. Paid orders
+                              through the link appear here. Revoked orders are
+                              excluded. A shared link cannot prove what caused
+                              the sale.
+                            </p>
+                            <label>
+                              Store link for this post
+                              <input
+                                readOnly
+                                value={
+                                  process.env.APP_URL +
+                                  "/s/" +
+                                  shopHandle +
+                                  "?ref=" +
+                                  storeOrigin(id, r.id)
+                                }
+                              />
+                            </label>
+                          </details>
+                        )}
                         <details>
                           <summary>Remove</summary>
                           <p className="hint">
                             This only removes the result from Studio.{" "}
                             {synced && "The next import can restore it."} Metric
-                            history will also be removed.
+                            history and store attribution will also be removed.
+                            Paid orders stay in Store.
                           </p>
                           <form
                             action={async () => {

@@ -196,6 +196,22 @@ export async function homeFlow(
       }),
     );
     await shot("cutpreview");
+    await p.getByRole("button", { name: "Polish & preview" }).click();
+    await p
+      .getByText(/Preview ready without speech cleanup/)
+      .waitFor({ timeout: 60000 });
+    await p.locator('input[accept=".srt,.vtt"]').setInputFiles({
+      name: "lesson.srt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        "1\n00:00:00,000 --> 00:00:00,800\nTry this workshop idea.\n",
+      ),
+    });
+    await p.getByText(/Imported captions/).waitFor();
+    await p.getByRole("button", { name: "Polish & preview" }).click();
+    await p
+      .getByText(/Preview ready. Check captions/)
+      .waitFor({ timeout: 60000 });
     await action("Export").click();
     assert.ok(
       await p
@@ -206,6 +222,13 @@ export async function homeFlow(
       .getByRole("button", { name: "Save on device", exact: true })
       .click();
     await p.getByText("Device copy saved at", { exact: false }).waitFor();
+    await p.getByRole("link", { name: /Turn kept caption/ }).click();
+    await p.getByText("One recording, seven drafts").waitFor();
+    await p.getByText("Try this workshop idea.", { exact: true }).waitFor();
+    assert.ok(!p.url().includes("workshop"));
+    p.once("dialog", (dialog) => dialog.accept());
+    await p.getByRole("button", { name: "Create seven drafts · Free" }).click();
+    await p.getByText("7 of 7 drafted").waitFor({ timeout: 45000 });
     await home();
     const reopen = p.getByRole("button", { name: /Reopen saved cut/ });
     await reopen.waitFor();

@@ -118,10 +118,10 @@ export default function Outcomes({
         <section className="panel fields">
           <h2>Sales by post</h2>
           <p>
-            Manually assign paid orders when you know the source. Includes
-            non-revoked orders among the latest 50 paid purchases and up to 200
-            recent posts. Gross amounts only. A link is your assessment, not
-            proof of causation.
+            Tracked store links assign orders automatically. You can match other
+            orders on this device. Includes non-revoked orders among the latest
+            50 paid purchases and up to 200 recent posts. Gross amounts only. A
+            link is your assessment, not proof of causation.
           </p>
           {!receipts.length ? (
             <Link className="blue" href="/store">
@@ -129,7 +129,7 @@ export default function Outcomes({
             </Link>
           ) : !loaded ? (
             <button className="secondary" onClick={load}>
-              Manage links on this browser
+              View sales by post
             </button>
           ) : (
             <>
@@ -149,9 +149,15 @@ export default function Outcomes({
                     {r.label} · {price(r.amount, r.currency)} ·{" "}
                     {r.paid.toISOString().slice(0, 10)} · {r.id.slice(0, 6)}
                     <select
-                      value={links[r.id] || ""}
+                      disabled={!!r.origin}
+                      value={r.origin || links[r.id] || ""}
                       onChange={(e) => link(r.id, e.target.value)}
                     >
+                      {r.origin && !posts.some((p) => p.id === r.origin) && (
+                        <option value={r.origin}>
+                          Tracked · outside recent posts
+                        </option>
+                      )}
                       <option value="">Unassigned</option>
                       {posts.filter((p) => p.published <= r.paid).map(option)}
                     </select>

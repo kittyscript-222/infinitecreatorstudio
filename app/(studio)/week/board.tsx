@@ -1,5 +1,7 @@
 "use client";
 import { reportFailure } from "@/lib/failures";
+import { takeRecording } from "@/app/recording";
+import { strategy } from "@/lib/strategy";
 import Director from "./director";
 import Kit, { type ReadKit } from "./kit";
 import CustomerPicker from "@/app/customer-picker";
@@ -73,6 +75,22 @@ export default function WeekBoard({
   ai,
   rules,
 }: Props) {
+  const [incoming, receive] = useState("");
+  const transferred = useRef(false);
+  useEffect(() => {
+    if (
+      transferred.current ||
+      new URLSearchParams(location.search).get("recording") !== "1"
+    )
+      return;
+    transferred.current = true;
+    const text = takeRecording(storage);
+    if (text) receive(text);
+    else
+      say(
+        "This recording transfer expired. Return to the reel and send the captions again in this tab.",
+      );
+  }, [storage]);
   const key = "week-v1" + storage;
   const [week, setWeek] = useState<Week>(emptyWeek),
     [source, setSource] = useState("");
@@ -160,7 +178,7 @@ export default function WeekBoard({
     .filter((p) => p.reach > 0)
     .sort((a, b) => rate(b) - rate(a));
   const selected = posts.find((p) => p.id === seed);
-  const strongest = ranked[0];
+  const strongest = strategy(posts, now)?.winner;
   const missing = week.cards.filter((c) => !c.result);
   const offer = offers.find((o) => o.id === week.offer);
   function change(i: number, patch: Partial<Card>) {
@@ -169,13 +187,13 @@ export default function WeekBoard({
       cards: week.cards.map((c, n) => (n === i ? { ...c, ...patch } : c)),
     });
   }
-  async function draft(indices: number[], paid: boolean) {
+  async function draft(indices: number[], paid: boolean, initial = week) {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     stopAfterCurrent.current = false;
     setBatch(indices.length > 1);
-    let next = week;
+    let next = initial;
     try {
       for (const i of indices) {
         const card = next.cards[i];
@@ -204,8 +222,8 @@ export default function WeekBoard({
         };
         const avatarId = targetId(
           card.avatarId,
-          week.avatarId,
-          offer?.avatarId,
+          next.avatarId,
+          card.intent === "Sell" ? offer?.avatarId : undefined,
         );
         update({ key: request, paid, avatarId });
         say(
@@ -338,6 +356,76 @@ export default function WeekBoard({
           </a>
         )}
       </div>
+      {incoming && (
+        <section className="panel fields" id="recording">
+          <div className="eyebrow blue">From Reel Studio</div>
+          <h2>One recording, seven drafts</h2>
+          <p>
+            {incoming.slice(0, 220)}
+            {incoming.length > 220 ? "…" : ""}
+          </p>
+          <p className="hint">
+            Create four reels and three carousels in your shared studio,
+            starting today. Uses the selected platform and customer. Nothing is
+            scheduled. {remember ? "Browser saving is on." : ""}
+          </p>
+          <div className="actions-inline">
+            <button
+              disabled={busy || pending}
+              onClick={() => {
+                if (
+                  (week.cards.length || week.topic || source) &&
+                  !confirm(
+                    "Replace your working plan with seven recording drafts? Existing studio drafts stay saved.",
+                  )
+                )
+                  return;
+                const topic = incoming.slice(0, 150);
+                const date = Temporal.Now.plainDateISO().toString();
+                const next = {
+                  ...week,
+                  topic,
+                  offer: "",
+                  cards: planWeek(date, topic, incoming, target, false),
+                };
+                setSource(incoming);
+                receive("");
+                save(next);
+                setStart(date);
+                void draft(
+                  next.cards.map((_, i) => i),
+                  false,
+                  next,
+                );
+              }}
+            >
+              Create seven drafts · Free
+            </button>
+            <button
+              className="secondary"
+              disabled={busy || pending}
+              onClick={() => {
+                if (source && !confirm("Replace the current transcript?"))
+                  return;
+                setSource(incoming);
+                if (!week.topic)
+                  save({ ...week, topic: incoming.slice(0, 150) });
+                receive("");
+                location.hash = "campaign-topic";
+              }}
+            >
+              Edit transcript first
+            </button>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => receive("")}
+            >
+              Dismiss
+            </button>
+          </div>
+        </section>
+      )}
       <Cloud
         key={generation}
         {...cloud}
@@ -442,7 +530,7 @@ export default function WeekBoard({
             {selected ? null : strongest ? (
               <div className="inset">
                 <div className="eyebrow">
-                  Strongest engagement · recent posts
+                  Suggested follow-up · recent posts
                 </div>
                 <p>
                   {strongest.title} · {rate(strongest).toFixed(1)}% interactions

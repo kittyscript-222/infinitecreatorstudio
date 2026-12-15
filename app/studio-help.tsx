@@ -1,4 +1,5 @@
 "use client";
+import { firstHook } from "@/lib/strategy";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -42,6 +43,7 @@ export default function StudioHelp({
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState<number | null>(null);
+  const [topic, setTopic] = useState("");
   const [query, search] = useState("");
   const key = "ics:welcome:v1:" + userId;
   useEffect(() => {
@@ -74,6 +76,7 @@ export default function StudioHelp({
     show(false);
     setStep(null);
     search("");
+    setTopic("");
   }
   const route =
     path === "/settings/brand"
@@ -146,6 +149,50 @@ export default function StudioHelp({
                 Step {step + 1} of {guide.length}
               </div>
               <p>{guide[step][1]}</p>
+              {step === 0 && (
+                <div className="fields">
+                  <label>
+                    What do you teach or sell?
+                    <input
+                      maxLength={100}
+                      placeholder="e.g. planning a first workshop"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                    />
+                  </label>
+                  {firstHook(topic) && (
+                    <>
+                      <div className="inset">
+                        <strong>Your first opening</strong>
+                        <p>{firstHook(topic)}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          window.dispatchEvent(
+                            new CustomEvent("studio-create", {
+                              detail: {
+                                title: firstHook(topic),
+                                format: "Carousel",
+                              },
+                            }),
+                          );
+                        }}
+                      >
+                        Use this opening →
+                      </button>
+                    </>
+                  )}
+                  <Link
+                    className="blue"
+                    href="/reels#quick-cut"
+                    onClick={close}
+                  >
+                    Start with a recording →
+                  </Link>
+                </div>
+              )}
               {last && (
                 <div className="help-starts">
                   {starts.map(([label, url]) => (
@@ -192,6 +239,7 @@ export default function StudioHelp({
                   className="help-replay"
                   onClick={() => {
                     search("");
+                    setTopic("");
                     setStep(0);
                   }}
                 >

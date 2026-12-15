@@ -32,6 +32,7 @@ export const operations = [
   "content.export",
   "content.preview",
   "content.upload",
+  "cron.delivery",
   "cron.insights",
   "cut.match",
   "cut.process",

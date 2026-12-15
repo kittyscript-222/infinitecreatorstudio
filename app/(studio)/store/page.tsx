@@ -221,6 +221,7 @@ export default async function Page({
             <strong>
               {o.label} · {money(o.amount, o.currency)}
             </strong>
+            {o.origin_title && <span>From post · {o.origin_title}</span>}
             {o.paid_at.toISOString().slice(0, 10)}
             {o.revoked_at ? (
               "Revoked"

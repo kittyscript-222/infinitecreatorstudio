@@ -94,7 +94,7 @@ export const topics = [
     "/reels",
     "Video",
     "Quick cut and recording",
-    "Drop up to ten clips into Quick cut or tap Record a video on your phone. Use Single take for uninterrupted footage or Highlights for a shorter edit. Use Trim to select a shot, Style for framing and color, and Captions for speech. Choose Preview to check your edits, then Export to see the available resolutions.",
+    "Drop up to ten clips into Quick cut or tap Record a video on your phone. Use Single take for uninterrupted footage or Highlights for a shorter edit. Use Trim to select a shot, Style for framing and color, and Captions for speech. Polish & preview uses existing captions or local English speech recognition to build a portrait preview. Review cuts, save on device and export. Turn kept caption words into a week sends the text to the weekly planner in this tab. Create seven drafts saves four scripts and three carousels for review.",
   ],
   [
     "/reels",
@@ -184,7 +184,7 @@ export const topics = [
     "/performance",
     "Growth",
     "Performance and post comparisons",
-    "Eligible Instagram accounts refresh daily when background sync is enabled. Open Analytics to check for new results, or choose Refresh after five minutes. Use Complete metrics to fill missing counts from Instagram. A full sync replaces these entries. Use Update metrics to revise a manual result and Metric history to see changes. Search by hook or title, filter by platform, goal, format or UTC dates and select a bar to inspect a post. Sort by saves, comments or shares to see the most responses, or choose a rate per 1,000 reached. Date filters compare lifetime totals when the prior period also has results. Use Compare to check two posts side by side, then switch to Per 1,000 reached to adjust for audience size. Draft follow-up opens an editable suggestion. Preview a CSV to import up to 200 posts together, or use Add past post for one result. Include Instagram post IDs to keep synced results from being counted twice. Export report covers the current set of up to 200 matching posts across all its pages. Use Next set for more. Rankings compare all measured posts in this account view. Select Download CSV for a spreadsheet or Print / Save PDF for a report.",
+    "Eligible Instagram accounts refresh daily when background sync is enabled. Open Analytics to check for new results, or choose Refresh after five minutes. Use Complete metrics to fill missing counts from Instagram. A full sync replaces these entries. Use Update metrics to revise a manual result and Metric history to see changes. Search by hook or title, filter by platform, goal, format or UTC dates and select a bar to inspect a post. Sort by saves, comments or shares to see the most responses, or choose a rate per 1,000 reached. Date filters compare lifetime totals when the prior period also has results. Use Compare to check two posts side by side, then switch to Per 1,000 reached to adjust for audience size. Draft follow-up opens an editable suggestion. Preview a CSV to import up to 200 posts together, or use Add past post for one result. Include Instagram post IDs to keep synced results from being counted twice. With a published, checkout-ready store, share the link under Track store sales to attribute paid orders to a post. Export report covers the current set of up to 200 matching posts across all its pages. Use Next set for more. Rankings compare all measured posts in this account view. Select Download CSV for a spreadsheet or Print / Save PDF for a report.",
   ],
   [
     "/audience",
@@ -214,7 +214,7 @@ export const topics = [
     "/automations",
     "Business",
     "Automation modes and reply rules",
-    "These rules cover every connected account in your workspace. Start in manual mode. Use Test your rules to try a keyword, a handoff and an expired message before saving. Review keyword matches and opt-outs. Choose assisted review before considering autopilot. Live actions depend on permissions and enabled integrations.",
+    "Delivery status shows the last scheduler check for each service. Check individual items for confirmation. These rules cover every connected account in your workspace. Start in manual mode. Use Test your rules to try a keyword, a handoff and an expired message before saving. Review keyword matches and opt-outs. Choose assisted review before considering autopilot. Live actions depend on permissions and enabled integrations.",
   ],
   [
     "/editor",

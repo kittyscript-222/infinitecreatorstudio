@@ -1,3 +1,4 @@
+import { storeOrigin, readOrigin } from "../lib/commerce/origin";
 import { campaigns } from "../lib/commerce/campaigns";
 import { POST as feedback } from "../app/api/webhooks/resend/route";
 import { POST as unsubscribe } from "../app/api/audience/unsubscribe/route";
@@ -459,7 +460,15 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       },
     },
   } as unknown as Stripe;
-  assert.equal(await checkout(handle, product.file, mock), "mock");
+  const originId = randomUUID();
+  await root.query(
+    "insert into post_results(id,workspace_id,title,platform,format,intent,published,reach,likes,comments,saves,shares) values($1,$2,'Launch','Instagram','Reel','Sell',now(),100,10,1,2,3)",
+    [originId, w],
+  );
+  const ref = storeOrigin(w, originId);
+  assert.equal(readOrigin(randomUUID(), ref), null);
+  assert.equal(readOrigin(w, ref.slice(0, -1) + "!"), null);
+  assert.equal(await checkout(handle, product.file, mock, "", ref), "mock");
   await shop.file(o.id, new File(["%PDF-1.4\nsecond\n%%EOF"], "new.pdf"));
   const token = proof("download", w, order);
   assert.equal(await download(token), undefined);
@@ -518,6 +527,9 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   ]);
   assert.ok(results.every((r) => r.status === 200));
   assert.equal((await shop.orders()).length, 1);
+  assert.equal((await shop.orders())[0].origin_title, "Launch");
+  assert.equal((await shop.byPost([originId]))[0].amount, "900");
+  assert.deepEqual(await other.byPost([originId]), []);
   assert.equal((await other.orders()).length, 0);
   await root.query("update mail_jobs set due=now() where workspace_id=$1", [w]);
   await drain();

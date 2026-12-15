@@ -248,3 +248,10 @@ test("monthly plans skip occupied days, retain 30 distinct local hooks and round
   );
   assert.equal(new Set(hooks).size, 30);
 });
+
+test("spoken paragraphs without punctuation distribute across all seven drafts", () => {
+  const source = Array.from({ length: 70 }, (_, i) => "word" + i).join(" ");
+  const cards = planWeek("2026-11-01", "Workshop", source, "Instagram", false);
+  assert.ok(cards[0].brief.endsWith("word9"));
+  assert.ok(cards[6].brief.endsWith("word69"));
+});

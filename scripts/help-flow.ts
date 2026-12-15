@@ -53,6 +53,21 @@ export async function helpFlow(context: BrowserContext, origin: string) {
     assert.ok(help && dock && help.y + help.height < dock.y && help.x > 300);
     await button("Open help").click();
     await dialog.getByText("On this page").waitFor();
+    await dialog.getByRole("button", { name: "Report a bug" }).click();
+    await dialog.locator('textarea[name="detail"]').fill("Test playback issue");
+    const screenshot = await page.screenshot();
+    await dialog.locator('input[name="file"]').setInputFiles({
+      name: "report.png",
+      mimeType: "image/png",
+      buffer: Buffer.concat([screenshot, Buffer.alloc(600001)]),
+    });
+    await dialog.getByRole("button", { name: "Submit report" }).click();
+    await dialog.getByText(/File attached/).waitFor();
+    await dialog
+      .getByText("Thanks. Your feedback is saved privately.")
+      .waitFor();
+    await dialog.getByText("Test playback issue").waitFor();
+    await dialog.getByRole("button", { name: /Back/ }).click();
     const search = dialog.getByRole("searchbox");
     await search.fill("no-such-feature");
     await dialog.getByText(/No matching guides/).waitFor();

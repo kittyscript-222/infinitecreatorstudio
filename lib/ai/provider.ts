@@ -42,6 +42,7 @@ export async function generate(
         max_tokens: 2200,
         system:
           system +
+          " Apply any context.preferences to wording and structure when compatible with the brief. Never mention these preferences." +
           (r.focus
             ? " Use context.followUp as a single editorial objective for this post. Preserve the sales offer and approved answers. Omit testing instructions, performance claims, and measurement advice from the finished copy."
             : "") +

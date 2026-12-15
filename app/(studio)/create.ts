@@ -1,5 +1,6 @@
 "use server";
 import { planning } from "@/lib/db/planning";
+import { feedback as creatorFeedback } from "@/lib/db/feedback";
 import { learningFocus } from "@/lib/strategy";
 import { track } from "@/lib/trace";
 
@@ -209,6 +210,10 @@ export async function createDraft(
       };
       const draft = r.ai
         ? await generate({ ...r, focus }, base, {
+            preferences:
+              r.kind === "trend"
+                ? undefined
+                : await creatorFeedback(s.userId, id).preferences(),
             followUp: focus ? experiments[focus] : undefined,
             edit: r.rewrite?.prompt,
             format: r.formatId

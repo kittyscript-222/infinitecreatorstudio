@@ -1,4 +1,9 @@
 export const operations = [
+  "feedback.submit",
+  "feedback.owner",
+  "feedback.read",
+  "feedback.notify",
+  "feedback.preference",
   "tools.profiles",
   "offers.submit",
   "offers.save",

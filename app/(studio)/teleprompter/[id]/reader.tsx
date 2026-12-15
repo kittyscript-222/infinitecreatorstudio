@@ -11,7 +11,7 @@ export default function Reader({
   duration,
 }: {
   id?: string;
-  help?: { userId: string; member: boolean };
+  help?: { workspace: string; userId: string; member: boolean };
   onBack?: () => void;
   onTimed?: (ends: number[]) => void;
   segments: { text: string; name: string; start: number; end: number }[];

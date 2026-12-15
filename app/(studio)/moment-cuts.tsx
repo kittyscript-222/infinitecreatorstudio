@@ -1,4 +1,5 @@
 "use client";
+import { Rate } from "@/app/feedback-center";
 import { useState, useEffect, useRef } from "react";
 import { Sparkles, Download } from "lucide-react";
 import { defaults, type Word, type Job } from "@/lib/edit";
@@ -194,6 +195,7 @@ function TrimPick({
 
 export default function MomentCuts({
   source,
+  signedIn,
   autoRank,
   draft,
   workspace,
@@ -202,6 +204,7 @@ export default function MomentCuts({
   onBusy,
 }: {
   source: Source;
+  signedIn: boolean;
   autoRank: boolean;
   draft: Draft;
   workspace?: string;
@@ -497,6 +500,7 @@ export default function MomentCuts({
                   {c.words.length ? " · Captioned" : ""}
                 </small>
                 <strong>{c.title}</strong>
+                {signedIn && (c.preview || c.hd) && <Rate area="Edited reel" />}
                 <p className="hint">{c.reason}</p>
                 <label className="check">
                   <input

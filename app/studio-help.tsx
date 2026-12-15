@@ -1,4 +1,6 @@
 "use client";
+import { FeedbackCenter } from "./feedback-center";
+import type { Area } from "@/lib/feedback";
 import { firstHook } from "@/lib/strategy";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -33,12 +35,26 @@ const starts = [
 ];
 export default function StudioHelp({
   userId,
+  workspace,
   member = false,
 }: {
   userId?: string;
+  workspace?: string;
   member?: boolean;
 }) {
   const path = usePathname();
+  const [inCenter, setCenter] = useState(false);
+  const [signal, rate] = useState<{ area: Area; rating: 1 | -1 }>();
+  useEffect(() => {
+    if (!workspace || !userId) return;
+    function open(e: Event) {
+      rate((e as CustomEvent).detail);
+      setStep(null);
+      show(true);
+    }
+    window.addEventListener("studio-rating", open);
+    return () => window.removeEventListener("studio-rating", open);
+  }, [userId, workspace]);
   const [opened, show] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -74,6 +90,8 @@ export default function StudioHelp({
     if (step !== null) remember();
     dialog.current?.close();
     show(false);
+    setCenter(false);
+    rate(undefined);
     setStep(null);
     search("");
     setTopic("");
@@ -136,7 +154,11 @@ export default function StudioHelp({
             </button>
           </div>
           <h2 tabIndex={-1} ref={title} id="help-heading">
-            {step === null ? "How can we help?" : guide[step][0]}
+            {step === null
+              ? signal
+                ? "Content feedback"
+                : "How can we help?"
+              : guide[step][0]}
           </h2>
           {step !== null ? (
             <>
@@ -224,90 +246,107 @@ export default function StudioHelp({
             </>
           ) : (
             <>
-              <label className="help-search">
-                <Search size={18} />
-                <input
-                  type="search"
-                  aria-label="Search help"
-                  value={query}
-                  placeholder="Try captions, credits or Instagram"
-                  onChange={(e) => search(e.target.value)}
+              {userId && workspace && !query && (
+                <FeedbackCenter
+                  onViewChange={setCenter}
+                  user={userId}
+                  workspace={workspace}
+                  signal={signal}
+                  path={path}
+                  back={close}
                 />
-              </label>
-              {userId && (
-                <button
-                  className="help-replay"
-                  onClick={() => {
-                    search("");
-                    setTopic("");
-                    setStep(0);
-                  }}
-                >
-                  Start the welcome guide <ArrowRight size={17} />
-                </button>
               )}
-              <div className="help-list" key={query}>
-                {!matches.length && (
-                  <p role="status">
-                    No matching guides. Try a shorter phrase or clear the
-                    search.
-                  </p>
-                )}
-                {groups.map((section) => (
-                  <section key={section}>
-                    <h3 className="eyebrow">{section}</h3>
-                    {matches
-                      .filter(
-                        ([url, group]) =>
-                          (relevant(url) ? "On this page" : group) === section,
-                      )
-                      .map(([url, , name, copy]) => {
-                        const login =
-                          !userId &&
-                          !["/editor", "/carousel", "/prompter"].includes(url);
-                        const restricted =
-                          member &&
-                          [
-                            "/agents",
-                            "/pipeline",
-                            "/audience",
-                            "/audience/campaigns",
-                            "/store",
-                            "/automations",
-                            "/settings/instagram",
-                          ].includes(url);
-                        return (
-                          <details key={name} open={matches.length === 1}>
-                            <summary>
-                              {name}
-                              <ChevronDown size={16} />
-                            </summary>
-                            <p>{copy}</p>
-                            {restricted ? (
-                              <small>
-                                Ask a workspace owner or admin for help with
-                                this tool.
-                              </small>
-                            ) : (
-                              url !== route && (
-                                <Link
-                                  onClick={close}
-                                  className="blue"
-                                  href={login ? "/login" : url}
-                                >
-                                  {login
-                                    ? "Sign in to the studio"
-                                    : "Open tool"}{" "}
-                                  →
-                                </Link>
-                              )
-                            )}
-                          </details>
-                        );
-                      })}
-                  </section>
-                ))}
-              </div>
+              {!signal && !inCenter && (
+                <>
+                  <label className="help-search">
+                    <Search size={18} />
+                    <input
+                      type="search"
+                      aria-label="Search help"
+                      value={query}
+                      placeholder="Try captions, credits or Instagram"
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  </label>
+                  {userId && (
+                    <button
+                      className="help-replay"
+                      onClick={() => {
+                        search("");
+                        setTopic("");
+                        setStep(0);
+                      }}
+                    >
+                      Start the welcome guide <ArrowRight size={17} />
+                    </button>
+                  )}
+                  <div className="help-list" key={query}>
+                    {!matches.length && (
+                      <p role="status">
+                        No matching guides. Try a shorter phrase or clear the
+                        search.
+                      </p>
+                    )}
+                    {groups.map((section) => (
+                      <section key={section}>
+                        <h3 className="eyebrow">{section}</h3>
+                        {matches
+                          .filter(
+                            ([url, group]) =>
+                              (relevant(url) ? "On this page" : group) ===
+                              section,
+                          )
+                          .map(([url, , name, copy]) => {
+                            const login =
+                              !userId &&
+                              !["/editor", "/carousel", "/prompter"].includes(
+                                url,
+                              );
+                            const restricted =
+                              member &&
+                              [
+                                "/agents",
+                                "/pipeline",
+                                "/audience",
+                                "/audience/campaigns",
+                                "/store",
+                                "/automations",
+                                "/settings/instagram",
+                              ].includes(url);
+                            return (
+                              <details key={name} open={matches.length === 1}>
+                                <summary>
+                                  {name}
+                                  <ChevronDown size={16} />
+                                </summary>
+                                <p>{copy}</p>
+                                {restricted ? (
+                                  <small>
+                                    Ask a workspace owner or admin for help with
+                                    this tool.
+                                  </small>
+                                ) : (
+                                  url !== route && (
+                                    <Link
+                                      onClick={close}
+                                      className="blue"
+                                      href={login ? "/login" : url}
+                                    >
+                                      {login
+                                        ? "Sign in to the studio"
+                                        : "Open tool"}{" "}
+                                      →
+                                    </Link>
+                                  )
+                                )}
+                              </details>
+                            );
+                          })}
+                      </section>
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
         </dialog>

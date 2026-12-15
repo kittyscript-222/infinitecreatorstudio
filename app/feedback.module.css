@@ -1,0 +1,80 @@
+.root,
+.root article,
+.root form,
+.root fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.root {
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.root article {
+  border: 1px solid #dce4f4;
+  border-radius: 14px;
+  background: white;
+  padding: 16px;
+  gap: 8px;
+}
+.menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
+  gap: 8px;
+}
+.root .menu button,
+.rate button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  padding: 10px;
+  justify-content: flex-start;
+}
+.root p,
+.root blockquote {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.root blockquote {
+  padding: 12px;
+  background: #f2f5ff;
+  border-left: 3px solid #3459df;
+}
+.root small,
+.rate {
+  font-size: 13px;
+  color: #566684;
+}
+.tag {
+  justify-self: start;
+  padding: 4px 9px;
+  border-radius: 8px;
+  color: #2548ba;
+  background: #edf2ff;
+  font-size: 13px;
+}
+.rate {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rate button {
+  width: auto;
+  min-height: 36px;
+}
+.root input,
+.root select,
+.root textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+.root fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.root summary {
+  cursor: pointer;
+}

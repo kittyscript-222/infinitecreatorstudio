@@ -135,6 +135,12 @@ async function sendReport(report: BrowserReport) {
   }
   logReport("browser", report);
 }
+const references: { at: number; report: BrowserReport }[] = [];
+export function recentFailures() {
+  return references
+    .filter((r) => Date.now() - r.at < 15 * 60 * 1000)
+    .map((r) => r.report);
+}
 const recent = new Map<string, number>();
 export function reportFailure(operation: Operation, error: unknown) {
   try {
@@ -151,6 +157,8 @@ export function reportFailure(operation: Operation, error: unknown) {
       const now = Date.now();
       if (now - (recent.get(key) ?? 0) < 30000) return;
       recent.set(key, now);
+      references.unshift({ at: now, report });
+      references.splice(3);
       // Public creation tools are local-only, even when editing fails.
       if (
         /^\/(editor|carousel|prompter)(?:\/|$)/.test(window.location.pathname)

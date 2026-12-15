@@ -17,7 +17,7 @@ export default async function Teleprompter({
   const d = row.piece.data;
   return (
     <Reader
-      help={{ userId: s.userId, member: s.role === "member" }}
+      help={{ workspace: s.id, userId: s.userId, member: s.role === "member" }}
       id={id}
       segments={beats(d)}
       duration={d.duration}

@@ -842,6 +842,7 @@ export default function RoughCut({
         sources[0].duration >= 60 && (
           <div ref={gallery} style={{ scrollMarginTop: 80, minWidth: 0 }}>
             <MomentCuts
+              signedIn={userId !== "guest"}
               key={sources[0].url}
               autoRank={reviewURL === sources[0].url}
               source={sources[0]}

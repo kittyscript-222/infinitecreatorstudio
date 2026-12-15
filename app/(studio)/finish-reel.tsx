@@ -1,4 +1,5 @@
 "use client";
+import { Rate } from "@/app/feedback-center";
 import Link from "next/link";
 import { queueRecording } from "@/app/recording";
 import { reportFailure } from "@/lib/failures";
@@ -1181,6 +1182,7 @@ export default function FinishReel({
       {status && <p role="status">{status}</p>}
       {ready && (
         <>
+          {recordingScope && <Rate area="Edited reel" />}
           <video
             className="footage cut-source"
             style={{

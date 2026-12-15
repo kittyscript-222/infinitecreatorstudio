@@ -1,3 +1,5 @@
+import { support } from "@/lib/db/feedback";
+import FeedbackDesk from "./feedback-desk";
 import { track } from "@/lib/trace";
 import { workerStatus } from "@/lib/db/worker";
 import { readiness } from "@/lib/readiness";
@@ -34,11 +36,34 @@ async function change(data: FormData) {
 export default async function Ops({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; p?: string }>;
+  searchParams: Promise<{ q?: string; p?: string; feedback?: string }>;
 }) {
   const host = await checkHost(),
     user = await requireSession(),
     params = await searchParams;
+  if (params.feedback !== undefined) {
+    const fp = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(100000)
+      .catch(0)
+      .parse(params.feedback);
+    return (
+      <main className="ops">
+        <div className="row">
+          <Link href="/ops">← Customers</Link>
+          <Logout />
+        </div>
+        <h1>Feedback center</h1>
+        <FeedbackDesk
+          key={fp}
+          page={fp}
+          data={await support(user.id, host).queue(fp)}
+        />
+      </main>
+    );
+  }
   const search = String(params.q ?? "")
       .trim()
       .slice(0, 254),
@@ -60,6 +85,9 @@ export default async function Ops({
       <main className="ops">
         <div className="eyebrow blue">Owner portal · Audited access</div>
         <h1>Customers</h1>
+        <Link prefetch={false} href="/ops?feedback=0">
+          Feedback center →
+        </Link>
         <details className="panel fields my-5">
           <summary>Launch configuration</summary>
           <p>

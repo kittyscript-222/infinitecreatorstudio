@@ -1,4 +1,5 @@
 "use client";
+import { Rate } from "@/app/feedback-center";
 import { reportFailure, withReference } from "@/lib/failures";
 import CustomerPicker from "@/app/customer-picker";
 import type { Choice } from "@/lib/customers";
@@ -191,6 +192,7 @@ export default function Editor({
         ← {reel ? "Reel Studio" : "Carousels"}
       </Link>
       <h1>{reel ? "Edit your reel" : "Edit your carousel"}</h1>
+      <Rate area={reel ? "Reel script" : "Carousel"} />
       <div className="row">
         <span role="status">
           {d.source} ·{" "}
@@ -468,6 +470,7 @@ export default function Editor({
               onChange={(e) => set({ ...d, caption: e.target.value })}
             />
           </label>
+          <Rate area="Caption" />
           <details>
             <summary>Repurpose for seven channels</summary>
             <p className="hint">

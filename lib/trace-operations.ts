@@ -1,4 +1,6 @@
 export const operations = [
+  "action.feedback.customer",
+  "action.feedback.owner",
   "action.actions.designAction",
   "action.actions.offerAction",
   "action.actions.saveBrand",

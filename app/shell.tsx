@@ -210,7 +210,12 @@ export default async function Shell({
         member={member}
         balance={balance}
       />
-      <StudioHelp userId={user.id} member={member} />
+      <StudioHelp
+        key={workspace.id + user.id}
+        workspace={workspace.id}
+        userId={user.id}
+        member={member}
+      />
       <nav className="studio-dock" aria-label="Quick navigation">
         <Link
           aria-current={route === "/overview" ? "page" : undefined}

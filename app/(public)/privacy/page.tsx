@@ -4,7 +4,7 @@ export default function Page() {
     <article>
       <div className="eyebrow blue">Infinite Creator Studio</div>
       <h1>Privacy notice</h1>
-      <p>Updated December 14, 2026</p>
+      <p>Updated December 15, 2026</p>
       <h2>Public video editor</h2>
       <p>
         The <a href="/editor">browser editor</a> processes clips, audio,
@@ -71,6 +71,23 @@ export default function Page() {
         sending and leave out confidential information. Connected Instagram test
         accounts can supply profile information, captions, comments and messages
         when those functions are enabled.
+      </p>
+      <h2>Feedback and support</h2>
+      <p>
+        When you submit feedback, we store it in Supabase with your account,
+        studio and any attachment you choose. Support administrators can review
+        it and reply privately. Bug reports can include browser, operating
+        system, screen category, release version and recent error references.
+        You can turn these off before sending. Recordings may contain sound and
+        metadata.
+      </p>
+      <p>
+        Delete a report and its attachment in Help → My requests. If you opt
+        into email updates, Resend can process your address and request status.
+        Voting stores your choice with your account and shows the total to
+        others. We may send aggregate counts to Claude to identify common
+        problems. If you choose to apply a rating to future writing, a preset
+        writing tip goes to Claude until you remove that rating.
       </p>
       <h2>Waitlist and requests</h2>
       <p>

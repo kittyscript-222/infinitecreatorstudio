@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { type Draft, paths, styleSchema } from "@/lib/ai/model";
+import { workPath, formatName, reviewLabels as labels } from "@/lib/work-links";
+import { type Draft, styleSchema } from "@/lib/ai/model";
 import { themes } from "@/lib/themes";
-import { labels } from "@/lib/db/editorial";
+
 import { CreateButton } from "./launch";
 import {
   Clapperboard,
@@ -32,12 +33,7 @@ const symbols = {
   idea: Bookmark,
   trend: Radar,
 };
-const names = {
-  carousel: "Carousel",
-  reel: "Reel",
-  idea: "Idea",
-  trend: "Trend",
-};
+
 export default function PostGallery({
   items,
   archived = false,
@@ -56,15 +52,12 @@ export default function PostGallery({
           alignment = style?.alignment ?? "left";
         const Icon = symbols[item.kind],
           url = "/content/" + item.id;
-        const edit =
-          !archived &&
-          ["carousel", "reel"].includes(item.kind) &&
-          ["changes", "draft"].includes(item.review);
+
         return (
           <article key={item.id} className={css.card}>
             <Link
               className={css.cover}
-              href={edit ? paths[item.kind] + "/" + item.id : url}
+              href={archived ? url : workPath(item)}
               style={{
                 color: photo ? "white" : palette[1],
                 backgroundColor: palette[0],
@@ -77,7 +70,7 @@ export default function PostGallery({
             >
               <span>
                 <Icon size={16} />
-                {item.story ? "Story" : names[item.kind]}
+                {formatName(item)}
                 <small>{item.platform}</small>
               </span>
               <strong

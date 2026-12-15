@@ -785,6 +785,18 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal(await outsider.detail(id), undefined);
       assert.equal((await outsider.search({})).total, 0);
       assert.equal((await team.search({ q: "new opening" })).total, 1);
+      const matches = await team.findWork("NEW opening");
+      assert.ok(matches.some((piece) => piece.id === id));
+      assert.deepEqual(Object.keys(matches[0]).sort(), [
+        "id",
+        "kind",
+        "review",
+        "story",
+        "title",
+      ]);
+      assert.deepEqual(await outsider.findWork("new opening"), []);
+      assert.deepEqual(await team.findWork("new opening", randomUUID()), []);
+      assert.deepEqual(await team.findWork("new%opening"), []);
       assert.equal((await detail()).events.length, 3);
       assert.ok("error" in (await act("approve")));
       assert.deepEqual(await act("submit"), { id });
@@ -901,6 +913,7 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal((await x.item(copy.id)).version, 1);
       await act("archive");
       assert.equal((await team.search({ state: "archived" })).total, 1);
+      assert.ok(!(await team.findWork("")).some((piece) => piece.id === id));
       await act("restore");
       assert.equal((await x.item(id)).review, "draft");
       await x.edit(id, 3, { ...d, style: { ...d.style, photo: image } }, null);

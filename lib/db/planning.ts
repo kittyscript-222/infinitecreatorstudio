@@ -51,7 +51,7 @@ export function planning(user: string, id: string) {
               account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
             ),
           )
-          .orderBy(desc(pieces.createdAt))
+          .orderBy(desc(pieces.updatedAt), desc(pieces.id))
           .limit(500),
       ),
     move: (

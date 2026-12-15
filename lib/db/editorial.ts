@@ -12,12 +12,7 @@ import {
   stageOfReview,
 } from "./schema";
 import { check, kinds } from "../ai/model";
-export const labels = {
-  draft: "Draft",
-  review: "In review",
-  changes: "Changes requested",
-  approved: "Approved",
-};
+export { reviewLabels as labels } from "../work-links";
 const command = z.object({
   id: z.uuid(),
   sequence: z.number().int().nonnegative(),
@@ -47,6 +42,45 @@ export function editorial(user: string, workspace: string) {
   const scope = eq(pieces.workspaceId, workspace);
   const byId = (id: string) => and(scope, eq(pieces.id, id));
   return {
+    // Keep quick search light. Never return a draft body to the tool finder.
+    findWork: (term: string, account?: string) =>
+      run(async (tx) => {
+        const needle = term.toLowerCase();
+        const title = sql`strpos(lower(${pieces.title}),${needle})`;
+        return tx
+          .select({
+            id: pieces.id,
+            title: pieces.title,
+            kind: pieces.kind,
+            review: pieces.review,
+            story: sql<boolean>`coalesce(${pieces.data}->>'story','false')='true'`,
+          })
+          .from(pieces)
+          .where(
+            and(
+              scope,
+              eq(pieces.archived, false),
+              account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
+              needle
+                ? or(
+                    sql`${title}>0`,
+                    sql`strpos(lower(${pieces.data}->>'caption'),${needle})>0`,
+                    sql`strpos(lower(${pieces.data}->>'topic'),${needle})>0`,
+                  )
+                : undefined,
+            ),
+          )
+          .orderBy(
+            ...(needle
+              ? [
+                  sql`case when ${title}=1 then 0 when ${title}>1 then 1 else 2 end`,
+                ]
+              : []),
+            desc(pieces.updatedAt),
+            desc(pieces.id),
+          )
+          .limit(needle ? 8 : 4);
+      }),
     search: (input: unknown, account?: string) =>
       run(async (tx) => {
         const f = filters.parse(input),

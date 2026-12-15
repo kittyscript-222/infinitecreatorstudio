@@ -2,7 +2,11 @@
 
 ## A first session in the studio
 
-Choose the workspace and profile in **My studio** before you begin. You can make and export a post without connecting Instagram. Open **Find a tool** with Ctrl+K or ⌘K, search for a task such as “slides”, and choose a result. Enter opens the first match. Escape closes the list. Use **?** for instructions and to replay the welcome guide.
+Choose the workspace and profile in **My studio** before you begin. You can make and export a post without connecting Instagram. Open **Search studio** with Ctrl+K or ⌘K. It shows recent work for the selected profile. Type part of a title, caption or topic to find saved work, or a task such as “slides” to find a tool. Use the arrows to move through the results and Enter to open your selection. Escape closes the list. Use **?** for instructions and to replay the welcome guide.
+
+On **Home**, choose Make a carousel, Write a reel or Create a story to open the composer with that format selected. Use **Edit a video** or drag up to ten clips onto the shortcuts to begin a local rough cut in Reel Studio. **Continue editing** opens the most recently updated unscheduled draft. Scheduled work stays on the calendar.
+
+The video toolbar keeps **Trim**, **Style**, **Captions**, **Preview** and **Export** together. Preview renders the current edit locally. Export takes you to the resolution options. **Save on device** keeps the quick cut in this browser. On Home, use **Reopen saved cut** with the same profile to pick up where you left off.
 
 ### From a note to a scheduled post
 

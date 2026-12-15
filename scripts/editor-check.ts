@@ -1,3 +1,4 @@
+import { homeFlow } from "./home-flow";
 import { customerFlow } from "./customer-flow";
 import { creationFlow } from "./creation-flow";
 import { voiceFlow } from "./voice-flow";
@@ -125,6 +126,7 @@ async function edit(
         : route.abort(),
     );
     if (
+      process.argv.includes("--home-only") ||
       process.argv.includes("--customer-only") ||
       process.argv.includes("--voice-only") ||
       process.argv.includes("--creator-only") ||
@@ -135,8 +137,12 @@ async function edit(
       await context.addCookies([
         { name: "authjs.session-token", value: token, url: origin },
       ]);
-      if (process.argv.includes("--customer-only"))
-        return await customerFlow(context, origin, partial);
+      if (process.argv.includes("--customer-only")) {
+        await customerFlow(context, origin, partial);
+        return await homeFlow(context, origin, files);
+      }
+      if (process.argv.includes("--home-only"))
+        return await homeFlow(context, origin, files);
       if (process.argv.includes("--creator-only"))
         return await creationFlow(context, origin, files);
       if (process.argv.includes("--voice-only"))

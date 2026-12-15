@@ -2,8 +2,16 @@
 import { useEffect, useRef, useState, useReducer } from "react";
 import { draftSignature } from "@/lib/reconcile-draft";
 import { useEditExit } from "./use-edit-exit";
-import { takeFootage } from "../footage";
-import { Film, Scissors, Upload } from "lucide-react";
+import { takeFootage, type IncomingClips } from "../footage";
+import {
+  Film,
+  Scissors,
+  Upload,
+  SlidersHorizontal,
+  Captions,
+  Play,
+  Download,
+} from "lucide-react";
 import { alternateCut } from "@/lib/rough-cut";
 import { cutDuration, history, historyFor } from "@/lib/reel-timeline";
 import {
@@ -25,7 +33,8 @@ import {
   type Source,
   type Shot,
 } from "@/lib/rough-cut";
-import FinishReel from "./finish-reel";
+import css from "./cut-tools.module.css";
+import FinishReel, { type FinishControls } from "./finish-reel";
 import { download } from "@/lib/render";
 import { openBackup, packReel } from "@/lib/reel-backup";
 import { encode } from "@/lib/reel";
@@ -65,6 +74,15 @@ export default function RoughCut({
   const [dropIndex, markDrop] = useState<number>();
   const sourcePlayer = useRef<HTMLVideoElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const controls = useRef<FinishControls>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const reveal = useRef(false);
+  useEffect(() => {
+    if (reveal.current && toolbar.current && sources.length) {
+      reveal.current = false;
+      toolbar.current.scrollIntoView({ block: "start" });
+    }
+  }, [sources]);
   useEffect(() => {
     const row = strip.current;
     const item = row?.children[selected];
@@ -81,7 +99,8 @@ export default function RoughCut({
   const storageKey = projectKey(
     userId,
     workspace,
-    quick && account ? reelId + ":" + account : reelId,
+    reelId,
+    quick ? account : undefined,
   );
   const [revision, setRevision] = useState<string | null>(null);
   const exists = revision !== null;
@@ -131,16 +150,42 @@ export default function RoughCut({
   const canvas = useRef<HTMLCanvasElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
-  const [incoming, receive] = useState<ReturnType<typeof takeFootage>>();
+  const [incoming, receive] = useState<IncomingClips>();
+  const acceptFootage = useRef<() => void>(() => {});
+  // Keep the event listener current without reattaching it during every render.
+  useEffect(() => {
+    acceptFootage.current = () => {
+      const queued = takeFootage([workspace, userId, account].join(":"));
+      if (!queued) return;
+      if (queued.action === "restore") {
+        if (!busy && !disabled && !controller.current) void device("restore");
+        return;
+      }
+      // Only the Home shortcut may start local analysis immediately. Never replace an open edit.
+      if (
+        queued.action === "arrange" &&
+        !sources.length &&
+        !busy &&
+        !disabled &&
+        !controller.current
+      ) {
+        void arrange(queued.files, false, queued.brief);
+      } else receive(queued);
+    };
+  });
   useEffect(() => {
     if (!quick || userId === "guest") return;
+    let live = true;
     function listen() {
-      const files = takeFootage([workspace, userId, account].join(":"));
-      if (files) receive(files);
+      if (live) acceptFootage.current();
     }
-    listen();
+    // Let mount cleanup finish before consuming the single-use handoff.
+    queueMicrotask(listen);
     window.addEventListener("studio-footage", listen);
-    return () => window.removeEventListener("studio-footage", listen);
+    return () => {
+      live = false;
+      window.removeEventListener("studio-footage", listen);
+    };
   }, [workspace, userId, account, quick]);
   const input = useRef<HTMLInputElement>(null);
   const times = beats(draft);
@@ -156,6 +201,13 @@ export default function RoughCut({
   const [rendering, setRendering] = useState(false);
   const busy = !!task || rendering || storageBusy;
   const playing = task === "Preview" || task === "Export";
+  // Seek the existing player while scrubbing. Remounting for every frame reloads the file.
+  useEffect(() => {
+    const v = sourcePlayer.current;
+    if (!v || shot?.start === undefined || !v.readyState) return;
+    v.pause();
+    v.currentTime = shot.start;
+  }, [shot?.start, selected, clip?.url, playing]);
   useEffect(() => onBusy(busy), [busy, onBusy]);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(
@@ -318,6 +370,7 @@ export default function RoughCut({
                 ),
                 music: data.finish.music,
               };
+        reveal.current = quick;
         setSources(reopened);
         setSnapshot(data.finish);
         frame(data.focus);
@@ -441,6 +494,7 @@ export default function RoughCut({
         : plan(next, times, picks?.picks, picks?.directions);
       if (files && quick && briefText !== brief)
         restoreDraft({ ...draft, caption: "Brief:" + briefText });
+      reveal.current = !!files && quick;
       setSources(next);
       split(undefined);
       notify("");
@@ -562,7 +616,7 @@ export default function RoughCut({
       ),
   );
   return (
-    <div className="fields">
+    <div className={"fields " + css.editor}>
       {incoming && (
         <div className="inset fields">
           <strong>
@@ -600,7 +654,9 @@ export default function RoughCut({
       />
       <button
         type="button"
-        className={"cut-drop" + (drag ? " over" : "")}
+        className={
+          "cut-drop" + (drag ? " over" : "") + (shot ? " " + css.compact : "")
+        }
         aria-disabled={busy}
         onClick={() => {
           if (!busy) input.current?.click();
@@ -622,7 +678,9 @@ export default function RoughCut({
             ? "Replace footage"
             : "Drop videos here or choose files"}
         </strong>
-        <small>Up to 10 clips · Automatic rough cut · On this device</small>
+        {!shot && (
+          <small>Up to 10 clips · Automatic rough cut · On this device</small>
+        )}
       </button>
       <div className="camera-capture">
         <input
@@ -742,418 +800,479 @@ export default function RoughCut({
           </button>
         </div>
       )}
-      <canvas
-        className="footage cut-player"
-        hidden={!playing}
-        ref={canvas}
-        aria-label="Reel playback"
-      />
       {shot && (
         <>
-          <div className="row">
-            <strong>
-              <Scissors size={16} /> {shots.length}{" "}
-              {shots.length === 1 ? "shot" : "shots"} · {duration.toFixed(2)}s
-            </strong>
+          <div
+            role="group"
+            aria-label="Edit your reel"
+            ref={toolbar}
+            className={css.tools}
+          >
             <button
-              className="secondary"
+              type="button"
               disabled={busy}
-              onClick={() => arrange()}
+              onClick={() => {
+                strip.current
+                  ?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+                  ?.focus({ preventScroll: true });
+                strip.current?.scrollIntoView({ block: "start" });
+              }}
             >
-              Rebuild cut
+              <Scissors size={17} />
+              Trim
             </button>
+            {(
+              [
+                ["style", "Style", SlidersHorizontal],
+                ["captions", "Captions", Captions],
+                ["preview", "Preview", Play],
+                ["export", "Export", Download],
+              ] as const
+            ).map(([target, label, Icon]) => (
+              <button
+                key={target}
+                type="button"
+                disabled={busy || stale || disabled}
+                className={target === "preview" ? css.play : undefined}
+                onClick={() => {
+                  sourcePlayer.current?.pause();
+                  controls.current?.open(target);
+                }}
+              >
+                <Icon size={17} />
+                {label}
+              </button>
+            ))}
           </div>
-          <p className="hint">
-            {script && script !== sceneKey
-              ? quick
-                ? "Brief changed. Rebuild to match it."
-                : "Script changed. Rebuild to match the new lines."
-              : message}{" "}
-            {repeats ? "Some footage repeats. " : ""}Rebuilding replaces manual
-            trims. Save on device before leaving.
-          </p>
-          {cloudScenes && (
-            <details>
-              <summary>Edit with Claude</summary>
-              <p className="hint">
-                Send three small frames per clip and{" "}
-                {quick ? "the editing brief" : "five script lines"} to Claude
-                (Anthropic). Provider charges may apply. Full videos stay on
-                this device. Use Undo cut and Redo cut to compare edits without
-                sending frames again.
-              </p>
+          <div className={css.desk}>
+            <div className="row">
+              <strong className={css.count}>
+                <Scissors size={16} /> {shots.length}{" "}
+                {shots.length === 1 ? "shot" : "shots"} · {duration.toFixed(2)}s
+              </strong>
               <button
                 className="secondary"
                 disabled={busy}
-                onClick={() => arrange(undefined, true)}
+                onClick={() => arrange()}
               >
-                Send frames to Claude
+                Rebuild cut
               </button>
-            </details>
-          )}
-          {stale && (
-            <p role="alert">
-              Timing changed. Rebuild the cut to sync your shots.
+            </div>
+            <p className="hint">
+              {script && script !== sceneKey
+                ? quick
+                  ? "Brief changed. Rebuild to match it."
+                  : "Script changed. Rebuild to match the new lines."
+                : message}{" "}
+              {repeats ? "Some footage repeats. " : ""}Rebuilding replaces
+              manual trims. Save on device before leaving.
             </p>
-          )}
-          {quick && (
-            <div className="actions-inline">
+            {cloudScenes && (
+              <details>
+                <summary>Edit with Claude</summary>
+                <p className="hint">
+                  Send three small frames per clip and{" "}
+                  {quick ? "the editing brief" : "five script lines"} to Claude
+                  (Anthropic). Provider charges may apply. Full videos stay on
+                  this device. Use Undo cut and Redo cut to compare edits
+                  without sending frames again.
+                </p>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => arrange(undefined, true)}
+                >
+                  Send frames to Claude
+                </button>
+              </details>
+            )}
+            {stale && (
+              <p role="alert">
+                Timing changed. Rebuild the cut to sync your shots.
+              </p>
+            )}
+            {quick && (
+              <div className="actions-inline">
+                <button
+                  className="secondary"
+                  disabled={busy || stale}
+                  onClick={() => {
+                    edit({
+                      type: "order",
+                      durations: sources.map((s) => s.duration),
+                    });
+                    split(undefined);
+                    fail("");
+                  }}
+                >
+                  Use file order
+                </button>
+                <span className="hint">
+                  Use each clip once, up to 60s. Drag a shot to move it or use
+                  the buttons below.
+                </span>
+              </div>
+            )}
+            <div
+              ref={strip}
+              className="cut-strip"
+              aria-label="Shots in playback order"
+            >
+              {shots.map((s, i) => {
+                const source = sources[s.source];
+                const sample = source.samples.reduce((a, b) =>
+                  Math.abs(a.time - s.start - s.length / 2) <
+                  Math.abs(b.time - s.start - s.length / 2)
+                    ? a
+                    : b,
+                );
+                return (
+                  <button
+                    key={i}
+                    aria-pressed={selected === i}
+                    draggable={quick && !busy}
+                    className={dropIndex === i ? "drop-target" : undefined}
+                    onDragStart={(e) => {
+                      if (!quick || busy) return;
+                      dragged.current = i;
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", String(i + 1));
+                    }}
+                    onDragOver={(e) => {
+                      if (dragged.current === null || busy) return;
+                      e.preventDefault();
+                      markDrop(i);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragged.current !== null && !busy)
+                        move(dragged.current, i);
+                      dragged.current = null;
+                      markDrop(undefined);
+                    }}
+                    onDragEnd={() => {
+                      dragged.current = null;
+                      markDrop(undefined);
+                    }}
+                    disabled={busy}
+                    onClick={() => {
+                      edit({ type: "select", index: i });
+                      split(undefined);
+                    }}
+                    title={source.name}
+                  >
+                    <span
+                      style={{ backgroundImage: "url(" + sample.image + ")" }}
+                    />
+                    {quick ? "#" + (i + 1) : times[s.beat].name} ·{" "}
+                    {+s.length.toFixed(2)}s
+                  </button>
+                );
+              })}
+            </div>
+            <div className={css.monitor}>
+              <canvas
+                className="footage cut-player"
+                hidden={!playing}
+                ref={canvas}
+                aria-label="Reel playback"
+              />
+              {quick && (
+                <p className="hint" aria-live="polite">
+                  Shot {selected + 1} of {shots.length} ·{" "}
+                  {cutDuration(shots.slice(0, selected)).toFixed(2)}–
+                  {cutDuration(shots.slice(0, selected + 1)).toFixed(2)}s ·{" "}
+                  {clip.name}
+                </p>
+              )}
+              {!playing && (
+                <video
+                  className="footage cut-source"
+                  ref={sourcePlayer}
+                  playsInline
+                  controls
+                  src={clip.url}
+                  key={clip.url}
+                  aria-label={"Source shot " + (selected + 1)}
+                  onLoadedMetadata={(e) => {
+                    e.currentTarget.currentTime = shot.start;
+                  }}
+                  onPlay={(e) => {
+                    if (
+                      e.currentTarget.currentTime >= shot.start + shot.length ||
+                      e.currentTarget.currentTime < shot.start
+                    )
+                      e.currentTarget.currentTime = shot.start;
+                  }}
+                  onTimeUpdate={(e) => {
+                    if (e.currentTarget.currentTime >= shot.start + shot.length)
+                      e.currentTarget.pause();
+                  }}
+                  style={{ objectPosition: focus + "% center" }}
+                />
+              )}
+            </div>
+            {quick && (
+              <details>
+                <summary>Try another cut</summary>
+                <p className="hint">
+                  Start again from the original footage. Sequential follows
+                  recording order, Highlights selects clear frames, and Fast
+                  montage changes shots at least every 1.5 seconds. Review
+                  speech and caption timing. Undo restores the previous cut.
+                </p>
+                <div className="actions-inline">
+                  {(["Sequential", "Highlights", "Fast montage"] as const).map(
+                    (style) => (
+                      <button
+                        type="button"
+                        key={style}
+                        disabled={busy}
+                        className="secondary"
+                        onClick={() => {
+                          const alternative = alternateCut(
+                            sources,
+                            times,
+                            style,
+                          );
+                          if (!alternative.length || alternative.length > 256) {
+                            fail("Try a shorter target length.");
+                            return;
+                          }
+                          split(undefined);
+                          fail("");
+                          notify("");
+                          edit({
+                            type: "rebuild",
+                            shots: alternative,
+                            plan: {
+                              timing: key,
+                              script: "",
+                              message:
+                                style +
+                                " · Local edit. Review audio and captions.",
+                            },
+                          });
+                        }}
+                      >
+                        {style}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </details>
+            )}
+            <div className={css.adjust}>
               <button
                 className="secondary"
-                disabled={busy || stale}
+                disabled={busy || !timeline.past.length}
                 onClick={() => {
-                  edit({
-                    type: "order",
-                    durations: sources.map((s) => s.duration),
-                  });
-                  split(undefined);
+                  edit({ type: "undo" });
                   fail("");
+                  split(undefined);
                 }}
               >
-                Use file order
+                Undo cut
               </button>
-              <span className="hint">
-                Use each clip once, up to 60s. Drag a shot to move it or use the
-                buttons below.
-              </span>
-            </div>
-          )}
-          <div
-            ref={strip}
-            className="cut-strip"
-            aria-label="Shots in playback order"
-          >
-            {shots.map((s, i) => {
-              const source = sources[s.source];
-              const sample = source.samples.reduce((a, b) =>
-                Math.abs(a.time - s.start - s.length / 2) <
-                Math.abs(b.time - s.start - s.length / 2)
-                  ? a
-                  : b,
-              );
-              return (
-                <button
-                  key={i}
-                  aria-pressed={selected === i}
-                  draggable={quick && !busy}
-                  className={dropIndex === i ? "drop-target" : undefined}
-                  onDragStart={(e) => {
-                    if (!quick || busy) return;
-                    dragged.current = i;
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData("text/plain", String(i + 1));
-                  }}
-                  onDragOver={(e) => {
-                    if (dragged.current === null || busy) return;
-                    e.preventDefault();
-                    markDrop(i);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (dragged.current !== null && !busy)
-                      move(dragged.current, i);
-                    dragged.current = null;
-                    markDrop(undefined);
-                  }}
-                  onDragEnd={() => {
-                    dragged.current = null;
-                    markDrop(undefined);
-                  }}
-                  disabled={busy}
-                  onClick={() => {
-                    edit({ type: "select", index: i });
-                    split(undefined);
-                  }}
-                  title={source.name}
-                >
-                  <span
-                    style={{ backgroundImage: "url(" + sample.image + ")" }}
-                  />
-                  {quick ? "#" + (i + 1) : times[s.beat].name} ·{" "}
-                  {+s.length.toFixed(2)}s
-                </button>
-              );
-            })}
-          </div>
-          {quick && (
-            <details>
-              <summary>Try another cut</summary>
-              <p className="hint">
-                Start again from the original footage. Sequential follows
-                recording order, Highlights selects clear frames, and Fast
-                montage changes shots at least every 1.5 seconds. Review speech
-                and caption timing. Undo restores the previous cut.
-              </p>
-              <div className="actions-inline">
-                {(["Sequential", "Highlights", "Fast montage"] as const).map(
-                  (style) => (
-                    <button
-                      type="button"
-                      key={style}
-                      disabled={busy}
-                      className="secondary"
-                      onClick={() => {
-                        const alternative = alternateCut(sources, times, style);
-                        if (!alternative.length || alternative.length > 256) {
-                          fail("Try a shorter target length.");
-                          return;
-                        }
-                        split(undefined);
-                        fail("");
-                        notify("");
-                        edit({
-                          type: "rebuild",
-                          shots: alternative,
-                          plan: {
-                            timing: key,
-                            script: "",
-                            message:
-                              style +
-                              " · Local edit. Review audio and captions.",
-                          },
-                        });
-                      }}
-                    >
-                      {style}
-                    </button>
-                  ),
-                )}
-              </div>
-            </details>
-          )}
-          <div className="actions-inline">
-            <button
-              className="secondary"
-              disabled={busy || !timeline.past.length}
-              onClick={() => {
-                edit({ type: "undo" });
-                fail("");
-                split(undefined);
-              }}
-            >
-              Undo cut
-            </button>
-            <button
-              className="secondary"
-              disabled={busy || !timeline.future.length}
-              onClick={() => {
-                edit({ type: "redo" });
-                fail("");
-                split(undefined);
-              }}
-            >
-              Redo cut
-            </button>
-            <button
-              className="secondary"
-              disabled={busy || !selected}
-              onClick={() => swap(selected - 1)}
-            >
-              {quick ? "Move earlier" : "Swap earlier"}
-            </button>
-            <button
-              className="secondary"
-              disabled={busy || selected === shots.length - 1}
-              onClick={() => swap(selected + 1)}
-            >
-              {quick ? "Move later" : "Swap later"}
-            </button>
-            {quick && (
-              <>
-                <button
-                  className="secondary"
-                  disabled={
-                    busy ||
-                    shots.length >= 256 ||
-                    duration + shot.length > 60.0000001
-                  }
-                  onClick={() => {
-                    edit({ type: "duplicate" });
-                    split(undefined);
-                  }}
-                >
-                  Duplicate shot
-                </button>
-                <button
-                  className="secondary"
-                  disabled={busy || duration - shot.length < 0.249999}
-                  onClick={() => {
-                    edit({ type: "delete" });
-                    split(undefined);
-                  }}
-                >
-                  Delete shot
-                </button>
-              </>
-            )}
-          </div>
-          {quick && (
-            <p className="hint" aria-live="polite">
-              Shot {selected + 1} of {shots.length} ·{" "}
-              {cutDuration(shots.slice(0, selected)).toFixed(2)}–
-              {cutDuration(shots.slice(0, selected + 1)).toFixed(2)}s ·{" "}
-              {clip.name}
-            </p>
-          )}
-          {!playing && (
-            <video
-              className="footage cut-source"
-              ref={sourcePlayer}
-              playsInline
-              controls
-              src={clip.url}
-              key={clip.url + ":" + shot.start + ":" + selected}
-              onLoadedMetadata={(e) => {
-                e.currentTarget.currentTime = shot.start;
-              }}
-              onPlay={(e) => {
-                if (
-                  e.currentTarget.currentTime >= shot.start + shot.length ||
-                  e.currentTarget.currentTime < shot.start
-                )
-                  e.currentTarget.currentTime = shot.start;
-              }}
-              onTimeUpdate={(e) => {
-                if (e.currentTarget.currentTime >= shot.start + shot.length)
-                  e.currentTarget.pause();
-              }}
-              style={{ objectPosition: focus + "% center" }}
-            />
-          )}
-          <fieldset disabled={busy} className="fields">
-            <label>
-              {quick
-                ? "Source for shot " + (selected + 1)
-                : "Shot " + (selected + 1) + " · " + times[shot.beat].text}
-              <select
-                value={shot.source}
-                onChange={(e) => change({ source: +e.target.value, start: 0 })}
+              <button
+                className="secondary"
+                disabled={busy || !timeline.future.length}
+                onClick={() => {
+                  edit({ type: "redo" });
+                  fail("");
+                  split(undefined);
+                }}
               >
-                {sources.map((s, i) => (
-                  <option key={i} value={i} disabled={s.duration < shot.length}>
-                    {i + 1}. {s.name} ({s.duration.toFixed(1)}s)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Trim start · {shot.start.toFixed(2)}s
-              <input
-                type="range"
-                min={0}
-                step="any"
-                max={Math.max(0, clip.duration - shot.length)}
-                value={shot.start}
-                onChange={(e) => change({ start: +e.target.value }, true)}
-                onPointerUp={() => edit({ type: "release" })}
-                onPointerCancel={() => edit({ type: "release" })}
-                onKeyUp={() => edit({ type: "release" })}
-                onBlur={() => edit({ type: "release" })}
-              />
-            </label>
-            {shot.length >= 0.5 && shots.length < 256 && (
-              <div className="cut-pair">
-                <label>
-                  Split at {(splitAt ?? shot.length / 2).toFixed(2)}s
-                  <input
-                    type="range"
-                    min=".25"
-                    max={shot.length - 0.25}
-                    step="any"
-                    value={splitAt ?? shot.length / 2}
-                    onChange={(e) => {
-                      const at = +e.target.value;
-                      split(at);
-                      const video = sourcePlayer.current;
-                      if (video) {
-                        video.pause();
-                        video.currentTime = shot.start + at;
-                      }
+                Redo cut
+              </button>
+              <button
+                className="secondary"
+                disabled={busy || !selected}
+                onClick={() => swap(selected - 1)}
+              >
+                {quick ? "Move earlier" : "Swap earlier"}
+              </button>
+              <button
+                className="secondary"
+                disabled={busy || selected === shots.length - 1}
+                onClick={() => swap(selected + 1)}
+              >
+                {quick ? "Move later" : "Swap later"}
+              </button>
+              {quick && (
+                <>
+                  <button
+                    className="secondary"
+                    disabled={
+                      busy ||
+                      shots.length >= 256 ||
+                      duration + shot.length > 60.0000001
+                    }
+                    onClick={() => {
+                      edit({ type: "duplicate" });
+                      split(undefined);
                     }}
-                  />
-                </label>
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    edit({ type: "split", at: splitAt ?? shot.length / 2 });
-                    split(undefined);
-                  }}
+                  >
+                    Duplicate shot
+                  </button>
+                  <button
+                    className="secondary"
+                    disabled={busy || duration - shot.length < 0.249999}
+                    onClick={() => {
+                      edit({ type: "delete" });
+                      split(undefined);
+                    }}
+                  >
+                    Delete shot
+                  </button>
+                </>
+              )}
+            </div>
+            <fieldset disabled={busy} className="fields">
+              <label>
+                {quick
+                  ? "Source for shot " + (selected + 1)
+                  : "Shot " + (selected + 1) + " · " + times[shot.beat].text}
+                <select
+                  value={shot.source}
+                  onChange={(e) =>
+                    change({ source: +e.target.value, start: 0 })
+                  }
                 >
-                  Split shot
-                </button>
-                {quick && (
-                  <>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        edit({
-                          type: "split",
-                          at: splitAt ?? shot.length / 2,
-                          keep: "before",
-                        });
-                        split(undefined);
-                      }}
+                  {sources.map((s, i) => (
+                    <option
+                      key={i}
+                      value={i}
+                      disabled={s.duration < shot.length}
                     >
-                      Keep before split
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        edit({
-                          type: "split",
-                          at: splitAt ?? shot.length / 2,
-                          keep: "after",
-                        });
-                        split(undefined);
+                      {i + 1}. {s.name} ({s.duration.toFixed(1)}s)
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Trim start · {shot.start.toFixed(2)}s
+                <input
+                  type="range"
+                  min={0}
+                  step="any"
+                  max={Math.max(0, clip.duration - shot.length)}
+                  value={shot.start}
+                  onChange={(e) => change({ start: +e.target.value }, true)}
+                  onPointerUp={() => edit({ type: "release" })}
+                  onPointerCancel={() => edit({ type: "release" })}
+                  onKeyUp={() => edit({ type: "release" })}
+                  onBlur={() => edit({ type: "release" })}
+                />
+              </label>
+              {shot.length >= 0.5 && shots.length < 256 && (
+                <div className="cut-pair">
+                  <label>
+                    Split at {(splitAt ?? shot.length / 2).toFixed(2)}s
+                    <input
+                      type="range"
+                      min=".25"
+                      max={shot.length - 0.25}
+                      step="any"
+                      value={splitAt ?? shot.length / 2}
+                      onChange={(e) => {
+                        const at = +e.target.value;
+                        split(at);
+                        const video = sourcePlayer.current;
+                        if (video) {
+                          video.pause();
+                          video.currentTime = shot.start + at;
+                        }
                       }}
-                    >
-                      Keep after split
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-            <label>
-              Horizontal focus · {focus}%
-              <input
-                type="range"
-                value={focus}
-                onChange={(e) => frame(+e.target.value)}
-              />
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={punch}
-                onChange={(e) => zoom(e.target.checked)}
-              />{" "}
-              Punch in on beats 2 and 4
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={mp4}
-                onChange={(e) => format(e.target.checked)}
-              />{" "}
-              Export MP4 (requires H.264)
-            </label>
-            <details>
-              <summary>Basic vertical export without finishing edits</summary>
-              <div className="actions-inline">
-                <button
-                  className="secondary"
-                  disabled={stale || disabled}
-                  onClick={() => play(false)}
-                >
-                  <Film size={16} /> Preview cut
-                </button>
-                <button disabled={stale || disabled} onClick={() => play(true)}>
-                  Export {+duration.toFixed(2)}s reel
-                </button>
-              </div>
-            </details>
-          </fieldset>
+                    />
+                  </label>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      edit({ type: "split", at: splitAt ?? shot.length / 2 });
+                      split(undefined);
+                    }}
+                  >
+                    Split shot
+                  </button>
+                  {quick && (
+                    <>
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          edit({
+                            type: "split",
+                            at: splitAt ?? shot.length / 2,
+                            keep: "before",
+                          });
+                          split(undefined);
+                        }}
+                      >
+                        Keep before split
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          edit({
+                            type: "split",
+                            at: splitAt ?? shot.length / 2,
+                            keep: "after",
+                          });
+                          split(undefined);
+                        }}
+                      >
+                        Keep after split
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              <label>
+                Horizontal focus · {focus}%
+                <input
+                  type="range"
+                  value={focus}
+                  onChange={(e) => frame(+e.target.value)}
+                />
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={punch}
+                  onChange={(e) => zoom(e.target.checked)}
+                />{" "}
+                Punch in on beats 2 and 4
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={mp4}
+                  onChange={(e) => format(e.target.checked)}
+                />{" "}
+                Export MP4 (requires H.264)
+              </label>
+              <details>
+                <summary>Basic vertical export without finishing edits</summary>
+                <div className="actions-inline">
+                  <button
+                    className="secondary"
+                    disabled={stale || disabled}
+                    onClick={() => play(false)}
+                  >
+                    <Film size={16} /> Preview cut
+                  </button>
+                  <button
+                    disabled={stale || disabled}
+                    onClick={() => play(true)}
+                  >
+                    Export {+duration.toFixed(2)}s reel
+                  </button>
+                </div>
+              </details>
+            </fieldset>
+          </div>
           <FinishReel
+            controls={controls}
             quick={quick}
             key={sources[0]?.url}
             snapshot={snapshot}

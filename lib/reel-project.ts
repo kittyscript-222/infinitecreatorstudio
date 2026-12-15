@@ -1,3 +1,5 @@
+import { cutDatabase } from "./device-cuts";
+export { projectKey } from "./device-cuts";
 import { cutDuration } from "./reel-timeline";
 import { beats, editable, type Draft } from "./ai/model";
 import type { Shot, Source } from "./rough-cut";
@@ -17,9 +19,6 @@ export type ReelProject = {
   mp4: boolean;
 };
 
-export function projectKey(user: string, workspace: string, reel: string) {
-  return JSON.stringify([user, workspace, reel]);
-}
 export function validTimeline(
   shots: Shot[],
   durations: number[],
@@ -58,15 +57,6 @@ export function validTimeline(
   );
 }
 
-function database() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("ics-reel-projects", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("cuts");
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve(request.result);
-  });
-}
-
 // Existing v1 browser copies only have a timestamp. Portable backups do not
 // carry a storage revision, even when exported from an open device copy.
 type DeviceCopy = ReelProject & { revision?: string };
@@ -90,7 +80,7 @@ export async function localProject(
   key: string,
   change?: { expected: string | null; project: ReelProject | null },
 ) {
-  const db = await database();
+  const db = await cutDatabase();
   try {
     return await new Promise<DeviceCopy | undefined>((resolve, reject) => {
       const tx = db.transaction("cuts", change ? "readwrite" : "readonly");

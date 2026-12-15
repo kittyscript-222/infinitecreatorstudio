@@ -32,7 +32,7 @@ import { costs } from "@/lib/credits";
 import { createDraft, launchOptions } from "./(studio)/create";
 import CustomerPicker from "./customer-picker";
 import VoiceNote from "./(studio)/voice-note";
-import { queueFootage } from "./footage";
+import { queueFootage, footageError } from "./footage";
 import css from "./launch.module.css";
 
 const icons = {
@@ -139,7 +139,9 @@ function Composer({
     ":" +
     (seed?.followUp
       ? "follow-up:" + seed.followUp.id
-      : (seed?.id ?? seed?.title ?? "new")) +
+      : !seed?.title && seed?.format
+        ? "start-" + seed.format
+        : (seed?.id ?? seed?.title ?? "new")) +
     (seed?.avatarId ?? "");
   const [topic, write] = useState(seed?.title ?? ""),
     [source, select] = useState(seed?.id),
@@ -274,8 +276,8 @@ function Composer({
   ]);
   function accept(list: File[]) {
     if (pending || busy || !list.length) return;
-    if (list.length > 10 || list.some((f) => !f.type.startsWith("video/")))
-      return say("Choose up to ten video files.");
+    const problem = footageError(list);
+    if (problem) return say(problem);
     load(list);
     say("");
   }
@@ -698,7 +700,7 @@ function Composer({
               href="/reels#quick-cut"
               className="button"
               onClick={() => {
-                queueFootage(scope, files, topic);
+                queueFootage(scope, { action: "review", files, brief: topic });
                 close();
               }}
             >

@@ -4,7 +4,7 @@ export const topics = [
     "/overview",
     "Home",
     "Find your next task",
-    "Check Today’s priorities for work awaiting review. Use Find a tool (Ctrl or ⌘ + K) to search by task, like slides or calendar. The links beside it take you to related tools.",
+    "Choose a format on Home or drop clips onto the shortcuts to start a local cut. Continue editing opens your latest unscheduled draft. Check Today’s priorities for work awaiting review. Use Search studio (Ctrl or ⌘ + K) to open recent work or search by title, caption, topic or task. Use the arrow keys and Enter to open a result. The links beside it take you to related tools.",
   ],
   [
     "/overview",
@@ -94,7 +94,7 @@ export const topics = [
     "/reels",
     "Video",
     "Quick cut and recording",
-    "Drop up to ten clips into Quick cut or tap Record a video on your phone. Use Single take for uninterrupted footage or Highlights for a shorter edit. Select a shot to trim its start or change clips. Preview the sequence and use Undo cut to compare.",
+    "Drop up to ten clips into Quick cut or tap Record a video on your phone. Use Single take for uninterrupted footage or Highlights for a shorter edit. Use Trim to select a shot, Style for framing and color, and Captions for speech. Choose Preview to check your edits, then Export to see the available resolutions.",
   ],
   [
     "/reels",
@@ -118,7 +118,7 @@ export const topics = [
     "/reels",
     "Video",
     "Save footage or move devices",
-    "Save on device keeps a separate quick cut in this browser for each profile. Select All accounts to open an older workspace cut. Save the workspace script separately. Use Project backup to download a private .icsreel file including original footage. On the next device, open the same editor mode and choose Open backup.",
+    "Save on device keeps a separate quick cut in this browser for each profile. Choose Reopen saved cut on Home to return to it. Select All accounts to open an older workspace cut. Save the workspace script separately. Use Project backup to download a private .icsreel file including original footage. On the next device, open the same editor mode and choose Open backup.",
   ],
   [
     "/carousels",

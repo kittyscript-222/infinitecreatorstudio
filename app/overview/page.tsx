@@ -1,4 +1,5 @@
-import EmptySection from "./empty-section";
+import Start from "./start";
+import { formatName, workPath } from "@/lib/work-links";
 import styles from "./overview.module.css";
 import { ideaBank } from "@/lib/db/idea-bank";
 import { currentAccount } from "@/lib/account";
@@ -15,6 +16,8 @@ import {
   ArrowUpRight,
   Radar,
   Sparkles,
+  FilePenLine,
+  ArrowRight,
 } from "lucide-react";
 import { rate } from "@/lib/calendar";
 import Shell from "../shell";
@@ -42,6 +45,10 @@ export default async function Overview() {
         ? []
         : inbox(s.userId, s.id, connection).list("Handoff", "", 0, 5),
     ]);
+  const drafts = items.filter(
+    (i) => !i.scheduledFor && (i.review === "draft" || i.review === "changes"),
+  );
+  const resume = drafts[0];
   const recent = posts.filter(
     (p) => p.published.valueOf() >= Date.now() - 7 * 86400000,
   );
@@ -104,9 +111,7 @@ export default async function Overview() {
           },
         ]
       : []),
-    ...(items.length &&
-    !unscheduled.length &&
-    items.some((i) => !i.scheduledFor && i.review !== "review")
+    ...(drafts.length > 0 && !unscheduled.length
       ? [
           {
             icon: CalendarDays,
@@ -121,7 +126,7 @@ export default async function Overview() {
           },
         ]
       : []),
-    ...(!items.length
+    ...(!items.length && !plans.length
       ? [
           {
             icon: Sparkles,
@@ -129,10 +134,14 @@ export default async function Overview() {
             action: "Get started",
             url: "/week#start",
           },
+        ]
+      : []),
+    ...(!items.length
+      ? [
           {
             icon: Radar,
             title: ideas
-              ? ideas + " ideas ready to use"
+              ? ideas + (ideas === 1 ? " idea" : " ideas") + " ready to use"
               : "Find your first idea",
             action: ideas ? "Idea Bank" : "Trend Radar",
             url: ideas ? "/ideas" : "/trends",
@@ -148,27 +157,53 @@ export default async function Overview() {
           timeZone: "UTC",
         }).format(new Date())}
       </div>
-      <div className="row">
+      <div className={"row " + styles.heading}>
         <div>
           <h1>{active ? "@" + active.handle : "Your studio"}</h1>
-          <p>
-            {plans.length
-              ? "Continue " + plans[0].name + " or start something new."
-              : items.length
-                ? "Pick up where you left off."
-                : "Start with a thought, a voice note or a video."}
-          </p>
         </div>
         <div className="actions-inline">
-          <Link href="/week" className="button secondary">
-            Create my week
-          </Link>
           <CreateButton>New post</CreateButton>
         </div>
       </div>
+      <Start
+        key={[s.id, s.userId, account].join(":")}
+        workspace={s.id}
+        user={s.userId}
+        account={account}
+      />
+      {resume && (
+        <Link href={workPath(resume)} className={styles.resume}>
+          <span className={styles.resumeIcon}>
+            <FilePenLine size={21} />
+          </span>
+          <span>
+            <span className="eyebrow">
+              {resume.review === "changes"
+                ? "Changes requested"
+                : "Continue editing"}{" "}
+              · {formatName(resume)}
+            </span>
+            <strong>{resume.title}</strong>
+          </span>
+          <span className={styles.open}>
+            Resume <ArrowRight size={17} />
+          </span>
+        </Link>
+      )}
       <div className={styles.focus}>
         <section>
-          <h2>Today’s priorities</h2>
+          <h2>
+            {!items.length && !plans.length && !handoffs.length && !queue.total
+              ? "Start with an idea"
+              : "Today’s priorities"}
+          </h2>
+          {plans.length > 0 && (
+            <Link className={styles.task} href="/week">
+              <CalendarDays size={18} />
+              <strong>{plans[0].name}</strong>
+              <span>Open week →</span>
+            </Link>
+          )}
           {tasks.map(({ icon: Icon, title, action, url }) => (
             <Link className={styles.task} key={url} href={url}>
               <Icon size={18} />
@@ -176,7 +211,7 @@ export default async function Overview() {
               <span>{action} →</span>
             </Link>
           ))}
-          {!tasks.length && (
+          {!plans.length && !tasks.length && (
             <Link className={styles.task} href="/trends">
               <Radar size={18} />
               <strong>You’re caught up</strong>
@@ -265,7 +300,7 @@ export default async function Overview() {
           ))}
         </div>
       </section>
-      {!!items.length && (
+      {!!drafts.length && (
         <section>
           <div className="row">
             <h2>Recent drafts</h2>
@@ -273,18 +308,13 @@ export default async function Overview() {
               My content →
             </Link>
           </div>
-          <PostGallery items={items.slice(0, 3)} />
+          <PostGallery items={drafts.slice(0, 3)} />
         </section>
       )}
-      {!items.length && (
-        <div className={styles.pair}>
-          <EmptySection calendar={false} />
-          <EmptySection calendar />
-        </div>
-      )}
+
       <div className="row my-6">
         <h2>At a glance</h2>
-        <Link className="blue" href="/performance">
+        <Link className="blue" href="/performance?days=7">
           Last 7 days · {recent.length} posts ·{" "}
           {recent.reduce((n, p) => n + p.saves, 0)} saves →
         </Link>

@@ -176,7 +176,15 @@ export default async function Shell({
         className={active !== "/overview" ? "workspace wide" : "workspace"}
       >
         <div className="row studio-tools">
-          <ToolFinder member={member} active={route} />
+          <ToolFinder
+            key={[workspace.id, user.id, chosen?.id].join(":")}
+            user={user.id}
+            workspace={workspace.id}
+            account={chosen?.id ?? ""}
+            handle={chosen?.handle}
+            member={member}
+            active={route}
+          />
           <StudioTools {...tool} />
         </div>
         {chosen?.expired && active !== "/settings/instagram" && (

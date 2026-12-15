@@ -1,65 +1,80 @@
-.pair {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 16px;
+.heading h1 {
+  margin: 13px 0 0;
 }
-.card {
-  margin-top: 16px;
+.heading > div:first-child {
+  min-width: 0;
+}
+.heading {
+  gap: 10px;
+  align-items: baseline;
+}
+.resume {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 22px 14px 28px;
+  gap: 14px;
+  padding: 17px 22px;
+  border-radius: 16px;
   border: 1px solid var(--line);
-  border-radius: calc(var(--radius) + 4px);
-  background: linear-gradient(#f5f8ff, white 58%);
-  text-align: center;
+  background: white;
 }
-.pair .card {
-  margin-top: 0;
+.resume:hover {
+  border-color: #95b0ff;
+  text-decoration: none;
 }
-.art {
-  width: min(100%, 270px);
+.resumeIcon {
   display: grid;
   place-items: center;
   color: var(--blue);
-  position: relative;
-  margin-bottom: 10px;
+  background: #eef3ff;
+  border-radius: 12px;
+  flex: none;
+  width: 46px;
+  height: 46px;
 }
-.art::before {
-  content: "";
-  position: absolute;
-  inset: -12px 0;
-  background: radial-gradient(#bed0ff 1px, transparent 1.2px) center/12px 12px;
-  mask-image: radial-gradient(ellipse, #000 20%, transparent 72%);
+.resume > span:nth-child(2) {
+  min-width: 0;
 }
-.art svg {
-  position: relative;
-  filter: drop-shadow(0 5px 6px #3659cb15);
+.resume strong {
+  font-weight: 500;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 18px;
+  letter-spacing: -0.02em;
 }
-.card h2 {
-  font-size: 21px;
-  letter-spacing: -0.035em;
-  margin: 0;
-}
-.card p {
-  max-width: 33ch;
-  font-size: 15px;
-  line-height: 1.55;
-  margin: 9px 0 22px;
-  text-wrap: balance;
-}
-.actions {
-  margin-top: auto;
+.resume .open {
+  margin-left: auto;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  align-items: center;
   gap: 8px;
+  color: var(--blue);
+  font-size: 15px;
+  flex-shrink: 0;
 }
-.actions a {
-  font-size: 14px;
-  gap: 7px;
-  padding: 9px 12px;
+@media (max-width: 660px) {
+  .heading h1 {
+    font-size: 29px;
+    margin: 4px 0 0;
+  }
+  .heading > div:last-child {
+    display: none;
+  }
+  .resume {
+    padding: 14px;
+    gap: 10px;
+  }
+  .resume strong {
+    font-size: 16px;
+  }
+  .resume .open {
+    font-size: 0;
+    gap: 0;
+  }
+  .resumeIcon {
+    width: 36px;
+    height: 36px;
+  }
 }
 .focus {
   display: grid;

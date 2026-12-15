@@ -59,6 +59,14 @@ test("one drag records one undo and editing cancels redo", () => {
 });
 test("device keys isolate accounts, workspaces and reels, corrupt timelines fail closed", () => {
   assert.equal(
+    projectKey("a", "b", "quick", "profile"),
+    projectKey("a", "b", "quick:profile"),
+  );
+  assert.notEqual(
+    projectKey("a", "b", "quick", "profile"),
+    projectKey("a", "b", "quick"),
+  );
+  assert.equal(
     new Set([
       projectKey("a", "b", "c"),
       projectKey("d", "b", "c"),

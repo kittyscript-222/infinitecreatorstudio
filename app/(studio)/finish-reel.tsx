@@ -39,7 +39,11 @@ import {
 import type { FinishState } from "@/lib/reel-project";
 import { download } from "@/lib/render";
 
+export type FinishControls = {
+  open: (target: "style" | "captions" | "preview" | "export") => void;
+};
 type Props = {
+  controls: Ref<FinishControls>;
   quick: boolean;
   snapshot?: FinishState;
   snapshotRef: Ref<FinishState>;
@@ -126,6 +130,7 @@ function render(job: Job, signal: AbortSignal, progress: (p: number) => void) {
   });
 }
 export default function FinishReel({
+  controls,
   quick,
   snapshot,
   snapshotRef,
@@ -235,6 +240,36 @@ export default function FinishReel({
     words,
   ]);
   const ready = result?.key === key ? result : null;
+  const commandInput = useRef<HTMLInputElement>(null);
+  const captions = useRef<HTMLDetailsElement>(null);
+  const output = useRef<HTMLDivElement>(null);
+  const player = useRef<HTMLVideoElement>(null);
+  // Bring the rendered clip into view if the creator stayed at the output controls.
+  useEffect(() => {
+    if (!ready || !player.current || !output.current) return;
+    const bounds = output.current.getBoundingClientRect();
+    if (bounds.bottom > 0 && bounds.top < window.innerHeight) {
+      player.current.scrollIntoView({ block: "center" });
+    }
+  }, [ready]);
+  useImperativeHandle(controls, () => ({
+    open(target) {
+      if (disabled || active) return;
+      if (target === "captions" && captions.current)
+        captions.current.open = true;
+      const el =
+        target === "style"
+          ? commandInput.current
+          : target === "captions"
+            ? captions.current?.querySelector("summary")
+            : target === "preview" && ready
+              ? player.current
+              : output.current;
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "center" });
+      if (target === "preview" && !ready) void start("preview");
+    },
+  }));
   const eligible = sources.length >= 2 && sources[0].duration >= duration;
   function adjust(change: Partial<Settings>) {
     configure({ ...settings, ...change });
@@ -429,6 +464,7 @@ export default function FinishReel({
         <label>
           Edit with text
           <input
+            ref={commandInput}
             value={command}
             placeholder="Widescreen, cinematic, under 30 seconds"
             onChange={(e) => type(e.target.value)}
@@ -550,7 +586,7 @@ export default function FinishReel({
                 " seconds long and one or more extra clips."}
           </p>
         )}
-        <details>
+        <details ref={captions}>
           <summary>Speech captions & filler removal</summary>
           <p className="hint">
             English auto-captions use an installed browser audio model. Audio
@@ -857,7 +893,13 @@ export default function FinishReel({
             </>
           )}
         </details>
-        <div className="actions-inline">
+        <div
+          className="actions-inline"
+          ref={output}
+          tabIndex={-1}
+          role="group"
+          aria-label="Preview and export"
+        >
           <button className="secondary" onClick={() => start("preview")}>
             <Film size={16} />
             Preview edits
@@ -925,7 +967,11 @@ export default function FinishReel({
               aspectRatio: hd.width + "/" + hd.height,
               objectFit: "contain",
               maxWidth: hd.width >= hd.height ? 640 : 330,
+              maxHeight: "max(190px, min(64svh, calc(100svh - 328px)))",
+              scrollMarginBottom: "144px",
             }}
+            aria-label="Edited reel"
+            ref={player}
             src={ready.url}
             controls
             playsInline

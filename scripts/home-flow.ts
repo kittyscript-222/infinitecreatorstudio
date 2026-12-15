@@ -1,0 +1,248 @@
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+import type { BrowserContext } from "playwright-core";
+
+export async function homeFlow(
+  context: BrowserContext,
+  origin: string,
+  files: string[],
+) {
+  const p = await context.newPage();
+  p.setDefaultTimeout(12000);
+  const errors: string[] = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  const home = () => p.goto(origin + "/overview", { waitUntil: "networkidle" });
+  const shot = async (name: string) => {
+    if (process.env.CREATOR_SHOTS)
+      await p.screenshot({ path: "/tmp/av-" + name + ".png" });
+  };
+  try {
+    await p.setViewportSize({ width: 1360, height: 940 });
+    await home();
+    const skip = p.getByRole("button", { name: "Skip guide", exact: true });
+    if (await skip.isVisible()) await skip.click();
+    await shot("home");
+    for (const width of [320, 375]) {
+      await p.setViewportSize({ width, height: 812 });
+      await shot("home" + width);
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+    const modal = p.getByRole("dialog", { name: "Create content" });
+    for (const [label, format] of [
+      [/Write a reel/, "Reel"],
+      [/Create a story/, "Story"],
+    ] as const) {
+      await p.getByRole("button", { name: label }).click();
+      const option = modal.getByRole("button", { name: format, exact: true });
+      assert.equal(await option.getAttribute("aria-pressed"), "true");
+      const idea = modal.getByLabel("Your idea");
+      assert.equal(await idea.inputValue(), "");
+      await idea.fill("Only for " + format);
+      await p.keyboard.press("Escape");
+      await option.waitFor({ state: "detached" });
+    }
+    await p.getByRole("button", { name: /Make a carousel/ }).click();
+    assert.equal(await modal.getByLabel("Your idea").inputValue(), "");
+    assert.equal(
+      await modal
+        .getByRole("button", { name: "Carousel", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    await modal
+      .getByLabel("Your idea")
+      .fill("Orchard window lighting in three steps");
+    await modal
+      .getByRole("button", { name: "Create draft · Free", exact: true })
+      .click();
+    await p.waitForURL("**/carousels/*");
+    const path = new URL(p.url()).pathname;
+    await home();
+    assert.equal(
+      await p
+        .getByRole("link", { name: /Continue editing/ })
+        .getAttribute("href"),
+      path,
+    );
+    await shot("resume");
+    await p.keyboard.press("Control+k");
+    const finder = p.getByRole("dialog", { name: "Search studio" });
+    const match = finder.locator('a[href="' + path + '"]');
+    await match.waitFor();
+    await shot("mobilefinder");
+    await p.setViewportSize({ width: 1360, height: 940 });
+    await shot("finder");
+    const search = finder.getByRole("searchbox");
+    await search.fill("Orchard");
+    await match.waitFor();
+    await shot("results");
+    await search.press("ArrowDown");
+    await p.keyboard.press("Enter");
+    await p.waitForURL(origin + path);
+    await home();
+    const status = await p.evaluate(
+      async () =>
+        (
+          await fetch("/api/studio-search", {
+            method: "POST",
+            body: new URLSearchParams({
+              workspace: "wrong",
+              user: "",
+              account: "",
+              term: "Orchard",
+            }),
+          })
+        ).status,
+    );
+    assert.equal(status, 409);
+    await p.getByLabel("Choose videos to edit").setInputFiles({
+      name: "bad.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("bad"),
+    });
+    await p.getByRole("alert").filter({ hasText: "video files" }).waitFor();
+    const clip = await readFile(files[0]);
+    const uploads: string[] = [];
+    p.on("request", (req) => {
+      // The profile picker also uses multipart. Look for actual file parts or the sample video.
+      const body = req.postDataBuffer();
+      if (
+        /video\//.test(req.headers()["content-type"] ?? "") ||
+        body?.includes("filename=") ||
+        body?.includes(clip.subarray(0, 64)) ||
+        body?.includes("sample.webm")
+      )
+        uploads.push(new URL(req.url()).pathname);
+    });
+    await p
+      .getByRole("region", { name: "Start creating" })
+      .evaluate((el, base64) => {
+        const buf = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+        const transfer = new DataTransfer();
+        transfer.items.add(
+          new File([buf], "sample.webm", { type: "video/webm" }),
+        );
+        el.dispatchEvent(
+          new DragEvent("drop", {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: transfer,
+          }),
+        );
+      }, clip.toString("base64"));
+    await p.waitForURL("**/reels#quick-cut");
+    await p
+      .locator(".cut-drop")
+      .getByText(/Replace footage/)
+      .waitFor({ timeout: 25000 });
+    await shot("homereel");
+    const tools = p.getByRole("group", { name: "Edit your reel" });
+    const action = (name: string) =>
+      tools.getByRole("button", { name, exact: true });
+    const trim = p.getByRole("slider", { name: /Trim start/ });
+    await trim.press("End");
+    const start = Number(await trim.inputValue());
+    assert.ok(start > 0);
+    await p.waitForFunction((time) => {
+      const v = document.querySelector<HTMLVideoElement>(
+        "video[aria-label='Source shot 1']",
+      );
+      return v && Math.abs(v.currentTime - time) < 0.1;
+    }, start);
+    await shot("scrub");
+    await action("Style").click();
+    assert.ok(
+      await p
+        .getByLabel("Edit with text")
+        .evaluate((el) => el === document.activeElement),
+    );
+    await action("Captions").click();
+    await p
+      .locator("details[open] > summary")
+      .filter({ hasText: "Speech captions & filler removal" })
+      .waitFor();
+    await action("Trim").click();
+    await p.setViewportSize({ width: 375, height: 812 });
+    await action("Trim").click();
+    await shot("cutmobile");
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await action("Preview").click();
+    const player = p.getByLabel("Edited reel", { exact: true });
+    await player.waitFor({ timeout: 60000 });
+    await player.evaluate(async (node) => {
+      const v = node as HTMLVideoElement;
+      v.muted = true;
+      await v.play();
+      v.pause();
+    });
+    assert.ok(
+      await player.evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        const bar = document
+          .querySelector('[aria-label="Edit your reel"]')!
+          .getBoundingClientRect();
+        const dock = document
+          .querySelector(".studio-dock")!
+          .getBoundingClientRect();
+        return b.top > bar.bottom && b.bottom < dock.top;
+      }),
+    );
+    await shot("cutpreview");
+    await action("Export").click();
+    assert.ok(
+      await p
+        .getByRole("group", { name: "Preview and export" })
+        .evaluate((el) => el === document.activeElement),
+    );
+    await p
+      .getByRole("button", { name: "Save on device", exact: true })
+      .click();
+    await p.getByText("Device copy saved at", { exact: false }).waitFor();
+    await home();
+    const reopen = p.getByRole("button", { name: /Reopen saved cut/ });
+    await reopen.waitFor();
+    await shot("savedcut");
+    await reopen.click();
+    await p
+      .getByText("Opened the device copy from", { exact: false })
+      .waitFor({ timeout: 20000 });
+    await p
+      .locator(".cut-drop")
+      .getByText(/Replace footage/)
+      .waitFor();
+    await tools.waitFor();
+    assert.equal(Number(await trim.inputValue()), start);
+    await home();
+    await reopen.waitFor();
+    await p.setViewportSize({ width: 1360, height: 940 });
+    const picker = p.locator(".rail .picker");
+    await picker.locator("summary").click();
+    await picker
+      .getByRole("button", { name: "@first_fixture", exact: true })
+      .click();
+    await picker.locator("summary").getByText("@first_fixture").waitFor();
+    await reopen.waitFor({ state: "detached" });
+    await p.keyboard.press("Control+k");
+    await finder.getByRole("searchbox").fill("Orchard");
+    await finder.getByText("No matches for @first_fixture").waitFor();
+    assert.equal(await match.count(), 0);
+    assert.deepEqual(uploads, []);
+    assert.deepEqual(errors, []);
+    console.log(
+      "Home creation, search, local video drop, editing shortcuts, rendered preview and device restore passed.",
+    );
+  } catch (e) {
+    await shot("homefail");
+    throw e;
+  } finally {
+    await p.close();
+  }
+}

@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { report } from "@/lib/commerce/partners";
 import { requireSession } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -13,12 +14,14 @@ export default async function Partners({
   const { partners, totals, sales } = await report(actor, host);
   async function change(form: FormData) {
     "use server";
-    const user = await requireSession();
-    await report(user.id, (await headers()).get("host") || "", {
-      op: String(form.get("op")),
-      value: String(form.get("value")),
+    return track("action.ops.partners.change", async () => {
+      const user = await requireSession();
+      await report(user.id, (await headers()).get("host") || "", {
+        op: String(form.get("op")),
+        value: String(form.get("value")),
+      });
+      revalidatePath("/ops");
     });
-    revalidatePath("/ops");
   }
   return (
     <details className="panel my-6">

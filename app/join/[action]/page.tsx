@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { respond } from "@/lib/commerce/mail";
 import { notFound, redirect } from "next/navigation";
 export const metadata = { robots: { index: false, follow: false } };
@@ -24,8 +25,10 @@ export default async function Confirm({
         : "Unsubscribe";
   async function submit() {
     "use server";
-    const ok = await respond(action, id, target, code);
-    redirect("/join/" + action + "?result=" + (ok ? "done" : "expired"));
+    return track("action.join.action.submit", async () => {
+      const ok = await respond(action, id, target, code);
+      redirect("/join/" + action + "?result=" + (ok ? "done" : "expired"));
+    });
   }
   return (
     <main className="shop-public">

@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { resolve, store } from "@/lib/commerce/store";
 import { canSell } from "@/lib/commerce/payments";
 import { deliveryReady, signup } from "@/lib/commerce/mail";
@@ -19,9 +20,11 @@ export default async function Page({
   if (!page?.published || page.handle !== handle) notFound();
   async function join(f: FormData) {
     "use server";
-    if (deliveryReady() && f.has("permission") && !f.get("website"))
-      await signup(handle, f.get("email"));
-    redirect("/s/" + handle + "?check=1#join");
+    return track("action.s.handle.join", async () => {
+      if (deliveryReady() && f.has("permission") && !f.get("website"))
+        await signup(handle, f.get("email"));
+      redirect("/s/" + handle + "?check=1#join");
+    });
   }
   return (
     <main

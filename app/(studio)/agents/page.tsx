@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
@@ -92,15 +93,17 @@ export default async function Page({
     : 0;
   async function checkUpdates() {
     "use server";
-    const c = await context(id);
-    if (
-      c.role === "member" ||
-      (await currentAccount()).connection !== connection
-    )
-      return "changed" as const;
-    return (await latestDelivery(c.userId, id, connection, channel)) > since
-      ? ("new" as const)
-      : ("current" as const);
+    return track("action.agents.checkUpdates", async () => {
+      const c = await context(id);
+      if (
+        c.role === "member" ||
+        (await currentAccount()).connection !== connection
+      )
+        return "changed" as const;
+      return (await latestDelivery(c.userId, id, connection, channel)) > since
+        ? ("new" as const)
+        : ("current" as const);
+    });
   }
   const [rows, products, rule, detail] = await Promise.all([
     db.list(stage, q, (page - 1) * pageSize, pageSize + 1, channel),
@@ -128,86 +131,94 @@ export default async function Page({
       : "";
   async function create(form: FormData) {
     "use server";
-    const c = await context(id),
-      created = await inbox(c.userId, id).practice(Object.fromEntries(form));
-    redirect(created ? "/agents?lead=" + created : "/agents?status=invalid");
+    return track("action.agents.create", async () => {
+      const c = await context(id),
+        created = await inbox(c.userId, id).practice(Object.fromEntries(form));
+      redirect(created ? "/agents?lead=" + created : "/agents?status=invalid");
+    });
   }
   async function update(form: FormData) {
     "use server";
-    const c = await context(id),
-      store = inbox(c.userId, id);
-    if (!key) notFound();
-    if ((await currentAccount()).connection !== connection)
-      redirect("/agents?status=switched");
-    const remove = form.get("operation") === "remove";
-    const ok = remove
-      ? await store.remove(key, rev)
-      : await store.update(key, rev, {
-          ...Object.fromEntries(form),
-          paused: form.has("paused"),
-        });
-    revalidatePath("/pipeline");
-    revalidatePath("/agents");
-    redirect(ok && remove ? "/agents" : back + (ok ? "saved" : "stale"));
+    return track("action.agents.update", async () => {
+      const c = await context(id),
+        store = inbox(c.userId, id);
+      if (!key) notFound();
+      if ((await currentAccount()).connection !== connection)
+        redirect("/agents?status=switched");
+      const remove = form.get("operation") === "remove";
+      const ok = remove
+        ? await store.remove(key, rev)
+        : await store.update(key, rev, {
+            ...Object.fromEntries(form),
+            paused: form.has("paused"),
+          });
+      revalidatePath("/pipeline");
+      revalidatePath("/agents");
+      redirect(ok && remove ? "/agents" : back + (ok ? "saved" : "stale"));
+    });
   }
   async function reply(form: FormData) {
     "use server";
-    if (!key) notFound();
-    const c = await context(id);
-    if ((await currentAccount()).connection !== connection)
-      redirect("/agents?status=switched");
-    const result = await inbox(c.userId, id).reply(
-      key,
-      rev,
-      expected,
-      version,
-      offerVersion,
-      String(form.get("body") || ""),
-    );
-    revalidatePath("/pipeline");
-    revalidatePath("/agents");
-    redirect(back + result);
+    return track("action.agents.reply", async () => {
+      if (!key) notFound();
+      const c = await context(id);
+      if ((await currentAccount()).connection !== connection)
+        redirect("/agents?status=switched");
+      const result = await inbox(c.userId, id).reply(
+        key,
+        rev,
+        expected,
+        version,
+        offerVersion,
+        String(form.get("body") || ""),
+      );
+      revalidatePath("/pipeline");
+      revalidatePath("/agents");
+      redirect(back + result);
+    });
   }
   async function write() {
     "use server";
-    if (!configured() || !key) return { error: "AI is unavailable." };
-    const c = await context(id),
-      store = inbox(c.userId, id);
-    if (
-      c.role === "member" ||
-      (await currentAccount()).connection !== connection
-    )
-      return { error: feedback.switched };
-    const [row, r, offers, p] = await Promise.all([
-      store.detail(key),
-      store.policy(),
-      c.offers(),
-      c.profile(),
-    ]);
-    if (!row?.incoming || row.lead.revision !== rev || row.attempt)
-      return { error: "Reload the conversation." };
-    const plan = replyPlan(row.incoming, row.lead, offers, r);
-    if (plan.reason || !plan.offer)
-      return { error: plan.reason || "Select an offer." };
-    const ledger = content(c.userId, id),
-      job = randomUUID(),
-      reservation = await ledger.reserve(job, "reply", true);
-    if (!reservation.ready) return { error: reservation.error };
-    try {
-      const text = await writeReply(
-        row.incoming.body,
-        plan.offer,
-        p.voiceSummary || "",
-      );
-      if (await ledger.finishReply(job, row.incoming.id)) return { text };
-    } catch (failure) {
-      reportFailure("inbox.generate", failure);
-      await ledger.finish(job);
-    }
-    return {
-      error:
-        "No usable reply. Credit returned. Review this message personally.",
-    };
+    return track("action.agents.write", async () => {
+      if (!configured() || !key) return { error: "AI is unavailable." };
+      const c = await context(id),
+        store = inbox(c.userId, id);
+      if (
+        c.role === "member" ||
+        (await currentAccount()).connection !== connection
+      )
+        return { error: feedback.switched };
+      const [row, r, offers, p] = await Promise.all([
+        store.detail(key),
+        store.policy(),
+        c.offers(),
+        c.profile(),
+      ]);
+      if (!row?.incoming || row.lead.revision !== rev || row.attempt)
+        return { error: "Reload the conversation." };
+      const plan = replyPlan(row.incoming, row.lead, offers, r);
+      if (plan.reason || !plan.offer)
+        return { error: plan.reason || "Select an offer." };
+      const ledger = content(c.userId, id),
+        job = randomUUID(),
+        reservation = await ledger.reserve(job, "reply", true);
+      if (!reservation.ready) return { error: reservation.error };
+      try {
+        const text = await writeReply(
+          row.incoming.body,
+          plan.offer,
+          p.voiceSummary || "",
+        );
+        if (await ledger.finishReply(job, row.incoming.id)) return { text };
+      } catch (failure) {
+        reportFailure("inbox.generate", failure);
+        await ledger.finish(job);
+      }
+      return {
+        error:
+          "No usable reply. Credit returned. Review this message personally.",
+      };
+    });
   }
   return (
     <Shell active="/agents">

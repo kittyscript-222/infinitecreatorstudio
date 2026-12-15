@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { runtimeChecks } from "@/lib/deployment";
 import { databaseAccess } from "@/lib/db/runtime";
@@ -19,15 +20,17 @@ async function ready() {
   return ok;
 }
 export async function GET() {
-  if (!cached || Date.now() >= expires) {
-    expires = Date.now() + 5000;
-    cached = ready().catch((failure: unknown) => {
-      reportFailure("health.ready", failure);
-      return false;
+  return track("api.health.ready.GET", async () => {
+    if (!cached || Date.now() >= expires) {
+      expires = Date.now() + 5000;
+      cached = ready().catch((failure: unknown) => {
+        reportFailure("health.ready", failure);
+        return false;
+      });
+    }
+    return new Response(null, {
+      status: (await cached) ? 204 : 503,
+      headers: { "Cache-Control": "no-store" },
     });
-  }
-  return new Response(null, {
-    status: (await cached) ? 204 : 503,
-    headers: { "Cache-Control": "no-store" },
   });
 }

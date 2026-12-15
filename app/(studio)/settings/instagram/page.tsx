@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { currentAccount, remember } from "@/lib/account";
 
@@ -217,36 +218,42 @@ export default async function Instagram({
                 expired={expires <= new Date()}
                 action={async (form: FormData): Promise<InboxResult> => {
                   "use server";
-                  const c = await accountContext(id, connection, activeId);
-                  const settings = config();
-                  const operation = form.get("operation");
-                  if (
-                    !settings ||
-                    process.env.INSTAGRAM_INBOX !== "true" ||
-                    (operation !== "check" && operation !== "subscribe")
-                  )
-                    return "expired";
-                  const sealed = await social(c.userId, id).token(
-                    account,
-                    connection,
-                  );
-                  if (!sealed) return "expired";
-                  if (!(await reserve("instagramInbox", connection)))
-                    return "limit";
-                  try {
-                    const token = openToken(
-                      sealed,
-                      settings.key,
-                      id + ":" + account,
+                  return track("action.settings.instagram.inbox", async () => {
+                    const c = await accountContext(id, connection, activeId);
+                    const settings = config();
+                    const operation = form.get("operation");
+                    if (
+                      !settings ||
+                      process.env.INSTAGRAM_INBOX !== "true" ||
+                      (operation !== "check" && operation !== "subscribe")
+                    )
+                      return "expired";
+                    const sealed = await social(c.userId, id).token(
+                      account,
+                      connection,
                     );
-                    if (operation === "check")
-                      return await inboxSubscription(settings, token, account);
-                    await subscribe(settings, token, account);
-                    return "subscribed";
-                  } catch (failure) {
-                    reportFailure("instagram.subscription", failure);
-                    return operation === "check" ? "unknown" : "failed";
-                  }
+                    if (!sealed) return "expired";
+                    if (!(await reserve("instagramInbox", connection)))
+                      return "limit";
+                    try {
+                      const token = openToken(
+                        sealed,
+                        settings.key,
+                        id + ":" + account,
+                      );
+                      if (operation === "check")
+                        return await inboxSubscription(
+                          settings,
+                          token,
+                          account,
+                        );
+                      await subscribe(settings, token, account);
+                      return "subscribed";
+                    } catch (failure) {
+                      reportFailure("instagram.subscription", failure);
+                      return operation === "check" ? "unknown" : "failed";
+                    }
+                  });
                 }}
               />
             )}
@@ -255,27 +262,32 @@ export default async function Instagram({
                 className="fields"
                 action={async () => {
                   "use server";
-                  const c = await accountContext(id, connection, activeId);
-                  const result = await importHistory(
-                    c.userId,
-                    id,
-                    account,
-                  ).catch((failure: unknown) => {
-                    reportFailure("instagram.history", failure);
-                    return null;
-                  });
-                  if (!result)
-                    redirect(
-                      "/settings/instagram?status=" +
-                        (result === null ? "failed" : "wait"),
-                    );
-                  revalidatePath("/agents");
-                  revalidatePath("/pipeline");
-                  redirect(
-                    "/settings/instagram?status=" +
-                      (result.partial ? "partial" : "history") +
-                      "&count=" +
-                      result.count,
+                  return track(
+                    "action.settings.instagram.history",
+                    async () => {
+                      const c = await accountContext(id, connection, activeId);
+                      const result = await importHistory(
+                        c.userId,
+                        id,
+                        account,
+                      ).catch((failure: unknown) => {
+                        reportFailure("instagram.history", failure);
+                        return null;
+                      });
+                      if (!result)
+                        redirect(
+                          "/settings/instagram?status=" +
+                            (result === null ? "failed" : "wait"),
+                        );
+                      revalidatePath("/agents");
+                      revalidatePath("/pipeline");
+                      redirect(
+                        "/settings/instagram?status=" +
+                          (result.partial ? "partial" : "history") +
+                          "&count=" +
+                          result.count,
+                      );
+                    },
                   );
                 }}
               >
@@ -299,16 +311,21 @@ export default async function Instagram({
               <form
                 action={async () => {
                   "use server";
-                  const c = await accountContext(id, connection, activeId);
-                  let status = "failed";
-                  try {
-                    status = await syncInsights(c.userId, id, account);
-                  } catch (failure) {
-                    reportFailure("instagram.sync", failure);
-                    status = "failed";
-                  }
-                  revalidatePath("/performance");
-                  redirect("/settings/instagram?status=" + status);
+                  return track(
+                    "action.settings.instagram.insights",
+                    async () => {
+                      const c = await accountContext(id, connection, activeId);
+                      let status = "failed";
+                      try {
+                        status = await syncInsights(c.userId, id, account);
+                      } catch (failure) {
+                        reportFailure("instagram.sync", failure);
+                        status = "failed";
+                      }
+                      revalidatePath("/performance");
+                      redirect("/settings/instagram?status=" + status);
+                    },
+                  );
                 }}
               >
                 <button disabled={expires <= new Date()}>
@@ -331,54 +348,56 @@ export default async function Instagram({
             <form
               action={async () => {
                 "use server";
-                const owner = await accountContext(id, connection, activeId),
-                  c = config();
-                if (!c || owner.role === "member") throw Error("Unavailable");
-                const sealed = await social(owner.userId, id).token(account);
-                if (!sealed) redirect("/settings/instagram?status=failed");
-                let text = "";
-                try {
-                  text = await captions(
-                    c,
-                    openToken(sealed, c.key, id + ":" + account),
+                return track("action.settings.instagram.captions", async () => {
+                  const owner = await accountContext(id, connection, activeId),
+                    c = config();
+                  if (!c || owner.role === "member") throw Error("Unavailable");
+                  const sealed = await social(owner.userId, id).token(account);
+                  if (!sealed) redirect("/settings/instagram?status=failed");
+                  let text = "";
+                  try {
+                    text = await captions(
+                      c,
+                      openToken(sealed, c.key, id + ":" + account),
+                    );
+                  } catch (failure) {
+                    reportFailure("instagram.import", failure);
+                    redirect("/settings/instagram?status=failed");
+                  }
+                  const p = await owner.profile(),
+                    existing = p.voiceSamples || "";
+                  const extra = text
+                    .split("\n\n")
+                    .filter((t) => t && !existing.includes(t))
+                    .join("\n\n");
+                  const value = [existing, extra]
+                    .filter(Boolean)
+                    .join("\n\n")
+                    .slice(0, 12000)
+                    .trim();
+                  if (!extra || !value || value === existing)
+                    redirect("/settings/instagram?status=empty");
+                  const updated = await owner.run((tx) =>
+                    tx
+                      .update(profiles)
+                      .set({
+                        voiceSamples: value,
+                        revision: sql`${profiles.revision}+1`,
+                      })
+                      .where(
+                        and(
+                          eq(profiles.workspaceId, id),
+                          eq(profiles.revision, p.revision),
+                        ),
+                      )
+                      .returning({ id: profiles.id }),
                   );
-                } catch (failure) {
-                  reportFailure("instagram.import", failure);
-                  redirect("/settings/instagram?status=failed");
-                }
-                const p = await owner.profile(),
-                  existing = p.voiceSamples || "";
-                const extra = text
-                  .split("\n\n")
-                  .filter((t) => t && !existing.includes(t))
-                  .join("\n\n");
-                const value = [existing, extra]
-                  .filter(Boolean)
-                  .join("\n\n")
-                  .slice(0, 12000)
-                  .trim();
-                if (!extra || !value || value === existing)
-                  redirect("/settings/instagram?status=empty");
-                const updated = await owner.run((tx) =>
-                  tx
-                    .update(profiles)
-                    .set({
-                      voiceSamples: value,
-                      revision: sql`${profiles.revision}+1`,
-                    })
-                    .where(
-                      and(
-                        eq(profiles.workspaceId, id),
-                        eq(profiles.revision, p.revision),
-                      ),
-                    )
-                    .returning({ id: profiles.id }),
-                );
-                revalidatePath("/onboarding");
-                redirect(
-                  "/settings/instagram?status=" +
-                    (updated.length ? "imported" : "conflict"),
-                );
+                  revalidatePath("/onboarding");
+                  redirect(
+                    "/settings/instagram?status=" +
+                      (updated.length ? "imported" : "conflict"),
+                  );
+                });
               }}
             >
               <button disabled={!config() || expires <= new Date()}>
@@ -388,12 +407,17 @@ export default async function Instagram({
             <form
               action={async (form) => {
                 "use server";
-                const c = await accountContext(id, connection, activeId);
-                if (c.role === "member" || form.get("confirm") !== "on")
-                  throw Error("Confirmation required");
-                await social(c.userId, id).disconnect(account, connection);
-                await remember(c.userId, id, "");
-                revalidatePath("/settings/instagram");
+                return track(
+                  "action.settings.instagram.disconnect",
+                  async () => {
+                    const c = await accountContext(id, connection, activeId);
+                    if (c.role === "member" || form.get("confirm") !== "on")
+                      throw Error("Confirmation required");
+                    await social(c.userId, id).disconnect(account, connection);
+                    await remember(c.userId, id, "");
+                    revalidatePath("/settings/instagram");
+                  },
+                );
               }}
             >
               <label>

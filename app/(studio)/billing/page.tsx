@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
 import { cookies } from "next/headers";
@@ -23,18 +24,20 @@ export default async function Page({
     enabled = !!(stripe() && process.env.STRIPE_WEBHOOK_SECRET);
   async function buy(form: FormData) {
     "use server";
-    const c = await context(id);
-    const url = await purchasePlan(
-      c.userId,
-      id,
-      String(form.get("key")),
-      undefined,
-      await affiliate((await cookies()).get("partner")?.value),
-    ).catch((failure: unknown) => {
-      reportFailure("billing.session", failure);
-      return null;
+    return track("action.billing.buy", async () => {
+      const c = await context(id);
+      const url = await purchasePlan(
+        c.userId,
+        id,
+        String(form.get("key")),
+        undefined,
+        await affiliate((await cookies()).get("partner")?.value),
+      ).catch((failure: unknown) => {
+        reportFailure("billing.session", failure);
+        return null;
+      });
+      redirect(url || "/billing?error=yes");
     });
-    redirect(url || "/billing?error=yes");
   }
   return (
     <Shell active="/billing">

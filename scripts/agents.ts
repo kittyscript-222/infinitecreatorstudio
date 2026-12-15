@@ -1,3 +1,4 @@
+import { track } from "../lib/trace";
 import { syncDaily } from "../lib/db/insights";
 import { claim, runJob } from "../lib/db/automation";
 import { pool } from "../lib/db/scoped";
@@ -15,7 +16,7 @@ async function main() {
     }),
   );
 }
-main()
+track("worker.agents", main)
   .catch(() => {
     console.error("Worker failed");
     process.exitCode = 1;

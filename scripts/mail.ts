@@ -1,3 +1,4 @@
+import { track } from "../lib/trace";
 import { deliveryReady, dueMail, dispatch } from "../lib/commerce/mail";
 import { pool } from "../lib/db/scoped";
 async function main() {
@@ -11,7 +12,7 @@ async function main() {
       process.exitCode = 1;
     }
 }
-main()
+track("worker.mail", main)
   .catch(() => {
     console.error("Email worker failed");
     process.exitCode = 1;

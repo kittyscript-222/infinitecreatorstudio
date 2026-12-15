@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
 import Shell from "@/app/shell";
@@ -32,31 +33,33 @@ export default async function Planner({
     zone: string,
   ) {
     "use server";
-    const c = await context(id);
-    if ((await currentAccount()).active?.id !== account)
-      return "Account changed. Reload the planner.";
-    let next;
-    try {
-      next = slot ? instant(slot, zone) : null;
-    } catch {
-      return "Choose a valid zone and an unambiguous hour.";
-    }
-    if (next && next <= new Date()) return "Choose a time in the future.";
-    if (
-      !(await planning(c.userId, id).move(
-        z.uuid().parse(key),
-        version,
-        prior,
-        next,
-        zone,
-        account,
-      ))
-    )
-      return "This draft changed. Reload the planner.";
-    revalidatePath("/planner");
-    revalidatePath("/content");
-    revalidatePath("/overview");
-    return "";
+    return track("action.planner.move", async () => {
+      const c = await context(id);
+      if ((await currentAccount()).active?.id !== account)
+        return "Account changed. Reload the planner.";
+      let next;
+      try {
+        next = slot ? instant(slot, zone) : null;
+      } catch {
+        return "Choose a valid zone and an unambiguous hour.";
+      }
+      if (next && next <= new Date()) return "Choose a time in the future.";
+      if (
+        !(await planning(c.userId, id).move(
+          z.uuid().parse(key),
+          version,
+          prior,
+          next,
+          zone,
+          account,
+        ))
+      )
+        return "This draft changed. Reload the planner.";
+      revalidatePath("/planner");
+      revalidatePath("/content");
+      revalidatePath("/overview");
+      return "";
+    });
   }
   return (
     <Shell active="/planner">

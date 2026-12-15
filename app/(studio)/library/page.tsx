@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
@@ -31,42 +32,44 @@ export default async function Library({
     : undefined;
   async function upload(form: FormData) {
     "use server";
-    const store = await context(id),
-      file = form.get("image");
-    if (!(file instanceof File) || !file.size || file.size > 900000)
-      redirect("/library?error=size");
-    let ok = false;
-    try {
-      const buf = Buffer.from(await file.arrayBuffer());
-      if (
-        !["89504e47", "52494646"].includes(
-          buf.subarray(0, 4).toString("hex"),
-        ) &&
-        buf.subarray(0, 3).toString("hex") !== "ffd8ff"
-      )
-        throw Error();
-      if (!(await reserve("image", id)) || !(await cleanUpload(buf)))
-        throw Error();
-      const image = sharp(buf, { limitInputPixels: 20000000 });
-      const meta = await image.metadata();
-      if (!["jpeg", "png", "webp"].includes(meta.format ?? "")) throw Error();
-      const bytes = await image
-        .rotate()
-        .resize(1440, 1800, { fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 83 })
-        .toBuffer();
-      ok = await library(store.userId, id).add(
-        file.name.slice(0, 120),
-        String(form.get("folder")).trim().slice(0, 48) || "Unsorted",
-        bytes,
-      );
-    } catch (failure) {
-      reportFailure("library.image", failure);
-      redirect("/library?error=image");
-    }
-    if (!ok) redirect("/library?error=full");
-    revalidatePath("/library");
-    redirect("/library");
+    return track("action.library.upload", async () => {
+      const store = await context(id),
+        file = form.get("image");
+      if (!(file instanceof File) || !file.size || file.size > 900000)
+        redirect("/library?error=size");
+      let ok = false;
+      try {
+        const buf = Buffer.from(await file.arrayBuffer());
+        if (
+          !["89504e47", "52494646"].includes(
+            buf.subarray(0, 4).toString("hex"),
+          ) &&
+          buf.subarray(0, 3).toString("hex") !== "ffd8ff"
+        )
+          throw Error();
+        if (!(await reserve("image", id)) || !(await cleanUpload(buf)))
+          throw Error();
+        const image = sharp(buf, { limitInputPixels: 20000000 });
+        const meta = await image.metadata();
+        if (!["jpeg", "png", "webp"].includes(meta.format ?? "")) throw Error();
+        const bytes = await image
+          .rotate()
+          .resize(1440, 1800, { fit: "inside", withoutEnlargement: true })
+          .webp({ quality: 83 })
+          .toBuffer();
+        ok = await library(store.userId, id).add(
+          file.name.slice(0, 120),
+          String(form.get("folder")).trim().slice(0, 48) || "Unsorted",
+          bytes,
+        );
+      } catch (failure) {
+        reportFailure("library.image", failure);
+        redirect("/library?error=image");
+      }
+      if (!ok) redirect("/library?error=full");
+      revalidatePath("/library");
+      redirect("/library");
+    });
   }
   return (
     <Shell active="/library">

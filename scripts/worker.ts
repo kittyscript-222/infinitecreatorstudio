@@ -1,3 +1,4 @@
+import { currentTraceId } from "../lib/trace";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pool } from "../lib/db/scoped";
@@ -24,7 +25,7 @@ async function run() {
                 process.execPath,
                 ["--import", "tsx", "scripts/" + file + ".ts", ...args],
                 {
-                  env,
+                  env: { ...env, STUDIO_JOB_TRACE: currentTraceId() },
                   stdio: "inherit",
                   timeout: 18 * 60000,
                   killSignal: "SIGKILL",

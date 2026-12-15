@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import Link from "next/link";
@@ -56,23 +57,28 @@ export default async function Page({
   }
   async function remove(key: string, sequence: number) {
     "use server";
-    const c = await context(id);
-    if (c.userId !== userId || (await currentAccount()).active?.id !== account)
-      return false;
-    const db = editorial(userId, id);
-    const row = (await db.detail(z.uuid().parse(key)))?.piece;
-    if (row?.kind !== "idea" || (account && row.data.brandId !== account))
-      return false;
-    const result = await db.act({
-      id: key,
-      sequence,
-      action: "archive",
-      note: "Removed from Idea Bank",
+    return track("action.ideas.remove", async () => {
+      const c = await context(id);
+      if (
+        c.userId !== userId ||
+        (await currentAccount()).active?.id !== account
+      )
+        return false;
+      const db = editorial(userId, id);
+      const row = (await db.detail(z.uuid().parse(key)))?.piece;
+      if (row?.kind !== "idea" || (account && row.data.brandId !== account))
+        return false;
+      const result = await db.act({
+        id: key,
+        sequence,
+        action: "archive",
+        note: "Removed from Idea Bank",
+      });
+      if ("error" in result) return false;
+      for (const path of ["/ideas", "/trends", "/overview", "/content"])
+        revalidatePath(path);
+      return true;
     });
-    if ("error" in result) return false;
-    for (const path of ["/ideas", "/trends", "/overview", "/content"])
-      revalidatePath(path);
-    return true;
   }
   return (
     <Shell active="/ideas">

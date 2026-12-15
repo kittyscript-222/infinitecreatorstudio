@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { requireWorkspace } from "@/lib/auth";
 import { scopedDb, redeem } from "@/lib/db/scoped";
 import { redirect } from "next/navigation";
@@ -6,14 +7,16 @@ import Shell from "../shell";
 import Invite from "./invite";
 async function create(_: string, data: FormData) {
   "use server";
-  const { workspace, user } = await requireWorkspace();
-  const email = z
-    .email()
-    .max(254)
-    .safeParse(String(data.get("email")).trim().toLowerCase());
-  if (!email.success || email.data === user.email)
-    return "Enter a different valid email.";
-  return scopedDb(user.id, workspace.id).invite(email.data);
+  return track("action.team.create", async () => {
+    const { workspace, user } = await requireWorkspace();
+    const email = z
+      .email()
+      .max(254)
+      .safeParse(String(data.get("email")).trim().toLowerCase());
+    if (!email.success || email.data === user.email)
+      return "Enter a different valid email.";
+    return scopedDb(user.id, workspace.id).invite(email.data);
+  });
 }
 export default async function Team({
   searchParams,
@@ -55,14 +58,16 @@ export default async function Team({
           <form
             action={async (data) => {
               "use server";
-              const { user } = await requireWorkspace();
-              const code = String(data.get("code")).trim();
-              if (
-                !/^[a-f0-9]{64}$/.test(code) ||
-                !(await redeem(user.id, code))
-              )
-                redirect("/team?invalid=1");
-              redirect("/login");
+              return track("action.team.join", async () => {
+                const { user } = await requireWorkspace();
+                const code = String(data.get("code")).trim();
+                if (
+                  !/^[a-f0-9]{64}$/.test(code) ||
+                  !(await redeem(user.id, code))
+                )
+                  redirect("/team?invalid=1");
+                redirect("/login");
+              });
             }}
           >
             <label>

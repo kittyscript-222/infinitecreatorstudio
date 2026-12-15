@@ -1,4 +1,6 @@
 "use server";
+import { track } from "@/lib/trace";
+
 import { reportFailure } from "@/lib/failures";
 import { experiments } from "@/lib/follow-up";
 import { spokenSlides } from "@/lib/ai/spoken";
@@ -29,250 +31,257 @@ import { kitFor } from "@/lib/kit";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 export async function listPhotos(workspace: string) {
-  const s = await context(z.uuid().parse(workspace));
-  return (await library(s.userId, s.id).list()).map(({ id, label }) => ({
-    id,
-    label,
-  }));
+  return track("action.create.listPhotos", async () => {
+    const s = await context(z.uuid().parse(workspace));
+    return (await library(s.userId, s.id).list()).map(({ id, label }) => ({
+      id,
+      label,
+    }));
+  });
 }
 
 export async function checkDraftRequest(id: string, key: string, kind: string) {
-  const s = await context(id);
-  const action = z.enum(kinds).parse(kind);
-  const status = await content(s.userId, id).generationStatus(
-    z.uuid().parse(key),
-    action,
-  );
-  // Refresh the collection with the action result, before the user can open it.
-  if (status.state !== "pending" && status.state !== "unknown")
-    revalidatePath(paths[action]);
-  return status;
+  return track("action.create.checkDraftRequest", async () => {
+    const s = await context(id);
+    const action = z.enum(kinds).parse(kind);
+    const status = await content(s.userId, id).generationStatus(
+      z.uuid().parse(key),
+      action,
+    );
+    // Refresh the collection with the action result, before the user can open it.
+    if (status.state !== "pending" && status.state !== "unknown")
+      revalidatePath(paths[action]);
+    return status;
+  });
 }
 
 export async function createDraft(
   id: string,
   data: unknown,
 ): Promise<{ error: string; pending?: boolean } | { result: string }> {
-  const parsed = requestSchema.safeParse(data);
-  if (!parsed.success)
-    return { error: "Enter a topic between 2 and 1,800 characters." };
-  const r = parsed.data;
-  const account = (await currentAccount()).active?.id;
-  if (r.account !== account)
-    return { error: "Account changed. Reload before creating a draft." };
-  const s = await context(id),
-    db = content(s.userId, id);
-  if (r.ai && !configured())
-    return { error: "AI is not configured. Choose a template." };
-  const [profile, defaults, offers, source] = await Promise.all([
-    s.profile(),
-    kitFor(id, account),
-    s.offers(),
-    r.sourceId ? db.item(r.sourceId) : undefined,
-  ]);
-  if (r.sourceId && !source)
-    return { error: "The source is no longer available." };
-  if (account && source && source.data.brandId !== account)
-    return {
-      error: "Choose the source in its original account or All accounts.",
-    };
-  if (
-    r.rewrite &&
-    (!source ||
-      !r.ai ||
-      source.kind !== r.kind ||
-      !["reel", "carousel"].includes(r.kind) ||
-      source.version !== r.rewrite.version)
-  )
-    return {
-      error: "This version changed. Reload the draft to see the latest copy.",
-    };
-  const brandId = account ?? source?.data.brandId;
-  const { design, kit } =
-    !account && brandId && s.role !== "member"
-      ? await kitFor(id, brandId)
-      : defaults;
-  const offer = offers.find((o) => o.id === r.offerId);
-  const avatarId =
-    r.kind === "trend"
-      ? undefined
-      : targetId(r.avatarId, source?.data.avatarId, offer?.avatarId);
-  const customer = avatarId
-    ? await customerProfiles(s.userId, id).get(avatarId)
-    : undefined;
-  if (avatarId && !customer)
-    return {
-      error: "This customer profile is unavailable. Choose another reader.",
-    };
-  const p = withCustomer(
-    {
-      ...profile,
-      audienceName: kit?.reader || profile.audienceName,
-      voiceSummary: kit?.voice || profile.voiceSummary,
-      voiceSamples: kit?.voice ? "" : profile.voiceSamples,
-    },
-    customer,
-  );
-  const brand = responses(p);
-  if (!p.aboutEnabled) {
-    brand.aboutHeadline = "";
-    brand.aboutBody = "";
-  }
-
-  if ((r.offerId || r.intent === "Sell") && !offer)
-    return { error: "Select an active offer before creating sales content." };
-  if (
-    (r.kind === "carousel" || r.kind === "reel") &&
-    r.spoken &&
-    !r.ai &&
-    !spokenSlides(
-      r.topic,
-      r.kind === "reel"
-        ? 4
-        : r.count - (p.aboutEnabled && p.aboutHeadline && p.aboutBody ? 2 : 1),
+  return track("action.create.createDraft", async () => {
+    const parsed = requestSchema.safeParse(data);
+    if (!parsed.success)
+      return { error: "Enter a topic between 2 and 1,800 characters." };
+    const r = parsed.data;
+    const account = (await currentAccount()).active?.id;
+    if (r.account !== account)
+      return { error: "Account changed. Reload before creating a draft." };
+    const s = await context(id),
+      db = content(s.userId, id);
+    if (r.ai && !configured())
+      return { error: "AI is not configured. Choose a template." };
+    const [profile, defaults, offers, source] = await Promise.all([
+      s.profile(),
+      kitFor(id, account),
+      s.offers(),
+      r.sourceId ? db.item(r.sourceId) : undefined,
+    ]);
+    if (r.sourceId && !source)
+      return { error: "The source is no longer available." };
+    if (account && source && source.data.brandId !== account)
+      return {
+        error: "Choose the source in its original account or All accounts.",
+      };
+    if (
+      r.rewrite &&
+      (!source ||
+        !r.ai ||
+        source.kind !== r.kind ||
+        !["reel", "carousel"].includes(r.kind) ||
+        source.version !== r.rewrite.version)
     )
-  )
-    return {
-      error:
-        "The transcript needs more space. Add slides, shorten long passages or select AI to condense it.",
-    };
-  const state = await db.reserve(r.key, r.kind, r.ai);
-  if ("result" in state && state.result) return { result: state.result };
-  if (!state.ready)
-    return {
-      error: state.error || "Request unavailable.",
-      pending: state.pending,
-    };
-  try {
-    const examples = p.learnEdits
-      ? (await db.examples(brandId, avatarId)).map((x) => ({
-          hook: x.copy.lines[0],
-          caption: x.copy.caption,
-        }))
-      : [];
-    const base = {
-      story: (r.kind === "carousel" && r.story) || undefined,
-      focus: r.focus,
-      reference: r.reference ?? source?.data.reference,
-      brandId,
-      avatarId:
-        avatarId === null &&
-        r.avatarId === undefined &&
-        source?.data.avatarId !== null
-          ? undefined
-          : avatarId,
-      parentId: source?.id,
-      kind: r.kind,
-      intent: r.intent,
-      platform: r.platform,
-      mode: r.mode,
-      source: r.ai
-        ? "Anthropic"
-        : r.kind === "trend"
-          ? "Local research prompt"
-          : "Guided template",
-      links: [],
-      topic: r.topic,
-      offerId: r.offerId,
-      reader: p.audienceName || p.audienceSummary || "",
-      duration: 30,
-      style: styleSchema.parse({
-        fonts: design.fonts,
-        palette: design.palette,
-        alignment: "left",
-        size: 86,
-      }),
-    };
-    const draft = r.ai
-      ? await generate(r, base, {
-          followUp: r.focus ? experiments[r.focus] : undefined,
-          edit: r.rewrite?.prompt,
-          format: r.formatId
-            ? formats.find((f) => f.id === r.formatId)
-            : undefined,
-          brand,
-          customer: customer ? customerGuidance(customer.answers) : undefined,
-          includeAbout: p.aboutEnabled && r.kind === "carousel",
-          outline: source && {
-            lines: source.data.lines,
-            caption: source.data.caption,
-            angle: source.data.angle,
-          },
-          offer: offer && {
-            name: offer.name,
-            details: offer.details,
-            price: offer.price / 100,
-            currency: offer.currency,
-          },
-          examples,
-          design: design?.systemText,
-        })
-      : {
-          ...base,
-          ...localDraft(
-            r,
-            p,
-            offer?.name,
-            examples[0]?.hook,
-            source?.data,
-            customer?.answers,
-          ),
-        };
-    const value = draftSchema.parse(draft);
-    const issue = check(value);
-    if (issue) {
-      await db.finish(r.key);
-      return { error: issue + " Check your topic and profile examples." };
-    }
-    const result = await db.finish(r.key, value);
-    if (!result) return { error: "Request expired. Try again." };
-    console.info(
-      JSON.stringify({
-        event: "draft.created",
-        kind: r.kind,
-        source: base.source,
-      }),
+      return {
+        error: "This version changed. Reload the draft to see the latest copy.",
+      };
+    const brandId = account ?? source?.data.brandId;
+    const { design, kit } =
+      !account && brandId && s.role !== "member"
+        ? await kitFor(id, brandId)
+        : defaults;
+    const offer = offers.find((o) => o.id === r.offerId);
+    const avatarId =
+      r.kind === "trend"
+        ? undefined
+        : targetId(r.avatarId, source?.data.avatarId, offer?.avatarId);
+    const customer = avatarId
+      ? await customerProfiles(s.userId, id).get(avatarId)
+      : undefined;
+    if (avatarId && !customer)
+      return {
+        error: "This customer profile is unavailable. Choose another reader.",
+      };
+    const p = withCustomer(
+      {
+        ...profile,
+        audienceName: kit?.reader || profile.audienceName,
+        voiceSummary: kit?.voice || profile.voiceSummary,
+        voiceSamples: kit?.voice ? "" : profile.voiceSamples,
+      },
+      customer,
     );
-    revalidatePath("/overview");
-    return { result };
-  } catch (error) {
-    reportFailure("draft.create", error);
-    try {
-      await db.finish(r.key);
-    } catch (recovery) {
-      reportFailure("draft.recovery", recovery);
+    const brand = responses(p);
+    if (!p.aboutEnabled) {
+      brand.aboutHeadline = "";
+      brand.aboutBody = "";
+    }
+
+    if ((r.offerId || r.intent === "Sell") && !offer)
+      return { error: "Select an active offer before creating sales content." };
+    if (
+      (r.kind === "carousel" || r.kind === "reel") &&
+      r.spoken &&
+      !r.ai &&
+      !spokenSlides(
+        r.topic,
+        r.kind === "reel"
+          ? 4
+          : r.count -
+              (p.aboutEnabled && p.aboutHeadline && p.aboutBody ? 2 : 1),
+      )
+    )
       return {
-        pending: true,
         error:
-          "We couldn’t confirm the draft or credit balance. Check the original request before starting another.",
+          "The transcript needs more space. Add slides, shorten long passages or select AI to condense it.",
+      };
+    const state = await db.reserve(r.key, r.kind, r.ai);
+    if ("result" in state && state.result) return { result: state.result };
+    if (!state.ready)
+      return {
+        error: state.error || "Request unavailable.",
+        pending: state.pending,
+      };
+    try {
+      const examples = p.learnEdits
+        ? (await db.examples(brandId, avatarId)).map((x) => ({
+            hook: x.copy.lines[0],
+            caption: x.copy.caption,
+          }))
+        : [];
+      const base = {
+        story: (r.kind === "carousel" && r.story) || undefined,
+        focus: r.focus,
+        reference: r.reference ?? source?.data.reference,
+        brandId,
+        avatarId:
+          avatarId === null &&
+          r.avatarId === undefined &&
+          source?.data.avatarId !== null
+            ? undefined
+            : avatarId,
+        parentId: source?.id,
+        kind: r.kind,
+        intent: r.intent,
+        platform: r.platform,
+        mode: r.mode,
+        source: r.ai
+          ? "Anthropic"
+          : r.kind === "trend"
+            ? "Local research prompt"
+            : "Guided template",
+        links: [],
+        topic: r.topic,
+        offerId: r.offerId,
+        reader: p.audienceName || p.audienceSummary || "",
+        duration: 30,
+        style: styleSchema.parse({
+          fonts: design.fonts,
+          palette: design.palette,
+          alignment: "left",
+          size: 86,
+        }),
+      };
+      const draft = r.ai
+        ? await generate(r, base, {
+            followUp: r.focus ? experiments[r.focus] : undefined,
+            edit: r.rewrite?.prompt,
+            format: r.formatId
+              ? formats.find((f) => f.id === r.formatId)
+              : undefined,
+            brand,
+            customer: customer ? customerGuidance(customer.answers) : undefined,
+            includeAbout: p.aboutEnabled && r.kind === "carousel",
+            outline: source && {
+              lines: source.data.lines,
+              caption: source.data.caption,
+              angle: source.data.angle,
+            },
+            offer: offer && {
+              name: offer.name,
+              details: offer.details,
+              price: offer.price / 100,
+              currency: offer.currency,
+            },
+            examples,
+            design: design?.systemText,
+          })
+        : {
+            ...base,
+            ...localDraft(
+              r,
+              p,
+              offer?.name,
+              examples[0]?.hook,
+              source?.data,
+              customer?.answers,
+            ),
+          };
+      const value = draftSchema.parse(draft);
+      const issue = check(value);
+      if (issue) {
+        await db.finish(r.key);
+        return { error: issue + " Check your topic and profile examples." };
+      }
+      const result = await db.finish(r.key, value);
+      if (!result) return { error: "Request expired. Try again." };
+      console.info(
+        JSON.stringify({
+          event: "draft.created",
+          kind: r.kind,
+          source: base.source,
+        }),
+      );
+      revalidatePath("/overview");
+      return { result };
+    } catch (error) {
+      reportFailure("draft.create", error);
+      try {
+        await db.finish(r.key);
+      } catch (recovery) {
+        reportFailure("draft.recovery", recovery);
+        return {
+          pending: true,
+          error:
+            "We couldn’t confirm the draft or credit balance. Check the original request before starting another.",
+        };
+      }
+      if (error instanceof OutlineTooLong)
+        return {
+          error:
+            "This outline needs more space. Choose a longer carousel, shorten the source or use Claude to condense it.",
+        };
+      // A committed save can outlive a dropped database response or a cache
+      // invalidation error. Report the recorded outcome before promising a refund.
+      const recorded = await db
+        .generationStatus(r.key, r.kind)
+        .catch((failure: unknown) => {
+          reportFailure("draft.recovery", failure);
+          return { state: "unknown" as const };
+        });
+      if (recorded.state === "done") return { result: recorded.result };
+      if (recorded.state !== "failed")
+        return {
+          pending: true,
+          error: "Check the draft status before trying again.",
+        };
+
+      return {
+        error: r.ai
+          ? "Generation failed. Credits were refunded. Try again or choose a template."
+          : "Check your prompt length and profile, then retry.",
       };
     }
-    if (error instanceof OutlineTooLong)
-      return {
-        error:
-          "This outline needs more space. Choose a longer carousel, shorten the source or use Claude to condense it.",
-      };
-    // A committed save can outlive a dropped database response or a cache
-    // invalidation error. Report the recorded outcome before promising a refund.
-    const recorded = await db
-      .generationStatus(r.key, r.kind)
-      .catch((failure: unknown) => {
-        reportFailure("draft.recovery", failure);
-        return { state: "unknown" as const };
-      });
-    if (recorded.state === "done") return { result: recorded.result };
-    if (recorded.state !== "failed")
-      return {
-        pending: true,
-        error: "Check the draft status before trying again.",
-      };
-
-    return {
-      error: r.ai
-        ? "Generation failed. Credits were refunded. Try again or choose a template."
-        : "Check your prompt length and profile, then retry.",
-    };
-  }
+  });
 }
 export async function saveDraft(
   id: string,
@@ -282,51 +291,59 @@ export async function saveDraft(
   scheduledFor: Date | null,
   autosave = false,
 ) {
-  const s = await context(id);
-  const result = await content(s.userId, id).edit(
-    z.uuid().parse(key),
-    version,
-    input,
-    z.date().nullable().parse(scheduledFor),
-    autosave,
-  );
-  revalidatePath("/overview");
-  return result;
+  return track("action.create.saveDraft", async () => {
+    const s = await context(id);
+    const result = await content(s.userId, id).edit(
+      z.uuid().parse(key),
+      version,
+      input,
+      z.date().nullable().parse(scheduledFor),
+      autosave,
+    );
+    revalidatePath("/overview");
+    return result;
+  });
 }
 export async function clearExamples(id: string) {
-  const s = await context(id);
-  if (s.role === "member") throw Error("Owner or admin required");
-  await content(s.userId, id).reset();
-  revalidatePath("/settings/design");
+  return track("action.create.clearExamples", async () => {
+    const s = await context(id);
+    if (s.role === "member") throw Error("Owner or admin required");
+    await content(s.userId, id).reset();
+    revalidatePath("/settings/design");
+  });
 }
 
 export async function customerOptions(workspace: string) {
-  const s = await context(workspace);
-  return choices(await customerProfiles(s.userId, s.id).list());
+  return track("action.create.customerOptions", async () => {
+    const s = await context(workspace);
+    return choices(await customerProfiles(s.userId, s.id).list());
+  });
 }
 export async function launchOptions(workspace: string, account?: string) {
-  const s = await context(workspace);
-  if ((await currentAccount()).active?.id !== account)
-    throw Error("Account changed");
-  const [ideas, offers, { design }, people] = await Promise.all([
-    content(s.userId, s.id).list("idea", 40, account),
-    s.offers(),
-    kitFor(s.id, account),
-    customerProfiles(s.userId, s.id).list(),
-  ]);
-  return {
-    ideas: ideas.map(({ id, title, data }) => ({
-      id,
-      title,
-      intent: data.intent,
-      platform: data.platform,
-      offerId: data.offerId,
-      avatarId: data.avatarId,
-    })),
-    customers: choices(people),
-    offers: offers.map(({ id, name, avatarId }) => ({ id, name, avatarId })),
-    design: design.name,
-  };
+  return track("action.create.launchOptions", async () => {
+    const s = await context(workspace);
+    if ((await currentAccount()).active?.id !== account)
+      throw Error("Account changed");
+    const [ideas, offers, { design }, people] = await Promise.all([
+      content(s.userId, s.id).list("idea", 40, account),
+      s.offers(),
+      kitFor(s.id, account),
+      customerProfiles(s.userId, s.id).list(),
+    ]);
+    return {
+      ideas: ideas.map(({ id, title, data }) => ({
+        id,
+        title,
+        intent: data.intent,
+        platform: data.platform,
+        offerId: data.offerId,
+        avatarId: data.avatarId,
+      })),
+      customers: choices(people),
+      offers: offers.map(({ id, name, avatarId }) => ({ id, name, avatarId })),
+      design: design.name,
+    };
+  });
 }
 
 export async function writeVariation(
@@ -337,39 +354,46 @@ export async function writeVariation(
   version: number,
   prompt: string,
 ) {
-  const s = await context(id),
-    db = content(s.userId, id);
-  const item = await db.item(z.uuid().parse(sourceId));
-  if (
-    !item ||
-    item.version !== version ||
-    item.data.brandId !== account ||
-    (await currentAccount()).active?.id !== account
-  )
-    return {
-      error: "Choose the original account and reload the latest saved version.",
-    } as const;
-  const d = item.data;
-  const response = await createDraft(id, {
-    key,
-    account,
-    sourceId,
-    kind: item.kind,
-    topic: d.topic,
-    story: d.story,
-    intent: d.intent,
-    platform: d.platform,
-    offerId: d.offerId,
-    mode: d.mode,
-    count: d.kind === "carousel" ? d.lines.length : 7,
-    ai: true,
-    rewrite: { prompt, version },
+  return track("action.create.writeVariation", async () => {
+    const s = await context(id),
+      db = content(s.userId, id);
+    const item = await db.item(z.uuid().parse(sourceId));
+    if (
+      !item ||
+      item.version !== version ||
+      item.data.brandId !== account ||
+      (await currentAccount()).active?.id !== account
+    )
+      return {
+        error:
+          "Choose the original account and reload the latest saved version.",
+      } as const;
+    const d = item.data;
+    const response = await createDraft(id, {
+      key,
+      account,
+      sourceId,
+      kind: item.kind,
+      topic: d.topic,
+      story: d.story,
+      intent: d.intent,
+      platform: d.platform,
+      offerId: d.offerId,
+      mode: d.mode,
+      count: d.kind === "carousel" ? d.lines.length : 7,
+      ai: true,
+      rewrite: { prompt, version },
+    });
+    if ("error" in response) return response;
+    const next = await db.item(response.result);
+    if (
+      !next ||
+      next.data.parentId !== sourceId ||
+      next.data.brandId !== account
+    )
+      return {
+        error: "The variation is unavailable. Check My content.",
+      } as const;
+    return { lines: next.data.lines, caption: next.data.caption };
   });
-  if ("error" in response) return response;
-  const next = await db.item(response.result);
-  if (!next || next.data.parentId !== sourceId || next.data.brandId !== account)
-    return {
-      error: "The variation is unavailable. Check My content.",
-    } as const;
-  return { lines: next.data.lines, caption: next.data.caption };
 }

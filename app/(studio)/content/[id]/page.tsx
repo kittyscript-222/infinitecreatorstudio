@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import PostFiles from "./post-files";
 import { CreateButton } from "@/app/launch";
 import { IntentChip } from "@/app/intent-chip";
@@ -40,18 +41,20 @@ export default async function Review({
   const editable = p.kind === "carousel" || p.kind === "reel";
   async function act(_: string, form: FormData) {
     "use server";
-    const c = await context(workspace);
-    const response = await editorial(c.userId, workspace).act({
-      id,
-      sequence,
-      action: form.get("action"),
-      note: form.get("note") ?? "",
+    return track("action.content.id.act", async () => {
+      const c = await context(workspace);
+      const response = await editorial(c.userId, workspace).act({
+        id,
+        sequence,
+        action: form.get("action"),
+        note: form.get("note") ?? "",
+      });
+      if ("error" in response) return response.error;
+      revalidatePath("/", "layout");
+      // Refresh in place so a same-URL redirect cannot reuse a stale review screen.
+      if (response.id === id && before === undefined) return "";
+      redirect("/content/" + response.id);
     });
-    if ("error" in response) return response.error;
-    revalidatePath("/", "layout");
-    // Refresh in place so a same-URL redirect cannot reuse a stale review screen.
-    if (response.id === id && before === undefined) return "";
-    redirect("/content/" + response.id);
   }
   const comparisons = [
     ...Array.from(

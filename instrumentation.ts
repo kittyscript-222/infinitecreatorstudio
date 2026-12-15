@@ -1,37 +1,7 @@
 import type { Instrumentation } from "next";
 import { category, digestOf, ignored } from "./lib/failures";
 
-const areas = [
-  "api",
-  "overview",
-  "week",
-  "editor",
-  "reels",
-  "carousels",
-  "performance",
-  "planner",
-  "trends",
-  "ideas",
-  "content",
-  "onboarding",
-  "settings",
-  "agents",
-  "library",
-  "billing",
-  "login",
-  "ops",
-  "store",
-  "customers",
-  "automations",
-  "offers",
-  "audience",
-  "pipeline",
-  "review",
-  "team",
-  "join",
-  "s",
-  "domain",
-];
+import { routeArea } from "./lib/route-area";
 export const onRequestError: Instrumentation.onRequestError = (
   error,
   _request,
@@ -39,10 +9,7 @@ export const onRequestError: Instrumentation.onRequestError = (
 ) => {
   try {
     if (ignored(error)) return;
-    const first = context.routePath
-      .split("/")
-      .find((s) => s && !s.startsWith("("));
-    const area = areas.find((s) => s === first) ?? "other";
+    const area = routeArea(context.routePath);
     const operation =
       ["action", "route", "render", "middleware"].find(
         (x) => x === context.routeType,

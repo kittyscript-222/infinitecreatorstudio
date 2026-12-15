@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { workerStatus } from "@/lib/db/worker";
 import { readiness } from "@/lib/readiness";
 import Partners from "./partners";
@@ -18,14 +19,17 @@ async function checkHost() {
 }
 async function change(data: FormData) {
   "use server";
-  const host = await checkHost(),
-    user = await requireSession();
-  await customers(user.id, host, "", 0, {
-    id: z.uuid().parse(data.get("id")),
-    disabled:
-      z.enum(["suspend", "restore"]).parse(data.get("operation")) === "suspend",
+  return track("action.ops.change", async () => {
+    const host = await checkHost(),
+      user = await requireSession();
+    await customers(user.id, host, "", 0, {
+      id: z.uuid().parse(data.get("id")),
+      disabled:
+        z.enum(["suspend", "restore"]).parse(data.get("operation")) ===
+        "suspend",
+    });
+    revalidatePath("/ops");
   });
-  revalidatePath("/ops");
 }
 export default async function Ops({
   searchParams,

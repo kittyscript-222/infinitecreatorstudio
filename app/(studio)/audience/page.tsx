@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import { kit, kitReady } from "@/lib/commerce/kit";
@@ -29,18 +30,22 @@ export default async function Page({
   const provider = await kit(s.userId, id).status();
   async function sync(form: FormData) {
     "use server";
-    const c = await context(id);
-    const ok = await kit(c.userId, id).configure(
-      form.has("disconnect") ? null : String(form.get("token") || ""),
-    );
-    redirect("/audience?saved=" + (ok ? "kit" : "failed"));
+    return track("action.audience.sync", async () => {
+      const c = await context(id);
+      const ok = await kit(c.userId, id).configure(
+        form.has("disconnect") ? null : String(form.get("token") || ""),
+      );
+      redirect("/audience?saved=" + (ok ? "kit" : "failed"));
+    });
   }
   async function add(form: FormData) {
     "use server";
-    const c = await context(id),
-      ok = await audience(c.userId, id).add(Object.fromEntries(form));
-    revalidatePath("/audience");
-    redirect("/audience?saved=" + (ok ? "yes" : "no"));
+    return track("action.audience.add", async () => {
+      const c = await context(id),
+        ok = await audience(c.userId, id).add(Object.fromEntries(form));
+      revalidatePath("/audience");
+      redirect("/audience?saved=" + (ok ? "yes" : "no"));
+    });
   }
   return (
     <Shell active="/audience">
@@ -141,9 +146,11 @@ export default async function Page({
                   <form
                     action={async () => {
                       "use server";
-                      const c = await context(id);
-                      await audience(c.userId, id).unsubscribe(r.id);
-                      revalidatePath("/audience");
+                      return track("action.audience.unsubscribe", async () => {
+                        const c = await context(id);
+                        await audience(c.userId, id).unsubscribe(r.id);
+                        revalidatePath("/audience");
+                      });
                     }}
                   >
                     <button>Confirm unsubscribe</button>

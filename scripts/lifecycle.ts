@@ -1,3 +1,4 @@
+import { track } from "../lib/trace";
 import { sql } from "drizzle-orm";
 import { db, pool } from "../lib/db/scoped";
 import { kitBatch, syncKit } from "../lib/commerce/kit";
@@ -16,7 +17,7 @@ async function main() {
       process.exitCode = 1;
     }
 }
-main()
+track("worker.lifecycle", main)
   .catch(() => {
     console.error("Maintenance failed");
     process.exitCode = 1;

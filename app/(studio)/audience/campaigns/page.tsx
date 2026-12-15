@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { z } from "zod";
 import { content } from "@/lib/db/content";
@@ -31,24 +32,31 @@ export default async function Page({
   const ready = campaignReady();
   async function act(f: FormData) {
     "use server";
-    const actor = await context(id),
-      api = campaigns(actor.userId, id);
-    const key = String(f.get("campaign"));
-    let result = "error";
-    try {
-      if (f.has("draft") && (await api.save(Object.fromEntries(f))))
-        result = "saved";
-      else if (f.has("cancel") && (await api.cancel(key))) result = "cancelled";
-      else if (
-        f.has("approve") &&
-        (await api.schedule(key, String(f.get("date")), String(f.get("zone"))))
-      )
-        result = "scheduled";
-    } catch (failure) {
-      reportFailure("audience.campaign", failure);
-      result = "error";
-    }
-    redirect("/audience/campaigns?result=" + result);
+    return track("action.audience.campaigns.act", async () => {
+      const actor = await context(id),
+        api = campaigns(actor.userId, id);
+      const key = String(f.get("campaign"));
+      let result = "error";
+      try {
+        if (f.has("draft") && (await api.save(Object.fromEntries(f))))
+          result = "saved";
+        else if (f.has("cancel") && (await api.cancel(key)))
+          result = "cancelled";
+        else if (
+          f.has("approve") &&
+          (await api.schedule(
+            key,
+            String(f.get("date")),
+            String(f.get("zone")),
+          ))
+        )
+          result = "scheduled";
+      } catch (failure) {
+        reportFailure("audience.campaign", failure);
+        result = "error";
+      }
+      redirect("/audience/campaigns?result=" + result);
+    });
   }
   return (
     <Shell active="/audience/campaigns">

@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import Link from "next/link";
@@ -40,21 +41,23 @@ export default async function ReviewQueue({
     "/review?page=" + n + "&item=" + key;
   async function act(_: string, form: FormData) {
     "use server";
-    const c = await context(id);
-    if ((await currentAccount()).active?.id !== account)
-      return "Account changed. Reload before reviewing.";
-    const action = form.get("action");
-    if (!key || !["approve", "changes", "comment"].includes(String(action)))
-      return "Select a review action.";
-    const response = await editorial(c.userId, id).act({
-      id: key,
-      sequence,
-      action,
-      note: form.get("note") ?? "",
+    return track("action.review.act", async () => {
+      const c = await context(id);
+      if ((await currentAccount()).active?.id !== account)
+        return "Account changed. Reload before reviewing.";
+      const action = form.get("action");
+      if (!key || !["approve", "changes", "comment"].includes(String(action)))
+        return "Select a review action.";
+      const response = await editorial(c.userId, id).act({
+        id: key,
+        sequence,
+        action,
+        note: form.get("note") ?? "",
+      });
+      if ("error" in response) return response.error;
+      revalidatePath("/", "layout");
+      return "";
     });
-    if ("error" in response) return response.error;
-    revalidatePath("/", "layout");
-    return "";
   }
   return (
     <Shell active="/review">

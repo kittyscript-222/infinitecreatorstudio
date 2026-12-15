@@ -1,3 +1,4 @@
+import { track } from "../lib/trace";
 import { sql } from "drizzle-orm";
 import { db, pool } from "../lib/db/scoped";
 import { domains } from "../lib/commerce/domains";
@@ -18,7 +19,7 @@ async function main() {
       }),
     );
 }
-main()
+track("worker.domains", main)
   .catch(() => {
     console.error("Domain job failed");
     process.exitCode = 1;

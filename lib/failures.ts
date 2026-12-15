@@ -92,9 +92,21 @@ export function logReport(source: "server" | "browser", report: BrowserReport) {
   try {
     if (!validReport(report)) return;
     const { operation, category, reference } = report;
+    const scope =
+      typeof window === "undefined"
+        ? (
+            globalThis as typeof globalThis & {
+              studioTrace?: {
+                getStore(): { id: string; failures: number } | undefined;
+              };
+            }
+          ).studioTrace?.getStore()
+        : undefined;
+    if (scope && source === "server") scope.failures++;
     console.error(
       JSON.stringify({
         event: "studio.failure",
+        traceId: scope?.id,
         source,
         operation,
         category,
@@ -104,6 +116,24 @@ export function logReport(source: "server" | "browser", report: BrowserReport) {
   } catch {
     /* Logging must never interfere with recovery. */
   }
+}
+async function sendReport(report: BrowserReport) {
+  try {
+    // No cookies or referrer. Failed reporting must not start another error cycle.
+    const response = await fetch("/api/diagnostics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      redirect: "error",
+      keepalive: true,
+      body: JSON.stringify(report),
+    });
+    if (response.ok) return;
+  } catch {
+    /* Offline or blocked. Never retry recursively. */
+  }
+  logReport("browser", report);
 }
 const recent = new Map<string, number>();
 export function reportFailure(operation: Operation, error: unknown) {
@@ -128,16 +158,7 @@ export function reportFailure(operation: Operation, error: unknown) {
         logReport("browser", report);
         return report.reference;
       }
-      // No cookies or referrer. Failed reporting must not start another error cycle.
-      void fetch("/api/diagnostics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        redirect: "error",
-        keepalive: true,
-        body: JSON.stringify(report),
-      }).catch(() => {});
+      void sendReport(report);
     }
     return report.reference;
   } catch {

@@ -1,3 +1,4 @@
+import { track } from "../lib/trace";
 import { due, processJob } from "../lib/db/releases";
 import { pool } from "../lib/db/scoped";
 import { enabled } from "../lib/publication";
@@ -19,7 +20,7 @@ async function main() {
   }
   await Promise.all(Array.from({ length: 3 }, worker));
 }
-main()
+track("worker.publish", main)
   .catch(() => {
     console.error("Could not run publishing worker");
     process.exitCode = 1;

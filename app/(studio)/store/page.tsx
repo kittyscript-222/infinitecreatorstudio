@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import StudioEmpty from "@/app/studio-empty";
 import { storedUploadsDisabled } from "@/lib/scanner";
@@ -30,70 +31,78 @@ export default async function Page({
   const target = process.env.STOREFRONT_CNAME;
   async function manage(f: FormData) {
     "use server";
-    const c = await context(id);
-    if (c.role !== "owner") redirect("/overview");
-    const d = domains(c.userId, id);
-    const ok = await (
-      f.has("verify")
-        ? d.verify()
-        : f.has("remove")
-          ? d.remove(String(f.get("remove")))
-          : d.add(String(f.get("hostname")))
-    ).catch((failure: unknown) => {
-      reportFailure("store.domain", failure);
-      return false;
+    return track("action.store.manage", async () => {
+      const c = await context(id);
+      if (c.role !== "owner") redirect("/overview");
+      const d = domains(c.userId, id);
+      const ok = await (
+        f.has("verify")
+          ? d.verify()
+          : f.has("remove")
+            ? d.remove(String(f.get("remove")))
+            : d.add(String(f.get("hostname")))
+      ).catch((failure: unknown) => {
+        reportFailure("store.domain", failure);
+        return false;
+      });
+      redirect("/store?result=" + (ok ? "saved" : "dns") + "#domain");
     });
-    redirect("/store?result=" + (ok ? "saved" : "dns") + "#domain");
   }
   const rev = page?.revision || 0;
   async function save(f: FormData) {
     "use server";
-    const c = await context(id);
-    const ok = await store(c.userId, id)
-      .save(
-        {
-          ...Object.fromEntries(f),
-          published: f.has("published"),
-          optin: f.has("optin"),
-          welcome: f.getAll("welcome"),
-        },
-        rev,
-      )
-      .catch((failure: unknown) => {
-        reportFailure("store.save", failure);
-        return false;
-      });
-    redirect("/store?result=" + (ok ? "saved" : "error"));
+    return track("action.store.save", async () => {
+      const c = await context(id);
+      const ok = await store(c.userId, id)
+        .save(
+          {
+            ...Object.fromEntries(f),
+            published: f.has("published"),
+            optin: f.has("optin"),
+            welcome: f.getAll("welcome"),
+          },
+          rev,
+        )
+        .catch((failure: unknown) => {
+          reportFailure("store.save", failure);
+          return false;
+        });
+      redirect("/store?result=" + (ok ? "saved" : "error"));
+    });
   }
   async function change(f: FormData) {
     "use server";
-    const c = await context(id),
-      db = store(c.userId, id);
-    if (c.role === "member") redirect("/overview");
-    if (f.has("revoke")) {
-      await db.revoke(String(f.get("revoke")));
-      redirect("/store?result=saved");
-    }
-    const file = f.get("pdf");
-    const ok = await db
-      .file(
-        String(f.get("offer")),
-        f.has("remove") ? undefined : (file as File),
-      )
-      .catch((failure: unknown) => {
-        reportFailure("store.file", failure);
-        return false;
-      });
-    redirect("/store?result=" + (ok ? "saved" : "error"));
+    return track("action.store.change", async () => {
+      const c = await context(id),
+        db = store(c.userId, id);
+      if (c.role === "member") redirect("/overview");
+      if (f.has("revoke")) {
+        await db.revoke(String(f.get("revoke")));
+        redirect("/store?result=saved");
+      }
+      const file = f.get("pdf");
+      const ok = await db
+        .file(
+          String(f.get("offer")),
+          f.has("remove") ? undefined : (file as File),
+        )
+        .catch((failure: unknown) => {
+          reportFailure("store.file", failure);
+          return false;
+        });
+      redirect("/store?result=" + (ok ? "saved" : "error"));
+    });
   }
   async function connect() {
     "use server";
-    const c = await context(id);
-    const url = await onboarding(c.userId, id).catch((failure: unknown) => {
-      reportFailure("store.onboarding", failure);
-      return null;
+    return track("action.store.connect", async () => {
+      const c = await context(id);
+      const url = await onboarding(c.userId, id).catch((failure: unknown) => {
+        reportFailure("store.onboarding", failure);
+        return null;
+      });
+      redirect(url || "/store?result=error");
     });
-    redirect(url || "/store?result=error");
   }
   return (
     <Shell active="/store">

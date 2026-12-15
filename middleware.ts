@@ -1,6 +1,32 @@
+import { routeArea } from "./lib/route-area";
 import { customHost } from "./lib/hostname";
 import { NextRequest, NextResponse } from "next/server";
 export function middleware(req: NextRequest) {
+  const response = route(req);
+  try {
+    const rejected = response.status >= 400;
+    // A dispatch is not proof that rendering or the subsequent action succeeded.
+    if (rejected || !req.nextUrl.pathname.startsWith("/api/")) {
+      const area = routeArea(req.nextUrl.pathname);
+      const method = ["GET", "HEAD", "POST"].includes(req.method)
+        ? req.method
+        : "other";
+      const line = JSON.stringify({
+        event: "studio.routing",
+        area,
+        method,
+        outcome: rejected ? "rejected" : "dispatched",
+        status: rejected ? response.status : undefined,
+      });
+      if (rejected) console.warn(line);
+      else console.info(line);
+    }
+  } catch {
+    /* Routing remains independent of the log sink. */
+  }
+  return response;
+}
+function route(req: NextRequest) {
   const host = req.headers.get("host"),
     base = new URL(process.env.APP_URL!),
     admin = host === process.env.ADMIN_HOST;

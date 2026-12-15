@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
 import { config, postLink } from "@/lib/instagram";
@@ -659,17 +660,23 @@ export default async function Performance({
                           <form
                             action={async () => {
                               "use server";
-                              const c = await context(id);
-                              if (
-                                (await currentAccount()).active?.id !== account
-                              )
-                                throw Error("Account changed");
-                              await planning(c.userId, id).remove(
-                                r.id,
-                                account,
-                                r.revision,
+                              return track(
+                                "action.performance.remove",
+                                async () => {
+                                  const c = await context(id);
+                                  if (
+                                    (await currentAccount()).active?.id !==
+                                    account
+                                  )
+                                    throw Error("Account changed");
+                                  await planning(c.userId, id).remove(
+                                    r.id,
+                                    account,
+                                    r.revision,
+                                  );
+                                  revalidatePath("/performance");
+                                },
                               );
-                              revalidatePath("/performance");
                             }}
                           >
                             <button>Confirm removal</button>

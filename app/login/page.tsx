@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { accessPolicy, loginOptions } from "@/lib/auth/access";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
@@ -66,19 +67,21 @@ export default async function Login({
                 <form
                   action={async (data) => {
                     "use server";
-                    try {
-                      await signIn("resend", {
-                        email: data.get("email"),
-                        redirectTo: admin ? "/ops" : "/overview",
-                      });
-                    } catch (err) {
-                      if (err instanceof AuthError) {
-                        if (err.type === "AccessDenied")
-                          redirect("/login?sent=1");
-                        redirect("/login?error=delivery");
+                    return track("action.login.email", async () => {
+                      try {
+                        await signIn("resend", {
+                          email: data.get("email"),
+                          redirectTo: admin ? "/ops" : "/overview",
+                        });
+                      } catch (err) {
+                        if (err instanceof AuthError) {
+                          if (err.type === "AccessDenied")
+                            redirect("/login?sent=1");
+                          redirect("/login?error=delivery");
+                        }
+                        throw err;
                       }
-                      throw err;
-                    }
+                    });
                   }}
                 >
                   <label>
@@ -101,8 +104,10 @@ export default async function Login({
                 <form
                   action={async () => {
                     "use server";
-                    await signIn("google", {
-                      redirectTo: admin ? "/ops" : "/overview",
+                    return track("action.login.google", async () => {
+                      await signIn("google", {
+                        redirectTo: admin ? "/ops" : "/overview",
+                      });
                     });
                   }}
                 >

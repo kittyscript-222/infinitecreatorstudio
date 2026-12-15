@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -32,28 +33,30 @@ export default async function Page() {
   const count = rows.filter((a) => a.expires.getTime() > Date.now()).length;
   async function save(input: typeof defaults, revision: number) {
     "use server";
-    const c = await context(id);
-    const data = policy.safeParse(input),
-      flags = capabilities();
-    if (
-      !Number.isSafeInteger(revision) ||
-      revision < 0 ||
-      revision >= 2147483647 ||
-      !data.success ||
-      c.role === "member"
-    )
-      return "Check your permissions and reply settings.";
-    const v = data.data;
-    if (
-      (v.automatic && (!flags.auto || !v.enabled)) ||
-      (v.acknowledge && (!flags.publicReply || !v.automatic))
-    )
-      return "Automatic delivery settings changed. Reload to review the available modes.";
-    if (!(await inbox(c.userId, id).configure(v, revision)))
-      return "Another person saved changes. Reload to review the latest rules.";
-    revalidatePath("/agents");
-    revalidatePath("/automations");
-    return "";
+    return track("action.automations.save", async () => {
+      const c = await context(id);
+      const data = policy.safeParse(input),
+        flags = capabilities();
+      if (
+        !Number.isSafeInteger(revision) ||
+        revision < 0 ||
+        revision >= 2147483647 ||
+        !data.success ||
+        c.role === "member"
+      )
+        return "Check your permissions and reply settings.";
+      const v = data.data;
+      if (
+        (v.automatic && (!flags.auto || !v.enabled)) ||
+        (v.acknowledge && (!flags.publicReply || !v.automatic))
+      )
+        return "Automatic delivery settings changed. Reload to review the available modes.";
+      if (!(await inbox(c.userId, id).configure(v, revision)))
+        return "Another person saved changes. Reload to review the latest rules.";
+      revalidatePath("/agents");
+      revalidatePath("/automations");
+      return "";
+    });
   }
   return (
     <Shell active="/automations">

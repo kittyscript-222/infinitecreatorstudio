@@ -1,3 +1,4 @@
+import { track, jobOperation } from "../trace";
 import { pool } from "./scoped";
 import { randomUUID } from "node:crypto";
 export const jobs = [
@@ -26,30 +27,32 @@ export async function runDue(
   job: (typeof jobs)[number],
   execute: () => Promise<void>,
 ) {
-  const lease = randomUUID();
-  const claimed = await pool.query(
-    `
+  return track(jobOperation(job.name), async () => {
+    const lease = randomUUID();
+    const claimed = await pool.query(
+      `
  insert into worker_schedule(task,lease,started,expires,due) values($1,$2,now(),now()+interval '20 minutes',now()+$3*interval '1 second')
  on conflict(task) do update set lease=excluded.lease,started=excluded.started,expires=excluded.expires,due=excluded.due,
  failures=worker_schedule.failures+case when worker_schedule.lease is null then 0 else 1 end
  where worker_schedule.due<=now() and (worker_schedule.lease is null or worker_schedule.expires<=now())`,
-    [job.name, lease, job.seconds],
-  );
-  if (!claimed.rowCount) return false;
-  let ok = false;
-  try {
-    await execute();
-    ok = true;
-    return true;
-  } finally {
-    await pool.query(
-      `update worker_schedule set lease=null,expires=null,completed=now(),
+      [job.name, lease, job.seconds],
+    );
+    if (!claimed.rowCount) return false;
+    let ok = false;
+    try {
+      await execute();
+      ok = true;
+      return true;
+    } finally {
+      await pool.query(
+        `update worker_schedule set lease=null,expires=null,completed=now(),
  failures=case when $3 then 0 else failures+1 end,
  due=case when $3 then due else now()+least($4::int,30*power(2,least(failures,6)))*interval '1 second' end
  where task=$1 and lease=$2`,
-      [job.name, lease, ok, job.seconds],
-    );
-  }
+        [job.name, lease, ok, job.seconds],
+      );
+    }
+  });
 }
 export async function workerStatus() {
   return (

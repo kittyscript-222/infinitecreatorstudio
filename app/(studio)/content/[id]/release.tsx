@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { currentAccount } from "@/lib/account";
 import { storedUploadsDisabled } from "@/lib/scanner";
 import ReelUpload from "./upload";
@@ -39,19 +40,21 @@ export default async function Release({
     releaseId = current?.id;
   async function submit(data: FormData) {
     "use server";
-    const c = await context(workspace),
-      q = queue(c.userId, workspace);
-    const selected = z.uuid().safeParse(data.get("connection"));
-    const ok =
-      data.get("op") === "cancel" && releaseId
-        ? await q.cancel(releaseId)
-        : enabled() &&
-          due &&
-          selected.success &&
-          data.get("consent") === "on" &&
-          (await q.enqueue(piece, version, due, selected.data));
-    revalidatePath(url);
-    redirect(url + (ok ? "" : "?release=error"));
+    return track("action.content.id.release.submit", async () => {
+      const c = await context(workspace),
+        q = queue(c.userId, workspace);
+      const selected = z.uuid().safeParse(data.get("connection"));
+      const ok =
+        data.get("op") === "cancel" && releaseId
+          ? await q.cancel(releaseId)
+          : enabled() &&
+            due &&
+            selected.success &&
+            data.get("consent") === "on" &&
+            (await q.enqueue(piece, version, due, selected.data));
+      revalidatePath(url);
+      redirect(url + (ok ? "" : "?release=error"));
+    });
   }
   const pending = current && ["queued", "preparing"].includes(current.status);
   return (

@@ -1,3 +1,4 @@
+import { track } from "@/lib/trace";
 import { CreateButton, Launch } from "./launch";
 import { content } from "@/lib/db/content";
 import StudioHelp from "./studio-help";
@@ -54,7 +55,9 @@ export function Logout() {
     <form
       action={async () => {
         "use server";
-        await signOut({ redirectTo: "/login" });
+        return track("action.shell.signOut", async () => {
+          await signOut({ redirectTo: "/login" });
+        });
       }}
     >
       <button aria-label="Sign out" title="Sign out" className="bare">

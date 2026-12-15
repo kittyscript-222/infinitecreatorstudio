@@ -130,6 +130,8 @@ async function run() {
               "/privacy",
               "/data-deletion",
               "/ops",
+              "/api/publish/media/voice/invalid.mp3",
+              "/api/cron/delivery",
               "/api/health/ready",
               "/api/health/live",
             ].includes(req.url ?? "")

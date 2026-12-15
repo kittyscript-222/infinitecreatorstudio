@@ -7,6 +7,7 @@ export const operations = [
   "action.actions.saveKit",
   "action.agents.checkUpdates",
   "action.agents.create",
+  "action.agents.resolveDelivery",
   "action.agents.reply",
   "action.agents.update",
   "action.agents.write",

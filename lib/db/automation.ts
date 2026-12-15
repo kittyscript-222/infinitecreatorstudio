@@ -48,6 +48,8 @@ export async function handle(job: Work, send: typeof fetch = fetch) {
     process.env.INSTAGRAM_AUTOMATIC !== "true"
   )
     return;
+  // Never generate or charge for a second reply while a prior send is unresolved.
+  if (row.pending) return "later";
   const handoff = () =>
     store.update(key, rev, {
       stage: "Handoff",

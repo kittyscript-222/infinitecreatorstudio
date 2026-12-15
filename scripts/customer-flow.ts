@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { BrowserContext } from "playwright-core";
@@ -462,6 +463,50 @@ export async function customerFlow(
     assert.equal(await page.getByLabel("Reply mode").inputValue(), "assisted");
     await page.getByText("Ready for your review").waitFor();
     await shot("automations");
+    const note = page
+      .locator("details")
+      .filter({
+        has: page.locator("summary").filter({ hasText: "Voice note ·" }),
+      })
+      .first();
+    await note.locator("summary").click();
+    const audio = execFileSync("ffmpeg", [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:duration=1",
+      "-f",
+      "wav",
+      "pipe:1",
+    ]);
+    await note.locator("input[type=file]").setInputFiles({
+      name: "reply.wav",
+      mimeType: "audio/wav",
+      buffer: audio,
+    });
+    await button("Save voice note").click();
+    await note.getByText("Voice note saved.").waitFor();
+    await open("/automations");
+    await note.locator("summary").click();
+    await page.setViewportSize({ width: 375, height: 840 });
+    await button("Listen to saved note").click();
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll("audio")).some(
+        (a) => a.duration > 0.8 && a.duration < 1.2,
+      ),
+    );
+    await note.locator("audio").evaluate(async (player) => {
+      player.scrollIntoView({ block: "center" });
+      await (player as HTMLAudioElement).play();
+      (player as HTMLAudioElement).pause();
+    });
+    await shot("voice-note-mobile");
+    page.once("dialog", (dialog) => void dialog.accept());
+    await button("Remove note").click();
+    await note.getByText("Voice note removed.").waitFor();
+    await page.setViewportSize({ width: 1360, height: 940 });
     await page.getByLabel("Reply mode").selectOption("manual");
     await button("Save rules").click();
     await page.getByText("Rules saved", { exact: true }).waitFor();

@@ -286,7 +286,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       );
       await t.test(
         "Keyword DMs send private audio once, including uncertain sends",
-        async () => {
+        async (t) => {
           const { Mp3Encoder } = await import("@breezystack/lamejs");
           const encoder = new Mp3Encoder(1, 44100, 64);
           const samples = Int16Array.from({ length: 44100 }, (_, i) =>
@@ -375,6 +375,68 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
               audio.subarray(0, 20),
             );
           }
+          await t.test(
+            "Review is account-scoped and holds interrupted sends for manual confirmation",
+            async () => {
+              const review = (await box.reviews()).find(
+                (r) => r.handle === "790",
+              )!;
+              assert.ok(review);
+              assert.ok((await box.detail(review.lead))?.pending);
+              assert.equal(
+                await inbox(b.person.id, b.id).review(
+                  review.lead,
+                  review.id,
+                  "verified",
+                ),
+                false,
+              );
+              assert.equal(
+                await inbox(a.person.id, w, "practice").review(
+                  review.lead,
+                  review.id,
+                  "verified",
+                ),
+                false,
+              );
+              assert.equal(
+                await box.review(review.lead, review.id, "retry"),
+                false,
+              );
+              await root.query(
+                "update inbox_messages set state='sending' where id=$1",
+                [review.id],
+              );
+              assert.equal(
+                await box.review(review.lead, review.id, "verified"),
+                false,
+              );
+              await root.query(
+                "update inbox_messages set sent=now()-interval '3 minutes' where id=$1",
+                [review.id],
+              );
+              assert.ok((await box.reviews()).some((x) => x.id === review.id));
+              const decisions = await Promise.all([
+                box.review(review.lead, review.id, "unconfirmed"),
+                box.review(review.lead, review.id, "unconfirmed"),
+              ]);
+              assert.equal(decisions.filter(Boolean).length, 1);
+              const resolved = await box.detail(review.lead);
+              assert.ok(resolved?.lead.paused);
+              assert.equal(resolved.pending, false);
+              assert.equal(resolved.attempt?.state, "unconfirmed");
+              assert.equal(
+                resolved.thread.filter((m) => m.event === "review:" + review.id)
+                  .length,
+                1,
+              );
+              assert.equal(
+                await box.review(review.lead, review.id, "verified"),
+                false,
+              );
+              assert.ok(!(await box.reviews()).some((x) => x.id === review.id));
+            },
+          );
           assert.ok(await notes.save(o.id, "book", note.id, null));
           assert.equal((await read(ticket)).status, 404);
         },

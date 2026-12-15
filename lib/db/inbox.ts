@@ -50,7 +50,93 @@ export function inbox(user: string, id: string, connection?: string) {
     ),
     byId = (key: string) => and(scope, eq(leads.id, key));
   const owned = eq(rules.workspaceId, id);
+  const uncertain = sql`(${messages.state}='unknown' or (${messages.state}='sending' and ${messages.sent}<now()-interval '2 minutes'))`;
+  const pending = (key: string) =>
+    and(
+      eq(messages.workspaceId, id),
+      eq(messages.lead, key),
+      inArray(messages.state, ["sending", "unknown"]),
+    );
   return {
+    reviews: () =>
+      run(async (tx, role) => {
+        if (role === "member") return [];
+        return tx
+          .select({
+            id: messages.id,
+            lead: leads.id,
+            handle: leads.handle,
+            connection: leads.connection,
+            channel: messages.channel,
+            sent: messages.sent,
+          })
+          .from(messages)
+          .innerJoin(
+            leads,
+            and(
+              eq(messages.workspaceId, leads.workspaceId),
+              eq(messages.lead, leads.id),
+            ),
+          )
+          .where(and(scope, uncertain, ne(leads.connection, "practice")))
+          .orderBy(messages.sent, messages.id)
+          .limit(11);
+      }),
+    review: (key: string, message: string, result: string) =>
+      run(async (tx, role) => {
+        if (
+          role === "member" ||
+          !z.uuid().safeParse(message).success ||
+          !["verified", "unconfirmed"].includes(result)
+        )
+          return false;
+        const [lead] = await tx
+          .select({ id: leads.id })
+          .from(leads)
+          .where(and(byId(key), ne(leads.connection, "practice")))
+          .for("update");
+        if (!lead) return false;
+        const [row] = await tx
+          .update(messages)
+          .set({ state: result })
+          .where(
+            and(
+              eq(messages.workspaceId, id),
+              eq(messages.id, message),
+              eq(messages.lead, key),
+              uncertain,
+            ),
+          )
+          .returning({ sent: messages.sent, channel: messages.channel });
+        if (!row) return false;
+        await tx.insert(messages).values({
+          workspaceId: id,
+          lead: key,
+          event: "review:" + message,
+          remote: "",
+          channel: "Internal",
+          actor: user,
+          sent: new Date(),
+          state: "note",
+          body:
+            row.channel +
+            " at " +
+            row.sent.toISOString() +
+            " · " +
+            (result === "verified"
+              ? "Seen in Instagram"
+              : "Could not confirm in Instagram") +
+            ". No resend.",
+        });
+        await tx
+          .update(leads)
+          .set({
+            revision: sql`${leads.revision}+1`,
+            ...(result === "unconfirmed" ? { paused: true } : {}),
+          })
+          .where(byId(key));
+        return true;
+      }),
     policy: () =>
       run(
         async (tx) =>
@@ -153,6 +239,24 @@ export function inbox(user: string, id: string, connection?: string) {
         return {
           lead,
           thread,
+          pending: !!(
+            await tx
+              .select({ id: messages.id })
+              .from(messages)
+              .where(pending(key))
+              .limit(1)
+          )[0],
+          reviews: await tx
+            .select({
+              id: messages.id,
+              channel: messages.channel,
+              sent: messages.sent,
+              body: messages.body,
+            })
+            .from(messages)
+            .where(and(pending(key), uncertain))
+            .orderBy(messages.sent)
+            .limit(10),
           incoming:
             incoming && incoming.sent >= lead.lastInbound
               ? incoming
@@ -296,6 +400,16 @@ export function inbox(user: string, id: string, connection?: string) {
           .where(and(byId(key), eq(leads.revision, revision)))
           .for("update");
         if (!lead) return;
+        if (
+          (
+            await tx
+              .select({ id: messages.id })
+              .from(messages)
+              .where(pending(key))
+              .limit(1)
+          ).length
+        )
+          return;
         const [incoming] = await tx
           .select()
           .from(messages)
@@ -391,7 +505,13 @@ export function inbox(user: string, id: string, connection?: string) {
               and(
                 scope,
                 eq(leads.connection, lead.connection),
-                inArray(messages.state, ["sending", "sent", "unknown"]),
+                inArray(messages.state, [
+                  "sending",
+                  "sent",
+                  "unknown",
+                  "verified",
+                  "unconfirmed",
+                ]),
                 sql`${messages.sent}>now()-interval '1 hour'`,
               ),
             );
@@ -470,7 +590,11 @@ export function inbox(user: string, id: string, connection?: string) {
           .update(messages)
           .set({ remote, state })
           .where(
-            and(eq(messages.workspaceId, id), eq(messages.id, job.out.id)),
+            and(
+              eq(messages.workspaceId, id),
+              eq(messages.id, job.out.id),
+              eq(messages.state, "sending"),
+            ),
           );
       });
       return state;

@@ -73,25 +73,29 @@ test("site monitor requires healthy responses, separate admin access and fresh l
       assert.equal(init?.redirect, "manual");
       assert.equal(init?.credentials, "omit");
       const status =
-        path === "/ops"
+        path === "/ops" || path === "/api/publish/media/voice/invalid.mp3"
           ? broken
             ? 200
             : 404
-          : path === "/" && broken
-            ? 500
-            : [
-                  "/login",
-                  "/",
-                  "/editor",
-                  "/carousel",
-                  "/prompter",
-                  "/privacy",
-                  "/data-deletion",
-                ].includes(path)
-              ? 200
-              : broken && path.endsWith("/ready")
-                ? 503
-                : 204;
+          : path === "/api/cron/delivery"
+            ? broken
+              ? 204
+              : 401
+            : path === "/" && broken
+              ? 500
+              : [
+                    "/login",
+                    "/",
+                    "/editor",
+                    "/carousel",
+                    "/prompter",
+                    "/privacy",
+                    "/data-deletion",
+                  ].includes(path)
+                ? 200
+                : broken && path.endsWith("/ready")
+                  ? 503
+                  : 204;
       return new Response(null, {
         status,
         headers: {
@@ -111,7 +115,14 @@ test("site monitor requires healthy responses, separate admin access and fresh l
   const bad = await checkSite(origin, simulate(true));
   assert.deepEqual(
     bad.filter((c) => !c.ok).map((c) => c.label),
-    ["Readiness", "Homepage", "Owner route isolated", "Fresh login policy"],
+    [
+      "Readiness",
+      "Homepage",
+      "Owner route isolated",
+      "Invalid recording link rejected",
+      "Delivery job protected",
+      "Fresh login policy",
+    ],
   );
   await assert.rejects(checkSite("http://studio.example.test"));
   await assert.rejects(checkSite(origin + "/private"));

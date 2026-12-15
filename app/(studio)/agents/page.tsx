@@ -28,6 +28,8 @@ const feedback: Record<string, string> = {
   unknown:
     "Delivery is uncertain. Check Instagram before taking further action.",
   saved: "Conversation updated.",
+  verified: "Marked as seen in Instagram. No message was sent.",
+  unconfirmed: "Replies paused. Check the thread in Instagram before resuming.",
 };
 async function latestDelivery(
   user: string,
@@ -105,11 +107,12 @@ export default async function Page({
         : ("current" as const);
     });
   }
-  const [rows, products, rule, detail] = await Promise.all([
+  const [rows, products, rule, detail, reviews] = await Promise.all([
     db.list(stage, q, (page - 1) * pageSize, pageSize + 1, channel),
     s.offers(),
     db.policy(),
     key ? inbox(s.userId, id).detail(key) : undefined,
+    db.reviews(),
   ]);
   if (key && !detail) notFound();
   if (
@@ -129,6 +132,23 @@ export default async function Page({
     offerVersion = plan?.offer
       ? plan.offer.id + ":" + plan.offer.updatedAt.toISOString()
       : "";
+  async function resolveDelivery(form: FormData) {
+    "use server";
+    return track("action.agents.resolveDelivery", async () => {
+      const c = await context(id);
+      if (!key || c.role === "member") notFound();
+      if ((await currentAccount()).connection !== connection)
+        redirect("/agents?status=switched");
+      const result = String(form.get("result"));
+      const ok = await inbox(c.userId, id, connection).review(
+        key,
+        String(form.get("message")),
+        result,
+      );
+      revalidatePath("/agents");
+      redirect(back + (ok ? result : "stale"));
+    });
+  }
   async function create(form: FormData) {
     "use server";
     return track("action.agents.create", async () => {
@@ -240,6 +260,33 @@ export default async function Page({
       </div>
       {status && Object.hasOwn(feedback, status) && (
         <p role="status">{feedback[status]}</p>
+      )}
+      {!!reviews.length && (
+        <details className="panel fields" open={!key}>
+          <summary>
+            Check delivery in Instagram ·{" "}
+            {reviews.length > 10 ? "10+" : reviews.length}
+          </summary>
+          <p className="hint">
+            Open a conversation to review the original send. Replies wait for
+            review. Studio never retries an uncertain delivery.
+          </p>
+          {reviews.slice(0, 10).map((item) => (
+            <Link
+              className="row blue"
+              key={item.id}
+              href={"/agents?lead=" + item.lead + "#delivery-review"}
+            >
+              <strong>@{item.handle}</strong>
+              <span className="hint">
+                {handles.get(item.connection) &&
+                  "For @" + handles.get(item.connection) + " · "}
+                {item.channel} ·{" "}
+                {item.sent.toISOString().slice(0, 16).replace("T", " ")} UTC →
+              </span>
+            </Link>
+          ))}
+        </details>
       )}
       <div className="columns inbox-columns">
         <section className="panel fields">
@@ -376,6 +423,51 @@ export default async function Page({
               )}
               {lead.turns} of {rule.cap} replies
             </div>
+            {detail?.pending && (
+              <div className="inset fields" id="delivery-review">
+                <strong>
+                  {detail.reviews.length
+                    ? "Check the original conversation in Instagram"
+                    : "Waiting for Instagram"}
+                </strong>
+                <p className="hint">
+                  {detail.reviews.length
+                    ? "Record what you see below. Neither option sends a message. Review newer messages manually before continuing."
+                    : "Refresh in two minutes if this is still pending."}
+                </p>
+                {detail.reviews.map((item) => (
+                  <form
+                    action={resolveDelivery}
+                    className="fields"
+                    key={item.id}
+                  >
+                    <input type="hidden" name="message" value={item.id} />
+                    <span className="hint">
+                      {item.channel} ·{" "}
+                      {item.sent.toISOString().slice(0, 16).replace("T", " ")}{" "}
+                      UTC
+                    </span>
+                    <p>{item.body}</p>
+                    <div className="actions-inline">
+                      <button
+                        name="result"
+                        value="verified"
+                        className="secondary small"
+                      >
+                        I see it in Instagram
+                      </button>
+                      <button
+                        name="result"
+                        value="unconfirmed"
+                        className="secondary small"
+                      >
+                        Unsure · pause replies
+                      </button>
+                    </div>
+                  </form>
+                ))}
+              </div>
+            )}
             {(thread || [])
               .slice()
               .reverse()
@@ -454,7 +546,7 @@ export default async function Page({
                 Imported history is read-only. A new incoming message opens the
                 reply window.
               </p>
-            ) : attempt || plan.reason ? (
+            ) : detail?.pending ? null : attempt || plan.reason ? (
               <p className="hint">
                 {attempt ? "Reply status · " + attempt.state : plan.reason}
               </p>

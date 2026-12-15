@@ -91,6 +91,26 @@ try {
   // Only exercise grant drift inside this disposable database.
   for (const [change, restore] of [
     [
+      "alter table keyword_voice_notes disable row level security",
+      "alter table keyword_voice_notes enable row level security",
+    ],
+    [
+      "grant select(audio) on keyword_voice_notes to authenticated",
+      "revoke select(audio) on keyword_voice_notes from authenticated",
+    ],
+    [
+      "revoke delete on keyword_voice_notes from studio_app",
+      "grant delete on keyword_voice_notes to studio_app",
+    ],
+    [
+      "alter table keyword_voice_notes rename to missing",
+      "alter table missing rename to keyword_voice_notes",
+    ],
+    [
+      "revoke insert(detail) on studio_reports from studio_app",
+      "grant insert(detail) on studio_reports to studio_app",
+    ],
+    [
       "grant select(email) on studio_privacy_requests to studio_app",
       "revoke select(email) on studio_privacy_requests from studio_app",
     ],

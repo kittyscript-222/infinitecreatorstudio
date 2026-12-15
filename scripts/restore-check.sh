@@ -25,6 +25,10 @@ insert into users(email) values ('recovery@example.test');
 insert into workspaces(name,slug,created_by) select 'Recovery','recovery',id from users;
 insert into memberships(workspace_id,user_id,role) select id,created_by,'owner' from workspaces;
 insert into campaigns(workspace_id,subject,body) select id,'Test','Synthetic message' from workspaces;
+insert into offers(workspace_id,name,price,currency,details,goal,instructions,keyword)
+select id,'Fixture',100,'USD','Fixture','Sell offer','Fixture','demo' from workspaces;
+insert into keyword_voice_notes(workspace_id,offer,keyword,audio)
+select workspace_id,id,keyword,decode('fffb50c400ff','hex') from offers;
 SQL
 docker exec "$name" pg_dump -U postgres -Fc -f /tmp/recovery.dump postgres
 docker exec "$name" createdb -U postgres restored
@@ -37,8 +41,11 @@ set role studio_app;
 set app.workspace_id=:'w';
 set app.user_id=:'u';
 select body from campaigns;
+select encode(audio,'hex') from keyword_voice_notes;
 SQL
-)" = 'Synthetic message'
+)" = 'Synthetic message
+fffb50c400ff'
+test "$(db -d restored -c 'set role studio_app; select count(*) from keyword_voice_notes')" = 0
 runtime(){
  docker run --rm --network "container:$name" --read-only --tmpfs /tmp -e DATABASE_URL -e STUDIO_WORKERS=agents "$image" node --import tsx "$@"
 }

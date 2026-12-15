@@ -77,3 +77,12 @@ Apply migration 0038 before deploying the application and the agents worker. The
 In Offers, set a unique keyword. In Automations, expand Voice note under the matching offer. Record or upload audio you have permission to share, listen to it and save. Studio converts it to a mono MP3 in the browser. Saving activates the recording for new matching DMs across the workspace when Autopilot is on. Changing the keyword or archiving the offer removes the saved audio.
 
 Test the keyword with Direct message selected. Check the reply schedule and cap. Use an authorized Instagram tester in staging for a live check after enabling the standard inbox, delivery and automatic reply settings. Verify that the recipient can play one audio attachment and that the inbox records the result. The initial private response to a comment remains text. DMs without a matching recording follow the usual text rules. Check uncertain sends in Instagram before replying manually.
+
+## Review unconfirmed replies
+
+Owners and admins can open Conversations and select **Check delivery in Instagram**. The list shows the oldest ten uncertain sends for the selected account, including sends left in progress for at least two minutes. An unresolved send holds subsequent replies in that thread. Check the receiving account, sender, channel and time in Instagram.
+
+- Choose **I see it in Instagram** if the original message is visible. This records a manual verification. Existing pauses and opt-outs remain in effect.
+- Choose **Unsure · pause replies** if you cannot verify it. Investigate in Instagram before manually resuming the thread.
+
+Both decisions add an internal entry. Neither decision resends the original or triggers a reply to intervening messages. Review those messages manually. Attempts still count toward rate limits.

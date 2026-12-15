@@ -1,0 +1,30 @@
+.stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.layout :is(select, input, textarea, button) {
+  min-width: 0;
+  max-width: 100%;
+}
+.layout p,
+.layout h2 {
+  margin: 0;
+}
+.result {
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 18px;
+  display: grid;
+  gap: 8px;
+}
+.layout summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.layout details[open] summary {
+  margin-bottom: 12px;
+}

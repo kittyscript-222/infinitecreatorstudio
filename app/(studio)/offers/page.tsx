@@ -1,3 +1,4 @@
+import { Keyword, KeywordList } from "./keyword";
 import { workspacePage } from "@/lib/site-metadata";
 import Link from "next/link";
 import { customerProfiles } from "@/lib/db/customers";
@@ -92,10 +93,7 @@ export default async function Offers() {
               ))}
             </select>
           </label>
-          <label>
-            Comment keyword
-            <input name="keyword" maxLength={64} defaultValue={o?.keyword} />
-          </label>
+          <Keyword id={o?.id} />
         </div>
         <label>
           Agent instructions
@@ -130,51 +128,60 @@ export default async function Offers() {
         Set prices and choose the goal for each offer. Agent instructions are
         saved for review. Attach a PDF in Store to list a paid offer.
       </p>
-      <div className="columns">
-        <section>
-          {!items.length && (
-            <StudioEmpty compact icon="offers" title="No offers yet">
-              {s.role === "member"
-                ? "Ask a workspace manager to add a product or service."
-                : "Add a product or service, its price and the action you want readers to take."}
-            </StudioEmpty>
-          )}
-          {items.map((o) => (
-            <article
-              key={o.id + o.updatedAt.toISOString()}
-              className="panel mb-4"
-            >
-              <div className="row">
-                <h3>{o.name}</h3>
-                <strong>
-                  {o.currency} {(o.price / 100).toFixed(2)}
-                </strong>
-              </div>
-              <p>{o.details}</p>
-              <div className="hint">
-                For{" "}
-                {people.find((p) => p.id === o.avatarId)?.name ??
-                  "your studio reader"}
-              </div>
-              <div className="eyebrow">
-                {o.goal} · {o.keyword || "No keyword"}
-              </div>
-              {s.role !== "member" && (
-                <details className="mt-4">
-                  <summary>Edit offer</summary>
-                  {editor(o)}
-                </details>
-              )}
-            </article>
-          ))}
-        </section>
-        {s.role !== "member" && (
-          <section className="panel">
-            <h2>New offer</h2>
-            {editor()}
+      {s.role !== "member" && (
+        <Link className="blue" href="/automations">
+          Test keywords in Automations →
+        </Link>
+      )}
+      <KeywordList
+        items={items.map(({ id, name, keyword }) => ({ id, name, keyword }))}
+      >
+        <div className="columns">
+          <section>
+            {!items.length && (
+              <StudioEmpty compact icon="offers" title="No offers yet">
+                {s.role === "member"
+                  ? "Ask a workspace manager to add a product or service."
+                  : "Add a product or service, its price and the action you want readers to take."}
+              </StudioEmpty>
+            )}
+            {items.map((o) => (
+              <article
+                key={o.id + o.updatedAt.toISOString()}
+                className="panel mb-4"
+              >
+                <div className="row">
+                  <h3>{o.name}</h3>
+                  <strong>
+                    {o.currency} {(o.price / 100).toFixed(2)}
+                  </strong>
+                </div>
+                <p>{o.details}</p>
+                <div className="hint">
+                  For{" "}
+                  {people.find((p) => p.id === o.avatarId)?.name ??
+                    "your studio reader"}
+                </div>
+                <div className="eyebrow">
+                  {o.goal} · {o.keyword || "No keyword"}
+                </div>
+                {s.role !== "member" && (
+                  <details className="mt-4">
+                    <summary>Edit offer</summary>
+                    {editor(o)}
+                  </details>
+                )}
+              </article>
+            ))}
           </section>
-        )}
-      </div>
+          {s.role !== "member" && (
+            <section key={items.length} className="panel">
+              <h2>New offer</h2>
+              {editor()}
+            </section>
+          )}
+        </div>
+      </KeywordList>
     </Shell>
   );
 }

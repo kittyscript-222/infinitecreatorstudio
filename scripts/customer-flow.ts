@@ -68,6 +68,9 @@ export async function customerFlow(
       .locator('[name="details"]')
       .fill("Three sessions with a recording.");
     await form.getByLabel("Default customer").selectOption(id);
+    await form.locator('[name="keyword"]').fill("STOP");
+    await form.getByText(/opts people out/).waitFor();
+    await form.locator('[name="keyword"]').fill("SEATS");
     await button("Add offer").click();
     await page.getByText("For Workshop hosts", { exact: true }).waitFor();
     await open("/customers");
@@ -393,6 +396,36 @@ export async function customerFlow(
     await page.setViewportSize({ width: 375, height: 840 });
     await open("/customers");
     await shot("customer-mobile");
+    await open("/automations");
+    await button("SEATS").click();
+    await page.getByText("Replies are off in Automations").waitFor();
+    await page.getByLabel("Reply mode").selectOption("assisted");
+    await button("All day").click();
+    await page.getByText("Ready for your review").waitFor();
+    await shot("rules-mobile");
+    await button("STOP").click();
+    await page.getByText("Opted out").waitFor();
+    await button("Talk to a person").click();
+    await page.getByText(/Sensitive request/).waitFor();
+    await button("SEATS").click();
+    await page.getByText("Message age and previous replies").click();
+    await page.getByRole("combobox", { name: "Received" }).selectOption("24");
+    await page.getByText("Outside the 24-hour reply window").waitFor();
+    await page.getByRole("combobox", { name: "Received" }).selectOption("0");
+    await page.getByLabel("End hour").selectOption("8");
+    await page.getByLabel("Start hour").selectOption("9");
+    assert.ok(await button("Save rules").isDisabled());
+    await page.setViewportSize({ width: 1360, height: 940 });
+    await button("All day").click();
+    await button("Save rules").click();
+    await page.getByText("Rules saved", { exact: true }).waitFor();
+    await open("/automations");
+    assert.equal(await page.getByLabel("Reply mode").inputValue(), "assisted");
+    await page.getByText("Ready for your review").waitFor();
+    await shot("automations");
+    await page.getByLabel("Reply mode").selectOption("manual");
+    await button("Save rules").click();
+    await page.getByText("Rules saved", { exact: true }).waitFor();
     console.log(
       "Interview, offer defaults, post reader override and ranked dashboard passed",
     );

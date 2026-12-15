@@ -67,6 +67,8 @@ export async function offerAction(id: string, form: FormData) {
       await tx.insert(offers).values({ ...values, workspaceId: id });
   });
   revalidatePath("/offers");
+  revalidatePath("/automations");
+  revalidatePath("/agents");
 }
 export async function designAction(id: string, data: unknown) {
   const s = await context(id);

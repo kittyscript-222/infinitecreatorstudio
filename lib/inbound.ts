@@ -1,3 +1,5 @@
+import { isStop } from "./reply-rules";
+export { isStop };
 import { createHmac, timingSafeEqual, createHash } from "node:crypto";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
@@ -44,11 +46,6 @@ const payload = z.object({
     )
     .max(100),
 });
-export function isStop(s: string) {
-  return /\b(stop|unsubscribe|opt\s*out|leave me alone|remove me|do not (?:contact|message)|don['’]t (?:contact|message))\b/i.test(
-    s,
-  );
-}
 export function parseEvents(raw: unknown) {
   const data = payload.parse(raw);
   const events = [];

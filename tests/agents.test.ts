@@ -139,3 +139,46 @@ test("sync skips incomplete results, keeps actual zeros and aggregates by total 
   );
   assert.equal(refreshed.token, "rotated");
 });
+
+test("DM handoff, opt-out and conflicting keywords take precedence over the assigned offer", () => {
+  const rule = {
+    enabled: true,
+    opens: 0,
+    closes: 1,
+    cap: 4,
+    zone: "America/Lima",
+  };
+  const now = new Date("2026-12-01T05:00:00Z");
+  const plan = (body: string, hour?: number) =>
+    replyPlan(
+      { channel: "DM", sent: now, body },
+      {
+        turns: 0,
+        product: product.id,
+        stage: "New",
+        paused: false,
+        blocked: false,
+      },
+      [product, { ...product, id: "second", keyword: "Guide" }],
+      rule,
+      now,
+      hour,
+    );
+  assert.equal(plan("Plan").reason, "");
+  assert.equal(plan("Plan", 1).reason, "Outside reply hours");
+  assert.equal(plan("STOP plan").reason, "Opted out");
+  assert.match(plan("Plan, can I talk to a person?").reason, /Hand off/);
+  for (const text of ["Plan or Guide", "ＧＵＩＤＥ"]) {
+    assert.match(plan(text).reason, /Conflicting/);
+    assert.equal(plan(text).suggestion, "");
+  }
+});
+
+import { keywordWarning } from "../lib/reply-rules";
+test("keyword guidance catches ambiguous phrases without matching word fragments", () => {
+  const others = [{ name: "Book", keyword: "plan" }];
+  assert.match(keywordWarning("My ＰＬＡＮ!", others), /Book/);
+  assert.equal(keywordWarning("planning", others), "");
+  assert.match(keywordWarning("STOP", others), /opts people out/);
+  assert.match(keywordWarning("!!!", others), /word or number/);
+});

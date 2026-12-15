@@ -214,7 +214,7 @@ export const topics = [
     "/automations",
     "Business",
     "Automation modes and reply rules",
-    "These rules cover every connected account in your workspace. Start in manual mode. Test a sample message in Create my week. Review keyword matches and opt-outs. Choose assisted review before considering autopilot. Live actions depend on permissions and enabled integrations.",
+    "These rules cover every connected account in your workspace. Start in manual mode. Use Test your rules to try a keyword, a handoff and an expired message before saving. Review keyword matches and opt-outs. Choose assisted review before considering autopilot. Live actions depend on permissions and enabled integrations.",
   ],
   [
     "/editor",

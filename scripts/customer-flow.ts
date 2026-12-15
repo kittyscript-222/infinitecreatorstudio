@@ -140,6 +140,8 @@ export async function customerFlow(
     );
     const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
     await page.locator('.choices input[type="date"]').fill(day);
+    await page.locator(".choices select").last().selectOption("America/Lima");
+    await page.locator('.choices input[type="time"]').fill("12:30");
     await button("Plan post").click();
     await button("Unschedule").waitFor();
     await page.goBack();
@@ -153,6 +155,25 @@ export async function customerFlow(
     assert.ok((await dated.innerText()).includes(day));
     await dated.click();
     await page.waitForURL(/planner\?piece=/);
+    const zone = page.locator(".choices select").last();
+    assert.equal(await zone.inputValue(), "America/Lima");
+    await zone.selectOption("UTC");
+    assert.equal(
+      await page.locator('.choices input[type="time"]').inputValue(),
+      "17:30",
+    );
+    await shot("calendar-export");
+    const [calendar] = await Promise.all([
+      page.waitForEvent("download"),
+      button("Export month (.ics)").click(),
+    ]);
+    const events = await readFile(await calendar.path(), "utf8");
+    assert.ok(
+      events.includes("DTSTART:" + day.replaceAll("-", "") + "T173000Z"),
+    );
+    assert.ok(
+      events.replaceAll("\r\n ", "").includes("/content/" + selectedDraft),
+    );
     await button("Unschedule").click();
     await page.getByText("Returned to unscheduled").waitFor();
     await page.goBack();

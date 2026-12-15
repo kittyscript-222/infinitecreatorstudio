@@ -189,3 +189,53 @@
     font-size: 20px;
   }
 }
+.bank-search {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+  gap: 10px;
+}
+.bank-search > * {
+  min-width: 0;
+}
+.bank-openings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 12px;
+}
+.bank-card .bank-openings button,
+.bank-card button.bank-alt {
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  min-height: 36px;
+  font-size: 13px;
+  border-radius: 20px;
+  padding: 6px 12px;
+}
+.bank-card button.bank-alt {
+  justify-content: flex-start;
+  text-align: left;
+  line-height: 1.5;
+  border-color: transparent;
+  border-radius: 8px;
+  padding: 5px;
+  white-space: normal;
+}
+.bank-card .bank-openings button[aria-pressed="true"],
+.bank-card .bank-openings button:hover,
+.bank-card button.bank-alt:hover {
+  color: var(--blue);
+  background: #edf1ff;
+  border-color: #b6c7ff;
+}
+@media (max-width: 1050px) {
+  .bank-search {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bank-search input,
+  .bank-search button {
+    grid-column: 1/-1;
+  }
+}

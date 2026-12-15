@@ -43,6 +43,7 @@ export function planning(user: string, id: string) {
             kind: pieces.kind,
             intent: pieces.intent,
             scheduledFor: pieces.scheduledFor,
+            zone: pieces.zone,
           })
           .from(pieces)
           .where(

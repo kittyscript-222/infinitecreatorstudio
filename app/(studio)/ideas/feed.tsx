@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Bookmark,
@@ -23,6 +24,8 @@ export default function Feed({
   storage: string;
   remove: (id: string, sequence: number) => Promise<boolean>;
 }) {
+  const router = useRouter();
+  const [openings, select] = useState<Record<string, number>>({});
   const [hidden, setHidden] = useState<string[]>([]);
   const [viewHidden, show] = useState(false);
   const [busy, wait] = useState("");
@@ -64,7 +67,11 @@ export default function Feed({
           .filter((r) => viewHidden || !hidden.includes(r.id))
           .map(({ id, data: d, sequence }) => {
             const Icon = icons[d.platform];
-            const index = Number(d.radarKey?.split(":").at(-1));
+            const index = openings[id] ?? -1;
+            const hook = d.variants[index] ?? d.lines[0];
+            const suffix = id + (index === -1 ? "" : "&hook=" + index);
+            const options = [d.lines[0], ...d.variants];
+
             const muted = hidden.includes(id);
             return (
               <article className="panel bank-card" key={id}>
@@ -72,11 +79,14 @@ export default function Feed({
                   <span className={d.intent}>{d.intent}</span>
                   <Icon size={16} />
                   {d.platform}
-                  <span title="Trend Radar hook score" aria-label="Hook score">
+                  <span
+                    title="Hook score based on length, questions, direct address and numbers"
+                    aria-label="Hook score"
+                  >
                     {hookScore(d.variants)}
                   </span>
                 </div>
-                <h2>“{d.lines[0]}”</h2>
+                <h2>“{hook}”</h2>
                 <h3>{d.topic}</h3>
                 <p>{d.caption}</p>
                 {d.angle && (
@@ -84,12 +94,40 @@ export default function Feed({
                     <strong>Why it works</strong> · {d.angle}
                   </div>
                 )}
-                {d.variants.map(
+                <div
+                  role="group"
+                  aria-label="Choose opening"
+                  className="bank-openings"
+                >
+                  {options.map(
+                    (v, i) =>
+                      options.indexOf(v) === i && (
+                        <button
+                          key={i}
+                          type="button"
+                          aria-pressed={v === hook}
+                          onClick={() =>
+                            select((prev) => ({ ...prev, [id]: i - 1 }))
+                          }
+                        >
+                          {i === 0 ? "Original" : "Alt " + i}
+                        </button>
+                      ),
+                  )}
+                </div>
+                {options.map(
                   (v, i) =>
-                    i !== index && (
-                      <div className="bank-alt" key={i}>
-                        Alt · {v}
-                      </div>
+                    options.indexOf(v) === i &&
+                    v !== hook && (
+                      <button
+                        key={i}
+                        className="bank-alt"
+                        onClick={() =>
+                          select((prev) => ({ ...prev, [id]: i - 1 }))
+                        }
+                      >
+                        {i === 0 ? "Original" : "Alt " + i} · {v}
+                      </button>
                     ),
                 )}
                 {d.links.length > 0 && (
@@ -132,7 +170,7 @@ export default function Feed({
                     onClick={async () => {
                       if (
                         !confirm(
-                          "Archive this saved idea for the whole workspace? Owners and admins can restore it in Content library. The original trend stays available.",
+                          "Archive this saved idea for the whole workspace? Owners and admins can restore it in Content library.",
                         )
                       )
                         return;
@@ -140,7 +178,8 @@ export default function Feed({
                       warn("");
                       try {
                         if (await remove(id, sequence)) {
-                          window.location.reload();
+                          router.refresh();
+                          wait("");
                           return;
                         }
                       } catch {
@@ -157,7 +196,7 @@ export default function Feed({
                   <Link
                     prefetch={false}
                     className="button secondary"
-                    href={"/carousels?from=" + id}
+                    href={"/carousels?from=" + suffix}
                   >
                     <LayoutGrid size={17} />
                     Carousel
@@ -165,7 +204,7 @@ export default function Feed({
                   <Link
                     prefetch={false}
                     className="button secondary"
-                    href={"/reels?from=" + id}
+                    href={"/reels?from=" + suffix}
                   >
                     <Video size={18} />
                     Reel script

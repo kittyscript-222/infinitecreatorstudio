@@ -11,7 +11,7 @@ export default function Preview({ draft }: { draft: Draft }) {
     picture(draft)
       .then((image) => {
         if (live && canvas.current) {
-          draw(canvas.current, draft, index, image);
+          draw(canvas.current, draft, index, image, !!draft.story);
           fail(false);
         }
       })

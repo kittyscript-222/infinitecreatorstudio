@@ -1,11 +1,16 @@
 import { and, desc, eq, sql, count } from "drizzle-orm";
 import { z } from "zod";
-import { draftSchema, type Draft } from "../ai/model";
+import { platform, draftSchema, type Draft } from "../ai/model";
 import { formats } from "../radar";
 import { themes } from "../themes";
 import { scopedDb } from "./scoped";
 import { pieces, history } from "./schema";
 
+export const ideaFilters = z.object({
+  q: z.string().trim().max(120).catch(""),
+  channel: z.enum(platform).optional().catch(undefined),
+  origin: z.enum(["radar", "studio"]).optional().catch(undefined),
+});
 export function ideaBank(user: string, workspace: string, account?: string) {
   const { run } = scopedDb(user, workspace);
   const scope = and(
@@ -13,16 +18,13 @@ export function ideaBank(user: string, workspace: string, account?: string) {
     eq(pieces.archived, false),
     account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
   );
-  const bank = and(
-    scope,
-    eq(pieces.kind, "idea"),
-    sql`${pieces.data}->>'radarKey' is not null`,
-  );
+  const ideas = and(scope, eq(pieces.kind, "idea"));
+  const bank = and(ideas, sql`${pieces.data}->>'radarKey' is not null`);
   return {
     count: () =>
       run(
         async (tx) =>
-          (await tx.select({ total: count() }).from(pieces).where(bank))[0]
+          (await tx.select({ total: count() }).from(pieces).where(ideas))[0]
             .total,
       ),
     keys: () =>
@@ -41,9 +43,26 @@ export function ideaBank(user: string, workspace: string, account?: string) {
             )
         ).map((r) => r.key),
       ),
-    feed: (goal: Draft["intent"] | undefined, requested: number) =>
+    feed: (
+      goal: Draft["intent"] | undefined,
+      requested: number,
+      input: unknown = {},
+    ) =>
       run(async (tx) => {
-        const where = and(bank, goal ? eq(pieces.intent, goal) : undefined);
+        const { q, origin, channel } = ideaFilters.parse(input);
+        const where = and(
+          ideas,
+          goal ? eq(pieces.intent, goal) : undefined,
+          origin === "radar"
+            ? bank
+            : origin === "studio"
+              ? sql`${pieces.data}->>'radarKey' is null`
+              : undefined,
+          channel ? sql`${pieces.data}->>'platform'=${channel}` : undefined,
+          q
+            ? sql`strpos(lower(concat_ws(' ',${pieces.title},${pieces.data}->>'topic',${pieces.data}->>'caption',${pieces.data}->>'angle',${pieces.data}->'lines'->>0,${pieces.data}->'variants'->>0,${pieces.data}->'variants'->>1,${pieces.data}->'variants'->>2)),lower(${q}))>0`
+            : undefined,
+        );
         const [{ total }] = await tx
           .select({ total: count() })
           .from(pieces)
@@ -61,7 +80,7 @@ export function ideaBank(user: string, workspace: string, account?: string) {
           .orderBy(desc(pieces.createdAt), desc(pieces.id))
           .limit(24)
           .offset((page - 1) * 24);
-        return { rows, page, pages };
+        return { rows, page, pages, total };
       }),
     save: (key: string, index: number) =>
       run(async (tx) => {
@@ -115,6 +134,7 @@ export function ideaBank(user: string, workspace: string, account?: string) {
           links: trend?.links ?? [],
           reader: trend?.reader ?? "",
           offerId: trend?.offerId,
+          avatarId: trend?.avatarId,
           duration: 30,
           style: trend?.style ?? {
             fonts: themes[0].fonts,

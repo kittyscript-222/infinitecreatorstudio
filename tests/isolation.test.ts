@@ -14,7 +14,7 @@ import { digest } from "../lib/db/scoped";
 import { queue, due } from "../lib/db/releases";
 import { inbox, audience } from "../lib/db/inbox";
 import { ingest, parseEvents } from "../lib/inbound";
-import { offers } from "../lib/db/schema";
+import { offers, pieces } from "../lib/db/schema";
 import { editorial } from "../lib/db/editorial";
 import { social } from "../lib/db/social";
 import { planning } from "../lib/db/planning";
@@ -154,6 +154,47 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal((await bank.feed("Grow", 1)).rows.length, 1);
       assert.equal((await bank.feed("Sell", 1)).rows.length, 0);
       await assert.rejects(bank.save(one, 0));
+      const example = (await bank.feed("Grow", 1)).rows[0].data;
+      const data = {
+        ...example,
+        radarKey: undefined,
+        topic: "Budget 100% ready",
+        platform: "YouTube" as const,
+      };
+      await scopedDb(w.person.id, w.id).run((tx) =>
+        tx.insert(pieces).values({
+          workspaceId: w.id,
+          kind: "idea",
+          intent: data.intent,
+          title: data.lines[0],
+          data,
+        }),
+      );
+      assert.equal(await bank.count(), 2);
+      assert.equal(
+        (await bank.feed(undefined, 1, { origin: "radar" })).total,
+        1,
+      );
+      assert.equal(
+        (
+          await bank.feed("Grow", 1, {
+            origin: "studio",
+            channel: "YouTube",
+            q: "BUDGET 100%",
+          })
+        ).total,
+        1,
+      );
+      assert.equal((await bank.feed(undefined, 1, { q: "Budget%" })).total, 0);
+      assert.equal(
+        (
+          await ideaBank(w.person.id, w.id, "two").feed(undefined, 1, {
+            origin: "studio",
+          })
+        ).total,
+        0,
+      );
+      assert.deepEqual(await bank.keys(), ["reset:1"]);
     },
   );
   await t.test(

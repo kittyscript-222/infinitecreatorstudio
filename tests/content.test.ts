@@ -156,3 +156,24 @@ test("Meta exchange and authenticated encryption bind tokens to account and work
   assert.equal(result.token, "long");
   assert.equal(await captions(c, result.token, mock), "A first draft");
 });
+
+import { plannerExport } from "../lib/planner-export";
+test("calendar export folds Unicode, escapes injected lines and omits unscheduled drafts", () => {
+  const id = randomUUID(),
+    post = {
+      id,
+      title: "🎥".repeat(51) + ",;\\\r\nEND:VEVENT",
+      platform: "Instagram",
+      scheduledFor: new Date("2026-12-15T08:00Z"),
+    };
+  const file = plannerExport(
+    [post, { ...post, title: "Hidden", scheduledFor: null }],
+    "https://example.org",
+  );
+  assert.ok(file.split("\r\n").every((line) => Buffer.byteLength(line) <= 75));
+  assert.equal(file.split("\r\nEND:VEVENT").length, 2);
+  assert.ok(!file.includes("Hidden"));
+  assert.ok(file.replaceAll("\r\n ", "").includes("🎥".repeat(51)));
+  assert.ok(file.includes("DTSTART:20261215T080000Z"));
+  assert.ok(file.includes("TRIGGER:-PT15M"));
+});

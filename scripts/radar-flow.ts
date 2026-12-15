@@ -58,6 +58,21 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await page.waitForURL("**/ideas?goal=Grow", { waitUntil: "networkidle" });
     await ideas.nth(1).waitFor({ state: "detached", timeout: 8000 });
     assert.equal(await ideas.count(), 1);
+    await page.getByLabel("Search Idea Bank").fill("back-to-back");
+    await page.getByLabel("Idea source").selectOption("radar");
+    await button("Find ideas").click();
+    await page.waitForURL(/origin=radar/);
+    assert.equal(await ideas.count(), 1);
+    await ideas.locator(".bank-alt").first().click();
+    const alternate = (await ideas.locator("h2").innerText()).slice(1, -1);
+    assert.ok(!alternate.includes("back-to-back"));
+    await ideas.getByText("Carousel", { exact: true }).click();
+    await page.waitForURL(/carousels.*hook=/);
+    assert.equal(
+      await page.locator("textarea[name=topic]:visible").inputValue(),
+      alternate,
+    );
+    await page.goto(origin + "/ideas?goal=Grow", { waitUntil: "networkidle" });
     await button("Hide on this device").click();
     await page.reload({ waitUntil: "networkidle" });
     await button("Show hidden (1)").click();

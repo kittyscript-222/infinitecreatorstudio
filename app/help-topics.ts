@@ -88,7 +88,7 @@ export const topics = [
     "/ideas",
     "Planning",
     "Idea Bank",
-    "Save a hook in Trend Radar, then filter your saved posts by Grow, Brand or Sell. Choose Carousel or Reel script to start with that hook. X hides a card on this device. Show hidden brings it back. The bookmark archives it for the workspace after confirmation. Use Create & browse drafts for generated ideas.",
+    "Find saved trends and studio drafts by hook, topic, goal, platform or source. Select an alternate opening, then choose Carousel or Reel script. The original idea stays intact. X hides a card on this device. Show hidden brings it back. The bookmark archives it for the workspace after confirmation. Use Create & browse drafts for generated ideas.",
   ],
   [
     "/reels",
@@ -148,7 +148,7 @@ export const topics = [
     "/content",
     "Publishing",
     "Find, repurpose and restore drafts",
-    "Search by title or caption, then filter by customer, goal or review status. Needs a date shows unscheduled carousels and reels. Choose a date opens that draft in Planner. Saving a date does not publish it. Upcoming shows the nearest plans first. Open a draft to edit it or use Repurpose for seven channels to download alternative copy. Review & history shows changes. Restore archived items before editing.",
+    "Search by title or caption, then filter by customer, goal or review status. Needs a date shows unscheduled carousels and reels. Choose a date opens that draft in Planner. Saving a date does not publish it. Upcoming shows the nearest plans first. Open a draft to edit it or use Repurpose for seven channels to download alternative copy. Review & history shows changes. Use Post manually there to copy a caption and download saved slides or script files. Restore archived items before editing.",
   ],
   [
     "/content",
@@ -166,7 +166,7 @@ export const topics = [
     "/planner",
     "Publishing",
     "Calendar and scheduling",
-    "Set your time zone first. Choose a draft from the backlog and assign a date and time. Check the target account. A calendar slot is a plan. Export and post manually unless you separately queue an approved post for a supported connection.",
+    "Set your time zone first. Choose a draft from the backlog and assign a date and time. Check the target account. Export month downloads reminders for the posts shown. The file includes titles and private links. Import it into your calendar and replace old entries if dates change. A calendar slot is a plan. Export and post manually unless you separately queue an approved post for a supported connection.",
   ],
   [
     "/agents",

@@ -6,8 +6,9 @@ import { z } from "zod";
 import Shell from "@/app/shell";
 import { currentAccount } from "@/lib/account";
 import { context } from "@/lib/context";
-import { intents } from "@/lib/ai/model";
-import { ideaBank } from "@/lib/db/idea-bank";
+import Form from "next/form";
+import { intents, platform } from "@/lib/ai/model";
+import { ideaBank, ideaFilters } from "@/lib/db/idea-bank";
 import { editorial } from "@/lib/db/editorial";
 import Collection from "../collection";
 import Feed from "./feed";
@@ -24,6 +25,9 @@ export default async function Page({
     expand?: string;
     compose?: string;
     goal?: string;
+    origin?: string;
+    channel?: string;
+    q?: string;
     page?: string;
   }>;
 }) {
@@ -33,13 +37,23 @@ export default async function Page({
     return <Collection kind="idea" {...{ example, hook, from, expand }} />;
   const { id, userId } = await context();
   const account = (await currentAccount()).active?.id;
+  const filters = ideaFilters.parse(await searchParams);
+  const filtered = !!(filters.q || filters.channel || filters.origin);
   const selected = z.enum(intents).optional().catch(undefined).parse(goal);
   const feed = await ideaBank(userId, id, account).feed(
     selected,
     z.coerce.number().int().positive().catch(1).parse(page),
+    filters,
   );
-  const href = (n: number) =>
-    "/ideas?page=" + n + (selected ? "&goal=" + selected : "");
+  function href(n: number, goal: string = selected ?? "All") {
+    const params = new URLSearchParams();
+    if (goal !== "All") params.set("goal", goal);
+    if (filters.channel) params.set("channel", filters.channel);
+    if (filters.origin) params.set("origin", filters.origin);
+    if (filters.q) params.set("q", filters.q);
+    if (n > 1) params.set("page", String(n));
+    return params.size ? "/ideas?" + params : "/ideas";
+  }
   async function remove(key: string, sequence: number) {
     "use server";
     const c = await context(id);
@@ -47,11 +61,7 @@ export default async function Page({
       return false;
     const db = editorial(userId, id);
     const row = (await db.detail(z.uuid().parse(key)))?.piece;
-    if (
-      row?.kind !== "idea" ||
-      !row.data.radarKey ||
-      (account && row.data.brandId !== account)
-    )
+    if (row?.kind !== "idea" || (account && row.data.brandId !== account))
       return false;
     const result = await db.act({
       id: key,
@@ -83,7 +93,7 @@ export default async function Page({
             key={g}
             scroll={false}
             aria-current={g === (selected ?? "All") ? "page" : undefined}
-            href={g === "All" ? "/ideas" : "/ideas?goal=" + g}
+            href={href(1, g)}
           >
             {g}
           </Link>
@@ -92,9 +102,51 @@ export default async function Page({
           Create &amp; browse drafts →
         </Link>
       </nav>
+      <Form action="/ideas" className="bank-search" key={href(1)}>
+        {selected && <input type="hidden" name="goal" value={selected} />}
+        <input
+          type="search"
+          name="q"
+          aria-label="Search Idea Bank"
+          placeholder="Search hooks, topics and captions"
+          defaultValue={filters.q}
+          maxLength={120}
+        />
+        <select
+          name="channel"
+          aria-label="Idea platform"
+          defaultValue={filters.channel ?? ""}
+        >
+          <option value="">All platforms</option>
+          {platform.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+        <select
+          name="origin"
+          aria-label="Idea source"
+          defaultValue={filters.origin ?? ""}
+        >
+          <option value="">All sources</option>
+          <option value="radar">Trend Radar</option>
+          <option value="studio">Studio drafts</option>
+        </select>
+        <button>Find ideas</button>
+      </Form>
+      <div className="row my-4">
+        <span className="hint">
+          {feed.total} {feed.total === 1 ? "idea" : "ideas"} · Choose an
+          opening, then a format.
+        </span>
+        {(filtered || selected) && (
+          <Link className="blue" href="/ideas">
+            Clear filters
+          </Link>
+        )}
+      </div>
       {feed.rows.length ? (
         <Feed
-          key={userId + id + account + selected + feed.page}
+          key={userId + id + account + href(feed.page)}
           storage={"ics:ideas:" + userId + ":" + id + ":" + (account ?? "all")}
           rows={feed.rows}
           remove={remove}
@@ -103,12 +155,14 @@ export default async function Page({
         <StudioEmpty
           icon="ideas"
           title={
-            selected
-              ? "No saved " + selected + " ideas yet"
-              : "Save your first idea"
+            filtered
+              ? "No matching ideas"
+              : selected
+                ? "No saved " + selected + " ideas yet"
+                : "Save your first idea"
           }
           actions={
-            selected ? (
+            filtered || selected ? (
               <Link className="blue" href="/ideas">
                 Show all ideas →
               </Link>
@@ -119,8 +173,9 @@ export default async function Page({
             )
           }
         >
-          Pick a hook in Trend Radar and tap Save. Your workspace will see the
-          post here with its alternative hooks.
+          {filtered || selected
+            ? "Try another opening or clear the filters to see your entire bank."
+            : "Save a hook in Trend Radar or create your own idea. Both appear here with their alternative openings."}
         </StudioEmpty>
       )}
       {feed.pages > 1 && (

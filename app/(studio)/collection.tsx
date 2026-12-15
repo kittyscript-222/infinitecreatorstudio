@@ -72,39 +72,44 @@ export default async function Collection({
       )
     : undefined;
   if (expand && !winner) notFound();
-  if (from && !source) notFound();
+  if (from && (!source || (account && source.data.brandId !== account)))
+    notFound();
   const format =
     !from && !expand && example
       ? formats.find((f) => f.id === example)
       : undefined;
   const index = hook === "1" ? 1 : hook === "2" ? 2 : 0;
   const trend = source?.data.kind === "trend" ? source.data : undefined;
-  const brief = source?.data.radarKey
-    ? {
-        topic: source.data.lines[0],
-        intent: source.data.intent,
-        platform: source.data.platform,
-        description: source.data.caption,
-        formatId: source.data.parentId
-          ? undefined
-          : source.data.radarKey.split(":")[0],
-      }
-    : format
+  const brief =
+    source?.data.kind === "idea"
       ? {
-          formatId: format.id,
-          topic: format.hooks[index],
-          platform: format.platform,
-          intent: format.intent,
-          description: format.description,
+          topic:
+            hook === "0" || hook === "1" || hook === "2"
+              ? source.data.variants[index]
+              : source.data.lines[0],
+          intent: source.data.intent,
+          platform: source.data.platform,
+          description: source.data.caption,
+          formatId: source.data.parentId
+            ? undefined
+            : source.data.radarKey?.split(":")[0],
         }
-      : trend
+      : format
         ? {
-            topic: (trend.links.length ? trend.lines : trend.variants)[index],
-            platform: trend.platform,
-            intent: trend.intent,
-            description: trend.caption,
+            formatId: format.id,
+            topic: format.hooks[index],
+            platform: format.platform,
+            intent: format.intent,
+            description: format.description,
           }
-        : undefined;
+        : trend
+          ? {
+              topic: (trend.links.length ? trend.lines : trend.variants)[index],
+              platform: trend.platform,
+              intent: trend.intent,
+              description: trend.caption,
+            }
+          : undefined;
   const [section, title, description] = intros[kind];
   return (
     <Shell active={paths[kind]}>
@@ -138,7 +143,7 @@ export default async function Collection({
       )}
       {kind === "idea" && (
         <Link className="blue" href="/ideas">
-          ← Saved from Trend Radar
+          ← Back to Idea Bank
         </Link>
       )}
       <Shelf
@@ -149,7 +154,10 @@ export default async function Collection({
         winner={winner?.title}
         account={account}
         key={
-          s.id + (account || "all") + (from || expand || example || "") + index
+          s.id +
+          (account || "all") +
+          (from || expand || example || "") +
+          (hook ?? "original")
         }
         id={s.id}
         role={s.role}

@@ -2,6 +2,8 @@
 import StudioEmpty from "@/app/studio-empty";
 import { useState } from "react";
 import { Temporal } from "@js-temporal/polyfill";
+import { plannerExport } from "@/lib/planner-export";
+import { download } from "@/lib/render";
 import { peak, local } from "@/lib/calendar";
 import { paths } from "@/lib/ai/model";
 import type { planning } from "@/lib/db/planning";
@@ -32,13 +34,20 @@ export default function Calendar({
   const starting = initial
     ? items.find((a) => a.id === initial)
     : (items.find((a) => !a.scheduledFor) ?? items[0]);
+  const supportedZones = Intl.supportedValuesOf("timeZone");
+  const savedZone =
+    starting?.scheduledFor &&
+    starting.zone &&
+    supportedZones.includes(starting.zone)
+      ? starting.zone
+      : "UTC";
   const slot =
     chosen && !starting?.scheduledFor
       ? chosen
       : starting?.scheduledFor
-        ? local(starting.scheduledFor, "UTC")
+        ? local(starting.scheduledFor, savedZone)
         : "";
-  const [zone, setZone] = useState("UTC"),
+  const [zone, setZone] = useState(savedZone),
     [month, view] = useState(
       Temporal.PlainDate.from(
         (chosen || slot || local(today, "UTC")).slice(0, 10),
@@ -83,6 +92,23 @@ export default function Calendar({
       const day = local(a.scheduledFor, zone).slice(0, 10);
       days.set(day, [...(days.get(day) || []), a]);
     }
+  const monthKey = month.toString().slice(0, 7);
+  for (const day of days.values())
+    day.sort((a, b) => Number(a.scheduledFor) - Number(b.scheduledFor));
+  const monthly = Array.from(days)
+    .filter(([day]) => day.startsWith(monthKey))
+    .flatMap(([, posts]) => posts);
+  function changeZone(next: string) {
+    setZone(next);
+    if (!current?.scheduledFor) return;
+    const saved = local(current.scheduledFor, zone);
+    // Convert a saved time without overwriting an in-progress reschedule.
+    if (date + "T" + time !== saved) return;
+    const nextSlot = local(current.scheduledFor, next);
+    setDate(nextSlot.slice(0, 10));
+    setTime(nextSlot.slice(11, 16));
+    view(Temporal.PlainDate.from(nextSlot.slice(0, 10)).with({ day: 1 }));
+  }
   const start = month.subtract({ days: month.dayOfWeek - 1 });
   async function plan(d: string, item = current) {
     if (!item || busy) return;
@@ -179,6 +205,36 @@ export default function Calendar({
           </Link>
         </div>
       </div>
+      {monthly.length > 0 && (
+        <div className="row mb-5">
+          <span className="hint">
+            {monthly.length} {monthly.length === 1 ? "post" : "posts"} shown ·{" "}
+            {zone}. Calendar reminders include titles and private links. Import
+            again after changes.
+          </span>
+          <button
+            type="button"
+            className="secondary small"
+            disabled={busy}
+            onClick={() =>
+              download(
+                new Blob([plannerExport(monthly, window.location.origin)], {
+                  type: "text/calendar;charset=utf-8",
+                }),
+                "studio-" + monthKey + ".ics",
+              )
+            }
+          >
+            Export month (.ics)
+          </button>
+        </div>
+      )}
+      {items.length === 500 && (
+        <p className="hint">
+          This calendar shows up to 500 posts. Open an older post from My
+          content to include it.
+        </p>
+      )}
       {current && (
         <form
           id="plan-post"
@@ -223,9 +279,9 @@ export default function Calendar({
             </label>
             <label>
               Time zone
-              <select value={zone} onChange={(e) => setZone(e.target.value)}>
+              <select value={zone} onChange={(e) => changeZone(e.target.value)}>
                 <option>UTC</option>
-                {Intl.supportedValuesOf("timeZone").map((v) => (
+                {supportedZones.map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </select>

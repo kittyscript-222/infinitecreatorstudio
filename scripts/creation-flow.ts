@@ -86,6 +86,7 @@ export async function creationFlow(
       await p.getByRole("link", { name: /Reference/ }).getAttribute("href"),
       "https://example.org/reference",
     );
+    const storyId = new URL(p.url()).pathname.split("/").pop();
     await shot("story");
     const [download] = await Promise.all([
       p.waitForEvent("download", { timeout: 60000 }),
@@ -129,12 +130,48 @@ export async function creationFlow(
     assert.equal(await button("Reel").getAttribute("aria-pressed"), "true");
     await button("Create draft · Free").click();
     await p.waitForURL("**/reels/*");
+    const scriptId = new URL(p.url()).pathname.split("/").pop();
     await p.getByRole("link", { name: /Adapt for email/ }).click();
     await p.waitForURL("**/audience/campaigns?from=*");
     assert.equal(
       await p.getByLabel("Subject", { exact: true }).inputValue(),
       "Watch how the shadows change",
     );
+    await p.goto(origin + "/content/" + storyId, { waitUntil: "networkidle" });
+    await p.locator('canvas.artboard[height="1920"]').waitFor();
+    const [storyBundle] = await Promise.all([
+      p.waitForEvent("download"),
+      button("Download Story files").click(),
+    ]);
+    const story = unzipSync(await readFile(await storyBundle.path()));
+    assert.equal((await sharp(story["slide-01.png"]).metadata()).height, 1920);
+    await p.goto(origin + "/content/" + scriptId, { waitUntil: "networkidle" });
+    await p.evaluate(
+      'Object.defineProperty(navigator,"clipboard",{configurable:true,value:undefined}); true',
+    );
+    await button("Copy caption").click();
+    const caption = await p.getByLabel("Caption to copy").inputValue();
+    const [scriptBundle] = await Promise.all([
+      p.waitForEvent("download"),
+      button("Download script files").click(),
+    ]);
+    const script = unzipSync(await readFile(await scriptBundle.path()));
+    assert.equal(new TextDecoder().decode(script["caption.txt"]), caption);
+    assert.ok(
+      new TextDecoder().decode(script["script.vtt"]).startsWith("WEBVTT"),
+    );
+    assert.ok(new TextDecoder().decode(script["script.srt"]).includes(" --> "));
+    assert.ok(
+      new TextDecoder()
+        .decode(script["script.txt"])
+        .includes("Watch how the shadows change"),
+    );
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await shot("post-files");
     await p.goto(origin + "/content", { waitUntil: "networkidle" });
     await shot("library");
     await button("Create").click();

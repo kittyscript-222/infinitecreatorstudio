@@ -1,3 +1,4 @@
+import PostFiles from "./post-files";
 import { CreateButton } from "@/app/launch";
 import { IntentChip } from "@/app/intent-chip";
 import Release from "./release";
@@ -210,6 +211,9 @@ export default async function Review({
           )}
         </section>
         <section className="fields">
+          {!p.archived && editable && (
+            <PostFiles key={p.version} draft={d} version={p.version} />
+          )}
           {!p.archived && editable && d.platform === "Instagram" && (
             <Release
               brandId={d.brandId}

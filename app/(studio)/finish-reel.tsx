@@ -166,7 +166,10 @@ export default function FinishReel({
   cloudScenes,
   transcription,
 }: Props) {
-  const [settings, configure] = useState(snapshot?.settings ?? defaults);
+  const [settings, configure] = useState(
+    snapshot?.settings ??
+      (quick ? { ...defaults, editorial: true, highlight: false } : defaults),
+  );
   const hd = renderSize(settings.format, "hd");
   const large = renderSize(settings.format, "4k");
   const [pasted, paste] = useState("");
@@ -388,7 +391,7 @@ export default function FinishReel({
             format: "portrait" as const,
             fit: false,
             track: true,
-            highlight: true,
+            highlight: settings.highlight,
             grade: "auto" as const,
             silence: true,
             fillers: true,
@@ -612,7 +615,7 @@ export default function FinishReel({
           </div>
           <p className="hint">
             Crop to portrait, follow motion, balance color, trim pauses and
-            fillers, and highlight speech.{" "}
+            fillers, and caption speech.{" "}
             {words.length
               ? "Uses your current captions."
               : "Tries on-device English captions. If unavailable, preview without speech cleanup or import subtitles."}{" "}
@@ -741,6 +744,10 @@ export default function FinishReel({
         </div>
         {(
           [
+            [
+              "editorial",
+              "Natural edit · steadier framing, softer color and room for pauses",
+            ],
             ["track", "Follow movement and detail"],
             ["highlight", "Highlight words as they play"],
             ["silence", "Trim quiet pauses"],
@@ -751,12 +758,18 @@ export default function FinishReel({
             <input
               type="checkbox"
               disabled={k === "track" && settings.fit}
-              checked={k === "track" && settings.fit ? false : settings[k]}
+              checked={k === "track" && settings.fit ? false : !!settings[k]}
               onChange={(e) => adjust({ [k]: e.target.checked })}
             />
             {label}
           </label>
         ))}
+        {settings.editorial && !settings.highlight && (
+          <p className="hint">
+            Timed captions appear in short phrases. Turn on word highlights for
+            animated captions.
+          </p>
+        )}
         {settings.broll && (
           <p className="hint">
             {eligible

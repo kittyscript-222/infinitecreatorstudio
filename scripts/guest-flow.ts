@@ -124,6 +124,11 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
   await page
     .getByText(/Single take in recording order/)
     .waitFor({ timeout: 12000 });
+  assert.equal(await page.getByLabel(/Natural edit ·/).isChecked(), true);
+  assert.equal(
+    await page.getByLabel("Highlight words as they play").isChecked(),
+    false,
+  );
   await page
     .getByText("Speech captions & filler removal", { exact: true })
     .click();

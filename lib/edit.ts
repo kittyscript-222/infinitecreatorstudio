@@ -35,6 +35,7 @@ export function framing(
   return { w: image.width * scale, h: image.height * scale };
 }
 export type Settings = {
+  editorial?: boolean;
   format?: Format;
   fit?: boolean;
   silence: boolean;
@@ -117,14 +118,19 @@ export function instructions(text: string): Partial<Settings> {
 }
 
 // Only remove sustained quiet, leaving a margin on each side of speech.
-export function silenceRanges(pcm: Float32Array) {
+export function silenceRanges(pcm: Float32Array, editorial = false) {
   const out: Range[] = [];
   let from = 0,
     active = false;
   const block = rate / 50;
   function endGap(i: number) {
-    if (i - from >= rate * 0.45)
-      out.push({ start: from / rate + 0.09, end: i / rate - 0.09 });
+    const internal = from > 0 && i < pcm.length;
+    const hold = editorial && internal;
+    if (i - from >= rate * (hold ? 0.82 : 0.45))
+      out.push({
+        start: from / rate + (hold ? 0.22 : 0.09),
+        end: i / rate - (hold ? 0.16 : 0.09),
+      });
     from = i + block;
   }
   for (let i = 0; i < pcm.length; i += block) {
@@ -159,7 +165,7 @@ export function keepRanges(duration: number, remove: Range[]) {
 }
 export function timeline(job: Job, pcm: Float32Array) {
   const { settings: s, words } = job;
-  const remove = s.silence ? silenceRanges(pcm) : [];
+  const remove = s.silence ? silenceRanges(pcm, s.editorial) : [];
   remove.push(...words.filter((w) => omitWord(w, s.fillers)));
   const ranges = keepRanges(pcm.length / rate, remove);
   const clips: (Shot & { at: number; until: number; originalStart: number })[] =

@@ -29,7 +29,14 @@ function stamp(n: number) {
   return Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 }
 export function polishSettings(c: Moment) {
-  return { ...defaults, silence: true, fillers: c.words.length > 0 };
+  return {
+    ...defaults,
+    editorial: true,
+    highlight: false,
+    transition: "cut" as const,
+    silence: true,
+    fillers: c.words.length > 0,
+  };
 }
 function TrimPick({
   clip,
@@ -433,8 +440,9 @@ export default function MomentCuts({
         </small>
       </div>
       <p className="hint">
-        Separate 9:16 edits with tighter pauses, automatic color and a punch-in.
-        Check each opening and ending before posting. Picks stay in this tab.
+        Vertical edits keep natural pauses and use close-ups when the words
+        signal a shift. Check each opening and ending before posting. Picks stay
+        in this tab.
       </p>
       {status && (
         <div className={css.row}>

@@ -1,3 +1,4 @@
+import { phraseCues, steadyPosition, mixUnderVoice } from "./reel-finish";
 import { UserError } from "./user-error";
 import { encodeToPort } from "./disk-render";
 import { cutDuration } from "./reel-timeline";
@@ -76,6 +77,49 @@ async function soundtrack(job: Job, inputs: Input[]) {
     offset += shot.length;
   }
   return pcm;
+}
+
+function naturalCaptions(
+  c: OffscreenCanvasRenderingContext2D,
+  job: Job,
+  words: Word[],
+) {
+  const { width, height } = formats[job.settings.format ?? "portrait"];
+  const { fonts, size, alignment } = job.draft.style;
+  const family =
+    fonts === "Sans" ? "sans-serif" : fonts === "Mono" ? "monospace" : "serif";
+  const fontSize = Math.round(Math.min(width * 0.066, size * 0.86));
+  const left = width * 0.09,
+    maxWidth = width * 0.77;
+  const font = "600 " + fontSize + "px " + family;
+  c.font = font;
+  const cues = phraseCues(words, (text) => c.measureText(text).width, maxWidth);
+  let index = 0;
+  return (time: number) => {
+    while (index < cues.length && cues[index].end <= time) index++;
+    const cue = cues[index];
+    if (!cue || time < cue.start) return;
+    c.save();
+    c.font = font;
+    c.lineJoin = "round";
+    c.textAlign = alignment === "left" ? "left" : "center";
+    c.textBaseline = "alphabetic";
+    const x = alignment === "left" ? left : left + maxWidth / 2;
+    const baseline = height * (height > width ? 0.755 : 0.83);
+    c.lineWidth = fontSize * 0.083;
+    c.strokeStyle = "rgba(0,0,0,.68)";
+    c.fillStyle = "#fff";
+    for (const [i, text] of cue.lines.entries()) {
+      const y = baseline - (cue.lines.length - 1 - i) * fontSize * 1.14;
+      c.shadowColor = "rgba(0,0,0,.8)";
+      c.shadowBlur = fontSize * 0.14 * c.getTransform().a;
+      c.shadowOffsetY = fontSize * 0.045 * c.getTransform().a;
+      c.strokeText(text, x, y, maxWidth);
+      c.shadowColor = "transparent";
+      c.fillText(text, x, y, maxWidth);
+    }
+    c.restore();
+  };
 }
 
 function captions(
@@ -220,16 +264,19 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       if (!bed.some((v) => Math.abs(v) > 0.001))
         throw new UserError("Music track is empty or unsupported.");
       if (settings.musicSync) syncCuts(clips, attacks(bed));
-      for (let i = 0; i < sound.length; i++)
-        sound[i] = Math.max(
-          -1,
-          Math.min(
-            1,
-            sound[i] +
-              ((bed[i] * settings.volume) / 100) *
-                Math.min(1, ((sound.length - i) / rate) * 2),
-          ),
-        );
+      if (settings.editorial && words.length)
+        mixUnderVoice(sound, bed, settings.volume / 100, rate);
+      else
+        for (let i = 0; i < sound.length; i++)
+          sound[i] = Math.max(
+            -1,
+            Math.min(
+              1,
+              sound[i] +
+                ((bed[i] * settings.volume) / 100) *
+                  Math.min(1, ((sound.length - i) / rate) * 2),
+            ),
+          );
     } finally {
       music.dispose();
     }
@@ -317,6 +364,14 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const script = beats(job.draft);
   let frame = 0,
     audioIndex = 0;
+  const clean =
+    settings.editorial && !settings.highlight && words.length
+      ? naturalCaptions(c, job, words)
+      : undefined;
+  let priorSource = -1,
+    focus = job.focus / 100,
+    vertical = 0.5,
+    light = 1;
   const frameCount = Math.round(duration * fps);
   for (const clip of clips) {
     const track = await inputs[clip.source].getPrimaryVideoTrack();
@@ -341,10 +396,17 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         ? (clip.direction?.transition ?? "auto")
         : settings.transition;
 
-    let focus = job.focus / 100,
-      vertical = 0.5,
-      light = 1,
-      first = true;
+    const carry =
+      settings.editorial &&
+      priorSource === clip.source &&
+      clip.direction?.subject === undefined;
+    if (!carry) {
+      focus = job.focus / 100;
+      vertical = 0.5;
+      light = 1;
+    }
+    priorSource = clip.source;
+    let first = true;
     const origin = await track.getFirstTimestamp();
     for await (const result of sink.canvasesAtTimestamps(
       stamps.map((t) => Math.max(t, origin)),
@@ -354,7 +416,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         t = frame / fps;
       const zoom = job.punch && (clip.beat === 1 || clip.beat === 3) ? 1.09 : 1;
       const { w, h } = framing(frameSize, image, !!settings.fit, zoom);
-      if (first || frame % 3 === 0) {
+      const interval = settings.editorial ? fps / 5 : 3;
+      if (first || frame % interval === 0) {
         const info = meter(image);
         const subject = clip.direction?.subject;
         const x =
@@ -365,16 +428,27 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
               : (0.4 * subject) / 100 + 0.6 * info.x;
         if (settings.track && x !== null && w > fw + 1) {
           const aim = Math.max(0, Math.min(1, (x * w - fw / 2) / (w - fw)));
-          focus += (aim - focus) * (first ? 1 : 0.22);
+          focus =
+            settings.editorial && (!first || carry)
+              ? steadyPosition(focus, aim, interval / fps)
+              : focus + (aim - focus) * (first ? 1 : 0.22);
         }
         if (settings.track && info.y !== null && h > fh + 1) {
           const aim = Math.max(
             0,
             Math.min(1, (info.y * h - fh / 2) / (h - fh)),
           );
-          vertical += (aim - vertical) * (first ? 1 : 0.22);
+          vertical =
+            settings.editorial && (!first || carry)
+              ? steadyPosition(vertical, aim, interval / fps)
+              : vertical + (aim - vertical) * (first ? 1 : 0.22);
         }
-        light += (info.brightness - light) * (first ? 1 : 0.15);
+        const exposure = settings.editorial
+          ? 1 + (info.brightness - 1) * 0.33
+          : info.brightness;
+        light +=
+          (exposure - light) *
+          (first && !carry ? 1 : settings.editorial ? 0.065 : 0.15);
       }
       first = false;
       if (settings.fit) {
@@ -388,7 +462,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
             ? "brightness(1.13) saturate(1.15)"
             : grade === "cinematic"
               ? "contrast(1.14) saturate(0.82) sepia(0.1)"
-              : "brightness(" + light + ") contrast(1.04)";
+              : "brightness(" +
+                light +
+                (settings.editorial ? ") contrast(1.015)" : ") contrast(1.04)");
       c.drawImage(
         image,
         (fw - w) * (settings.fit ? 0.5 : focus),
@@ -399,7 +475,10 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       c.filter = "none";
       const fade =
         transition === "fade" ||
-        (transition === "auto" && clip.length > 2.5 && clip.beat > 0);
+        (!settings.editorial &&
+          transition === "auto" &&
+          clip.length > 2.5 &&
+          clip.beat > 0);
       if (fade && clip.at > 0 && t - clip.at < 0.18) {
         c.fillStyle =
           "rgba(0,0,0," + Math.min(1, 1 - (t - clip.at) / 0.18) + ")";
@@ -407,21 +486,23 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       }
       const b = script[clip.beat];
       const portion = (t - clip.at) / (clip.until - clip.at);
-      captions(
-        c,
-        job,
-        words,
-        t,
-        clip.beat,
-        Math.max(
-          0,
-          Math.min(
-            1,
-            (clip.originalStart - b.start + portion * clip.length) /
-              (b.end - b.start),
+      if (clean) clean(t);
+      else
+        captions(
+          c,
+          job,
+          words,
+          t,
+          clip.beat,
+          Math.max(
+            0,
+            Math.min(
+              1,
+              (clip.originalStart - b.start + portion * clip.length) /
+                (b.end - b.start),
+            ),
           ),
-        ),
-      );
+        );
       await video.add(t, 1 / fps);
       frame++;
       const until = Math.min(sound.length, Math.round((frame * rate) / fps));

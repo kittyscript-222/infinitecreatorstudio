@@ -59,6 +59,7 @@ const manifest = z
     settings: z.object({
       format: z.enum(["portrait", "landscape", "square", "feed"]).optional(),
       fit: z.boolean().optional(),
+      editorial: z.boolean().optional(),
       silence: z.boolean(),
       fillers: z.boolean(),
       highlight: z.boolean(),

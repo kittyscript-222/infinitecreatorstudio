@@ -24,8 +24,8 @@ type Props = {
   workspace: string;
   initial: CustomerAnswers;
   manage: boolean;
-  rows: Customer[];
-  products: { name: string; avatarId: string | null }[];
+  rows: (Customer & { mix: Record<string, number> })[];
+  products: { id: string; name: string; avatarId: string | null }[];
 };
 type Form = {
   id?: string;
@@ -33,6 +33,81 @@ type Form = {
   answers: CustomerAnswers;
   revision: number;
 };
+function PostStarters({
+  profile,
+  linked,
+}: {
+  profile: Customer;
+  linked: Props["products"];
+}) {
+  const a = profile.answers;
+  const choices = [
+    {
+      label: "Name the problem",
+      intent: "Grow",
+      format: "Reel",
+      title: a.problem,
+    },
+    {
+      label: "Show the outcome",
+      intent: "Brand",
+      format: "Carousel",
+      title: a.desire,
+    },
+    ...a.objections.map((o, i) => ({
+      label: "Answer objection " + (i + 1),
+      intent: linked.length ? "Sell" : "Brand",
+      format: "Carousel",
+      title: o.concern + " " + o.answer,
+    })),
+  ] as const;
+  const [index, pick] = useState(0);
+  const choice = choices[index] ?? choices[0];
+  return (
+    <div className={css.starters}>
+      <div className="row">
+        <span className="eyebrow blue">Post starters</span>
+        <Link href={"/content?reader=" + profile.id}>View content →</Link>
+      </div>
+      <div className={css.options}>
+        {choices.map((item, i) => (
+          <button
+            key={item.label}
+            type="button"
+            aria-pressed={i === index}
+            onClick={() => pick(i)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite">
+        <p>{choice.title}</p>
+        <div className="row">
+          <span className="hint">
+            {choice.intent} ·{" "}
+            {choice.format === "Reel" ? "Reel script" : choice.format}
+          </span>
+          <CreateButton
+            className="secondary small"
+            seed={{
+              title: choice.title,
+              avatarId: profile.id,
+              intent: choice.intent,
+              offerId:
+                choice.intent === "Sell" && linked.length === 1
+                  ? linked[0].id
+                  : undefined,
+              format: choice.intent === "Grow" ? "Reel" : "Carousel",
+            }}
+          >
+            Use this idea <ArrowRight size={15} />
+          </CreateButton>
+        </div>
+      </div>
+    </div>
+  );
+}
 export default function Profiles({
   workspace,
   initial,
@@ -159,71 +234,92 @@ export default function Profiles({
               linked = products.filter((o) => o.avatarId === p.id);
             return (
               <article key={p.id} className={"panel " + css.card}>
-                <div className="row">
-                  <div className="eyebrow blue">{stages[a.stage]}</div>
-                  <MessageSquareQuote className="blue" size={22} />
-                </div>
-                <h2>{p.name}</h2>
-                <span>{a.who}</span>
-                <blockquote>“{a.problem}”</blockquote>
-                <div>
-                  <div className="eyebrow">Wants</div>
-                  {a.desire}
-                </div>
-                <div className={css.chips}>
-                  {a.language
-                    .split("\n")
-                    .filter(Boolean)
-                    .slice(0, 4)
-                    .map((phrase, i) => (
-                      <span key={i}>{phrase}</span>
+                <div className={css.identity}>
+                  <div className="row">
+                    <div className="eyebrow blue">{stages[a.stage]}</div>
+                    <MessageSquareQuote className="blue" size={22} />
+                  </div>
+                  <h2>{p.name}</h2>
+                  <span>{a.who}</span>
+                  <blockquote>“{a.problem}”</blockquote>
+                  <div>
+                    <div className="eyebrow">Wants</div>
+                    {a.desire}
+                  </div>
+                  <div className={css.chips}>
+                    {a.language
+                      .split("\n")
+                      .filter(Boolean)
+                      .slice(0, 4)
+                      .map((phrase, i) => (
+                        <span key={i}>{phrase}</span>
+                      ))}
+                  </div>
+                  <details>
+                    <summary>
+                      View profile · {a.objections.length}{" "}
+                      {a.objections.length === 1 ? "objection" : "objections"}
+                    </summary>
+                    {[
+                      ["Their day", a.day],
+                      ["Already tried", a.tried],
+                      ["Language", a.language],
+                      ["Avoid", a.avoid],
+                      ["Poor fit", a.unsuitable],
+                    ].map(
+                      ([k, v]) =>
+                        v && (
+                          <p key={k}>
+                            <strong>{k}</strong>
+                            <br />
+                            {v}
+                          </p>
+                        ),
+                    )}
+                    {a.objections.map((o, i) => (
+                      <p key={i}>
+                        <strong>“{o.concern}”</strong>
+                        <br />
+                        {o.answer}
+                      </p>
                     ))}
-                </div>
-                <details>
-                  <summary>
-                    View profile · {a.objections.length}{" "}
-                    {a.objections.length === 1 ? "objection" : "objections"}
-                  </summary>
-                  {[
-                    ["Their day", a.day],
-                    ["Already tried", a.tried],
-                    ["Language", a.language],
-                    ["Avoid", a.avoid],
-                    ["Poor fit", a.unsuitable],
-                  ].map(
-                    ([k, v]) =>
-                      v && (
-                        <p key={k}>
-                          <strong>{k}</strong>
-                          <br />
-                          {v}
-                        </p>
-                      ),
-                  )}
-                  {a.objections.map((o, i) => (
-                    <p key={i}>
-                      <strong>“{o.concern}”</strong>
-                      <br />
-                      {o.answer}
-                    </p>
-                  ))}
-                  {manage && (
-                    <button
-                      className="secondary small"
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            "Archive this profile? It will remain available to restore.",
+                    {manage && (
+                      <button
+                        className="secondary small"
+                        disabled={busy}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Archive this profile? It will remain available to restore.",
+                            )
                           )
-                        )
-                          void save(p, true);
-                      }}
-                    >
-                      Archive profile
-                    </button>
+                            void save(p, true);
+                        }}
+                      >
+                        Archive profile
+                      </button>
+                    )}
+                  </details>
+                </div>
+                <div className={css.ideas}>
+                  <PostStarters key={p.revision} profile={p} linked={linked} />
+                  {Object.keys(p.mix).length > 0 && (
+                    <div>
+                      <p className="eyebrow">Saved content by goal</p>
+                      <div className={css.mix}>
+                        {["Grow", "Brand", "Sell"].map((goal) => (
+                          <Link
+                            key={goal}
+                            href={"/content?reader=" + p.id + "&goal=" + goal}
+                          >
+                            <span>{goal}</span>
+                            <strong>{p.mix[goal] ?? 0}</strong>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
                   )}
-                </details>
+                </div>
                 <div className={css.bottom}>
                   <Link className="blue" href="/offers">
                     {linked.length

@@ -11,7 +11,7 @@ import {
   offers,
   stageOfReview,
 } from "./schema";
-import { check, kinds } from "../ai/model";
+import { check, kinds, intents } from "../ai/model";
 export { reviewLabels as labels } from "../work-links";
 const command = z.object({
   id: z.uuid(),
@@ -30,6 +30,8 @@ const command = z.object({
 });
 export const filters = z.object({
   q: z.string().trim().max(120).catch(""),
+  reader: z.uuid().optional().catch(undefined),
+  goal: z.enum(intents).optional().catch(undefined),
   kind: z.enum(kinds).optional().catch(undefined),
   state: z
     .enum([...stageOfReview.enumValues, "archived"])
@@ -42,6 +44,22 @@ export function editorial(user: string, workspace: string) {
   const scope = eq(pieces.workspaceId, workspace);
   const byId = (id: string) => and(scope, eq(pieces.id, id));
   return {
+    byReader: (account?: string) =>
+      run((tx) => {
+        const reader = sql<string>`${pieces.data}->>'avatarId'`;
+        return tx
+          .select({ reader, goal: pieces.intent, total: count() })
+          .from(pieces)
+          .where(
+            and(
+              scope,
+              eq(pieces.archived, false),
+              sql`${reader} is not null`,
+              account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
+            ),
+          )
+          .groupBy(reader, pieces.intent);
+      }),
     // Keep quick search light. Never return a draft body to the tool finder.
     findWork: (term: string, account?: string) =>
       run(async (tx) => {
@@ -90,6 +108,8 @@ export function editorial(user: string, workspace: string) {
           account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
           eq(pieces.archived, f.state === "archived"),
           f.kind && eq(pieces.kind, f.kind),
+          f.reader ? sql`${pieces.data}->>'avatarId'=${f.reader}` : undefined,
+          f.goal ? eq(pieces.intent, f.goal) : undefined,
           f.state && f.state !== "archived"
             ? eq(pieces.review, f.state)
             : undefined,

@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import Start from "./start";
 import { formatName, workPath } from "@/lib/work-links";
 import styles from "./overview.module.css";
@@ -27,6 +28,7 @@ import { planning } from "@/lib/db/planning";
 import { completion, responses } from "@/lib/brand";
 import { intents } from "@/lib/ai/model";
 
+export const metadata = workspacePage("Home");
 export default async function Overview() {
   const s = await context(),
     db = planning(s.userId, s.id);

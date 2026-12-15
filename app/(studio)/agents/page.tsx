@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
 import Pager, { pageNumber, pageSize } from "../pager";
 import Shell from "@/app/shell";
@@ -41,6 +42,7 @@ async function latestDelivery(
   );
 }
 
+export const metadata = workspacePage("Inbox");
 export default async function Page({
   searchParams,
 }: {

@@ -785,6 +785,19 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal(await outsider.detail(id), undefined);
       assert.equal((await outsider.search({})).total, 0);
       assert.equal((await team.search({ q: "new opening" })).total, 1);
+      assert.equal(
+        (await team.search({ q: "new opening", goal: "Grow" })).total,
+        1,
+      );
+      assert.equal(
+        (await team.search({ q: "new opening", goal: "Sell" })).total,
+        0,
+      );
+      assert.equal(
+        (await team.search({ q: "new opening", reader: randomUUID() })).total,
+        0,
+      );
+      assert.deepEqual(await team.byReader(randomUUID()), []);
       const matches = await team.findWork("NEW opening");
       assert.ok(matches.some((piece) => piece.id === id));
       assert.deepEqual(Object.keys(matches[0]).sort(), [

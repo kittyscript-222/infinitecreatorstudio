@@ -1,3 +1,4 @@
+import { publicPage, siteTitle, summary } from "@/lib/site-metadata";
 import Image from "next/image";
 import { StudioDemo } from "./studio-demo";
 import { Tour } from "./tour";
@@ -5,12 +6,7 @@ import { Waitlist } from "./waitlist";
 import "./landing.css";
 import { cookies } from "next/headers";
 import { codeSchema } from "@/lib/commerce/partners";
-export const metadata = {
-  title: "Infinite Creator Studio | Free browser video editor",
-  description:
-    "Edit videos, rehearse scripts and make carousels in your browser. No sign-in required. Explore the workspace and join the waitlist for hosted tools.",
-  alternates: { canonical: "https://www.infinitecreatorstudio.io/" },
-};
+export const metadata = publicPage("/", siteTitle, summary);
 export default async function Home({
   searchParams,
 }: {
@@ -68,9 +64,9 @@ export default async function Home({
             <div className="ml-auto flex items-center gap-1.5">
               <a
                 className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-8 text-xs rounded-full px-4"
-                href="/editor"
+                href="/login"
               >
-                Open editor
+                Open studio
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   width="24"
@@ -286,26 +282,26 @@ export default async function Home({
             </div>
             <div className="relative mx-auto w-full max-w-[1120px] px-5 pb-14 pt-12 sm:px-8 sm:pb-16 sm:pt-20">
               <p className="fx fx-1 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-                <span className="h-px w-8 bg-primary/60"></span>Research ·
-                Create · Publish · Convert
+                <span className="h-px w-8 bg-primary/60"></span>Infinite Creator
+                Studio
               </p>
               <h1 className="fx fx-1 mt-6 max-w-[18ch] text-balance font-display text-[clamp(2.6rem,6.6vw,4.6rem)] font-medium leading-[0.97] tracking-[-0.035em]">
-                Turn raw clips into a finished reel.
+                Your content, from first idea to published post.
               </h1>
               <p className="fx fx-2 mt-6 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-base">
-                Drop in your footage. Reel Studio picks highlights and assembles
-                a first cut. Trim pauses, fix captions and export right in your
-                browser.
+                Find trends your audience cares about. Turn them into reels and
+                carousels in your voice, plan your week and see which posts earn
+                saves, shares and replies.
               </p>
-              <p className="fx fx-2 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-base">
-                Free to use. No sign-in or video upload required.
+              <p className="fx fx-2 mt-3 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground sm:text-base">
+                Try the creation tools free. The full workspace is invite-only.
               </p>
               <div className="fx fx-2 mt-9 flex flex-wrap items-center gap-2.5">
                 <a
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-11 rounded-full px-6 text-[13.5px]"
-                  href="/editor"
+                  href="#tour"
                 >
-                  Edit a video
+                  Take the tour
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="24"
@@ -323,13 +319,17 @@ export default async function Home({
                   </svg>
                 </a>
                 <a
-                  href="#tour"
+                  href="#waitlist"
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input bg-transparent shadow-sm hover:bg-accent hover:text-accent-foreground h-11 rounded-full px-6 text-[13.5px]"
                 >
-                  Take the tour
+                  Join the waitlist
                 </a>
               </div>
               <p className="fx fx-3 mt-4 font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted-foreground">
+                <a href="/editor" className="text-primary">
+                  Edit a video
+                </a>
+                {" · "}
                 <a href="/carousel" className="text-primary">
                   Make a carousel
                 </a>
@@ -339,7 +339,7 @@ export default async function Home({
                 </a>
                 {" · "}
                 <a href="/login" className="text-primary">
-                  Invited to the workspace? Sign in →
+                  Sign in →
                 </a>
               </p>
               <div className="fx fx-3 mt-8">

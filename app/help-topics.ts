@@ -40,7 +40,7 @@ export const topics = [
     "/customers",
     "Setup",
     "Choose your ideal customer",
-    "Start the interview or reuse your brand answers. Give each profile a short name, collect exact phrases and pair objections with honest replies. Set a default in Offers or pick a reader in Create. On an existing post, change the reader and save before asking Claude to revise the copy. Profiles are shared with your workspace.",
+    "Start the interview or reuse your brand answers. Give each profile a short name, collect exact phrases and pair objections with honest replies. Use Post starters to turn a problem, outcome or objection into a draft. Select a goal count to see matching content for the current account. Set a default in Offers or pick a reader in Create. On an existing post, change the reader and save before asking Claude to revise the copy. Profiles are shared with your workspace.",
   ],
   [
     "/settings/design",

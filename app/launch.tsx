@@ -1,5 +1,11 @@
 "use client";
-import { useState, useRef, useEffect, useCallback } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { experiments, focuses, type Focus } from "@/lib/follow-up";
 import {
@@ -51,6 +57,19 @@ type Seed = {
   offerId?: string | null;
   avatarId?: string | null;
 };
+// A trigger can hydrate before the shared dialog on a cold navigation.
+const listeners = new Set<() => void>();
+let launchers = 0;
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+function launcherChanged(delta: 1 | -1) {
+  launchers += delta;
+  listeners.forEach((notify) => notify());
+}
 export function CreateButton({
   className,
   seed,
@@ -60,9 +79,15 @@ export function CreateButton({
   seed?: Seed;
   children?: React.ReactNode;
 }) {
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => launchers > 0,
+    () => false,
+  );
   return (
     <button
       type="button"
+      disabled={!ready}
       className={className}
       aria-haspopup="dialog"
       onClick={() =>
@@ -98,7 +123,11 @@ export function Launch(props: Props) {
       dialog.current?.showModal();
     }
     window.addEventListener("studio-create", launch);
-    return () => window.removeEventListener("studio-create", launch);
+    launcherChanged(1);
+    return () => {
+      window.removeEventListener("studio-create", launch);
+      launcherChanged(-1);
+    };
   }, []);
   return (
     <dialog
@@ -141,7 +170,9 @@ function Composer({
       ? "follow-up:" + seed.followUp.id
       : !seed?.title && seed?.format
         ? "start-" + seed.format
-        : (seed?.id ?? seed?.title ?? "new")) +
+        : !seed?.title && seed?.intent
+          ? "goal-" + seed.intent
+          : (seed?.id ?? seed?.title ?? "new")) +
     (seed?.avatarId ?? "");
   const [topic, write] = useState(seed?.title ?? ""),
     [source, select] = useState(seed?.id),

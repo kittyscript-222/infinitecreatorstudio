@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import Link from "next/link";
 import Shell from "@/app/shell";
@@ -10,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import Preview from "../content/[id]/preview";
 import Actions from "../content/[id]/actions";
 
+export const metadata = workspacePage("Review Queue");
 export default async function ReviewQueue({
   searchParams,
 }: {

@@ -1,3 +1,5 @@
+import Form from "next/form";
+import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import { currentAccount } from "@/lib/account";
 import PostGallery from "@/app/post-gallery";
@@ -6,27 +8,31 @@ import Link from "next/link";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { editorial, labels } from "@/lib/db/editorial";
-import { kinds } from "@/lib/ai/model";
+import { customerProfiles } from "@/lib/db/customers";
+import { kinds, intents } from "@/lib/ai/model";
 import { Search } from "lucide-react";
+export const metadata = workspacePage("Content Library");
 export default async function Content({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
   const s = await context();
-  const {
-    rows,
-    total,
-    pages,
-    filter: f,
-  } = await editorial(s.userId, s.id).search(
-    await searchParams,
-    (await currentAccount()).active?.id,
-  );
+  const [{ rows, total, pages, filter: f }, customers] = await Promise.all([
+    editorial(s.userId, s.id).search(
+      await searchParams,
+      (await currentAccount()).active?.id,
+    ),
+    customerProfiles(s.userId, s.id).list(true),
+  ]);
+  const reader = customers.find((c) => c.id === f.reader);
+  const filtered = !!(f.reader || f.goal || f.q || f.kind);
   const states = { all: "All content", ...labels, archived: "Archived" };
   function url(state: string, page = 1) {
     const q = new URLSearchParams();
     if (state !== "all") q.set("state", state);
+    if (f.reader) q.set("reader", f.reader);
+    if (f.goal) q.set("goal", f.goal);
     if (f.kind) q.set("kind", f.kind);
     if (f.q) q.set("q", f.q);
     if (page > 1) q.set("page", String(page));
@@ -42,7 +48,19 @@ export default async function Content({
           Find a draft, compare revisions and collect feedback before
           publishing.
         </p>
-        <CreateButton>New post</CreateButton>
+        <CreateButton
+          seed={
+            (reader && !reader.archived) || f.goal
+              ? {
+                  title: "",
+                  avatarId: reader?.archived ? undefined : reader?.id,
+                  intent: f.goal,
+                }
+              : undefined
+          }
+        >
+          New post
+        </CreateButton>
       </div>
       <nav className="tabs" aria-label="Review status">
         {Object.entries(states).map(([key, title]) => (
@@ -56,7 +74,7 @@ export default async function Content({
           </Link>
         ))}
       </nav>
-      <form className="panel library-search" key={url(state)} action="/content">
+      <Form className="panel library-search" key={url(state)} action="/content">
         {f.state && <input type="hidden" name="state" value={state} />}
         <input
           name="q"
@@ -73,11 +91,57 @@ export default async function Content({
             </option>
           ))}
         </select>
+        <select
+          name="reader"
+          aria-label="Customer profile"
+          defaultValue={f.reader ?? ""}
+        >
+          <option value="">All customers</option>
+          {f.reader && !reader && (
+            <option value={f.reader}>Unavailable profile</option>
+          )}
+          {customers.map((c) => (
+            <option value={c.id} key={c.id}>
+              {c.name}
+              {c.archived ? " (archived)" : ""}
+            </option>
+          ))}
+        </select>
+        <select
+          name="goal"
+          aria-label="Content goal"
+          defaultValue={f.goal ?? ""}
+        >
+          <option value="">All goals</option>
+          {intents.map((goal) => (
+            <option key={goal}>{goal}</option>
+          ))}
+        </select>
         <button>
           <Search size={16} />
           Search
         </button>
-      </form>
+      </Form>
+      {filtered && (
+        <div className="row my-4">
+          <span className="hint">
+            {[
+              reader?.name ?? (f.reader ? "Unavailable profile" : null),
+              f.goal,
+              f.kind,
+              f.q,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <Link
+            className="blue"
+            href={state === "all" ? "/content" : "/content?state=" + state}
+          >
+            Clear filters
+          </Link>
+        </div>
+      )}
       <div className="rule">
         {states[state]}
         <span className="ml-auto eyebrow">
@@ -86,7 +150,7 @@ export default async function Content({
       </div>
       <PostGallery items={rows} archived={state === "archived"} />
       {!total &&
-        (state === "all" && !f.q && !f.kind ? (
+        (state === "all" && !filtered ? (
           <StudioEmpty
             icon="content"
             title="Your drafts will appear here"

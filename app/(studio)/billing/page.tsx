@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import { cookies } from "next/headers";
 import { affiliate } from "@/lib/commerce/partners";
 import { billing, plans, purchasePlan } from "@/lib/commerce/plans";
@@ -7,6 +8,7 @@ import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
 import Shell from "@/app/shell";
 import { clearExamples } from "../create";
+export const metadata = workspacePage("Plan and Credits");
 export default async function Page({
   searchParams,
 }: {

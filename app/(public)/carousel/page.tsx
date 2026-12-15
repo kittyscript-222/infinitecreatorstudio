@@ -1,11 +1,10 @@
+import { publicPage } from "@/lib/site-metadata";
 import Designer from "./designer";
-export const metadata = {
-  title: "Free carousel maker | Infinite Creator Studio",
-  description:
-    "Turn an idea into a carousel. Edit text and colors, add a photo and download your slides as PNG files, all in your browser.",
-  alternates: { canonical: "https://www.infinitecreatorstudio.io/carousel" },
-};
-
+export const metadata = publicPage(
+  "/carousel",
+  "Free carousel maker | Infinite Creator Studio",
+  "Turn an idea into a carousel. Edit text and colors, add a photo and download your slides as PNG files, all in your browser.",
+);
 export default function Page() {
   return (
     <>

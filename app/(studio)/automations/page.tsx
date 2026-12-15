@@ -1,9 +1,11 @@
+import { workspacePage } from "@/lib/site-metadata";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { inbox, live } from "@/lib/db/inbox";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
+export const metadata = workspacePage("Automations");
 export default async function Page({
   searchParams,
 }: {

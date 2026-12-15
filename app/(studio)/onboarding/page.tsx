@@ -1,7 +1,9 @@
+import { workspacePage } from "@/lib/site-metadata";
 import Link from "next/link";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import Trainer from "./trainer";
+export const metadata = workspacePage("Brand Voice");
 export default async function Onboarding() {
   const s = await context();
   return (

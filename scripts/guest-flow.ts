@@ -82,6 +82,31 @@ async function twoTabs(page: Page, origin: string) {
 }
 
 export async function guestFlow(page: Page, origin: string, clip: string) {
+  const title = await page.title();
+  assert.match(title, /AI Content Management/);
+  assert.equal(
+    await page.locator('meta[property="og:title"]').getAttribute("content"),
+    title,
+  );
+  assert.equal(
+    await page.locator('meta[name="twitter:card"]').getAttribute("content"),
+    "summary_large_image",
+  );
+  const share = await page
+    .locator('meta[property="og:image"]')
+    .getAttribute("content");
+  assert.ok(share);
+  const imageUrl = new URL(share);
+  assert.equal(imageUrl.origin, "https://www.infinitecreatorstudio.io");
+  assert.deepEqual(
+    await page.evaluate(async (src) => {
+      const i = new Image();
+      i.src = src;
+      await i.decode();
+      return [i.naturalWidth, i.naturalHeight];
+    }, imageUrl.pathname),
+    [1200, 630],
+  );
   await page.getByRole("link", { name: "Edit a video", exact: true }).click();
   await page.waitForURL(origin + "/editor");
   await page.waitForLoadState("networkidle");

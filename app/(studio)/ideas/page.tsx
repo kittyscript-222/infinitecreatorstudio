@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -12,6 +13,7 @@ import Collection from "../collection";
 import Feed from "./feed";
 import "./ideas.css";
 
+export const metadata = workspacePage("Idea Bank");
 export default async function Page({
   searchParams,
 }: {

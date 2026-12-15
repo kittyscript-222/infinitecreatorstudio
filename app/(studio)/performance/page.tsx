@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
 import { config, postLink } from "@/lib/instagram";
 import { social } from "@/lib/db/social";
@@ -76,6 +77,7 @@ const compact = new Intl.NumberFormat("en-US", {
   maximumSignificantDigits: 4,
 });
 const num = (n: number) => n.toLocaleString("en-US");
+export const metadata = workspacePage("Performance Analytics");
 export default async function Performance({
   searchParams,
 }: {

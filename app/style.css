@@ -770,8 +770,21 @@ input:not(:where(.landing *))[type="color"] {
 }
 .library-search {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 180px auto;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr)
+    auto;
   gap: 12px;
+}
+.library-search > * {
+  min-width: 0;
+}
+@media (max-width: 1240px) {
+  .library-search {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .library-search input[name="q"] {
+    grid-column: 1/-1;
+  }
 }
 .content-row {
   border-bottom: 1px solid var(--line);

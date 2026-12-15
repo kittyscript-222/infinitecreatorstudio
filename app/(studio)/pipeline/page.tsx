@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import { currentAccount } from "@/lib/account";
 import Pager, { pageNumber, pageSize } from "../pager";
@@ -7,6 +8,7 @@ import { inbox } from "@/lib/db/inbox";
 import { stages } from "@/lib/agent";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+export const metadata = workspacePage("Sales Pipeline");
 export default async function Page({
   searchParams,
 }: {

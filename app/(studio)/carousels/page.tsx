@@ -1,4 +1,6 @@
+import { workspacePage } from "@/lib/site-metadata";
 import Collection from "../collection";
+export const metadata = workspacePage("Carousel Studio");
 export default async function Page({
   searchParams,
 }: {

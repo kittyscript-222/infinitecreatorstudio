@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import { currentAccount } from "@/lib/account";
 import Shell from "@/app/shell";
 import { context } from "@/lib/context";
@@ -6,6 +7,7 @@ import { instant } from "@/lib/calendar";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import Calendar from "./calendar";
+export const metadata = workspacePage("Content Calendar");
 export default async function Planner({
   searchParams,
 }: {

@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import Link from "next/link";
 import { customerProfiles } from "@/lib/db/customers";
 import StudioEmpty from "@/app/studio-empty";
@@ -5,6 +6,7 @@ import { context } from "@/lib/context";
 import Shell from "@/app/shell";
 import { offerAction } from "../actions";
 import type { offers } from "@/lib/db/schema";
+export const metadata = workspacePage("Offers");
 export default async function Offers() {
   const s = await context(),
     [items, people] = await Promise.all([

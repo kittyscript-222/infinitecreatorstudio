@@ -1,12 +1,11 @@
+import { publicPage } from "@/lib/site-metadata";
 import Script from "./script";
 
-export const metadata = {
-  title: "Free online teleprompter | Infinite Creator Studio",
-  description:
-    "Rehearse a script with adjustable timing and mirrored text, then download timed captions in your browser.",
-  alternates: { canonical: "https://www.infinitecreatorstudio.io/prompter" },
-};
-
+export const metadata = publicPage(
+  "/prompter",
+  "Free online teleprompter | Infinite Creator Studio",
+  "Rehearse a script with adjustable timing and mirrored text, then download timed captions in your browser.",
+);
 export default function Page() {
   return (
     <>

@@ -8,6 +8,12 @@ On **Home**, choose Make a carousel, Write a reel or Create a story to open the 
 
 The video toolbar keeps **Trim**, **Style**, **Captions**, **Preview** and **Export** together. Preview renders the current edit locally. Export takes you to the resolution options. **Save on device** keeps the quick cut in this browser. On Home, use **Reopen saved cut** with the same profile to pick up where you left off.
 
+### From a customer conversation to a post
+
+In **Customer profiles**, select a problem, an outcome or an objection under **Post starters**. Choose **Use this idea** to review the wording and format in Create. The selected customer carries over. An objection starts a sales post if the profile has a linked offer. A single linked offer is selected automatically. With multiple offers, pick one before generating the draft.
+
+Choose **View content** to see work for this profile in the current account. The Grow, Brand and Sell counts exclude archived content. Each count opens a filtered view. Use **New post** there to keep the selected customer and goal, or **Clear filters** to browse again.
+
 ### From a note to a scheduled post
 
 1. Open **Create** from any studio page. Type or dictate the main idea, choose a saved idea or drop video clips into the box. Reference links stay attached to the draft. Include the important points in your own words because the studio does not fetch the linked page.

@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import { customerProfiles } from "@/lib/db/customers";
 import { choices } from "@/lib/customers";
 import { campaigns, type Campaign } from "@/lib/db/creator-plans";
@@ -16,6 +17,7 @@ import { createDraft } from "../create";
 import { requestSchema } from "@/lib/ai/model";
 import WeekBoard from "./board";
 
+export const metadata = workspacePage("Weekly Planner");
 export default async function WeekPage() {
   const s = await context(),
     { active } = await currentAccount(),

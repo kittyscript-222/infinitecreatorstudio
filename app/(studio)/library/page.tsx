@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import Background from "./background";
 import {
@@ -14,6 +15,7 @@ import { revalidatePath } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Folder, Images, Upload } from "lucide-react";
+export const metadata = workspacePage("Image Library");
 export default async function Library({
   searchParams,
 }: {

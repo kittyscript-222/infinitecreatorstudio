@@ -70,6 +70,23 @@ export async function customerFlow(
     await form.getByLabel("Default customer").selectOption(id);
     await button("Add offer").click();
     await page.getByText("For Workshop hosts", { exact: true }).waitFor();
+    await open("/customers");
+    assert.match(await page.title(), /Customer Profiles/);
+    await button("Answer objection 1").click();
+    await shot("objection");
+    await button("Use this idea").click();
+    assert.match(
+      await modal.getByLabel("Your idea").inputValue(),
+      /A recording is included/,
+    );
+    assert.equal(await customer.inputValue(), id);
+    await modal
+      .getByRole("combobox", { name: "Offer", exact: true })
+      .locator("option:checked")
+      .filter({ hasText: "Workshop series" })
+      .waitFor({ state: "attached" });
+    await page.keyboard.press("Escape");
+    await modal.waitFor({ state: "hidden" });
     await button("Create").click();
     await modal.getByLabel("Your idea").fill("Planning your first workshop");
     await modal.getByRole("button", { name: "Carousel", exact: true }).click();
@@ -94,6 +111,28 @@ export async function customerFlow(
           )
       ).some((s) => s.includes("A recording is included.")),
     );
+    const draftUrl = page.url();
+    await open("/customers");
+    await page.getByRole("link", { name: /Sell\s*1/ }).waitFor();
+    await shot("reader-mix");
+    await page.getByRole("link", { name: /Sell\s*1/ }).click();
+    await page.waitForURL(/goal=Sell/);
+    assert.equal(
+      await page.getByLabel("Customer profile", { exact: true }).inputValue(),
+      id,
+    );
+    await page.locator("article").first().waitFor();
+    await shot("filtered-library");
+    const loaded = await page.evaluate(() => performance.timeOrigin);
+    await page.getByLabel("Content goal").selectOption("Grow");
+    await button("Search").click();
+    await page.getByText("No matching posts", { exact: true }).waitFor();
+    await button("New post").click();
+    assert.equal(await page.evaluate(() => performance.timeOrigin), loaded);
+    assert.equal(await customer.inputValue(), id);
+    await modal.getByText(/Customize · Grow/).waitFor();
+    await page.keyboard.press("Escape");
+    await page.goto(draftUrl, { waitUntil: "networkidle" });
     await reader.selectOption("");
     await button("Save changes").click();
     await page

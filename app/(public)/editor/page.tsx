@@ -1,11 +1,11 @@
+import { publicPage } from "@/lib/site-metadata";
 import QuickCut from "../../(studio)/quick-cut";
 import { HardDrive, Captions, MonitorPlay } from "lucide-react";
-export const metadata = {
-  title: "Free online video editor | Reel Studio",
-  description:
-    "Trim video, remove pauses, edit captions and export short videos in your browser. No account or file upload required.",
-  alternates: { canonical: "https://www.infinitecreatorstudio.io/editor" },
-};
+export const metadata = publicPage(
+  "/editor",
+  "Free Reel Studio Video Editor | Infinite Creator Studio",
+  "Trim video, remove pauses, edit captions and export short videos in your browser. No account or file upload required.",
+);
 export default function Editor() {
   return (
     <>

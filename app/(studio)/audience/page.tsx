@@ -1,3 +1,4 @@
+import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import { kit, kitReady } from "@/lib/commerce/kit";
 import { deliveryReady } from "@/lib/commerce/mail";
@@ -8,6 +9,7 @@ import { context } from "@/lib/context";
 import { audience } from "@/lib/db/inbox";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+export const metadata = workspacePage("Audience");
 export default async function Page({
   searchParams,
 }: {

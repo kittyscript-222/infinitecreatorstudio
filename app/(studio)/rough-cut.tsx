@@ -35,6 +35,8 @@ import {
   type Shot,
 } from "@/lib/rough-cut";
 import css from "./cut-tools.module.css";
+import MomentCuts, { polishSettings } from "./moment-cuts";
+import { momentShots } from "@/lib/reel-moments";
 import FinishReel, { type FinishControls } from "./finish-reel";
 import { download } from "@/lib/render";
 import { openBackup, packReel } from "@/lib/reel-backup";
@@ -76,12 +78,14 @@ export default function RoughCut({
   const sourcePlayer = useRef<HTMLVideoElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const controls = useRef<FinishControls>(null);
+  const gallery = useRef<HTMLDivElement>(null);
+  const [version, bump] = useState(0);
   const toolbar = useRef<HTMLDivElement>(null);
   const reveal = useRef(false);
   useEffect(() => {
     if (reveal.current && toolbar.current && sources.length) {
       reveal.current = false;
-      toolbar.current.scrollIntoView({ block: "start" });
+      (gallery.current ?? toolbar.current).scrollIntoView({ block: "start" });
     }
   }, [sources]);
   useEffect(() => {
@@ -201,7 +205,10 @@ export default function RoughCut({
   const shot = shots[selected];
   const clip = shot && sources[shot.source];
   const [rendering, setRendering] = useState(false);
-  const busy = !!task || rendering || storageBusy;
+  const [autoRank, chooseRank] = useState(false);
+  const [reviewURL, reviewNext] = useState("");
+  const [finding, setFinding] = useState(false);
+  const busy = !!task || rendering || storageBusy || finding;
   const playing = task === "Preview" || task === "Export";
   // Seek the existing player while scrubbing. Remounting for every frame reloads the file.
   useEffect(() => {
@@ -439,7 +446,7 @@ export default function RoughCut({
     return abort.signal;
   }
   async function arrange(files?: File[], cloud = false, briefText = brief) {
-    if (controller.current || rendering || storageBusy) return;
+    if (controller.current || rendering || storageBusy || finding) return;
     if (
       files &&
       (!files.length ||
@@ -508,6 +515,12 @@ export default function RoughCut({
       split(undefined);
       notify("");
       if (files) {
+        reviewNext(
+          autoRank && next.length === 1 && next[0].duration >= 60
+            ? next[0].url
+            : "",
+        );
+        chooseRank(false);
         saved.current = undefined;
         setSnapshot(undefined);
       }
@@ -547,7 +560,7 @@ export default function RoughCut({
     }
   }
   async function play(exporting: boolean) {
-    if (controller.current || rendering || storageBusy) return;
+    if (controller.current || rendering || storageBusy || finding) return;
     if (
       exporting &&
       mp4 &&
@@ -648,6 +661,18 @@ export default function RoughCut({
             </button>
           </div>
         </div>
+      )}
+      {quick && cloudScenes && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={autoRank}
+            disabled={busy}
+            onChange={(e) => chooseRank(e.target.checked)}
+          />
+          Rank my next long video with Claude. Sends three thumbnails and up to
+          900 caption characters per candidate. API charges may apply.
+        </label>
       )}
       <input
         ref={input}
@@ -811,6 +836,47 @@ export default function RoughCut({
           </button>
         </div>
       )}
+      {quick &&
+        sources.length === 1 &&
+        sources[0].file &&
+        sources[0].duration >= 60 && (
+          <div ref={gallery} style={{ scrollMarginTop: 80, minWidth: 0 }}>
+            <MomentCuts
+              key={sources[0].url}
+              autoRank={reviewURL === sources[0].url}
+              source={sources[0]}
+              draft={draft}
+              workspace={cloudScenes ? workspace : undefined}
+              disabled={busy || disabled}
+              onBusy={setFinding}
+              open={(c) => {
+                if (
+                  !window.confirm(
+                    "Open this clip in the timeline? It replaces the current timeline and caption edits. Your Reel picks stay here.",
+                  )
+                )
+                  return;
+                setSnapshot({ settings: polishSettings(c), words: c.words });
+                bump((v) => v + 1);
+                frame(50);
+                zoom(true);
+                split(undefined);
+                notify("");
+                fail("");
+                edit({
+                  type: "load",
+                  shots: momentShots(c),
+                  plan: {
+                    timing: key,
+                    script: "",
+                    message: "Reel pick · " + c.title,
+                  },
+                });
+                toolbar.current?.scrollIntoView({ block: "start" });
+              }}
+            />
+          </div>
+        )}
       {shot && (
         <>
           <div
@@ -1290,7 +1356,7 @@ export default function RoughCut({
             }
             controls={controls}
             quick={quick}
-            key={sources[0]?.url}
+            key={sources[0]?.url + ":" + version}
             snapshot={snapshot}
             snapshotRef={finish}
             sources={sources}
@@ -1302,7 +1368,7 @@ export default function RoughCut({
             mp4={mp4}
             focus={focus}
             punch={punch}
-            disabled={!!task || storageBusy || stale || disabled}
+            disabled={!!task || storageBusy || stale || disabled || finding}
             onBusy={setRendering}
           />
         </>

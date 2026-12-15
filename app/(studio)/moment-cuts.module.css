@@ -1,0 +1,91 @@
+.panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  border: 1px solid #d9e3f5;
+  border-radius: 18px;
+  padding: clamp(12px, 2vw, 24px);
+  background: linear-gradient(#f2f6ff, #fff 28%);
+  color: #20283a;
+  scroll-margin-top: 86px;
+}
+.panel strong,
+.panel a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.panel svg,
+.panel a {
+  color: #3459df;
+}
+.panel small {
+  color: #566684;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+}
+.grid article {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: white;
+  border-radius: 13px;
+  padding: 12px;
+  border: 1px solid #dde6f7;
+}
+.panel .grid video,
+.placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9/16;
+  max-height: 380px;
+  object-fit: contain;
+  background: #101623;
+  border-radius: 9px;
+}
+.placeholder {
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.row,
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+}
+.panel .row button,
+.panel .options button,
+.panel .options select {
+  width: auto;
+  flex: 1 1 auto;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 8px 10px;
+}
+.options {
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.panel details {
+  border-top: 1px solid #dce5f5;
+  padding-top: 12px;
+}
+.panel summary {
+  cursor: pointer;
+  color: #3459df;
+}
+.panel details p {
+  margin: 12px 0;
+}

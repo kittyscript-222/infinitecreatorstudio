@@ -94,7 +94,7 @@ export const topics = [
     "/reels",
     "Video",
     "Quick cut and recording",
-    "Drop up to ten clips into Quick cut or tap Record a video on your phone. Use Single take for uninterrupted footage or Highlights for a shorter edit. Use Trim to select a shot, Style for framing and color, and Captions for speech. Polish & preview uses existing captions or local English speech recognition to build a portrait preview. Review cuts, save on device and export. Turn kept caption words into a week sends the text to the weekly planner in this tab. Create seven drafts saves four scripts and three carousels for review.",
+    "Drop up to ten clips into Quick cut or tap Record a video on your phone. Drop one video from 1 minute to 2 hours for Reel picks. Review the vertical previews, open one in the editor or render all visible clips in HD and save each file. Import full subtitles to improve speech cuts. With Claude enabled, you can send thumbnails and caption excerpts for ranking. Use Single take for uninterrupted footage or Highlights for a shorter edit. Use Trim to select a shot, Style for framing and color, and Captions for speech. Polish & preview uses existing captions or local English speech recognition to build a portrait preview. Review cuts, save on device and export. Turn kept caption words into a week sends the text to the weekly planner in this tab. Create seven drafts saves four scripts and three carousels for review.",
   ],
   [
     "/reels",

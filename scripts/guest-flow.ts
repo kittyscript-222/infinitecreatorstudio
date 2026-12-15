@@ -191,6 +191,54 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
   await page.getByText("Device copy saved").waitFor();
   await twoTabs(page, origin);
   await localToolsFlow(page, origin);
+  // Run the long-video path under the same no-upload assertion.
+  const galleryPage = await page.context().newPage();
+  try {
+    await galleryPage.goto(origin + "/editor", { waitUntil: "networkidle" });
+    const footage = execFileSync(
+      "ffmpeg",
+      [
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=blue:size=160x90:rate=5",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440",
+        "-t",
+        "62",
+        "-c:v",
+        "libx264",
+        "-c:a",
+        "aac",
+        "-movflags",
+        "frag_keyframe+empty_moov",
+        "-f",
+        "mp4",
+        "pipe:1",
+      ],
+      { maxBuffer: 4 * 1024 * 1024 },
+    );
+    await galleryPage.getByLabel("Select footage").setInputFiles({
+      name: "talk.mp4",
+      mimeType: "video/mp4",
+      buffer: footage,
+    });
+    const gallery = galleryPage.getByRole("region", { name: "Reel picks" });
+    await gallery.locator("video").nth(1).waitFor({ timeout: 120000 });
+    assert.equal(await gallery.locator("article").count(), 2);
+    galleryPage.once("dialog", (dialog) => dialog.accept());
+    await gallery.getByText("Edit clip", { exact: true }).first().click();
+    await galleryPage
+      .getByText(/Reel pick ·/)
+      .first()
+      .waitFor();
+  } finally {
+    await galleryPage.close();
+  }
   page.context().off("request", watch);
   assert.deepEqual(sent, []);
   console.log(

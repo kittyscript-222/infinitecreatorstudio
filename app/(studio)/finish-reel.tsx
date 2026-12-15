@@ -73,7 +73,7 @@ type Result = {
   srt?: string;
   pcm?: ArrayBuffer;
 };
-function render(
+export function render(
   job: Job,
   signal: AbortSignal,
   progress: (p: number) => void,

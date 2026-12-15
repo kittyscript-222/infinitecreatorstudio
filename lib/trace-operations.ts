@@ -87,6 +87,7 @@ export const operations = [
   "api.publish.reel.POST",
   "api.reels.retakes.POST",
   "api.reels.scenes.POST",
+  "api.reels.moments.POST",
   "api.reels.transcribe.POST",
   "api.store.checkout.POST",
   "api.store.download.GET",

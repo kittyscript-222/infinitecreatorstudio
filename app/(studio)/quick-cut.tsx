@@ -67,8 +67,8 @@ export default function QuickCut({
         </label>
       </div>
       <p>
-        Drop a single take to keep it in order, or add a brief to find
-        highlights. Multiple clips become a montage. Short footage plays once.
+        Drop one long video (1 minute to 2 hours) for multiple ranked Reel
+        picks. Short takes stay in order. Multiple clips become a montage.
       </p>
       <label>
         Editing brief (optional)

@@ -27,7 +27,7 @@ function seconds(stamp: string) {
   if (!parts) throw new UserError("Expected valid caption timestamps.");
   return +parts[1] * 3600 + +parts[2] * 60 + +parts[3] + +parts[4] / 1000;
 }
-export function importSrt(text: string, duration: number) {
+export function importSrt(text: string, duration: number, maxWords = 1000) {
   const words: Word[] = [];
   const vtt = /^WEBVTT(?:\s|$)/.test(text.trimStart());
   let last = 0;
@@ -68,9 +68,11 @@ export function importSrt(text: string, duration: number) {
     if (
       !content ||
       pieces.some((w) => w.length > 100) ||
-      words.length + pieces.length > 1000
+      words.length + pieces.length > maxWords
     )
-      throw new UserError("Use captions with 1 to 1,000 short words in total.");
+      throw new UserError(
+        `Use captions with 1 to ${maxWords.toLocaleString("en-US")} short words in total.`,
+      );
     const boundary = (i: number) => start + ((end - start) * i) / pieces.length;
     pieces.forEach((word, i) =>
       words.push({

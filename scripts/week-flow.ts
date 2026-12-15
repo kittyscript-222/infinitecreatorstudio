@@ -24,7 +24,16 @@ export async function weekFlow(context: BrowserContext, origin: string) {
     await p.getByRole("button", { name: "Preview reply decision" }).click();
     await p.getByText("Opted out", { exact: true }).waitFor();
     await p.getByLabel("Weekly topic").fill("How to plan a workshop");
-    await p.getByRole("button", { name: "Create my week · Free" }).click();
+    await p.getByLabel("Posts per week").selectOption("3");
+    await p.getByRole("button", { name: /Plan my next 30 days/ }).click();
+    await p.getByRole("heading", { name: "0 of 13 drafted" }).waitFor();
+    assert.equal(await p.getByLabel("Target date").count(), 13);
+    if (process.env.CREATOR_SHOTS)
+      await p.locator("#director").screenshot({ path: "/tmp/director.png" });
+    p.once("dialog", (d) => d.accept());
+    await p
+      .getByRole("button", { name: "Rebuild seven briefs · Free" })
+      .click();
     await p.getByRole("button", { name: "Remember this plan" }).click();
     await p.getByRole("button", { name: /Create remaining templates/ }).click();
     await p
@@ -34,6 +43,26 @@ export async function weekFlow(context: BrowserContext, origin: string) {
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
+    );
+    await p
+      .getByRole("button", { name: "Review campaign", exact: true })
+      .click();
+    await p.getByLabel("Copy to include").selectOption("Email");
+    const downloaded = p.waitForEvent("download");
+    await p.getByRole("button", { name: "Download campaign copy" }).click();
+    const file = await downloaded;
+    assert.equal(file.suggestedFilename(), "campaign-copy.txt");
+    const text = await (
+      await import("node:fs/promises")
+    ).readFile(await file.path(), "utf8");
+    assert.equal(text.match(/Subject: /g)?.length, 7);
+    assert.ok(!text.includes("YouTube Shorts"));
+    assert.match(
+      (await p
+        .getByRole("link", { name: "Plan this draft →" })
+        .first()
+        .getAttribute("href")) || "",
+      /planner\?piece=.+&date=\d{4}-/,
     );
     await p.getByText(/Campaigns · Save or open/).click();
     await p.getByLabel("Campaign name").fill("Workshop launch");

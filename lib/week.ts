@@ -67,6 +67,7 @@ export function compare(a: Post, b: Post) {
 }
 
 export const cardSchema = z.object({
+  angle: z.number().int().min(0).max(29).optional(),
   avatarId: z.uuid().nullable().optional(),
   date: z.iso.date(),
   brief: z.string().max(900),
@@ -85,7 +86,7 @@ export const planSchema = z.object({
   voice: z.string().max(450),
   topic: z.string().max(150),
   offer: z.string().max(64),
-  cards: z.array(cardSchema).max(7),
+  cards: z.array(cardSchema).max(30),
 });
 export type Week = z.infer<typeof planSchema>;
 export const emptyWeek: Week = { voice: "", topic: "", offer: "", cards: [] };

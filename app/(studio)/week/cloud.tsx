@@ -29,7 +29,10 @@ export default function Cloud({
     (active.name !== name.trim() ||
       active.goal !== goal.trim() ||
       JSON.stringify(active.plan) !== JSON.stringify(week));
-  const valid = !!name.trim() && !week.cards.some((c) => c.key);
+  // Leave room for PostgreSQL jsonb spacing on the 60 KB campaign column.
+  const oversized =
+    new TextEncoder().encode(JSON.stringify(week)).length > 58000;
+  const valid = !oversized && !!name.trim() && !week.cards.some((c) => c.key);
   async function write(mode: "new" | "edit" | "delete") {
     if (lock.current || busy || (!valid && mode !== "delete")) return;
     if (
@@ -96,19 +99,22 @@ export default function Cloud({
     <details className="panel">
       <summary>
         Campaigns · {active?.name || "Save or open a plan"}
-        {saving
-          ? " · Saving…"
-          : dirty
-            ? " · Unsaved"
-            : active
-              ? " · Saved"
-              : ""}
+        {oversized
+          ? " · Shorten briefs to save"
+          : saving
+            ? " · Saving…"
+            : dirty
+              ? " · Unsaved"
+              : active
+                ? " · Saved"
+                : ""}
       </summary>
       <fieldset disabled={saving || busy} className="fields mt-4">
         <p>
-          Private to your login, workspace and selected account. Save the weekly
-          briefs, dates, offer, voice preferences and links to drafts. Studio
-          drafts remain shared. Raw files and recordings stay on this device.
+          Private to your login, workspace and selected account. Save the
+          campaign briefs, dates, offer, voice preferences and links to drafts.
+          Studio drafts remain shared. Raw files and recordings stay on this
+          device.
         </p>
         <label>
           Open campaign
@@ -188,6 +194,12 @@ export default function Cloud({
             />
             Autosave this campaign while this page is open
           </label>
+        )}
+        {oversized && (
+          <p role="alert">
+            This plan exceeds the cloud size limit. Shorten long excerpts or
+            split the campaign before saving.
+          </p>
         )}
         {error && <p role="alert">{error}</p>}
       </fieldset>

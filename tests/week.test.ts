@@ -177,3 +177,74 @@ test("caption imports exclude timing and voice suggestions are bounded", () => {
       450,
   );
 });
+
+import { formatEvidence, campaignDates, campaignCards } from "../lib/director";
+test("monthly strategy respects the measured account sample and resists one viral outlier", () => {
+  const now = new Date(10000);
+  const rows = [
+    post,
+    post,
+    { ...post, likes: 500 },
+    ...Array(3).fill({ ...post, format: "Carousel", likes: 10, saves: 1 }),
+    { ...post, platform: "TikTok", likes: 1000 },
+    { ...post, published: new Date(10001), likes: 1000 },
+  ];
+  assert.equal(
+    formatEvidence(rows, "Instagram", "Engagement", now).preferred,
+    "carousel",
+  );
+  assert.equal(
+    formatEvidence(rows, "Instagram", "Saves", now).preferred,
+    "reel",
+  );
+  assert.equal(
+    formatEvidence(rows.slice(1), "Instagram", "Engagement", now).preferred,
+    undefined,
+  );
+  assert.equal(
+    formatEvidence(rows, "Instagram", "Engagement", new Date(100 * 86400000))
+      .preferred,
+    undefined,
+  );
+});
+test("monthly plans skip occupied days, retain 30 distinct local hooks and round-trip", () => {
+  const dates = campaignDates("2028-02-01", 7, []);
+  assert.equal(dates.length, 30);
+  assert.equal(dates.at(-1), "2028-03-01");
+  const partial = campaignDates(dates[0], 3, [dates[0]]);
+  assert.equal(partial.length, 13);
+  assert.ok(!partial.includes(dates[0]));
+  assert.deepEqual(campaignDates(dates[0], 7, dates), []);
+  const cards = campaignCards(
+    dates,
+    "Planning a workshop",
+    "",
+    "Instagram",
+    true,
+    "carousel",
+  );
+  assert.equal(cards.filter((c) => c.kind === "carousel").length, 20);
+  assert.equal(cards.filter((c) => c.intent === "Sell").length, 6);
+  assert.deepEqual(planSchema.parse({ ...emptyWeek, cards }).cards, cards);
+  assert.ok(
+    campaignCards(dates, "Planning a workshop", "", "YouTube", false).every(
+      (c) => c.kind === "reel" && c.intent !== "Sell",
+    ),
+  );
+  const hooks = cards.map(
+    (card, i) =>
+      localDraft(
+        {
+          ...card,
+          topic: card.brief,
+          weekIndex: i % 7,
+          campaignAngle: card.angle,
+          key: crypto.randomUUID(),
+          count: 8,
+          ai: false,
+        },
+        {} as Profile,
+      ).lines[0],
+  );
+  assert.equal(new Set(hooks).size, 30);
+});

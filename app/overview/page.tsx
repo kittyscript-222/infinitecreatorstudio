@@ -244,6 +244,12 @@ export default async function Overview() {
               >
                 Reuse this opening <ArrowUpRight size={16} />
               </CreateButton>
+              <Link
+                className="blue"
+                href={"/week?post=" + strongest.id + "#campaign-topic"}
+              >
+                Plan a 30-day campaign →
+              </Link>
             </>
           ) : done < 100 ? (
             <>

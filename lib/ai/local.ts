@@ -1,3 +1,4 @@
+import { angles } from "../director";
 import type { CustomerAnswers } from "../customers";
 import { spokenSlides } from "./spoken";
 import { formats } from "../radar";
@@ -126,12 +127,15 @@ export function localDraft(
         "Which part still needs attention?",
       ],
     ][r.weekIndex];
-    first = prefix + " " + topic;
+    first =
+      (r.campaignAngle === undefined ? prefix : angles[r.campaignAngle][0]) +
+      " " +
+      topic;
     const quote = excerpt.join(" ").trim();
     body.splice(
       0,
       3,
-      step,
+      r.campaignAngle === undefined ? step : angles[r.campaignAngle][1],
       quote
         ? short(quote, 28).slice(0, 220)
         : challenge || "Pick a real example from the last seven days.",
@@ -145,6 +149,10 @@ export function localDraft(
     const concern = r.intent === "Sell" && customer.objections[0];
     if (r.weekIndex !== undefined) {
       if (!r.topic.split("\n").slice(2).join(" ").trim()) body[1] = phrase;
+      if (r.campaignAngle !== undefined && concern) {
+        body[2] = concern.concern;
+        body[3] = concern.answer;
+      }
     } else if (!source || source.kind === "trend") {
       body[0] = phrase;
       if (concern) {

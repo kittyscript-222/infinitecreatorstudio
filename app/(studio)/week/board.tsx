@@ -1,4 +1,6 @@
 "use client";
+import Director from "./director";
+import Kit, { type ReadKit } from "./kit";
 import CustomerPicker from "@/app/customer-picker";
 import type { Choice } from "@/lib/customers";
 import { targetId } from "@/lib/customers";
@@ -27,7 +29,11 @@ import VoiceNote from "../voice-note";
 import Capture from "./capture";
 
 type Props = {
+  seed?: string;
   cloud: CloudProps;
+  occupied: string[];
+  now: Date;
+  readKit: ReadKit;
   storage: string;
   generate: (
     input: unknown,
@@ -50,6 +56,10 @@ type Props = {
 
 export default function WeekBoard({
   cloud,
+  seed,
+  occupied,
+  now,
+  readKit,
   storage,
   generate,
   insights,
@@ -76,6 +86,8 @@ export default function WeekBoard({
   const [generation, reset] = useState(0);
   const previous = useRef<string | null>(null);
   const locked = useRef(false);
+  const stopAfterCurrent = useRef(false);
+  const [batch, setBatch] = useState(false);
   useEffect(() => {
     setStart(Temporal.Now.plainDateISO().toString());
     try {
@@ -143,6 +155,7 @@ export default function WeekBoard({
   const ranked = posts
     .filter((p) => p.reach > 0)
     .sort((a, b) => rate(b) - rate(a));
+  const selected = posts.find((p) => p.id === seed);
   const strongest = ranked[0];
   const missing = week.cards.filter((c) => !c.result);
   const offer = offers.find((o) => o.id === week.offer);
@@ -156,11 +169,19 @@ export default function WeekBoard({
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
+    stopAfterCurrent.current = false;
+    setBatch(indices.length > 1);
     let next = week;
     try {
       for (const i of indices) {
         const card = next.cards[i];
         if (card.result) continue;
+        if (stopAfterCurrent.current) {
+          say(
+            "Paused. Your finished drafts are saved. Create remaining templates to resume.",
+          );
+          return;
+        }
         if (card.intent === "Sell" && !offer) {
           say("Select a current offer for the sales draft.");
           return;
@@ -183,10 +204,19 @@ export default function WeekBoard({
           offer?.avatarId,
         );
         update({ key: request, paid, avatarId });
-        say("Preparing " + card.date + "…");
+        say(
+          "Preparing " +
+            card.date +
+            " · " +
+            (i + 1) +
+            " of " +
+            next.cards.length +
+            "…",
+        );
         const answer = await generate({
           key: request,
-          weekIndex: i,
+          weekIndex: i % 7,
+          campaignAngle: card.angle,
           kind: card.kind,
           platform: card.platform,
           mode: card.mode,
@@ -217,6 +247,7 @@ export default function WeekBoard({
         "Connection interrupted. Retry the same request to check for a saved draft.",
       );
     } finally {
+      setBatch(false);
       locked.current = false;
       setBusy(false);
     }
@@ -285,9 +316,22 @@ export default function WeekBoard({
   return (
     <div className="fields mt-5">
       <p>
-        Turn a recording transcript, idea or past post into seven editable
-        briefs. Drafts go to your shared studio. Nothing publishes here.
+        Turn a recording transcript, idea or past post into a week or a 30-day
+        campaign. Drafts go to your shared studio. Nothing publishes here.
       </p>
+      <div className="actions-inline">
+        <a className="button secondary small" href="#campaign-topic">
+          Choose a topic
+        </a>
+        <a className="button secondary small" href="#director">
+          30-day planner
+        </a>
+        {week.cards.length > 0 && (
+          <a className="button secondary small" href="#campaign-results">
+            Review briefs
+          </a>
+        )}
+      </div>
       <Cloud
         key={generation}
         {...cloud}
@@ -353,8 +397,43 @@ export default function WeekBoard({
 
         <div className="grid gap-5 lg:grid-cols-2">
           <section className="panel fields min-w-0">
-            <h2>What should we cover?</h2>
-            {strongest ? (
+            <h2 id="campaign-topic" style={{ scrollMarginTop: 100 }}>
+              What should we cover?
+            </h2>
+            {selected && (
+              <div className="inset fields">
+                <div className="eyebrow">
+                  From Analytics · {selected.platform}
+                </div>
+                <strong>{selected.title}</strong>
+                <button
+                  disabled={pending}
+                  onClick={() => {
+                    if (
+                      week.topic &&
+                      !confirm(
+                        "Replace the topic? Your existing briefs stay in place until you rebuild.",
+                      )
+                    )
+                      return;
+                    save({
+                      ...week,
+                      topic: selected.title.replace(/\s+/g, " ").slice(0, 150),
+                    });
+                    const channel = platform.find(
+                      (p) => p === selected.platform,
+                    );
+                    if (channel) setTarget(channel);
+                    document
+                      .getElementById("director")
+                      ?.scrollIntoView({ block: "center" });
+                  }}
+                >
+                  Use this post for a campaign
+                </button>
+              </div>
+            )}
+            {selected ? null : strongest ? (
               <div className="inset">
                 <div className="eyebrow">
                   Strongest engagement · recent posts
@@ -506,7 +585,7 @@ export default function WeekBoard({
               </label>
             </div>
             <label>
-              Offer for the final day
+              Offer for sales posts
               <select
                 value={week.offer}
                 disabled={pending}
@@ -521,7 +600,7 @@ export default function WeekBoard({
               </select>
             </label>
             <CustomerPicker
-              label="Customer for the week"
+              label="Customer for the campaign"
               people={customers}
               value={week.avatarId}
               disabled={pending}
@@ -540,7 +619,7 @@ export default function WeekBoard({
                 if (
                   week.cards.length &&
                   !confirm(
-                    "Replace the current briefs? Existing studio drafts will remain.",
+                    "Replace the current plan with seven briefs? Existing studio drafts will remain.",
                   )
                 )
                   return;
@@ -551,8 +630,36 @@ export default function WeekBoard({
                 say("Seven briefs ready below.");
               }}
             >
-              {week.cards.length ? "Rebuild briefs" : "Create my week"} · Free
+              {week.cards.length ? "Rebuild seven briefs" : "Create my week"} ·
+              Free
             </button>
+            <Director
+              posts={posts}
+              now={now}
+              occupied={occupied}
+              topic={week.topic}
+              source={source}
+              target={target}
+              start={start}
+              sell={!!offer}
+              disabled={pending}
+              apply={(cards) => {
+                if (
+                  week.cards.length &&
+                  !confirm(
+                    "Replace these briefs? Existing studio drafts will remain.",
+                  )
+                )
+                  return;
+                save({ ...week, cards });
+                say(cards.length + " briefs ready for review.");
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById("campaign-results")
+                    ?.scrollIntoView({ block: "center" }),
+                );
+              }}
+            />
             <p className="hint">
               Save briefs and voice preferences for this account on this
               browser. Source files and audio are excluded. Excerpts and Claude
@@ -678,7 +785,10 @@ export default function WeekBoard({
         {week.cards.length > 0 && (
           <>
             <div className="row">
-              <h2>{week.cards.length - missing.length} of 7 drafted</h2>
+              <h2 id="campaign-results" style={{ scrollMarginTop: 100 }}>
+                {week.cards.length - missing.length} of {week.cards.length}{" "}
+                drafted
+              </h2>
               <div className="actions-inline">
                 {missing.length > 0 && (
                   <button
@@ -718,6 +828,11 @@ export default function WeekBoard({
                 </Link>
               </div>
             </div>
+            <Kit
+              key={week.cards.map((c) => c.result || "").join(",")}
+              cards={week.cards}
+              read={readKit}
+            />
             <p className="hint">
               Dates are targets. Approve and schedule in Planner.{" "}
               {ai &&
@@ -766,6 +881,43 @@ export default function WeekBoard({
                       </select>
                     </label>
                   </div>
+                  <div className="pair">
+                    <label>
+                      Target date
+                      <input
+                        type="date"
+                        min="2000-01-01"
+                        max="2099-12-31"
+                        value={card.date}
+                        onChange={(e) => {
+                          if (e.target.validity.valid && e.target.value)
+                            change(i, { date: e.target.value });
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Format
+                      <select
+                        disabled={!!card.result || !!card.key}
+                        value={card.kind}
+                        onChange={(e) =>
+                          change(i, { kind: e.target.value as Card["kind"] })
+                        }
+                      >
+                        <option value="reel">Reel</option>
+                        <option value="carousel">Carousel</option>
+                      </select>
+                    </label>
+                  </div>
+                  {(occupied.includes(card.date) ||
+                    week.cards.some(
+                      (other, n) => n !== i && other.date === card.date,
+                    )) && (
+                    <p className="hint">
+                      Another post targets this date. Review the calendar before
+                      scheduling.
+                    </p>
+                  )}
                   <CustomerPicker
                     people={customers}
                     value={card.avatarId}
@@ -806,6 +958,17 @@ export default function WeekBoard({
                         >
                           Review draft →
                         </Link>
+                        <Link
+                          className="blue"
+                          href={
+                            "/planner?piece=" +
+                            card.result +
+                            "&date=" +
+                            card.date
+                          }
+                        >
+                          Plan this draft →
+                        </Link>
                         {card.kind === "reel" && (
                           <Link
                             className="blue"
@@ -843,9 +1006,25 @@ export default function WeekBoard({
         )}
       </fieldset>
       {notice && (
-        <p role="status" className="panel sticky bottom-3">
-          {notice}
-        </p>
+        <div className="panel row sticky bottom-24">
+          <span role="status">{notice}</span>
+          {batch && (
+            <button
+              className="secondary small"
+              onClick={() => {
+                stopAfterCurrent.current = true;
+                say("Finishing the current draft…");
+              }}
+            >
+              Pause after this draft
+            </button>
+          )}
+          {!busy && (
+            <button className="secondary small" onClick={() => say("")}>
+              Dismiss
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

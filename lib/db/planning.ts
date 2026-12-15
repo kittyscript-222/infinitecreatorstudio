@@ -25,6 +25,38 @@ export function planning(user: string, id: string) {
     inArray(pieces.kind, ["carousel", "reel"]),
   );
   return {
+    occupied: (account?: string) =>
+      run(async (tx) =>
+        (
+          await tx
+            .selectDistinct({
+              day: sql<string>`to_char(${pieces.scheduledFor} at time zone 'UTC','YYYY-MM-DD')`,
+            })
+            .from(pieces)
+            .where(
+              and(
+                visible,
+                sql`${pieces.scheduledFor} is not null`,
+                account
+                  ? sql`${pieces.data}->>'brandId'=${account}`
+                  : undefined,
+              ),
+            )
+        ).map((r) => r.day),
+      ),
+    campaignDrafts: (ids: string[], account?: string) =>
+      run((tx) =>
+        tx
+          .select({ id: pieces.id, data: pieces.data, review: pieces.review })
+          .from(pieces)
+          .where(
+            and(
+              visible,
+              inArray(pieces.id, ids),
+              account ? sql`${pieces.data}->>'brandId'=${account}` : undefined,
+            ),
+          ),
+      ),
     backlog: (account?: string, selected?: string) =>
       run((tx) =>
         tx

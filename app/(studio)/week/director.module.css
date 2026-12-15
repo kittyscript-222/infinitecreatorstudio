@@ -1,0 +1,58 @@
+.director {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  background: linear-gradient(145deg, var(--wash), var(--paper));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  scroll-margin-top: 110px;
+}
+.director :is(h2, p) {
+  margin: 0;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.stats div {
+  background: hsl(var(--card));
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.stats strong {
+  display: block;
+  font-size: 23px;
+  font-weight: 500;
+}
+.strip {
+  display: flex;
+  gap: 3px;
+}
+.strip span {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--blue);
+}
+.strip [data-kind="carousel"] {
+  background: #2d8071;
+}
+.director label.skip {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+}
+.skip input[type="checkbox"] {
+  width: 17px;
+  min-height: 17px;
+  accent-color: var(--blue);
+}
+.director summary {
+  cursor: pointer;
+  font-size: 14px;
+}

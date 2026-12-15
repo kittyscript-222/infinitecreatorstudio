@@ -27,7 +27,7 @@ const tools: Record<Key, Entry> = {
   week: [
     "Create my week",
     "/week",
-    "Turn one topic or voice note into seven briefs, then choose which drafts to build.",
+    "Plan a week or a 30-day campaign, review drafts and export copy for seven channels.",
     ["trends", "content", "planner"],
   ],
   trends: [

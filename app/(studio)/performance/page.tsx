@@ -613,6 +613,12 @@ export default async function Performance({
                           >
                             Draft follow-up
                           </CreateButton>
+                          <Link
+                            className="blue"
+                            href={"/week?post=" + r.id + "#campaign-topic"}
+                          >
+                            Plan a campaign →
+                          </Link>
                           <ComparePost id={r.id} />
                           {(!synced || (manager && r.supplemented)) && (
                             <MetricsEditor

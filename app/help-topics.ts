@@ -64,7 +64,7 @@ export const topics = [
     "/week",
     "Planning",
     "Create my week",
-    "For a quick start, answer what you offer, who you help and what they should achieve, then select Plan my first week. Or enter a weekly topic, platform and starting date. Add an offer if relevant. Select Create my week to make seven briefs. Adjust each brief, then build free templates together or choose individual AI drafts.",
+    "For a quick start, answer what you offer, who you help and what they should achieve, then select Plan my first week. Or enter a weekly topic, platform and starting date. Add an offer if relevant. Select Create my week to make seven briefs. For a month, choose a cadence and metric in Creative director, preview target dates and select Plan my next 30 days. Adjust each brief, then build free templates together or choose individual AI drafts. Review campaign compares editorial scores and exports channel copy. Plan this draft carries the target date into Calendar for confirmation.",
   ],
   [
     "/week",

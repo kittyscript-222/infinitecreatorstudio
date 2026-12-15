@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { score } from "@/lib/ai/model";
 import { workspacePage } from "@/lib/site-metadata";
 import { customerProfiles } from "@/lib/db/customers";
 import { choices } from "@/lib/customers";
@@ -18,24 +20,76 @@ import { requestSchema } from "@/lib/ai/model";
 import WeekBoard from "./board";
 
 export const metadata = workspacePage("Weekly Planner");
-export default async function WeekPage() {
+export default async function WeekPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ post?: string }>;
+}) {
+  const { post } = await searchParams;
   const s = await context(),
     { active } = await currentAccount(),
     account = active?.id,
     id = s.id,
     user = s.userId;
   const db = content(user, id);
-  const [posts, offers, ideas, trends, orders, policy, initial, people] =
-    await Promise.all([
-      planning(user, id).stats(account),
-      s.offers(),
-      db.list("idea", 12, account),
-      db.list("trend", 5, account),
-      !account && s.role !== "member" ? store(user, id).orders() : [],
-      s.role === "member" ? undefined : inbox(user, id).policy(),
-      campaigns(user, id, account).list(),
-      customerProfiles(user, id).list(),
-    ]);
+  const [
+    posts,
+    offers,
+    ideas,
+    trends,
+    orders,
+    policy,
+    initial,
+    people,
+    occupied,
+  ] = await Promise.all([
+    planning(user, id).stats(account),
+    s.offers(),
+    db.list("idea", 12, account),
+    db.list("trend", 5, account),
+    !account && s.role !== "member" ? store(user, id).orders() : [],
+    s.role === "member" ? undefined : inbox(user, id).policy(),
+    campaigns(user, id, account).list(),
+    customerProfiles(user, id).list(),
+    planning(user, id).occupied(account),
+  ]);
+  async function readKit(ids: string[]) {
+    "use server";
+    const c = await context(id);
+    if (c.userId !== user || (await currentAccount()).active?.id !== account)
+      throw Error("Account changed");
+    const rows = await planning(user, id).campaignDrafts(
+      z.array(z.uuid()).min(1).max(30).parse(ids),
+      account,
+    );
+    return rows.map(({ id, data, review }) => {
+      const report = score(data);
+      const weakest = [...report.dims].sort((a, b) => a[1] - b[1])[0];
+      return {
+        id,
+        review,
+        lines: data.lines,
+        caption: data.caption,
+        score: report.total,
+        note:
+          weakest[1] >= 8
+            ? "Review facts and brand voice before approving."
+            : ((
+                {
+                  "Opening hook": "Try an opening of 4 to 11 words.",
+                  Pacing:
+                    "Tighten line " +
+                    report.drop +
+                    ", the longest in this draft.",
+                  "Share or DM":
+                    "Consider inviting a share or a direct message.",
+                  "Save utility": "Add a step the reader can save for later.",
+                } as Record<string, string>
+              )[weakest[0]] ??
+              "Check that the main topic is clear in the copy."),
+      };
+    });
+  }
   async function persist(
     item: Omit<Campaign, "revision"> & { revision?: number },
     remove: boolean,
@@ -122,6 +176,10 @@ export default async function WeekPage() {
       <WeekBoard
         key={user + id + account}
         storage={JSON.stringify([user, id, account])}
+        seed={posts.find((p) => p.id === post)?.id}
+        occupied={occupied}
+        now={new Date()}
+        readKit={readKit}
         cloud={{ initial, persist }}
         generate={generate}
         simulate={policy ? simulate : undefined}

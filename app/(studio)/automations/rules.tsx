@@ -11,6 +11,8 @@ import {
   type defaults,
   type RuleOffer,
 } from "@/lib/reply-rules";
+import Voice, { type NoteActions } from "./voice";
+type Product = RuleOffer & { note?: string };
 import styles from "./rules.module.css";
 
 type Settings = typeof defaults;
@@ -20,6 +22,8 @@ const hours = Array.from({ length: 25 }, (_, i) => (
   </option>
 ));
 export default function Rules({
+  saveNote,
+  listen,
   initial,
   revision,
   save,
@@ -27,10 +31,10 @@ export default function Rules({
   auto,
   publicReply,
   delivery,
-}: {
+}: NoteActions & {
   initial: Settings;
   revision: number;
-  products: RuleOffer[];
+  products: Product[];
   auto: boolean;
   publicReply: boolean;
   delivery: boolean;
@@ -136,9 +140,10 @@ export default function Rules({
           {draft.automatic && (
             <>
               <p className="hint">
-                Eligible comments receive a private offer reply. For DMs,
-                Anthropic receives the latest message, voice summary and offer
-                instructions. Each generated DM uses one credit.
+                Eligible comments receive a private offer reply. Matching voice
+                notes use no credits. For other DMs, Anthropic receives the
+                latest message, voice summary and offer instructions. Each
+                generated DM uses one credit.
               </p>
               {(publicReply || draft.acknowledge) && (
                 <label className="check">
@@ -240,17 +245,23 @@ export default function Rules({
           )}
         </fieldset>
       </form>
-      <Preview rule={parsed.data} products={products} />
+      <Preview
+        saveNote={saveNote}
+        listen={listen}
+        live={auto && saved.value.automatic}
+        rule={parsed.data}
+        products={products}
+      />
     </div>
   );
 }
 function Preview({
+  saveNote,
+  listen,
+  live,
   rule,
   products,
-}: {
-  rule?: Settings;
-  products: RuleOffer[];
-}) {
+}: NoteActions & { live: boolean; rule?: Settings; products: Product[] }) {
   const active = products.filter((o) => cleanKeyword(o.keyword));
   const [body, write] = useState(active[0]?.keyword || "Tell me more");
   const [channel, choose] = useState("Comment");
@@ -275,6 +286,8 @@ function Preview({
           hour < 0 ? current : hour,
         )
       : null;
+  const audio =
+    rule?.automatic && !plan?.reason && !plan?.comment && plan?.offer?.note;
   return (
     <div className={styles.stack}>
       <section className="panel fields">
@@ -376,7 +389,8 @@ function Preview({
                       : "Ready for your review")}
               </strong>
               {plan.offer && <p>Offer · {plan.offer.name}</p>}
-              {!plan.reason && plan.suggestion && (
+              {audio && <p>Saved voice note · no AI credit used</p>}
+              {!audio && !plan.reason && plan.suggestion && (
                 <p>
                   {plan.comment ? "Private reply" : "Example before AI writing"}{" "}
                   · {plan.suggestion}
@@ -393,34 +407,51 @@ function Preview({
         </Link>
       </section>
       <section className="panel fields">
-        <h2>Offer keywords</h2>
+        <h2>Offer keywords &amp; voice notes</h2>
+        <p className="hint">
+          Record a reply for a direct message. Comments still receive a private
+          text reply. Voice notes save separately from inbox rules.
+        </p>
         <p className="hint">
           {active.length
             ? "Select a keyword to try it above. Multiple matches need a person."
             : "Add a keyword to an offer so a comment can start a private conversation."}
         </p>
         {products.map((o) => (
-          <div className="row" key={o.id}>
-            <strong>{o.name}</strong>
-            {cleanKeyword(o.keyword) ? (
-              <button
-                className="secondary small"
-                onClick={() => {
-                  write(o.keyword);
-                  document.getElementById("rule-sample")?.focus();
-                }}
-              >
-                {o.keyword}
-              </button>
-            ) : (
-              <span className="hint">No usable keyword</span>
-            )}
-            <span className="hint">
-              {keywordWarning(
-                o.keyword,
-                active.filter((a) => a.id !== o.id),
+          <div key={o.id} className={styles.stack}>
+            <div className="row">
+              <strong>{o.name}</strong>
+              {cleanKeyword(o.keyword) ? (
+                <button
+                  className="secondary small"
+                  onClick={() => {
+                    write(o.keyword);
+                    document.getElementById("rule-sample")?.focus();
+                  }}
+                >
+                  {o.keyword}
+                </button>
+              ) : (
+                <span className="hint">No usable keyword</span>
               )}
-            </span>
+              <span className="hint">
+                {keywordWarning(
+                  o.keyword,
+                  active.filter((a) => a.id !== o.id),
+                )}
+              </span>
+            </div>
+            {cleanKeyword(o.keyword) && (
+              <Voice
+                key={o.keyword}
+                live={live}
+                id={o.note}
+                offer={o.id}
+                keyword={o.keyword}
+                saveNote={saveNote}
+                listen={listen}
+              />
+            )}
           </div>
         ))}
         <Link className="blue" href="/offers">

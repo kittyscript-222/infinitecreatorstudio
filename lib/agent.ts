@@ -19,9 +19,18 @@ export async function deliver(
   account: string,
   token: string,
   recipient: { id: string } | { comment_id: string },
-  text: string,
+  text: string | { audioUrl: string },
   send: typeof fetch = fetch,
 ) {
+  if (
+    typeof text !== "string" &&
+    (!("id" in recipient) || !text.audioUrl.startsWith("https://"))
+  )
+    throw Error("Invalid audio recipient or URL");
+  const message =
+    typeof text === "string"
+      ? { text }
+      : { attachment: { type: "audio", payload: { url: text.audioUrl } } };
   const result = await send(
     graphAccess(token).origin + "/" + version + "/" + account + "/messages",
     {
@@ -30,7 +39,7 @@ export async function deliver(
         Authorization: "Bearer " + graphAccess(token).token,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ recipient, message: { text } }),
+      body: JSON.stringify({ recipient, message }),
       signal: AbortSignal.timeout(12000),
       redirect: "error",
       cache: "no-store",

@@ -1,3 +1,4 @@
+import { voiceNotes } from "./voice-notes";
 import { reportFailure } from "../failures";
 import { sql } from "drizzle-orm";
 import { db, scopedDb } from "./scoped";
@@ -73,7 +74,16 @@ export async function handle(job: Work, send: typeof fetch = fetch) {
   )
     return handoff();
   let text = p.suggestion;
-  if (!p.comment) {
+  const note =
+    !p.comment && matches.length === 1
+      ? (await voiceNotes(actor, w).list()).find(
+          (n) => n.offer === p.offer?.id && n.keyword === p.offer.keyword,
+        )
+      : undefined;
+  if (note) {
+    if (+new Date(note.created_at) > +row.incoming.sent) return handoff();
+    text = "[Voice note]";
+  } else if (!p.comment) {
     if (!configured()) return handoff();
     const charge = await ledger.reserve(expected, "reply", true);
     if (!charge.ready) return handoff();
@@ -101,6 +111,8 @@ export async function handle(job: Work, send: typeof fetch = fetch) {
     text,
     true,
     send,
+    false,
+    note?.id,
   );
   if (status === "invalid" || status === "stale") return handoff();
   if (

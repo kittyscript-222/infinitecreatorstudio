@@ -237,6 +237,12 @@ export const topics = [
   [
     "/automations",
     "Business",
+    "Send a voice note for a DM keyword",
+    "Set a keyword in Offers. In Automations, open Voice note under that offer. Record or upload up to one minute, play it back and save. Test with Direct message selected. Enable Autopilot and save your rules. A matching DM receives audio instead of a generated text reply. Comments still get private text. Use Remove note to return to text replies.",
+  ],
+  [
+    "/automations",
+    "Business",
     "Business hours and comment keywords",
     "Choose your time zone, set start and end hours, then limit replies per conversation. Check the keywords assigned to each offer. A response window can expire outside your business hours. Keep public replies off until you have tested the wording.",
   ],

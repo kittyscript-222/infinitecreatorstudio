@@ -69,3 +69,11 @@ Use Add account for a personal profile without Meta sign-in. The browser remembe
 In AI agents, select the receiving handle in My studio. Filter by **With live DMs** or **With live comments** to find conversations with at least one matching inbound webhook. Imported history and practice messages alone do not qualify. Opening a match shows the full conversation.
 
 While the tab is visible, the inbox checks delivery timestamps every 30 seconds and checks again when the tab becomes visible. The alert respects the selected account and channel. It can include activity outside the current search, stage or page. Copy any unsaved edits before choosing **Refresh inbox**. Clear filters if needed. Switching accounts in another tab requires reopening the conversation before drafting with AI, changing its stage or sending a reply.
+
+## Keyword voice notes
+
+Apply migration 0038 before deploying the application and the agents worker. The app and worker must share APP_URL and the Instagram token encryption key. Meta must be able to fetch HTTPS GET and HEAD requests under `/api/publish/media/voice/`. Suppress URL logging for that path at the proxy. The link authorizes playback for 15 minutes and stops working when the note is removed or replaced. Keep the source recordings private. Deleting a recording cannot retract messages already sent.
+
+In Offers, set a unique keyword. In Automations, expand Voice note under the matching offer. Record or upload audio you have permission to share, listen to it and save. Studio converts it to a mono MP3 in the browser. Saving activates the recording for new matching DMs across the workspace when Autopilot is on. Changing the keyword or archiving the offer removes the saved audio.
+
+Test the keyword with Direct message selected. Check the reply schedule and cap. Use an authorized Instagram tester in staging for a live check after enabling the standard inbox, delivery and automatic reply settings. Verify that the recipient can play one audio attachment and that the inbox records the result. The initial private response to a comment remains text. DMs without a matching recording follow the usual text rules. Check uncertain sends in Instagram before replying manually.

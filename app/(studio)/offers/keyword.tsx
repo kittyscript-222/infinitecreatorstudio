@@ -16,7 +16,7 @@ export function Keyword({ id }: { id?: string }) {
   return (
     <div>
       <label>
-        Comment keyword
+        Comment and DM keyword
         <input
           name="keyword"
           maxLength={64}
@@ -26,6 +26,9 @@ export function Keyword({ id }: { id?: string }) {
         />
       </label>
       <div className="hint" id={hint} role="status">
+        {original &&
+          original !== value &&
+          "Changing this keyword removes its saved voice note. "}
         {warning || "Use a distinct word or phrase, like WORKSHOP."}
       </div>
     </div>

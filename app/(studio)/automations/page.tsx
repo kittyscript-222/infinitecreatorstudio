@@ -1,3 +1,5 @@
+import { voiceNotes } from "@/lib/db/voice-notes";
+import { z } from "zod";
 import { workerStatus, jobs } from "@/lib/db/worker";
 import { enabled } from "@/lib/publication";
 import { deliveryReady } from "@/lib/commerce/mail";
@@ -27,10 +29,11 @@ export default async function Page() {
   const s = await context(),
     id = s.id;
   if (s.role === "member") redirect("/overview");
-  const [r, products, { rows }] = await Promise.all([
+  const [r, products, { rows }, notes] = await Promise.all([
     inbox(s.userId, id).policy(),
     s.offers(),
     currentAccount(),
+    voiceNotes(s.userId, id).list(),
   ]);
   const available = capabilities();
   const runs = await workerStatus();
@@ -62,6 +65,50 @@ export default async function Page() {
     },
   ];
   const count = rows.filter((a) => a.expires.getTime() > Date.now()).length;
+  async function saveNote(
+    offer: string,
+    keyword: string,
+    previous: string | null,
+    form: FormData,
+  ) {
+    "use server";
+    return track("action.automations.note", async () => {
+      const c = await context(id);
+      if (c.role === "member" || !(form instanceof FormData))
+        return "Ask a workspace admin to change this note.";
+      const file = form.get("audio");
+      const remove = form.get("remove") === "yes";
+      if (!remove && (!file || typeof file === "string" || file.size > 600000))
+        return "Choose a shorter recording.";
+      const audio = remove
+        ? null
+        : Buffer.from(await (file as File).arrayBuffer());
+      const saved = await voiceNotes(c.userId, id).save(
+        offer,
+        keyword,
+        previous,
+        audio,
+      );
+      if (!saved)
+        return "Check the audio and keyword, then refresh to review any changes.";
+      revalidatePath("/automations");
+      return "";
+    });
+  }
+  async function listen(offer: string, note: string) {
+    "use server";
+    return track("action.automations.listen", async () => {
+      const c = await context(id);
+      if (
+        c.role === "member" ||
+        !z.uuid().safeParse(offer).success ||
+        !z.uuid().safeParse(note).success
+      )
+        return;
+      const bytes = await voiceNotes(c.userId, id).read(offer, note);
+      if (bytes) return new Uint8Array(bytes);
+    });
+  }
   async function save(input: typeof defaults, revision: number) {
     "use server";
     return track("action.automations.save", async () => {
@@ -161,6 +208,8 @@ export default async function Page() {
         revision={r.revision}
         {...available}
         save={save}
+        saveNote={saveNote}
+        listen={listen}
         products={products.map(
           ({
             id,
@@ -174,6 +223,8 @@ export default async function Page() {
           }) => ({
             id,
             name,
+            note: notes.find((n) => n.offer === id && n.keyword === keyword)
+              ?.id,
             details: details.slice(0, 400),
             price,
             currency,

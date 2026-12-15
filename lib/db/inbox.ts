@@ -1,3 +1,5 @@
+import { noteUrl } from "../voice-note";
+import { matchOffer } from "../reply-rules";
 import { reportFailure } from "../failures";
 import { and, desc, eq, sql, inArray, exists, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -269,8 +271,13 @@ export function inbox(user: string, id: string, connection?: string) {
       automated = false,
       send: typeof fetch = fetch,
       publicReply = false,
+      noteId?: string,
     ) => {
-      const body = publicReply ? acknowledgement : text.trim();
+      const body = noteId
+        ? "[Voice note]"
+        : publicReply
+          ? acknowledgement
+          : text.trim();
       if (!body || body.length > 900 || lint(body)) return "invalid";
       const c = config();
       const job = await run(async (tx, role) => {
@@ -320,6 +327,19 @@ export function inbox(user: string, id: string, connection?: string) {
             offerVersion
         )
           return;
+        if (noteId && (!automated || publicReply || plan.comment)) return;
+        if (automated && !plan.comment) {
+          const matches = matchOffer(incoming.body, products);
+          const note =
+            matches.length === 1
+              ? (
+                  await tx.execute<{ id: string }>(
+                    sql`select id from keyword_voice_notes where workspace_id=${id} and offer=${plan.offer.id} and keyword=${plan.offer.keyword}`,
+                  )
+                ).rows[0]
+              : undefined;
+          if (note?.id !== noteId) return;
+        }
         if (publicReply) {
           if (
             !automated ||
@@ -410,6 +430,7 @@ export function inbox(user: string, id: string, connection?: string) {
           .where(byId(key));
         return {
           out,
+          offer: plan.offer.id,
           account,
           recipient: plan.comment
             ? { comment_id: incoming.remote }
@@ -434,7 +455,9 @@ export function inbox(user: string, id: string, connection?: string) {
                 a.account,
                 openToken(a.sealed, c.key, id + ":" + a.account),
                 job.recipient,
-                body,
+                noteId
+                  ? { audioUrl: noteUrl(user, id, noteId, job.offer) }
+                  : body,
                 send,
               );
       } catch (failure) {

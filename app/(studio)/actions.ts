@@ -71,6 +71,9 @@ export async function offerAction(id: string, form: FormData) {
             );
           if (changed.length) {
             await tx.execute(
+              sql`delete from keyword_voice_notes where workspace_id=${id} and offer=${key} and keyword is distinct from ${values?.keyword ?? null}`,
+            );
+            await tx.execute(
               sql`select set_config('app.review_note','Offer updated. Recheck the price and terms before posting.',true)`,
             );
             await tx

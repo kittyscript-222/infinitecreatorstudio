@@ -1,3 +1,6 @@
+import { voiceNotes } from "../lib/db/voice-notes";
+import { validNote, verifyNote } from "../lib/voice-note";
+import { GET as audioGET } from "../app/api/publish/media/voice/[token]/route";
 import { storeOrigin, readOrigin } from "../lib/commerce/origin";
 import { campaigns } from "../lib/commerce/campaigns";
 import { POST as feedback } from "../app/api/webhooks/resend/route";
@@ -279,6 +282,101 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
             await runJob(job, fake);
             assert.deepEqual(paths, ["/v23.0/" + account + "/messages"]);
           }
+        },
+      );
+      await t.test(
+        "Keyword DMs send private audio once, including uncertain sends",
+        async () => {
+          const { Mp3Encoder } = await import("@breezystack/lamejs");
+          const encoder = new Mp3Encoder(1, 44100, 64);
+          const samples = Int16Array.from({ length: 44100 }, (_, i) =>
+            Math.round(5000 * Math.sin(i * 0.05)),
+          );
+          const audio = Buffer.concat([
+            Buffer.from(encoder.encodeBuffer(samples)),
+            Buffer.from(encoder.flush()),
+          ]);
+          assert.ok(validNote(audio));
+          assert.ok(!validNote(audio.subarray(0, -1)));
+          const notes = voiceNotes(a.person.id, w);
+          assert.equal(await notes.save(o.id, "wrong", null, audio), false);
+          assert.ok(await notes.save(o.id, "book", null, audio));
+          assert.equal(await notes.save(o.id, "book", null, audio), false);
+          const [note] = await notes.list();
+          assert.equal(
+            await voiceNotes(b.person.id, b.id).read(o.id, note.id),
+            undefined,
+          );
+          let ticket = "";
+          const read = (token: string) =>
+            audioGET(
+              new Request("https://studio.example.test/", {
+                headers: { Range: "bytes=0-19" },
+              }),
+              { params: Promise.resolve({ token }) },
+            );
+          for (const sender of ["789", "790"]) {
+            const events = parseEvents({
+              object: "instagram",
+              entry: [
+                {
+                  id: account,
+                  messaging: [
+                    {
+                      sender: { id: sender },
+                      recipient: { id: account },
+                      timestamp: Date.now(),
+                      message: { mid: "voice-" + sender, text: "Please BOOK" },
+                    },
+                  ],
+                },
+              ],
+            });
+            await ingest(events);
+            await ingest(events);
+            const [job] = (await claim()).filter((x) => x.workspace === w);
+            assert.ok(job);
+            const calls: {
+              url: string;
+              body: {
+                recipient: { id: string };
+                message: {
+                  attachment: { type: string; payload: { url: string } };
+                };
+              };
+            }[] = [];
+            const fake: typeof fetch = async (url, init) => {
+              calls.push({
+                url: String(url),
+                body: JSON.parse(String(init?.body)),
+              });
+              return sender === "789"
+                ? Response.json({ message_id: "ok" })
+                : new Response(null, { status: 503 });
+            };
+            assert.equal(
+              await runJob(job, fake),
+              sender === "789" ? "sent" : "unknown",
+            );
+            await runJob(job, fake);
+            assert.equal(calls.length, 1);
+            assert.ok(calls[0].url.endsWith("/messages"));
+            assert.deepEqual(calls[0].body.recipient, { id: sender });
+            const attachment = calls[0].body.message.attachment;
+            assert.equal(attachment.type, "audio");
+            ticket = attachment.payload.url.split("/").pop()!;
+            assert.equal(verifyNote(ticket)?.id, note.id);
+            assert.equal((await read("bad" + ticket)).status, 404);
+            const response = await read(ticket);
+            assert.equal(response.status, 206);
+            assert.equal(response.headers.get("Content-Type"), "audio/mpeg");
+            assert.deepEqual(
+              Buffer.from(await response.arrayBuffer()),
+              audio.subarray(0, 20),
+            );
+          }
+          assert.ok(await notes.save(o.id, "book", note.id, null));
+          assert.equal((await read(ticket)).status, 404);
         },
       );
       await t.test(

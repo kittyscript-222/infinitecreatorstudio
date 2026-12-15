@@ -28,3 +28,18 @@
 .layout details[open] summary {
   margin-bottom: 12px;
 }
+.voice {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.voice summary {
+  font-weight: 600;
+  color: var(--blue);
+}
+.audio {
+  width: 100%;
+  max-width: 100%;
+}

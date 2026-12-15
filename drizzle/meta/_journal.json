@@ -267,6 +267,13 @@
       "when": 1797350200000,
       "tag": "0037_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797350300000,
+      "tag": "0038_voice_notes",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,7 @@ export const operations = [
   "audio.record",
   "automation.generate",
   "automation.save",
+  "automation.voice",
   "billing.session",
   "browser.error",
   "browser.promise",

@@ -99,3 +99,13 @@ Run `EDITOR_STRESS=1 npm run test:editor` after the production build with local 
 ### Scheduled delivery
 
 Apply migration 0036 before deploying. The production cron calls `/api/cron/delivery` each minute with the Vercel cron secret. It shares database leases with the private scheduler. Email uses the existing transactional settings. Instagram release jobs require publishing configuration and the existing per-post approval. Replies require automatic delivery configuration and the workspace reply rules. No flag turns on simply by deploying. Monitor **Automations → Delivery status** and check individual outcomes. A heartbeat confirms a scheduler check only. Long-running media work and other private jobs still require separate capacity.
+
+The same delivery cron checks storefront domain records when `STOREFRONT_CNAME` is valid, synchronizes opted-in Kit subscribers when Kit sync is configured, refreshes eligible direct Instagram tokens and flags quiet automated conversations for human review. Unified Login requires reconnection when access expires. Retention deletion stays on the private scheduler.
+
+### Public launch verification
+
+On the configured admin host, sign in as the platform owner and open **Customers → Public launch checks → Run read-only checks**. The equivalent command on a configured private host is `npm run release:check -- --public`. The checks do not activate integrations, send messages or create charges.
+
+- Configure a separate Meta app for production if staging still needs its webhook. Register `https://www.infinitecreatorstudio.io/api/instagram/callback` and `https://www.infinitecreatorstudio.io/api/webhooks/instagram`. Verify app review and the permissions for each enabled feature in Meta. Test a connected account separately.
+- Set the server-only `YOUTUBE_DATA_API_KEY` with access restricted to YouTube Data API v3. The popular chart uses a public US feed. A fetch can consume quota.
+- Check the three distinct live Stripe monthly price IDs for Studio, Pro and Elite Agency. Verify the platform and Connect signing secrets independently and rehearse checkout and cancellation in test mode. Keep access invite-only until webhook deliveries, media capacity and job health have been verified.

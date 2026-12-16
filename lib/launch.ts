@@ -1,3 +1,8 @@
+import { monthlyPlans } from "./pricing";
+import { config } from "./instagram";
+import { callbackStatus } from "./instagram-callback";
+import { trendingVideos } from "./trend-signals";
+import { reportFailure } from "./failures";
 import { accessPolicy } from "./auth/access";
 import { jobs } from "./db/worker";
 import { plans, matchesPrice } from "./commerce/plans";
@@ -48,6 +53,10 @@ export function publicLaunchChecks(
         !!env.STRIPE_CONNECT_WEBHOOK_SECRET &&
         env.STRIPE_WEBHOOK_SECRET !== env.STRIPE_CONNECT_WEBHOOK_SECRET,
     },
+    {
+      label: "Paid workspace access enforced",
+      ok: env.BILLING_REQUIRED === "true",
+    },
     ...required.map(({ name, seconds }) => {
       const row = rows.find((r) => r.task === name);
       const age = row?.completed ? now - row.completed.getTime() : Infinity;
@@ -66,15 +75,63 @@ export function publicLaunchChecks(
 
 export async function catalogReady(api = stripe()) {
   const entries = plans().filter((plan) => !!plan.price);
-  if (!api || !entries.some((plan) => !plan.pack)) return false;
+  if (
+    !api ||
+    !Object.keys(monthlyPlans).every((key) =>
+      entries.some((p) => p.key === key && p.configured),
+    )
+  )
+    return false;
   try {
-    for (const plan of entries) {
-      if (!plan.configured || !plan.price) return false;
-      const price = await api.prices.retrieve(plan.price);
-      if (!price.livemode || !matchesPrice(plan.key, price)) return false;
-    }
-    return true;
-  } catch {
+    const checks = await Promise.all(
+      entries.map(async (plan) => {
+        if (!plan.configured || !plan.price) return false;
+        const price = await api.prices.retrieve(
+          plan.price,
+          {},
+          {
+            timeout: 6000,
+            maxNetworkRetries: 0,
+          },
+        );
+        return price.livemode && matchesPrice(plan.key, price);
+      }),
+    );
+    return checks.every(Boolean);
+  } catch (error) {
+    reportFailure("launch.catalog", error);
     return false;
   }
+}
+
+// Run only on explicit operator request. Never return provider payloads.
+export async function providerChecks() {
+  const ig = config();
+  const [catalog, callback, videos] = await Promise.all([
+    catalogReady(),
+    ig
+      ? callbackStatus(
+          process.env.APP_URL!,
+          ig.client_id,
+          ig.version,
+          ig.secret,
+        )
+      : "unavailable",
+    trendingVideos(),
+  ]);
+  return [
+    {
+      label:
+        "Stripe · All three live monthly prices and any configured extras match",
+      ok: catalog,
+    },
+    {
+      label: "Instagram · Messages and comments webhook · " + callback,
+      ok: callback === "active matching both",
+    },
+    {
+      label: "YouTube · Popular videos available (up to one hour cached)",
+      ok: !!videos?.length,
+    },
+  ];
 }

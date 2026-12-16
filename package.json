@@ -26,6 +26,7 @@
     "domains:verify": "tsx --env-file-if-exists=.env scripts/domains.ts",
     "vercel:check": "tsx scripts/vercel-check.ts",
     "site:check": "node scripts/check-site.mjs",
+    "stripe:catalog": "tsx --env-file-if-exists=.env scripts/stripe-catalog.ts",
     "release:check": "tsx --env-file-if-exists=.env scripts/readiness.ts",
     "worker": "tsx --env-file-if-exists=.env scripts/worker.ts",
     "stress": "tsx --env-file-if-exists=.env scripts/stress.ts",

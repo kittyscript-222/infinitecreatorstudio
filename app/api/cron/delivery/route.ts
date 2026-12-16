@@ -1,3 +1,4 @@
+import { maintenance } from "@/lib/db/maintenance";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { authorizedCron, empty } from "@/lib/cron";
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   return track("api.cron.delivery.GET", async () => {
     if (!authorizedCron(req)) return empty(401);
     const stop = Date.now() + 90000;
-    const tasks: Promise<boolean>[] = [];
+    const tasks = maintenance(stop);
     if (deliveryReady())
       tasks.push(
         runDue(selected("mail")[0], async () => {

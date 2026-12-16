@@ -29,3 +29,45 @@ test("public monthly prices match the billing catalog and reject the former Pro 
   assert.ok(!matchesPrice("PRO_MONTH", { ...price, unit_amount: 24900 }));
   assert.ok(!matchesPrice("PRO_MONTH", { ...price, currency: "eur" }));
 });
+
+import { preparePrices } from "../lib/commerce/catalog";
+test("catalog creation is opt-in, repeatable and refuses a conflicting binding before writing", async () => {
+  const rows = new Map<string, Stripe.Price>();
+  let writes = 0;
+  const api = {
+    prices: {
+      list: async ({ lookup_keys: [key] }: { lookup_keys: string[] }) => ({
+        data: rows.has(key) ? [rows.get(key)] : [],
+      }),
+      retrieve: async () => ({ livemode: true }),
+      create: async (p: Stripe.PriceCreateParams) => {
+        const price = {
+          ...p,
+          id: "price_" + ++writes,
+          active: true,
+          livemode: false,
+          billing_scheme: "per_unit",
+          type: "recurring",
+          recurring: {
+            ...p.recurring,
+            interval_count: 1,
+            usage_type: "licensed",
+          },
+        } as unknown as Stripe.Price;
+        rows.set(p.lookup_key!, price);
+        return price;
+      },
+    },
+  } as unknown as Stripe;
+  await preparePrices(api, false, false, {});
+  await assert.rejects(
+    preparePrices(api, false, true, {
+      STRIPE_PRICE_ELITE_MONTH: "price_wrong",
+    }),
+  );
+  assert.equal(writes, 0);
+  const first = await preparePrices(api, false, true, {});
+  assert.deepEqual(await preparePrices(api, false, true, {}), first);
+  assert.equal(writes, 3);
+  await assert.rejects(preparePrices(api, true, true, {}));
+});

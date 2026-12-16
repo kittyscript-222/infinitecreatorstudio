@@ -45,9 +45,10 @@ export function plans() {
 
 export function matchesPrice(key: string, price: Stripe.Price) {
   const plan = plans().find((p) => p.key === key && p.configured);
+  return !!plan && plan.price === price.id && matchesTerms(key, price);
+}
+export function matchesTerms(key: string, price: Stripe.Price) {
   if (
-    !plan ||
-    plan.price !== price.id ||
     !price.active ||
     price.billing_scheme !== "per_unit" ||
     price.transform_quantity ||
@@ -57,7 +58,8 @@ export function matchesPrice(key: string, price: Stripe.Price) {
       Number(price.unit_amount_decimal) !== price.unit_amount)
   )
     return false;
-  if (plan.pack) return price.type === "one_time" && !price.recurring;
+  if (key === "CREDITS_SMALL" || key === "CREDITS_LARGE")
+    return price.type === "one_time" && !price.recurring;
   const elite = elitePlan(key);
   if (elite && (price.currency !== "usd" || price.unit_amount !== elite.cents))
     return false;

@@ -1,3 +1,4 @@
+import { providerChecks, publicLaunchChecks } from "@/lib/launch";
 import { support } from "@/lib/db/feedback";
 import FeedbackDesk from "./feedback-desk";
 import { track } from "@/lib/trace";
@@ -36,7 +37,12 @@ async function change(data: FormData) {
 export default async function Ops({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; p?: string; feedback?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    p?: string;
+    feedback?: string;
+    launch?: string;
+  }>;
 }) {
   const host = await checkHost(),
     user = await requireSession(),
@@ -75,6 +81,10 @@ export default async function Ops({
     page,
   );
   const workers = await workerStatus();
+  const launch =
+    params.launch === "1"
+      ? [...(await providerChecks()), ...publicLaunchChecks(workers)]
+      : null;
   const url = (i: number) => "/ops?q=" + encodeURIComponent(search) + "&p=" + i;
   return (
     <>
@@ -88,6 +98,36 @@ export default async function Ops({
         <Link prefetch={false} href="/ops?feedback=0">
           Feedback center →
         </Link>
+        <details open={!!launch} className="panel fields my-5">
+          <summary>Public launch checks</summary>
+          <p>
+            Check live prices, Instagram webhook routing, YouTube examples and
+            recent job runs. Meta app approval and delivery still need separate
+            verification.
+          </p>
+          <form action="/ops" method="get">
+            <button name="launch" value="1">
+              Run read-only checks →
+            </button>
+          </form>
+          {launch && (
+            <>
+              <p role="status">
+                {launch.filter((c) => c.ok).length} of {launch.length} checks
+                passed ·{" "}
+                {new Date().toISOString().slice(0, 16).replace("T", " ")} UTC
+              </p>
+              {launch.map((c) => (
+                <div className="row" key={c.label}>
+                  <span>{c.label}</span>
+                  <strong className={c.ok ? "blue" : ""}>
+                    {c.ok ? "Passed" : "Needs attention"}
+                  </strong>
+                </div>
+              ))}
+            </>
+          )}
+        </details>
         <details className="panel fields my-5">
           <summary>Launch configuration</summary>
           <p>

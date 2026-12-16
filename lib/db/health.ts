@@ -157,14 +157,22 @@ export async function renew(
   );
   return !update.problem && changed.length === 1;
 }
-export async function refreshDue() {
+export async function refreshDue(stopAt = Infinity) {
   const { db } = await import("./scoped");
   const list = await db.execute<{
     account_id: string;
     actor_id: string;
     workspace: string;
   }>(sql`select * from due_refresh()`);
-  for (const item of list.rows)
-    if (!(await renew(item.actor_id, item.workspace, item.account_id)))
-      console.warn("Account refresh deferred or unsuccessful");
+  let failed = false;
+  for (const item of list.rows) {
+    if (Date.now() >= stopAt) throw Error("Refresh time budget exhausted");
+    try {
+      if (!(await renew(item.actor_id, item.workspace, item.account_id)))
+        failed = true;
+    } catch {
+      failed = true;
+    }
+  }
+  if (failed) throw Error("Account refresh deferred");
 }

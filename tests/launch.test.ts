@@ -9,6 +9,7 @@ test("full commercial launch needs live payment settings, open access and comple
   const now = Date.now();
   const env = {
     STUDIO_ACCESS: "open",
+    BILLING_REQUIRED: "true",
     STRIPE_SECRET_KEY: "rk_live_" + randomUUID(),
     STRIPE_ENABLED: "true",
     STRIPE_WEBHOOK_SECRET: randomUUID(),
@@ -24,6 +25,7 @@ test("full commercial launch needs live payment settings, open access and comple
   assert.ok(good.every((check) => check.ok));
   assert.ok(!JSON.stringify(good).includes(env.STRIPE_SECRET_KEY));
   for (const bad of [
+    { BILLING_REQUIRED: "false" },
     { STRIPE_SECRET_KEY: "rk_test_fixture" },
     { STUDIO_ACCESS: "invite", STUDIO_INVITE_EMAILS: "member@example.test" },
     { STRIPE_CONNECT_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET },
@@ -59,12 +61,13 @@ test("live catalog preflight rejects missing, test, mispriced or unreachable pro
   const fixture = (override: Record<string, unknown> = {}) =>
     ({
       prices: {
-        retrieve: async () => ({
-          id: "price_month",
+        retrieve: async (id: string) => ({
+          id,
           livemode: true,
           active: true,
           billing_scheme: "per_unit",
-          unit_amount: 9900,
+          unit_amount:
+            id === "price_pro" ? 29900 : id === "price_elite" ? 59900 : 9900,
           currency: "usd",
           type: "recurring",
           recurring: {
@@ -78,6 +81,10 @@ test("live catalog preflight rejects missing, test, mispriced or unreachable pro
     }) as unknown as Stripe;
   assert.equal(await catalogReady(fixture()), false);
   process.env.STRIPE_PRICE_STUDIO_MONTH = "price_month";
+  assert.equal(await catalogReady(fixture()), false);
+  process.env.STRIPE_PRICE_PRO_MONTH = "price_pro";
+  assert.equal(await catalogReady(fixture()), false);
+  process.env.STRIPE_PRICE_ELITE_MONTH = "price_elite";
   assert.equal(await catalogReady(fixture()), true);
   assert.equal(await catalogReady(fixture({ livemode: false })), false);
   assert.equal(await catalogReady(fixture({ unit_amount: 3500 })), false);

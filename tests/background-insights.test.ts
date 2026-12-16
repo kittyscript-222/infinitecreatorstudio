@@ -62,3 +62,30 @@ test("A failed Instagram account cannot block its peers or leak provider output"
   await syncBatch(batch.slice(1), Infinity, sync);
   assert.equal(calls.length, 5);
 });
+
+import { processBatch } from "../lib/db/maintenance";
+test("maintenance isolates clients, limits concurrent requests and respects the deadline", async () => {
+  let active = 0,
+    peak = 0,
+    count = 0;
+  await assert.rejects(
+    processBatch(
+      Array.from({ length: 14 }, (_, i) => i),
+      async (i) => {
+        count++;
+        peak = Math.max(peak, ++active);
+        await Promise.resolve();
+        active--;
+        if (i === 1) throw Error("provider details");
+      },
+    ),
+    /^Error: Maintenance items deferred$/,
+  );
+  assert.equal(peak, 6);
+  assert.equal(count, 14);
+  await assert.rejects(
+    processBatch([1], async () => count++, 0),
+    /budget/,
+  );
+  assert.equal(count, 14);
+});

@@ -1,4 +1,4 @@
-import { publicLaunchChecks, catalogReady } from "../lib/launch";
+import { publicLaunchChecks, providerChecks } from "../lib/launch";
 import { workerStatus } from "../lib/db/worker";
 import { databaseAccess } from "../lib/db/runtime";
 import { storedUploadsDisabled, uploadPolicyReady } from "../lib/scanner";
@@ -16,11 +16,10 @@ async function run() {
     ok: (!full || !storedUploadsDisabled()) && (await uploadPolicyReady()),
   });
   if (full)
-    checks.push(...publicLaunchChecks(await workerStatus()), {
-      label:
-        "Live Stripe catalog matches advertised prices and billing periods",
-      ok: await catalogReady(),
-    });
+    checks.push(
+      ...publicLaunchChecks(await workerStatus()),
+      ...(await providerChecks()),
+    );
   checks.push(
     {
       label: "Restricted runtime database role and tenant policies",

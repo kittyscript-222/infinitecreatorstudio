@@ -33,3 +33,11 @@ The [119-row Instagram sample](https://github.com/SurajGusain0007/Instagram-Reac
 | Seeded shuffle |            14.01 |        15.64 |          70.1% | Engagement, Saves       |
 
 Each run scored 40 later rows. The same sample yields different decisions under different synthetic orders. These figures cannot measure production accuracy. The model should be reassessed on independent, prospectively recorded outcomes before reducing the thresholds.
+
+## Comparing goals and reviewing misses
+
+One check runs all four goals against the same history. Select a metric to see that goal’s evidence and advice. Each goal passes or fails its own tests. A leader also requires support for the current opening. Reader warnings stay visible even when a line ranks first. Check similar posts for each alternative before applying it.
+
+**Which posts count?** groups the available dated, titled posts by the age of their first qualifying measurement. Only one group contributes to the comparison. For non-Instagram reels with a sparse sample, the fallback uses the larger qualifying cohort.
+
+**Replay recent predictions** shows up to five retrospective simulations from the latest test window. The model and median use prior measurements. Actual is the first qualifying observation for that post. The median and 90th percentile absolute errors summarize the entire test window. These are historical errors, not prospective forecasts recorded at publishing time.

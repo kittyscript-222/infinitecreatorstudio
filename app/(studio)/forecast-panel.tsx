@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import type { Draft } from "@/lib/ai/model";
-import { goals, type Goal } from "@/lib/post-forecast";
+import { goalAdvice, goals, type Goal } from "@/lib/post-forecast";
 import { openingIssue } from "@/lib/creative-transfer";
 import { reportFailure } from "@/lib/failures";
 import { evaluateDraft } from "./forecast";
@@ -36,7 +36,6 @@ export default function ForecastPanel({
     workspace,
     piece,
     account,
-    goal,
     candidate,
     lines,
     caption,
@@ -44,7 +43,8 @@ export default function ForecastPanel({
   };
   const key = JSON.stringify(request);
   const data = saved?.key === key ? saved.data : undefined;
-  const result = data?.report;
+  const prediction = data?.predictions[goal];
+  const result = prediction?.report;
   const test = result?.test;
   const problem = candidate.trim() ? openingIssue(candidate) : "";
   async function run() {
@@ -119,11 +119,37 @@ export default function ForecastPanel({
             The draft or comparison changed. Run the forecast again.
           </small>
         )}
-        {data && (
+        {data && prediction && (
           <>
             <div className="eyebrow">
               {data.owner} · {draft.platform} · {data.format}
             </div>
+            {result && (
+              <div
+                className={css.goals}
+                role="group"
+                aria-label="Compare goals per 1,000 reached"
+              >
+                {goals.map((g) => {
+                  const report = data.predictions[g].report;
+                  const current = report?.candidates[0];
+                  return (
+                    <button
+                      type="button"
+                      key={g}
+                      aria-pressed={goal === g}
+                      onClick={() => choose(g)}
+                    >
+                      <span>{g}</span>
+                      <strong>{current ? number(current.value) : "—"}</strong>
+                      <small>
+                        {current?.supported ? "Estimate" : "Median"}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div role="status">
               {result ? (
                 <>
@@ -142,15 +168,18 @@ export default function ForecastPanel({
                       : "Historical median only"}
                   </strong>
                   <p className="hint">
-                    Middle half of {data.count} posts · {number(result.low)}–
-                    {number(result.high)} per 1,000. First eligible measurement{" "}
-                    {data.week ? "1–7" : "over 7 to 90"} days after posting.
+                    Middle half of {prediction.count} posts ·{" "}
+                    {number(result.low)}–{number(result.high)} per 1,000. First
+                    eligible measurement{" "}
+                    {prediction.week ? "1–7" : "over 7 to 90"} days after
+                    posting.
                   </p>
                 </>
               ) : (
                 <>
                   <strong>
-                    Building your baseline · {data.count} of 8 comparable posts
+                    Building your baseline · {prediction.count} of 8 comparable
+                    posts
                   </strong>
                   <p className="hint">
                     Record results at 1–7 days for the same account, platform
@@ -160,6 +189,24 @@ export default function ForecastPanel({
                 </>
               )}
             </div>
+            <div className={css.advice}>
+              <strong>Try this for {goal.toLowerCase()}</strong>
+              <p className={css.copy}>{goalAdvice(goal, lines, caption)}</p>
+            </div>
+            <details>
+              <summary>Which posts count?</summary>
+              <p className="hint">
+                First qualifying measurement · {prediction.coverage.early} in
+                days 1–7 · {prediction.coverage.late} after day 7 through day
+                90. We use one group at a time.
+              </p>
+              <p className="hint">
+                {prediction.coverage.excluded} posts lacked a qualifying
+                measurement. Record results around 48 hours after posting, once
+                reach is at least 100. Historical tests need earlier results
+                recorded before each new post.
+              </p>
+            </details>
             {result && (
               <>
                 {test && (
@@ -176,6 +223,32 @@ export default function ForecastPanel({
                         {test.pairs} pairs. Tied estimates get half credit.
                       </p>
                     )}
+                    <details>
+                      <summary>Replay recent predictions</summary>
+                      <p>
+                        These are simulations using earlier measurements. Each
+                        row shows {goal.toLowerCase()} per 1,000 reached. Where
+                        opening evidence was thin, the simulation used the
+                        median.
+                      </p>
+                      <p>
+                        Median absolute error · {number(test.typicalMiss)}. The
+                        90th percentile error was {number(test.largeMiss)}.
+                      </p>
+                      {test.recent.map((row, i) => (
+                        <div className={css.replay} key={i}>
+                          <small>
+                            {new Date(row.published).toISOString().slice(0, 10)}{" "}
+                            UTC
+                          </small>
+                          <strong>{row.title}</strong>
+                          <p>
+                            Model {number(row.value)} · Median{" "}
+                            {number(row.base)} · Actual {number(row.y)}
+                          </p>
+                        </div>
+                      ))}
+                    </details>
                   </div>
                 )}
                 {!test?.passed ? (
@@ -189,7 +262,12 @@ export default function ForecastPanel({
                   <>
                     <strong>
                       {result.leader === null
-                        ? "No clear winner"
+                        ? !result.candidates[0].supported
+                          ? "Limited evidence for your current opening"
+                          : result.candidates.filter((c) => c.supported)
+                                .length < 2
+                            ? "Compare with another supported opening"
+                            : "Too close to call"
                         : "Leading opening · check it against the body"}
                     </strong>
                     <small>
@@ -221,7 +299,41 @@ export default function ForecastPanel({
                             </span>
                           </div>
                           <p>{c.title}</p>
-                          {c.index > 0 && c.supported && (
+                          {c.supported && (
+                            <small>
+                              {number(Math.abs(c.value - result.base))}{" "}
+                              {c.value >= result.base ? "above" : "below"} the
+                              median per 1,000 · {c.matches} similar posts
+                            </small>
+                          )}
+                          {data.fit
+                            .find((f) => f.title === c.title)
+                            ?.flags.map((flag) => (
+                              <small className={css.caution} key={flag}>
+                                {flag}
+                              </small>
+                            ))}
+                          {data.fit
+                            .find((f) => f.title === c.title)
+                            ?.matches.map((match) => (
+                              <small key={match}>{match}</small>
+                            ))}
+                          {!!c.peers.length && (
+                            <details className={css.sources}>
+                              <summary>Similar past openings</summary>
+                              {c.peers.map((p, i) => (
+                                <p key={i}>
+                                  {p.title}
+                                  <small>
+                                    {number(p.rate)} / 1,000 · {number(p.reach)}{" "}
+                                    reached ·{" "}
+                                    {p.common.join(", ") || "Similar structure"}
+                                  </small>
+                                </p>
+                              ))}
+                            </details>
+                          )}
+                          {c.index > 0 && (
                             <button
                               type="button"
                               className="secondary small"
@@ -235,7 +347,7 @@ export default function ForecastPanel({
                       ))}
                   </>
                 )}
-                {!!result.candidates[0].peers.length && (
+                {!test?.passed && !!result.candidates[0].peers.length && (
                   <details>
                     <summary>Similar past openings</summary>
                     {result.candidates[0].peers.map((p, i) => (

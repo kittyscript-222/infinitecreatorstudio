@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   copyChecks,
+  compareGoals,
+  goalAdvice,
   forecast,
   readerFit,
   type Observation,
@@ -113,4 +115,49 @@ test("reader cues stay independent from rates and surface unsupported claims and
   const fit = readerFit(["Effortless changes", "Still wide awake"], reader, []);
   assert.equal(fit[0].index, 1);
   assert.equal(fit[1].flags.length, 1);
+});
+
+test("one check keeps each goal independent and replays only the last five simulated results", () => {
+  const history = rows();
+  const report = compareGoals(history, [good, weak], now);
+  assert.equal(report.Saves.report?.leader, 0);
+  assert.equal(report.Shares.report?.leader, 1);
+  assert.equal(report.Comments.report?.test?.passed, false);
+  const test = report.Saves.report!.test!;
+  assert.equal(test.recent.length, 5);
+  assert.equal(test.recent[0].published, +history.at(-1)!.published);
+  assert.equal(test.recent[0].y, 80);
+  assert.ok(test.largeMiss >= test.typicalMiss);
+  history.at(-1)!.saves = 1000;
+  const revised = forecast(history, [good, weak], "Saves", now).report!.test!
+    .recent[0];
+  assert.equal(revised.value, test.recent[0].value);
+  assert.equal(revised.y, 1000);
+});
+test("unsupported current hooks cannot be declared worse than trained alternatives", () => {
+  const r = forecast(
+    rows(),
+    ["Driving across town today", good, weak],
+    "Saves",
+    now,
+  ).report!;
+  assert.ok(r.test?.passed);
+  assert.equal(r.candidates[0].supported, false);
+  assert.equal(r.leader, null);
+});
+test("measurement coverage splits older observations, low reach, and first-week rows", () => {
+  const history = rows(11);
+  history[0].reach = 99;
+  history[1].updatedAt = new Date(+history[1].published + 8 * day);
+  const f = forecast(history, [weak], "Shares", now);
+  assert.deepEqual(f.coverage, { early: 9, late: 1, excluded: 1 });
+  assert.equal(f.count, 9);
+  assert.match(
+    goalAdvice("Comments", ["Intro", "Body", "Which worked?"], ""),
+    /final question/,
+  );
+  assert.match(
+    goalAdvice("Saves", ["Intro", "Step 1", "Close"], ""),
+    /revisit/,
+  );
 });

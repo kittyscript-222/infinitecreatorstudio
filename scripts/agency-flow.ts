@@ -143,7 +143,7 @@ export async function agencyFlow(
     [workspace, saved.rows[0].data.brandId ?? "workspace"],
   );
   await page.getByLabel("Forecast goal").selectOption("Saves");
-  await page.getByRole("button", { name: "Check post potential" }).click();
+  await page.getByRole("button", { name: "Refresh forecast" }).click();
   await page.getByText(/Middle half of 9 posts/).waitFor();
   await page.getByText("Historical median only").waitFor();
   assert.ok(
@@ -167,6 +167,20 @@ export async function agencyFlow(
   await page.getByRole("button", { name: "Check post potential" }).click();
   await page.getByText("Estimated rate for this opening").waitFor();
   await page.getByText("Leading alternative", { exact: true }).waitFor();
+  await page.getByText("Replay recent predictions").click();
+  await page.getByText(/Median absolute error/).waitFor();
+  const metrics = page.getByRole("group", {
+    name: "Compare goals per 1,000 reached",
+  });
+  await metrics.getByRole("button", { name: /Shares/ }).click();
+  await page.getByText("Historical median only").waitFor();
+  await metrics.getByRole("button", { name: /Saves/ }).click();
+  await page.getByText("Leading alternative", { exact: true }).waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
   await page.getByRole("button", { name: "Use this opening" }).first().click();
   assert.equal(
     await page.locator("#draft-line-0").inputValue(),

@@ -154,7 +154,7 @@ export const topics = [
     "/reels",
     "Video",
     "Script, teleprompter and auto cut",
-    "In a saved reel or carousel, open Before you post. Choose a metric, add an optional opening and check post potential. Only matching account history informs the forecast. The copy review works while you build up results. Start a script below Quick cut. Edit the five beats. Open Delivery to balance timing by word count or time your own read-through. Tap after each beat and apply your take to update the captions. Save before filming. Rehearse with Teleprompter. Add clips for Auto cut and check each match. Save a backup before rebuilding because trims may reset.",
+    "In a saved reel or carousel, open Before you post. Choose a metric, add an optional opening and check post potential. Switch metrics to compare results without rerunning the check. Open Which posts count to see measurement coverage, or Replay recent predictions to compare simulated rates with actual results. Only matching account history informs the forecast. The copy review works while you build up results. Start a script below Quick cut. Edit the five beats. Open Delivery to balance timing by word count or time your own read-through. Tap after each beat and apply your take to update the captions. Save before filming. Rehearse with Teleprompter. Add clips for Auto cut and check each match. Save a backup before rebuilding because trims may reset.",
   ],
   [
     "/reels",

@@ -77,3 +77,42 @@
     width: 100%;
   }
 }
+.goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 8px;
+}
+.goals button {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+  padding: 12px;
+  gap: 4px;
+  background: white;
+  color: inherit;
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  white-space: normal;
+  font-size: 14px;
+}
+.goals button:hover,
+.goals button[aria-pressed="true"] {
+  background: #f5f8ff;
+  border-color: #3156ca;
+  color: #2448bb;
+}
+.goals strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.panel .caution {
+  color: #8a470a;
+}
+.replay,
+.sources {
+  border-top: 1px solid var(--line);
+  margin: 12px 0;
+  padding-top: 12px;
+  font-size: 15px;
+}

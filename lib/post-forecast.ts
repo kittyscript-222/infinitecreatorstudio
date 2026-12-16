@@ -81,8 +81,16 @@ function samples(posts: Observation[], goal: Goal, now: number) {
   const week = early.length >= 8 || early.length >= late.length;
   return {
     week,
+    coverage: {
+      early: early.length,
+      late: late.length,
+      excluded: ids.size - early.length - late.length,
+    },
     rows: (week ? early : late).sort((a, b) => a.published - b.published),
   };
+}
+export function comparableCount(posts: Observation[], now: Date) {
+  return samples(posts, "Engagement", +now).rows.length;
 }
 const features = [
   /\?/u,
@@ -106,7 +114,7 @@ function similarity(a: string, b: string) {
   };
 }
 // Local regression with a robust cap and a prior of four full-weight peers.
-function model(rows: Sample[], at: number) {
+function model(rows: Sample[], at: number, compare: typeof similarity) {
   const rates = rows.map((p) => p.rate);
   const base = median(rates);
   const low = quantile(rates, 0.1),
@@ -114,7 +122,7 @@ function model(rows: Sample[], at: number) {
   function predict(title: string) {
     const peers = rows
       .map((p) => {
-        const { weight, common } = similarity(title, p.title);
+        const { weight, common } = compare(title, p.title);
         return {
           p,
           common,
@@ -145,13 +153,21 @@ function model(rows: Sample[], at: number) {
 }
 // Rolling-origin tests. Exclude same-time publications and snapshots collected
 // after each simulated prediction, even for posts published much earlier.
-function backtest(rows: Sample[]) {
+function backtest(rows: Sample[], compare: typeof similarity) {
   const tests = rows.slice(-40).flatMap((target) => {
     const prior = rows.filter((row) => row.seen < target.published);
     if (prior.length < 12) return [];
-    const { predict, base } = model(prior, target.published);
+    const { predict, base } = model(prior, target.published, compare);
     const value = predict(target.title).estimate;
-    return [{ value, base, y: target.rate }];
+    return [
+      {
+        title: target.title,
+        published: target.published,
+        value,
+        base,
+        y: target.rate,
+      },
+    ];
   });
   if (!tests.length) return;
   const errors = tests.map((t) => Math.abs(t.value - t.y));
@@ -185,19 +201,31 @@ function backtest(rows: Sample[]) {
     baseline > 0 &&
     mae <= baseline * 0.95 &&
     order >= 0.6;
-  return { stable, count: tests.length, mae, baseline, pairs, order, passed };
+  return {
+    stable,
+    count: tests.length,
+    mae,
+    baseline,
+    pairs,
+    order,
+    passed,
+    recent: tests.slice(-5).reverse(),
+    typicalMiss: median(errors),
+    largeMiss: quantile(errors, 0.9),
+  };
 }
 export function forecast(
   posts: Observation[],
   openings: string[],
   goal: Goal,
   now: Date,
+  compare = similarity,
 ) {
-  const { rows, week } = samples(posts, goal, +now);
-  const stats = { week, count: rows.length };
+  const { rows, week, coverage } = samples(posts, goal, +now);
+  const stats = { week, coverage, count: rows.length };
   if (rows.length < 8) return { ...stats, report: null };
-  const { base, predict } = model(rows, +now);
-  const test = backtest(rows);
+  const { base, predict } = model(rows, +now, compare);
+  const test = backtest(rows, compare);
   const rates = rows.map((row) => row.rate);
   const candidates = Array.from(
     new Set(openings.map((s) => s.trim()).filter(Boolean)),
@@ -212,6 +240,7 @@ export function forecast(
       title,
       index,
       supported,
+      matches: peers.length,
       value,
       peers: peers.slice(0, 3).map(({ p, common }) => ({
         title: p.title,
@@ -225,7 +254,10 @@ export function forecast(
     .filter((c) => c.supported)
     .sort((a, b) => b.value - a.value);
   const leader =
-    ranked.length >= 2 && test && ranked[0].value - ranked[1].value > test.mae
+    candidates[0]?.supported &&
+    ranked.length >= 2 &&
+    test &&
+    ranked[0].value - ranked[1].value > test.mae
       ? ranked[0].index
       : null;
   return {
@@ -374,4 +406,60 @@ export function readerFit(
       (a, b) =>
         a.flags.length - b.flags.length || b.matches.length - a.matches.length,
     );
+}
+
+// Reuse title comparisons across goals within this single account request.
+// Counts, validation gates and candidate ordering stay independent for each goal.
+export function compareGoals(
+  posts: Observation[],
+  openings: string[],
+  now: Date,
+) {
+  const cache = new Map<string, Map<string, ReturnType<typeof similarity>>>();
+  function compare(a: string, b: string) {
+    let row = cache.get(a);
+    if (!row) {
+      row = new Map();
+      cache.set(a, row);
+    }
+    const existing = row.get(b);
+    if (existing) return existing;
+    const value = similarity(a, b);
+    row.set(b, value);
+    return value;
+  }
+  const run = (goal: Goal) => forecast(posts, openings, goal, now, compare);
+  return {
+    Engagement: run("Engagement"),
+    Shares: run("Shares"),
+    Saves: run("Saves"),
+    Comments: run("Comments"),
+  };
+}
+
+export function goalAdvice(goal: Goal, lines: string[], caption: string) {
+  const body = lines.slice(1).join(" ");
+  const close = [lines.at(-1), caption].join(" ");
+  switch (goal) {
+    case "Comments":
+      return /[?？]/.test(close)
+        ? "Read the final question aloud. Could someone answer from experience in one sentence?"
+        : "Close with a specific choice or ask which step the reader found hardest.";
+    case "Saves":
+      return /\b(steps?|checklist|template|recipe|list|first|next)\b|[1-9][.)] /i.test(
+        body,
+      )
+        ? "Make the steps easy to revisit. Put the essential instructions together at the end."
+        : "Give readers something to return to, such as a checklist or a worked example they can reuse.";
+    case "Shares":
+      return /\b(friend|colleague|teammate|partner|client|someone)\b/i.test(
+        body + " " + caption,
+      )
+        ? "Check that the recipient can understand the takeaway without seeing the original thread."
+        : "Name a situation someone else will recognize. Make the takeaway useful to that person.";
+    case "Engagement":
+      return /\d/.test(lines[0])
+        ? "Check that the body delivers the number or result promised in the opening."
+        : "Show a concrete example in the second beat or slide, then give the reader one action.";
+  }
 }

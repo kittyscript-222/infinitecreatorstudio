@@ -9,7 +9,12 @@ import { customerProfiles } from "@/lib/db/customers";
 import { intelligence } from "@/lib/db/intelligence";
 import { workspaceLimits } from "@/lib/db/tier";
 import { fromBrand } from "@/lib/customers";
-import { readerFit, goals, copyChecks, forecast } from "@/lib/post-forecast";
+import {
+  readerFit,
+  compareGoals,
+  copyChecks,
+  comparableCount,
+} from "@/lib/post-forecast";
 import { openingIssue } from "@/lib/creative-transfer";
 import { draftSchema } from "@/lib/ai/model";
 
@@ -17,7 +22,6 @@ const request = z.object({
   workspace: z.uuid(),
   piece: z.uuid(),
   account: z.string().max(64).optional(),
-  goal: z.enum(goals),
   candidate: z.string().trim().max(240),
   ...draftSchema.pick({ lines: true, caption: true, avatarId: true }).shape,
 });
@@ -28,16 +32,8 @@ export async function evaluateDraft(input: unknown) {
       return {
         error: "Fill in all beats or slides and the caption before comparing.",
       } as const;
-    const {
-      workspace,
-      piece,
-      account,
-      goal,
-      candidate,
-      lines,
-      caption,
-      avatarId,
-    } = parsed.data;
+    const { workspace, piece, account, candidate, lines, caption, avatarId } =
+      parsed.data;
     const s = await context(workspace);
     const { active } = await currentAccount();
     const row = await content(s.userId, workspace).item(piece);
@@ -67,14 +63,19 @@ export async function evaluateDraft(input: unknown) {
         : undefined,
       s.profile(),
     ]);
+    const now = new Date();
     let history = recent;
-    if (format === "Reel" && d.platform !== "Instagram" && recent.length < 8) {
+    if (
+      format === "Reel" &&
+      d.platform !== "Instagram" &&
+      comparableCount(recent, now) < 8
+    ) {
       const videos = await planning(s.userId, workspace).forecastHistory(
         account,
         d.platform,
         "Video",
       );
-      if (videos.length > recent.length) {
+      if (comparableCount(videos, now) > comparableCount(recent, now)) {
         history = videos;
         format = "Video";
       }
@@ -82,14 +83,12 @@ export async function evaluateDraft(input: unknown) {
     const alternatives = [candidate, ...d.variants].filter(
       (v) => !openingIssue(v),
     );
-    const prediction = forecast(
-      history,
-      [lines[0], ...alternatives],
-      goal,
-      new Date(),
-    );
+    const openings = [lines[0], ...alternatives]
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const predictions = compareGoals(history, openings, now);
     const fit = readerFit(
-      [lines[0], ...alternatives],
+      openings,
       person?.answers ?? fromBrand(profile),
       history.map((h) => h.title),
     );
@@ -123,7 +122,7 @@ export async function evaluateDraft(input: unknown) {
     }
     return {
       data: {
-        ...prediction,
+        predictions,
         format,
         owner: active ? "@" + active.handle : "Workspace posts",
         guidance,

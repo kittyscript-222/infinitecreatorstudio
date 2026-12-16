@@ -42,6 +42,8 @@ export const copySchema = z.object({
 });
 export type Copy = z.infer<typeof copySchema>;
 export const slideLayout = z.object({
+  focusX: z.number().int().min(0).max(100).optional(),
+  focusY: z.number().int().min(0).max(100).optional(),
   position: z.enum(["top", "middle", "bottom"]),
   alignment: z.enum(["inherit", "left", "center"]),
   scale: z.number().int().min(70).max(130),

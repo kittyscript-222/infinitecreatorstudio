@@ -1,3 +1,4 @@
+import { evidence } from "@/lib/intelligence";
 import Signals from "./trends/signals";
 import { trendingVideos } from "@/lib/trend-signals";
 import { customerProfiles } from "@/lib/db/customers";
@@ -59,7 +60,7 @@ export default async function Collection({
   const account = (await currentAccount()).active?.id;
   const s = await context(),
     db = content(s.userId, s.id);
-  const [items, p, offers, source, ledger, design, saved, people] =
+  const [items, p, offers, source, ledger, design, saved, people, measured] =
     await Promise.all([
       db.list(kind, 50, account),
       s.profile(),
@@ -69,6 +70,7 @@ export default async function Collection({
       kind === "carousel" ? kitFor(s.id, account) : null,
       kind === "trend" ? ideaBank(s.userId, s.id, account).keys() : [],
       kind === "trend" ? [] : customerProfiles(s.userId, s.id).list(),
+      kind === "trend" ? planning(s.userId, s.id).stats(account) : [],
     ]);
   const winner = expand
     ? (
@@ -174,9 +176,7 @@ export default async function Collection({
           ← Back to Idea Bank
         </Link>
       )}
-      {kind === "trend" && (
-        <Signals user={s.userId} id={s.id} account={account} />
-      )}
+      {kind === "trend" && <Signals posts={measured} />}
       {video && !publicVideo && (
         <p role="status">
           This example is no longer on the chart. Enter your own topic below.
@@ -185,6 +185,9 @@ export default async function Collection({
       <Shelf
         design={kind === "carousel" ? design?.design : undefined}
         saved={saved}
+        winners={evidence(measured, "Engagement", new Date()).map(
+          (w) => w.top.title,
+        )}
         brief={brief}
         userId={s.userId}
         winner={winner?.title}

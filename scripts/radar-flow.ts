@@ -59,6 +59,18 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     const ideas = page.locator(".bank-card");
     await ideas.nth(1).waitFor({ timeout: 10000 });
     assert.equal(await ideas.count(), 2);
+    await ideas.first().getByText("Shared collection · Assign").click();
+    await ideas.first().getByLabel("Label for managers").fill("Studio spring");
+    await button("Save shared label").click();
+    await ideas
+      .first()
+      .getByText("Shared collection · Studio spring")
+      .waitFor();
+    await page.reload({ waitUntil: "networkidle" });
+    await ideas
+      .first()
+      .getByText("Shared collection · Studio spring")
+      .waitFor();
     await ideas.first().getByText("Collection · Add").click();
     await ideas.first().getByLabel("Collection name").fill("Launch ideas");
     await button("Save collection").click();

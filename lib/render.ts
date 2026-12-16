@@ -28,15 +28,22 @@ export function draw(
   canvas.height = story ? 1920 : 1350;
   const c = canvas.getContext("2d")!,
     { fonts, palette } = d.style,
-    { alignment, size, position, shade } = layoutAt(d, i);
+    {
+      alignment,
+      size,
+      position,
+      shade,
+      focusX = 50,
+      focusY = 50,
+    } = layoutAt(d, i);
   c.fillStyle = palette[0];
   c.fillRect(0, 0, 1080, canvas.height);
   if (img) {
     const s = Math.max(1080 / img.width, canvas.height / img.height);
     c.drawImage(
       img,
-      (1080 - img.width * s) / 2,
-      (canvas.height - img.height * s) / 2,
+      ((1080 - img.width * s) * focusX) / 100,
+      ((canvas.height - img.height * s) * focusY) / 100,
       img.width * s,
       img.height * s,
     );

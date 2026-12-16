@@ -136,7 +136,16 @@ export function draftSignature(d: Draft) {
     palette,
     photo,
     d.style.layouts?.map((l) =>
-      l ? [l.position, l.alignment, l.scale, l.shade] : null,
+      l
+        ? [
+            l.position,
+            l.alignment,
+            l.scale,
+            l.shade,
+            l.focusX ?? 50,
+            l.focusY ?? 50,
+          ]
+        : null,
     ),
   ]);
 }

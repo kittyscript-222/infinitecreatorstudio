@@ -1,4 +1,5 @@
 "use client";
+import MonthCheck from "./month-check";
 import { reportFailure, withReference } from "@/lib/failures";
 import StudioEmpty from "@/app/studio-empty";
 import { overlap } from "@/lib/planner-slots";
@@ -146,6 +147,7 @@ export default function Calendar({
     [date, setDate] = useState(slot.slice(0, 10)),
     [notice, say] = useState(""),
     [busy, wait] = useState(false);
+  const [inspect, check] = useState(false);
   const monthKey = month.toString().slice(0, 7);
   const schedule = useSchedule(base, monthKey, loadMonth);
   const [pinned, pin] = useState<Item>();
@@ -369,6 +371,17 @@ export default function Calendar({
           </Link>
         </div>
       </div>
+      {schedule.ready && (
+        <details
+          className="panel mb-4"
+          onToggle={(e) => check(e.currentTarget.open)}
+        >
+          <summary>
+            Check monthly targets, repeated openings and Instagram grid
+          </summary>
+          {inspect && <MonthCheck groups={groups} length={month.daysInMonth} />}
+        </details>
+      )}
       {schedule.ready && monthly.length > 0 && (
         <div className="row mb-5">
           <span className="hint">

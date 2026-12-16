@@ -1,20 +1,23 @@
 import Link from "next/link";
-import { planning } from "@/lib/db/planning";
+import type { planning } from "@/lib/db/planning";
 import { leaders, safePostLink, trendingVideos } from "@/lib/trend-signals";
 
 export default async function Signals({
-  user,
-  id,
-  account,
+  posts,
 }: {
-  user: string;
-  id: string;
-  account?: string;
+  posts: Awaited<ReturnType<ReturnType<typeof planning>["stats"]>>;
 }) {
-  const [posts, videos] = await Promise.all([
-    planning(user, id).stats(account),
-    trendingVideos(),
-  ]);
+  const videos = await trendingVideos();
+  const now = Date.now();
+  const pace = videos
+    ?.flatMap((v) => {
+      const age = (now - Date.parse(v.publishedAt)) / 86400000;
+      return age >= 1 && age <= 14
+        ? [{ ...v, average: Math.round(v.viewCount / age) }]
+        : [];
+    })
+    .sort((a, b) => b.average - a.average)
+    .slice(0, 3);
   const recent = leaders(posts).slice(0, 12);
   return (
     <div className="fields mb-5">
@@ -79,6 +82,20 @@ export default async function Signals({
             <p>
               Examples are unavailable right now. You can still research below.
             </p>
+          )}
+          {pace && pace.length > 0 && (
+            <div className="panel fields">
+              <strong>Fast starts · last two weeks</strong>
+              <small>
+                Highest average views per day since publication among chart
+                entries aged 1–14 days. Averages can hide recent slowdowns.
+              </small>
+              {pace.map((v) => (
+                <Link key={v.id} className="blue" href={"/reels?video=" + v.id}>
+                  {v.average.toLocaleString("en-US")} views/day · {v.title} →
+                </Link>
+              ))}
+            </div>
           )}
           {videos.map((v) => (
             <div key={v.id} className="py-3">

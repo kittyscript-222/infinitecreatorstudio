@@ -116,13 +116,14 @@ export default function StudioTools({
             prepare={
               pending
                 ? undefined
-                : (v) => {
+                : (v, kind) => {
                     const f = field.current;
                     if (
                       !f ||
                       (f.value.trim() && !confirm("Replace the current topic?"))
                     )
                       return;
+                    if (kind) choose(kind);
                     f.value = v.slice(0, 1200);
                     f.focus();
                     show("");

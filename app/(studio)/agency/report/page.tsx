@@ -26,16 +26,16 @@ export default async function Page({
   );
   if (!profile) notFound();
   const now = new Date();
-  const rows = leaders(
-    await planning(userId, id).stats(profile.id),
-    now.getTime(),
-  );
+  const posts = await planning(userId, id).stats(profile.id);
+  const rows = leaders(posts, +now);
+  const prior = leaders(posts, +now - 30 * 86400000 - 1);
   return (
     <Report
       key={profile.id}
       handle={profile.handle}
       date={now.toISOString().slice(0, 10)}
       summary={totals(rows)}
+      previous={{ average: totals(prior).average, count: prior.length }}
       rows={rows.map(({ title, platform, published, reach, interactions }) => ({
         title,
         platform,

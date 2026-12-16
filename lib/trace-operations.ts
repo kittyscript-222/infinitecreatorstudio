@@ -40,6 +40,7 @@ export const operations = [
   "action.customers.actions.changeProfile",
   "action.data-deletion.action.requestPrivacy",
   "action.ideas.remove",
+  "action.ideas.label",
   "action.ideas.save.saveRadar",
   "action.join.action.submit",
   "action.join.join",

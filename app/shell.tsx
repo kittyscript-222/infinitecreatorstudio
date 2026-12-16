@@ -12,8 +12,6 @@ import {
   MessageSquare,
   Compass,
   FolderOpen,
-  Palette,
-  Zap,
   LogOut,
   Menu,
   Settings,
@@ -27,29 +25,37 @@ import StudioTools from "./studio-tools";
 import { studioMap } from "./studio-map";
 import ToolFinder from "./tool-finder";
 const primary = [
-  ["Home", "/overview", LayoutDashboard, []],
+  ["Home", "/overview", LayoutDashboard, ["/director"]],
   ["Discover", "/trends", Compass, ["/ideas"]],
   [
-    "My content",
+    "Create",
     "/content",
     FolderOpen,
     ["/carousels", "/reels", "/week", "/library", "/review"],
   ],
-  ["Calendar", "/planner", CalendarDays, []],
-  ["Inbox", "/agents", MessageSquare, ["/pipeline"]],
-  ["Analytics", "/performance", ChartColumn, []],
-  ["Brand kit", "/settings/design", Palette, ["/onboarding", "/customers"]],
-  ["Automations", "/automations", Zap, []],
+  ["Publish", "/planner", CalendarDays, ["/performance"]],
+  [
+    "Convert",
+    "/agents",
+    MessageSquare,
+    [
+      "/pipeline",
+      "/automations",
+      "/offers",
+      "/store",
+      "/audience",
+      "/audience/campaigns",
+    ],
+  ],
 ] as const;
 const auxiliary = [
   "/agency",
   "/settings/instagram",
   "/team",
   "/billing",
-  "/offers",
-  "/store",
-  "/audience",
-  "/audience/campaigns",
+  "/settings/design",
+  "/onboarding",
+  "/customers",
 ];
 export function Logout() {
   return (
@@ -95,14 +101,12 @@ export default async function Shell({
   );
   const nav = (
     <nav aria-label="Studio navigation">
-      {primary.map(([label, url, Icon, sub]) => {
+      {primary.map(([label, root, Icon, sub]) => {
+        const url = member && root === "/agents" ? "/offers" : root;
         if (!directory.some((t) => t.href === url)) return null;
         const selected = route === url || sub.some((p) => p === route);
         return (
-          <div
-            key={url}
-            className={url === "/settings/design" ? "studio-divider" : ""}
-          >
+          <div key={url}>
             <Link
               href={url}
               aria-current={route === url ? "page" : undefined}
@@ -113,15 +117,20 @@ export default async function Shell({
             </Link>
             {selected && sub.length > 0 && (
               <div className="nav-group">
-                {sub.map((href) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    aria-current={route === href ? "page" : undefined}
-                  >
-                    {directory.find((t) => t.href === href)?.name}
-                  </Link>
-                ))}
+                {sub
+                  .filter(
+                    (href) =>
+                      href !== url && directory.some((t) => t.href === href),
+                  )
+                  .map((href) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={route === href ? "page" : undefined}
+                    >
+                      {directory.find((t) => t.href === href)?.name}
+                    </Link>
+                  ))}
               </div>
             )}
           </div>

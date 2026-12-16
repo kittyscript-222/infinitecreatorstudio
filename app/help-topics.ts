@@ -1,6 +1,36 @@
 // Keep each task tied to a real destination so deep links can show relevant help.
 export const topics = [
   [
+    "/reels",
+    "Create",
+    "Build a campaign from one recording",
+    "Check captioned clips in Repurpose Studio and open Build a campaign from captions. Choose a start date, review the source timecodes and edit each draft. Editing clears approval. Download approved copy and dates before leaving this tab. Render videos separately. Nothing is scheduled automatically.",
+  ],
+  [
+    "/ideas",
+    "Planning",
+    "Organize ideas with your team",
+    "Use related terms to include common synonyms. Device collections stay private to this browser. Managers can open Shared collection on an idea and save a label for the team. Save an empty label to remove it.",
+  ],
+  [
+    "/planner",
+    "Publishing",
+    "Review your posting rhythm",
+    "Choose a weekly target in the month review. Check repeated openings, approvals and the planned Instagram order. The preview uses draft titles and excludes posts outside the calendar selection.",
+  ],
+  [
+    "/agency",
+    "Setup",
+    "Compare client results",
+    "Open a client report to compare engagement over two 30-day periods. Each period needs three measured posts. Draft recommendations from the leading post, edit the text and save a PDF through Print.",
+  ],
+  [
+    "/agents",
+    "Growth",
+    "Hand off a conversation",
+    "Open Conversation handoff to see the latest inbound time, questions and common terms in visible incoming messages. Read the original messages to confirm intent and check delivery before replying.",
+  ],
+  [
     "/director",
     "Home",
     "Plan with Content Director",

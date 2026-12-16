@@ -20,6 +20,7 @@ import { reserve } from "@/lib/db/limits";
 import { store } from "@/lib/commerce/store";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
+import { ideaBank } from "@/lib/db/idea-bank";
 import { evidence } from "@/lib/intelligence";
 
 const schema = z.object({
@@ -42,6 +43,34 @@ export async function askStudio(input: unknown): Promise<Brief | string> {
       const manager = s.role !== "member",
         db = planning(s.userId, s.id),
         now = new Date();
+      const lookup = question.match(
+        /(?:find|search|show)(?: me)?(?: my)?(?: saved| unused)? ideas?(?: about| on| for| matching)?\s+(.+)/i,
+      );
+      if (lookup) {
+        const q = lookup[1]
+          .trim()
+          .replace(/[?.!]$/, "")
+          .slice(0, 120);
+        const found = await ideaBank(s.userId, s.id, account).feed(
+          undefined,
+          1,
+          { q, related: "1" },
+        );
+        const href = "/ideas?" + new URLSearchParams({ q, related: "1" });
+        return {
+          title: "Matching ideas · " + found.total,
+          note: "Related words across saved ideas. Check the source for previous adaptations.",
+          steps: found.rows.length
+            ? found.rows.slice(0, 5).map((r) => ({
+                title: r.data.lines[0],
+                detail: r.data.platform + " · " + r.data.intent,
+                topic: r.data.topic,
+                href: "/content/" + r.id,
+                minutes: 5,
+              }))
+            : [{ title: "Try another search", detail: q, href, minutes: 2 }],
+        };
+      }
       const notes = intelligence(s.userId, s.id, account);
       if (
         /agenc|clients? (?:need|require)|^clients$|approval backlog/i.test(
@@ -264,7 +293,27 @@ export async function askStudio(input: unknown): Promise<Brief | string> {
           question,
         )
       ) {
-        const wins = evidence(posts, goal, now);
+        const source = question
+          .match(
+            /(?:best|winning|strongest)(?:[ -]performing)? (reel|carousel)/i,
+          )?.[1]
+          ?.toLowerCase();
+        const requested = question
+          .match(/(?:into|as|to) (?:a |an )?(carousel|reel|idea)/i)?.[1]
+          ?.toLowerCase();
+        const format =
+          requested === "carousel" ||
+          requested === "reel" ||
+          requested === "idea"
+            ? requested
+            : undefined;
+        const wins = evidence(
+          source
+            ? posts.filter((p) => p.format.toLowerCase().includes(source))
+            : posts,
+          goal,
+          now,
+        );
         return {
           title: "Follow-up opportunities",
           note:
@@ -273,6 +322,7 @@ export async function askStudio(input: unknown): Promise<Brief | string> {
             " rate per platform in the last 90 days. Posts need 100 reach and 24 hours of history.",
           steps: wins.length
             ? wins.map((w) => ({
+                format,
                 title: w.top.title,
                 detail:
                   w.network +
@@ -284,7 +334,9 @@ export async function askStudio(input: unknown): Promise<Brief | string> {
                   w.count +
                   " posts. Plan a follow-up with a new example.",
                 topic:
-                  "Create an original follow-up with a different example about " +
+                  "Create an original " +
+                  (format ?? "follow-up") +
+                  " with a different example about " +
                   w.top.title,
                 minutes: 15,
                 href: "/week?post=" + w.top.id,

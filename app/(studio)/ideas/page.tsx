@@ -37,10 +37,16 @@ export default async function Page({
     await searchParams;
   if (example || from || expand || compose === "1")
     return <Collection kind="idea" {...{ example, hook, from, expand }} />;
-  const { id, userId } = await context();
+  const { id, userId, role } = await context();
   const account = (await currentAccount()).active?.id;
   const filters = ideaFilters.parse(await searchParams);
-  const filtered = !!(filters.q || filters.channel || filters.origin);
+  const filtered = !!(
+    filters.group ||
+    filters.related ||
+    filters.q ||
+    filters.channel ||
+    filters.origin
+  );
   const selected = z.enum(intents).optional().catch(undefined).parse(goal);
   const feed = await ideaBank(userId, id, account).feed(
     selected,
@@ -52,9 +58,30 @@ export default async function Page({
     if (goal !== "All") params.set("goal", goal);
     if (filters.channel) params.set("channel", filters.channel);
     if (filters.origin) params.set("origin", filters.origin);
+    if (filters.group) params.set("group", filters.group);
+    if (filters.related) params.set("related", "1");
     if (filters.q) params.set("q", filters.q);
     if (n > 1) params.set("page", String(n));
     return params.size ? "/ideas?" + params : "/ideas";
+  }
+  async function share(pieceId: string, name: string, revision: number) {
+    "use server";
+    return track("action.ideas.label", async () => {
+      const c = await context(id);
+      if (
+        c.userId !== userId ||
+        c.role === "member" ||
+        (await currentAccount()).active?.id !== account
+      )
+        return false;
+      const ok = await ideaBank(c.userId, c.id, account).label(
+        pieceId,
+        name,
+        revision,
+      );
+      if (ok) revalidatePath("/ideas");
+      return ok;
+    });
   }
   async function remove(key: string, sequence: number) {
     "use server";
@@ -139,6 +166,38 @@ export default async function Page({
           <option value="studio">Studio drafts</option>
         </select>
         <button>Find ideas</button>
+        <details
+          style={{ gridColumn: "1 / -1" }}
+          open={!!(filters.related || filters.group)}
+        >
+          <summary>Related terms and shared collections</summary>
+          <div className="fields">
+            <label className="check">
+              <input
+                type="checkbox"
+                name="related"
+                value="1"
+                defaultChecked={!!filters.related}
+              />
+              Include related terms such as price, budget and cost
+            </label>
+            {role !== "member" && (
+              <label>
+                Shared collection
+                <select name="group" defaultValue={filters.group}>
+                  <option value="">All shared collections</option>
+                  {feed.groups.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <small>
+              Choose filters, then select Find ideas. Shared labels are visible
+              to managers on all devices.
+            </small>
+          </div>
+        </details>
       </Form>
       <div className="row my-4">
         <span className="hint">
@@ -153,6 +212,8 @@ export default async function Page({
       </div>
       {feed.rows.length ? (
         <Feed
+          share={role === "member" ? undefined : share}
+          sharedNames={feed.groups}
           workspace={id}
           account={account}
           ai={configured()}

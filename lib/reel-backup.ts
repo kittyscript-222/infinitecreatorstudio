@@ -60,6 +60,7 @@ const manifest = z
       format: z.enum(["portrait", "landscape", "square", "feed"]).optional(),
       fit: z.boolean().optional(),
       editorial: z.boolean().optional(),
+      roomReduction: z.boolean().optional(),
       voiceBalance: z.boolean().optional(),
       preservePauses: z.boolean().optional(),
       silence: z.boolean(),

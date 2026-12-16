@@ -18,7 +18,7 @@ export function Briefing({
 }: {
   userId: string;
   member: boolean;
-  prepare?: (topic: string) => void;
+  prepare?: (topic: string, format?: "idea" | "carousel" | "reel") => void;
 } & Scope) {
   const scope = JSON.stringify([userId, workspace, account]);
   const [saved, show] = useState<string[]>(() => shortcuts.get(scope) ?? []);
@@ -172,7 +172,7 @@ export function Briefing({
                         <button
                           type="button"
                           className="secondary small"
-                          onClick={() => prepare(step.topic!)}
+                          onClick={() => prepare(step.topic!, step.format)}
                         >
                           Use in a draft
                         </button>

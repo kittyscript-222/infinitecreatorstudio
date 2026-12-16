@@ -110,6 +110,14 @@ export default function Editor({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const [stories, vertical] = useState(!!item.data.story);
+  const [dragMode, mode] = useState<"swipe" | "text" | "photo">("swipe");
+  const drag = useRef<{
+    x: number;
+    y: number;
+    i: number;
+    pointer: number;
+  } | null>(null);
+  const [marker, mark] = useState<{ x: number; y: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const reel = d.kind === "reel",
     style = d.style,
@@ -919,12 +927,177 @@ export default function Editor({
               {broken ? (
                 <p role="alert">Choose a replacement photo or a solid color.</p>
               ) : null}
-              <canvas
-                hidden={broken}
-                ref={canvas}
-                aria-label={d.lines[i]}
-                className="artboard"
-              />
+              <div
+                className="actions-inline"
+                role="group"
+                aria-label="Slide interaction"
+              >
+                {(
+                  [
+                    "swipe",
+                    "text",
+                    ...(style.photo ? ["photo" as const] : []),
+                  ] as const
+                ).map((v) => (
+                  <button
+                    type="button"
+                    key={v}
+                    disabled={locked}
+                    aria-pressed={dragMode === v}
+                    className={dragMode === v ? "small" : "small secondary"}
+                    onClick={() => mode(v)}
+                  >
+                    {v === "swipe"
+                      ? "Swipe preview"
+                      : v === "text"
+                        ? "Place text"
+                        : "Frame photo"}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                {dragMode === "swipe"
+                  ? "Swipe across the preview or choose a slide below."
+                  : dragMode === "text"
+                    ? "Drag or tap to snap text to the left or centre at three heights."
+                    : "Drag the photo within the frame. Only cropped edges can move."}
+              </p>
+              <div
+                style={{
+                  position: "relative",
+                  maxWidth: 410,
+                  margin: "auto",
+                  width: "100%",
+                }}
+              >
+                <canvas
+                  style={{
+                    touchAction: dragMode === "swipe" ? "pan-y" : "none",
+                    cursor: dragMode === "swipe" ? "grab" : "crosshair",
+                    display: broken ? "none" : "block",
+                  }}
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary || e.button !== 0 || locked) return;
+                    drag.current = {
+                      x: e.clientX,
+                      y: e.clientY,
+                      i,
+                      pointer: e.pointerId,
+                    };
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (
+                      drag.current?.pointer !== e.pointerId ||
+                      dragMode === "swipe"
+                    )
+                      return;
+                    const box = e.currentTarget.getBoundingClientRect();
+                    mark({
+                      x: Math.max(
+                        0,
+                        Math.min(1, (e.clientX - box.left) / box.width),
+                      ),
+                      y: Math.max(
+                        0,
+                        Math.min(1, (e.clientY - box.top) / box.height),
+                      ),
+                    });
+                  }}
+                  onLostPointerCapture={(e) => {
+                    if (drag.current?.pointer === e.pointerId) {
+                      drag.current = null;
+                      mark(null);
+                    }
+                  }}
+                  onPointerUp={(e) => {
+                    const start = drag.current;
+                    if (!start || start.pointer !== e.pointerId) return;
+                    drag.current = null;
+                    mark(null);
+                    if (start.i !== i || locked) return;
+                    const box = e.currentTarget.getBoundingClientRect();
+                    const dx = e.clientX - start.x,
+                      dy = e.clientY - start.y;
+                    if (dragMode === "swipe") {
+                      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy))
+                        go(
+                          Math.min(
+                            d.lines.length - 1,
+                            Math.max(0, i + (dx < 0 ? 1 : -1)),
+                          ),
+                        );
+                    } else if (dragMode === "photo" && style.photo) {
+                      const bound = (v: number) =>
+                        Math.round(Math.max(0, Math.min(100, v)));
+                      place({
+                        focusX: bound(
+                          (layout.focusX ?? 50) - (dx * 100) / box.width,
+                        ),
+                        focusY: bound(
+                          (layout.focusY ?? 50) - (dy * 100) / box.height,
+                        ),
+                      });
+                    } else if (dragMode === "text") {
+                      const y = (e.clientY - box.top) / box.height;
+                      place({
+                        alignment:
+                          (e.clientX - box.left) / box.width < 0.35
+                            ? "left"
+                            : "center",
+                        position:
+                          y < 1 / 3 ? "top" : y > 2 / 3 ? "bottom" : "middle",
+                      });
+                    }
+                  }}
+                  hidden={broken}
+                  ref={canvas}
+                  aria-label={d.lines[i]}
+                  className="artboard"
+                />
+                {marker && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      pointerEvents: "none",
+                      position: "absolute",
+                      inset: 0,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        bottom: 0,
+                        left:
+                          (dragMode === "text"
+                            ? marker.x < 0.35
+                              ? 8
+                              : 50
+                            : marker.x * 100) + "%",
+                        borderLeft: "2px dashed #416bff",
+                      }}
+                    />
+                    <span
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        right: 0,
+                        top:
+                          (dragMode === "text"
+                            ? marker.y < 1 / 3
+                              ? 20
+                              : marker.y > 2 / 3
+                                ? 80
+                                : 50
+                            : marker.y * 100) + "%",
+                        borderTop: "2px dashed #416bff",
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
             </>
           )}
           <div className="tabs">
@@ -989,6 +1162,22 @@ export default function Editor({
                     }
                   />
                 </label>
+                {style.photo &&
+                  (["focusX", "focusY"] as const).map((axis) => (
+                    <label key={axis}>
+                      Crop {axis === "focusX" ? "horizontal" : "vertical"} ·{" "}
+                      {layout[axis] ?? 50}%
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={layout[axis] ?? 50}
+                        onChange={(e) =>
+                          place({ [axis]: Number(e.target.value) }, axis)
+                        }
+                      />
+                    </label>
+                  ))}
                 {style.photo && (
                   <label>
                     Photo shading · {layout.shade}%

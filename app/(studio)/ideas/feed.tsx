@@ -19,6 +19,8 @@ import { hookScore } from "@/lib/radar";
 const icons = { Instagram: Camera, TikTok: Music2, YouTube: Play };
 
 export default function Feed({
+  share,
+  sharedNames,
   rows,
   workspace,
   account,
@@ -29,7 +31,15 @@ export default function Feed({
   workspace: string;
   account?: string;
   ai: boolean;
-  rows: { id: string; data: Draft; sequence: number }[];
+  share?: (id: string, name: string, revision: number) => Promise<boolean>;
+  sharedNames: string[];
+  rows: {
+    group: string | null;
+    revision: number;
+    id: string;
+    data: Draft;
+    sequence: number;
+  }[];
   storage: string;
   remove: (id: string, sequence: number) => Promise<boolean>;
 }) {
@@ -164,6 +174,11 @@ export default function Feed({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
+      <datalist id="shared-labels">
+        {sharedNames.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       <datalist id="idea-collections">
         {names.map((n) => (
           <option key={n} value={n} />
@@ -185,7 +200,7 @@ export default function Feed({
               (!filter || groups[r.id] === filter) &&
               (viewHidden || !hidden.includes(r.id)),
           )
-          .map(({ id, data: d, sequence }) => {
+          .map(({ id, data: d, sequence, group, revision }) => {
             const Icon = icons[d.platform];
             const index = openings[id] ?? -1;
             const hook = d.variants[index] ?? d.lines[0];
@@ -210,6 +225,7 @@ export default function Feed({
                 <h3>{d.topic}</h3>
                 <details>
                   <summary>Collection · {groups[id] || "Add"}</summary>
+                  <small>Private on this device</small>
                   <form
                     className="fields"
                     onSubmit={(e) => {
@@ -246,6 +262,55 @@ export default function Feed({
                   </form>
                 </details>
                 <p>{d.caption}</p>
+                {share && (
+                  <details>
+                    <summary>Shared collection · {group || "Assign"}</summary>
+                    <form
+                      className="fields"
+                      key={revision}
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (busy) return;
+                        const name = String(
+                          new FormData(e.currentTarget).get("shared") ?? "",
+                        ).trim();
+                        wait(id);
+                        say("");
+                        try {
+                          say(
+                            (await share(id, name, revision))
+                              ? "Shared collection saved."
+                              : "The idea or collection changed. Reload before retrying.",
+                          );
+                        } catch (error) {
+                          reportFailure("ideas.read", error);
+                          say(
+                            "Couldn’t confirm this change. Reload to check the collection.",
+                          );
+                        } finally {
+                          wait("");
+                        }
+                      }}
+                    >
+                      <label>
+                        Label for managers
+                        <input
+                          list="shared-labels"
+                          name="shared"
+                          maxLength={48}
+                          defaultValue={group || ""}
+                        />
+                      </label>
+                      <small>
+                        Save a blank label to remove it. This applies across
+                        devices.
+                      </small>
+                      <button className="secondary small" disabled={!!busy}>
+                        Save shared label
+                      </button>
+                    </form>
+                  </details>
+                )}
                 {d.angle && (
                   <div className="bank-why">
                     <strong>Why it works</strong> · {d.angle}

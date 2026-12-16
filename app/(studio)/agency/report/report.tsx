@@ -1,4 +1,5 @@
 "use client";
+import { engagementChange } from "@/lib/client-insights";
 import Link from "next/link";
 import { useState } from "react";
 import styles from "./report.module.css";
@@ -13,11 +14,13 @@ export default function Report({
   handle,
   date,
   summary,
+  previous,
   rows,
 }: {
   handle: string;
   date: string;
   summary: { reach: number; total: number; average: number };
+  previous: { average: number; count: number };
   rows: Row[];
 }) {
   const [name, brand] = useState("");
@@ -54,6 +57,34 @@ export default function Report({
             onChange={(e) => write(e.target.value)}
           />
         </label>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!rows.length || !summary.total}
+          onClick={() => {
+            if (
+              notes.trim() &&
+              !window.confirm("Replace the current recommendations?")
+            )
+              return;
+            const first = rows[0];
+            write(
+              "“" +
+                first.title.slice(0, 180) +
+                "” on " +
+                first.platform +
+                " led with " +
+                first.interactions +
+                " interactions on a reach of " +
+                first.reach +
+                " (" +
+                ((100 * first.interactions) / first.reach).toFixed(1) +
+                "% engagement). Test a different opening on the same topic and format. Compare engagement after the same number of days.",
+            );
+          }}
+        >
+          Draft recommendations
+        </button>
         <button disabled={!rows.length} onClick={() => window.print()}>
           Print or save PDF
         </button>
@@ -81,6 +112,14 @@ export default function Report({
               {summary.total.toLocaleString("en-US")} interactions across{" "}
               {summary.reach.toLocaleString("en-US")} summed post reach. Viewers
               may appear more than once.
+            </p>
+            <p>
+              {engagementChange({ ...summary, count: rows.length }, previous)}
+            </p>
+            <p className="hint">
+              Compares post groups using metrics available today. Older posts
+              have had longer to collect interactions. The 200-result limit can
+              truncate either group.
             </p>
             {notes && (
               <>

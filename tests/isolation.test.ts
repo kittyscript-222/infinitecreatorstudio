@@ -202,6 +202,21 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         bank.save("reset", 1),
       ]);
       assert.equal(one, two);
+      assert.equal(await bank.label(one, "Spring", 0), true);
+      assert.equal(await bank.label(one, "Conflict", 0), false);
+      assert.equal(
+        (await bank.feed(undefined, 1, { group: "Spring" })).total,
+        1,
+      );
+      assert.deepEqual(
+        (await ideaBank(w.person.id, w.id, "two").feed(undefined, 1)).groups,
+        [],
+      );
+      assert.equal(
+        await ideaBank(b.person.id, b.id, "one").label(one, "Other", 1),
+        false,
+      );
+      assert.equal(await bank.label(one, "", 1), true);
       assert.deepEqual(await bank.keys(), ["reset:1"]);
       assert.deepEqual(await ideaBank(w.person.id, w.id).keys(), []);
       assert.deepEqual(await ideaBank(w.person.id, w.id, "two").keys(), []);

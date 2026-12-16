@@ -1,3 +1,4 @@
+import { handoff } from "@/lib/client-insights";
 import Practice from "./practice";
 import { customerProfiles } from "@/lib/db/customers";
 import { intelligence } from "@/lib/db/intelligence";
@@ -127,6 +128,7 @@ export default async function Page({
   )
     redirect("/agents");
   const { lead, thread, incoming, attempt } = detail || {};
+  const brief = handoff(thread ?? []);
   const plan =
     lead && incoming ? replyPlan(incoming, lead, products, rule) : undefined;
   const rev = lead?.revision || 0,
@@ -449,6 +451,33 @@ export default async function Page({
               )}
               {lead.turns} of {rule.cap} replies
             </div>
+            <details className="inset">
+              <summary>Conversation handoff</summary>
+              {brief.latest ? (
+                <>
+                  <p>Last inbound · {brief.latest} UTC</p>
+                  <p>Messages containing a question mark · {brief.questions}</p>
+                  <p>
+                    Keyword matches in visible incoming messages ·{" "}
+                    {brief.themes.join(" · ") || "No matches"}
+                  </p>
+                </>
+              ) : (
+                <p>No incoming messages in this view.</p>
+              )}
+              <p>
+                {lead.blocked
+                  ? "Do not contact this account."
+                  : detail?.pending
+                    ? "Verify delivery before taking action."
+                    : lead.paused
+                      ? "A person is handling this thread. Check the latest notes before continuing."
+                      : "Review the latest message and confirm the lead’s stage."}
+              </p>
+              <Link className="blue" href="/customers">
+                Review customer objections →
+              </Link>
+            </details>
             {detail?.pending && (
               <div className="inset fields" id="delivery-review">
                 <strong>

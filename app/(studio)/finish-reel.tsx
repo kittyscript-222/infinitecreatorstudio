@@ -315,7 +315,9 @@ export default function FinishReel({
     },
   }));
   const eligible = sources.length >= 2 && sources[0].duration >= duration;
+  const [past, rememberSettings] = useState<Settings[]>([]);
   function adjust(change: Partial<Settings>) {
+    rememberSettings((p) => [...p.slice(-19), settings]);
     configure({
       ...settings,
       ...change,
@@ -640,6 +642,7 @@ export default function FinishReel({
               )
             )
               return;
+            rememberSettings([]);
             configure(defaults);
             fail("");
             tell("");
@@ -749,6 +752,20 @@ export default function FinishReel({
             </div>
           </details>
         )}
+        {past.length > 0 && (
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => {
+              configure(past[past.length - 1]);
+              rememberSettings(past.slice(0, -1));
+              fail("");
+              tell("Previous settings restored. Preview to see this version.");
+            }}
+          >
+            Undo settings change
+          </button>
+        )}
         {recordingScope && <StyleLab adjust={adjust} />}
         <label>
           Edit with text
@@ -828,7 +845,7 @@ export default function FinishReel({
               value={settings.speed}
               onChange={(e) => adjust({ speed: +e.target.value })}
             >
-              {[0.8, 1, 1.1, 1.2, 1.5].map((n) => (
+              {[0.8, 0.95, 1, 1.05, 1.08, 1.1, 1.2, 1.5].map((n) => (
                 <option key={n} value={n}>
                   {n}×
                 </option>
@@ -856,6 +873,7 @@ export default function FinishReel({
               "voiceBalance",
               "Balance voice · soften rumble, even out speech and lower music under dialogue",
             ],
+            ["roomReduction", "Reduce steady room noise between phrases"],
             ["track", "Follow movement and detail"],
             ["highlight", "Highlight words as they play"],
             ["silence", "Trim quiet pauses"],

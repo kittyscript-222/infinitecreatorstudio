@@ -37,6 +37,7 @@ export function framing(
 }
 export type Settings = {
   editorial?: boolean;
+  roomReduction?: boolean;
   voiceBalance?: boolean;
   preservePauses?: boolean;
   format?: Format;
@@ -93,6 +94,27 @@ export function instructions(text: string): Partial<Settings> {
   if (/fit (the )?(whole |entire )?(image|frame|video)|no crop/.test(s))
     changes.fit = true;
   else if (/fill (the )?frame/.test(s)) changes.fit = false;
+  if (/documentary|slower|more intimate|gentler pace/.test(s)) {
+    Object.assign(changes, {
+      editorial: true,
+      highlight: false,
+      voiceBalance: true,
+      speed: /slower|more intimate/.test(s) ? 0.95 : 1,
+      transition: "cut",
+      silence: false,
+    });
+    if (s.includes("documentary")) changes.grade = "cinematic";
+  }
+  if (
+    /reduce (?:the )?(?:room|background) noise|noise reduction|denoise/.test(s)
+  )
+    changes.roomReduction = true;
+  if (
+    /keep (?:the )?room tone|no noise reduction|without noise reduction/.test(s)
+  )
+    changes.roomReduction = false;
+  if (/quieter music|lower (?:the )?music/.test(s)) changes.volume = 10;
+  if (/mute (?:the )?music/.test(s)) changes.volume = 0;
   if (/cinematic|film look/.test(s)) {
     changes.grade = "cinematic";
     changes.transition = "fade";

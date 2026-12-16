@@ -1,4 +1,4 @@
-import { balanceVoice, limitPeaks } from "./reel-audio";
+import { quietRoom, balanceVoice, limitPeaks } from "./reel-audio";
 import {
   highlightGroups,
   phraseCues,
@@ -268,6 +268,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   }
   const { clips, sound, captions: words, duration } = timeline(job, pcm);
   const settings = job.settings;
+  if (settings.roomReduction) quietRoom(sound, rate);
   if (settings.voiceBalance) balanceVoice(sound);
   if (job.music) {
     const music = open(job.music);

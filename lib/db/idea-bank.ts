@@ -1,4 +1,5 @@
-import { and, desc, eq, sql, count } from "drizzle-orm";
+import { relatedTerms } from "../idea-search";
+import { or, and, desc, eq, sql, count } from "drizzle-orm";
 import { z } from "zod";
 import { platform, draftSchema, type Draft } from "../ai/model";
 import { formats } from "../radar";
@@ -6,7 +7,14 @@ import { themes } from "../themes";
 import { scopedDb } from "./scoped";
 import { pieces, history } from "./schema";
 
+const groupName = z
+  .string()
+  .trim()
+  .max(48)
+  .regex(/^[^\p{Cc}]*$/u);
 export const ideaFilters = z.object({
+  group: groupName.catch(""),
+  related: z.literal("1").optional().catch(undefined),
   q: z.string().trim().max(120).catch(""),
   channel: z.enum(platform).optional().catch(undefined),
   origin: z.enum(["radar", "studio"]).optional().catch(undefined),
@@ -21,6 +29,29 @@ export function ideaBank(user: string, workspace: string, account?: string) {
   const ideas = and(scope, eq(pieces.kind, "idea"));
   const bank = and(ideas, sql`${pieces.data}->>'radarKey' is not null`);
   return {
+    label: (pieceId: string, input: string, revision: number) =>
+      run(async (tx, role) => {
+        if (
+          role === "member" ||
+          !Number.isSafeInteger(revision) ||
+          revision < 0
+        )
+          return false;
+        const key = "studio/idea/" + z.uuid().parse(pieceId);
+        const data = JSON.stringify({ name: groupName.parse(input) });
+        const [row] = await tx
+          .select({ id: pieces.id })
+          .from(pieces)
+          .where(and(ideas, eq(pieces.id, pieceId)))
+          .for("share");
+        if (!row) return false;
+        const changed = await tx.execute(
+          revision
+            ? sql`update account_kits set kit=${data}::jsonb,revision=revision+1 where workspace_id=${workspace} and brand=${key} and revision=${revision} returning revision`
+            : sql`insert into account_kits(workspace_id,brand,kit) values(${workspace},${key},${data}::jsonb) on conflict do nothing returning revision`,
+        );
+        return changed.rows.length === 1;
+      }),
     count: () =>
       run(
         async (tx) =>
@@ -49,9 +80,20 @@ export function ideaBank(user: string, workspace: string, account?: string) {
       input: unknown = {},
     ) =>
       run(async (tx) => {
-        const { q, origin, channel } = ideaFilters.parse(input);
+        const { q, origin, channel, group, related } = ideaFilters.parse(input);
+        const label = sql<string>`(select k.kit->>'name' from account_kits k where k.workspace_id=${workspace} and k.brand='studio/idea/'||${pieces.id}::text)`;
+        const revision = sql<number>`coalesce((select k.revision from account_kits k where k.workspace_id=${workspace} and k.brand='studio/idea/'||${pieces.id}::text),0)`;
+        const groups = (
+          await tx.selectDistinct({ name: label }).from(pieces).where(ideas)
+        )
+          .map((r) => r.name)
+          .filter(Boolean)
+          .sort();
+        const relatedGroups = related ? relatedTerms(q) : [];
+        const searchable = sql`lower(concat_ws(' ',${pieces.title},${pieces.data}->>'topic',${pieces.data}->>'caption',${pieces.data}->>'angle',${pieces.data}->>'lines',${pieces.data}->>'variants'))`;
         const where = and(
           ideas,
+          group ? sql`${label}=${group}` : undefined,
           goal ? eq(pieces.intent, goal) : undefined,
           origin === "radar"
             ? bank
@@ -59,9 +101,15 @@ export function ideaBank(user: string, workspace: string, account?: string) {
               ? sql`${pieces.data}->>'radarKey' is null`
               : undefined,
           channel ? sql`${pieces.data}->>'platform'=${channel}` : undefined,
-          q
-            ? sql`strpos(lower(concat_ws(' ',${pieces.title},${pieces.data}->>'topic',${pieces.data}->>'caption',${pieces.data}->>'angle',${pieces.data}->'lines'->>0,${pieces.data}->'variants'->>0,${pieces.data}->'variants'->>1,${pieces.data}->'variants'->>2)),lower(${q}))>0`
-            : undefined,
+          relatedGroups.length
+            ? and(
+                ...relatedGroups.map((g) =>
+                  or(...g.map((term) => sql`strpos(${searchable},${term})>0`)),
+                ),
+              )
+            : q
+              ? sql`strpos(lower(concat_ws(' ',${pieces.title},${pieces.data}->>'topic',${pieces.data}->>'caption',${pieces.data}->>'angle',${pieces.data}->'lines'->>0,${pieces.data}->'variants'->>0,${pieces.data}->'variants'->>1,${pieces.data}->'variants'->>2)),lower(${q}))>0`
+              : undefined,
         );
         const [{ total }] = await tx
           .select({ total: count() })
@@ -72,6 +120,8 @@ export function ideaBank(user: string, workspace: string, account?: string) {
         const rows = await tx
           .select({
             id: pieces.id,
+            group: label,
+            revision,
             sequence: pieces.sequence,
             data: pieces.data,
           })
@@ -80,7 +130,7 @@ export function ideaBank(user: string, workspace: string, account?: string) {
           .orderBy(desc(pieces.createdAt), desc(pieces.id))
           .limit(24)
           .offset((page - 1) * 24);
-        return { rows, page, pages, total };
+        return { rows, page, pages, total, groups };
       }),
     save: (key: string, index: number) =>
       run(async (tx) => {

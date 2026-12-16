@@ -31,6 +31,7 @@ const names = {
 };
 export default function Shelf({
   design,
+  winners,
   saved,
   account,
   brief,
@@ -49,6 +50,7 @@ export default function Shelf({
   ai,
 }: {
   design?: Design;
+  winners: string[];
   saved: string[];
   account?: string;
   userId: string;
@@ -520,6 +522,9 @@ export default function Shelf({
       </div>
       {kind === "trend" ? (
         <RadarIndex
+          winners={winners}
+          pillars={pillars}
+          offerNames={offers.map((o) => o.name)}
           workspace={id}
           account={account}
           saved={saved}

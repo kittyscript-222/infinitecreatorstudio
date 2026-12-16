@@ -169,6 +169,9 @@ type Card = {
 export default function RadarIndex({
   workspace,
   account,
+  winners,
+  pillars,
+  offerNames,
   saved,
   items,
   storage,
@@ -176,6 +179,9 @@ export default function RadarIndex({
 }: {
   workspace: string;
   account?: string;
+  winners: string[];
+  pillars: string[];
+  offerNames: string[];
   saved: string[];
   items: (typeof pieces.$inferSelect)[];
   storage: string;
@@ -249,7 +255,10 @@ export default function RadarIndex({
     cards.sort((a, b) => hookScore(b.hooks) - hookScore(a.hooks));
   if (order === "recent")
     cards.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-  const matches = order === "personal" ? preferences(all, marks, hidden) : null;
+  const matches =
+    order === "personal"
+      ? preferences(all, marks, hidden, { winners, pillars, offerNames })
+      : null;
   if (matches)
     cards.sort(
       (a, b) =>
@@ -353,8 +362,12 @@ export default function RadarIndex({
       {error && <p role="alert">{error}</p>}
       {matches && (
         <p className="hint" role="status">
-          {marks.size || hidden.length
-            ? "Sorted by shared title words, goals and platforms from saves and dismissals in this index."
+          {marks.size ||
+          hidden.length ||
+          winners.length ||
+          pillars.length ||
+          offerNames.length
+            ? "Sorted by saved and dismissed examples, content pillars, offers and topics from above-median engagement leaders."
             : "Save or dismiss examples to personalise this order."}
         </p>
       )}
@@ -387,6 +400,9 @@ export default function RadarIndex({
                 </span>
               </div>
               <h2>{c.title}</h2>
+              {matches?.get(c.id)?.fit.map((v) => (
+                <small key={v}>{v}</small>
+              ))}
               {matches?.get(c.id)?.reason && (
                 <small>
                   Similar to your saves · {matches.get(c.id)?.reason}

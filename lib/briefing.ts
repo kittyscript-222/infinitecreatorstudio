@@ -9,6 +9,7 @@ export type Step = {
   href: string;
   minutes: number;
   topic?: string;
+  format?: "idea" | "carousel" | "reel";
 };
 export type Brief = { title: string; note: string; steps: Step[] };
 const day = 86400000;
@@ -223,6 +224,37 @@ export function reviewCopy(
           objection.concern +
           " Suggested response from the profile: " +
           objection.answer,
+      );
+  }
+  if (brain || customer) {
+    const signals = [
+      ...(brain?.avoid || customer?.avoid
+        ? [{ pass: !avoid.length, name: "avoided wording" }]
+        : []),
+      ...(customer?.language || brain?.language
+        ? [{ pass: used.length > 0, name: "reader vocabulary" }]
+        : []),
+      { pass: !repeated, name: "distinct lines" },
+      { pass: words(lines[0] ?? "").length <= 12, name: "concise opening" },
+    ];
+    findings.unshift(
+      "Writing checklist · " +
+        signals.filter((s) => s.pass).length +
+        "/" +
+        signals.length +
+        " passed. " +
+        signals.map((s) => (s.pass ? "✓ " : "Review ") + s.name).join(" · "),
+    );
+    if (customer)
+      findings.push(
+        {
+          unaware:
+            "Start with a moment they recognise before naming the problem.",
+          problem_aware: "Explain what they can try next and why it helps.",
+          solution_aware:
+            "Show a concrete difference between the options they are comparing.",
+          ready: "Give a clear next step and address any remaining hesitation.",
+        }[customer.stage],
       );
   }
   return findings.length

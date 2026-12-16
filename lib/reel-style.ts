@@ -5,6 +5,7 @@ import { z } from "zod";
 export const reelStyle = z.object({
   preservePauses: z.boolean().optional(),
   editorial: z.boolean().default(false),
+  roomReduction: z.boolean().optional(),
   voiceBalance: z.boolean().default(false),
   format: z
     .enum(["portrait", "square", "feed", "landscape"])

@@ -1,4 +1,5 @@
 "use client";
+import Pack from "./campaign-pack";
 import { overlaps } from "@/lib/creative-review";
 import Link from "next/link";
 import { queueRecording } from "@/app/recording";
@@ -666,7 +667,7 @@ export default function MomentCuts({
         runs on the first batch. Keep this tab open and visible. On supported
         devices, the screen stays awake during processing.
       </p>
-      {styleScope && included.length > 0 && (
+      {styleScope && clips.length > 0 && (
         <details className="panel">
           <summary>
             Repurpose Studio · {included.length} picks ·{" "}
@@ -694,6 +695,16 @@ export default function MomentCuts({
               ))}
             </>
           )}
+          <Pack
+            key={styleScope}
+            scope={styleScope}
+            ai={!!workspace}
+            clips={included.map((c, i) => ({
+              start: c.start,
+              length: c.length,
+              text: transcripts[i],
+            }))}
+          />
           {combined.length > 50000 ? (
             <p>Choose fewer picks to stay under 50,000 characters.</p>
           ) : (

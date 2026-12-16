@@ -2,6 +2,12 @@
 import { reportFailure } from "@/lib/failures";
 import { takeRecording } from "@/app/recording";
 import { strategy } from "@/lib/strategy";
+import {
+  campaignCards,
+  campaignDates,
+  formatEvidence,
+  transcriptHighlights,
+} from "@/lib/director";
 import Director from "./director";
 import Kit, { type ReadKit } from "./kit";
 import CustomerPicker from "@/app/customer-picker";
@@ -32,7 +38,12 @@ import VoiceNote from "../voice-note";
 import Capture from "./capture";
 
 type Props = {
-  idea?: { title: string; notes: string; platform: Card["platform"] };
+  idea?: {
+    watchUrl?: string;
+    title: string;
+    notes: string;
+    platform: Card["platform"];
+  };
   seed?: string;
   cloud: CloudProps;
   occupied: string[];
@@ -79,6 +90,7 @@ export default function WeekBoard({
 }: Props) {
   const [incoming, receive] = useState("");
   const transferred = useRef(false);
+  const angle = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (
       transferred.current ||
@@ -360,11 +372,46 @@ export default function WeekBoard({
       </div>
       {idea && (
         <section className="panel fields">
-          <div className="eyebrow">From Idea Bank · {idea.platform}</div>
+          <div className="eyebrow">
+            {idea.watchUrl ? "Competitor watchlist" : "From Idea Bank"} ·{" "}
+            {idea.platform}
+          </div>
           <h2>{idea.title}</h2>
+          {idea.watchUrl && (
+            <>
+              <a href={idea.watchUrl} rel="noreferrer" target="_blank">
+                View original post ↗
+              </a>
+              <label>
+                Your angle
+                <input
+                  key={idea.watchUrl}
+                  ref={angle}
+                  required
+                  minLength={2}
+                  maxLength={150}
+                  placeholder="What did you try, and what happened?"
+                />
+              </label>
+            </>
+          )}
           <button
             disabled={busy || !start}
             onClick={() => {
+              const topic = (
+                idea.watchUrl ? (angle.current?.value ?? "") : idea.title
+              )
+                .trim()
+                .slice(0, 150);
+              if (topic.length < 2) {
+                angle.current?.focus();
+                say(
+                  idea.watchUrl
+                    ? "Add your own angle to start a plan."
+                    : "Choose a longer opening in Idea Bank.",
+                );
+                return;
+              }
               if (
                 (week.cards.length || week.topic || source) &&
                 !confirm(
@@ -372,11 +419,6 @@ export default function WeekBoard({
                 )
               )
                 return;
-              const topic = idea.title.trim().slice(0, 150);
-              if (topic.length < 2) {
-                say("Choose a longer opening in Idea Bank.");
-                return;
-              }
               setSource(idea.notes);
               setTarget(idea.platform);
               save({
@@ -438,6 +480,53 @@ export default function WeekBoard({
               }}
             >
               Create seven drafts · Free
+            </button>
+            <button
+              className="secondary"
+              disabled={busy || pending}
+              onClick={() => {
+                if (
+                  (week.cards.length || week.topic || source) &&
+                  !confirm(
+                    "Replace this working plan? Saved drafts stay in My content.",
+                  )
+                )
+                  return;
+                const date = Temporal.Now.plainDateISO().toString();
+                const dates = campaignDates(date, 7, occupied);
+                if (!dates.length) {
+                  say(
+                    "The next 30 days are fully booked. Choose another start date in the planner.",
+                  );
+                  return;
+                }
+                const topic = (
+                  transcriptHighlights(incoming, 1)[0] ?? incoming
+                ).slice(0, 150);
+                const cards = campaignCards(
+                  dates,
+                  topic,
+                  incoming,
+                  target,
+                  false,
+                  formatEvidence(posts, target, "Engagement", now).preferred,
+                );
+                setSource(incoming);
+                receive("");
+                setStart(date);
+                save({ ...week, topic, offer: "", cards });
+                say(
+                  cards.length +
+                    " recording briefs ready. Scheduled dates skipped. Review before creating drafts.",
+                );
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById("campaign-results")
+                    ?.scrollIntoView({ block: "start" }),
+                );
+              }}
+            >
+              Plan 30 days from this recording
             </button>
             <button
               className="secondary"

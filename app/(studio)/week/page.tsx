@@ -1,3 +1,6 @@
+import { digest } from "@/lib/db/scoped";
+import { intelligence } from "@/lib/db/intelligence";
+import { workspaceLimits } from "@/lib/db/tier";
 import { track } from "@/lib/trace";
 import { z } from "zod";
 import { score } from "@/lib/ai/model";
@@ -24,15 +27,34 @@ export const metadata = workspacePage("Weekly Planner");
 export default async function WeekPage({
   searchParams,
 }: {
-  searchParams: Promise<{ post?: string; idea?: string; campaign?: string }>;
+  searchParams: Promise<{
+    post?: string;
+    idea?: string;
+    campaign?: string;
+    watch?: string;
+    version?: string;
+  }>;
 }) {
-  const { post, campaign, idea } = await searchParams;
+  const { post, campaign, idea, watch, version } = await searchParams;
   const s = await context(),
     { active } = await currentAccount(),
     account = active?.id,
     id = s.id,
     user = s.userId;
   const db = content(user, id);
+  const refs =
+    watch !== undefined &&
+    s.role !== "member" &&
+    (await workspaceLimits(user, id)).automatic
+      ? await intelligence(user, id, account).watch.read()
+      : null;
+  const candidate = refs?.value?.[Number(watch)];
+  const reference =
+    candidate &&
+    version ===
+      digest(JSON.stringify([id, account, refs?.revision, candidate.url]))
+      ? candidate
+      : null;
   const [
     posts,
     offers,
@@ -192,6 +214,11 @@ export default async function WeekPage({
         Creative director · {active ? "@" + active.handle : "All accounts"}
       </div>
       <h1>Create my week</h1>
+      {watch !== undefined && !reference && (
+        <p role="alert">
+          Source unavailable. Check your profile and reopen the watchlist.
+        </p>
+      )}
       {idea && !selectedIdea && (
         <p role="alert">
           Idea unavailable. Check the selected profile and Idea Bank.
@@ -201,13 +228,20 @@ export default async function WeekPage({
         key={user + id + account}
         storage={JSON.stringify([user, id, account])}
         idea={
-          selectedIdea
+          reference
             ? {
-                title: selectedIdea.lines[0],
-                notes: selectedIdea.caption,
-                platform: selectedIdea.platform,
+                title: reference.title,
+                watchUrl: reference.url,
+                notes: "",
+                platform: reference.network,
               }
-            : undefined
+            : selectedIdea
+              ? {
+                  title: selectedIdea.lines[0],
+                  notes: selectedIdea.caption,
+                  platform: selectedIdea.platform,
+                }
+              : undefined
         }
         seed={posts.find((p) => p.id === post)?.id}
         occupied={occupied}

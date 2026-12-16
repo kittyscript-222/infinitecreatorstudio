@@ -27,6 +27,7 @@ export default function StudioPicker({
   const useNavigation = [
     "/agents",
     "/pipeline",
+    "/director",
     "/performance",
     "/week",
     "/settings/instagram",

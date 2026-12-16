@@ -1,6 +1,6 @@
 // The same destinations power the rail, tool finder and contextual shortcuts.
 export const studioGroups = [
-  ["Home", ["overview", "review"]],
+  ["Home", ["overview", "director", "review"]],
   [
     "Create",
     ["week", "trends", "ideas", "carousels", "reels", "library", "content"],
@@ -23,6 +23,13 @@ const tools: Record<Key, Entry> = {
     "/overview",
     "Resume a draft, check deadlines and see what needs your attention.",
     ["week", "review", "planner"],
+  ],
+  director: [
+    "Content Director",
+    "/director",
+    "Set Brand Brain guidance, compare competitors and track revenue.",
+    ["performance", "week", "onboarding"],
+    true,
   ],
   week: [
     "Create my week",

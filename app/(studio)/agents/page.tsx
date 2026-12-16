@@ -1,3 +1,4 @@
+import { intelligence } from "@/lib/db/intelligence";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
@@ -197,7 +198,13 @@ export default async function Page({
       redirect(back + result);
     });
   }
-  async function write() {
+  const canUseNotes = !!(
+    connection &&
+    lead?.connection === connection &&
+    !practice &&
+    (await objectionNotes(s.userId, id, connection))
+  );
+  async function write(useNotes: boolean) {
     "use server";
     return track("action.agents.write", async () => {
       if (!configured() || !key) return { error: "AI is unavailable." };
@@ -219,6 +226,15 @@ export default async function Page({
       const plan = replyPlan(row.incoming, row.lead, offers, r);
       if (plan.reason || !plan.offer)
         return { error: plan.reason || "Select an offer." };
+      const notes =
+        useNotes === true &&
+        connection &&
+        row.lead.connection === connection &&
+        connection !== "practice"
+          ? await objectionNotes(c.userId, id, connection)
+          : undefined;
+      if (useNotes === true && !notes)
+        return { error: "Brand guidance changed. Refresh before drafting." };
       const ledger = content(c.userId, id),
         job = randomUUID(),
         reservation = await ledger.reserve(job, "reply", true);
@@ -228,6 +244,8 @@ export default async function Page({
           row.incoming.body,
           plan.offer,
           p.voiceSummary || "",
+          fetch,
+          notes,
         );
         if (await ledger.finishReply(job, row.incoming.id)) return { text };
       } catch (failure) {
@@ -556,6 +574,7 @@ export default async function Page({
                 suggestion={plan.suggestion}
                 reply={reply}
                 write={write}
+                canUseNotes={canUseNotes}
                 practice={practice}
                 live={live()}
                 ai={configured()}
@@ -582,4 +601,13 @@ export default async function Page({
       </div>
     </Shell>
   );
+}
+
+async function objectionNotes(
+  user: string,
+  workspace: string,
+  profile: string,
+) {
+  const { value } = await intelligence(user, workspace, profile).brain.read();
+  return value?.useAI ? value.objections : undefined;
 }

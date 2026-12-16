@@ -1,6 +1,12 @@
 // Keep each task tied to a real destination so deep links can show relevant help.
 export const topics = [
   [
+    "/director",
+    "Home",
+    "Plan with Content Director",
+    "Choose a profile before saving Brand Brain notes. Managers can opt in to use them in Claude writing. Compare posts with their platform median and open an experiment in Create my week. Pro and Elite include competitor comparisons and manual outcomes alongside attributed Studio orders. Elite managers can select a client and enter a fee and delivery costs for each month.",
+  ],
+  [
     "/overview",
     "Home",
     "Find your next task",

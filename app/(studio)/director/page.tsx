@@ -1,0 +1,477 @@
+import { digest } from "@/lib/db/scoped";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import Shell from "@/app/shell";
+import { workspacePage } from "@/lib/site-metadata";
+import { currentAccount } from "@/lib/account";
+import { context } from "@/lib/context";
+import { intelligence } from "@/lib/db/intelligence";
+import { evidence, margin } from "@/lib/intelligence";
+import { planning } from "@/lib/db/planning";
+import { workspaceLimits } from "@/lib/db/tier";
+import { store } from "@/lib/commerce/store";
+import { attribution } from "@/lib/week";
+import { platform } from "@/lib/ai/model";
+import { content } from "@/lib/db/content";
+import { Edit } from "./form";
+import css from "./director.module.css";
+export const metadata = workspacePage("Content Director");
+const prompts = [
+  ["audience", "Who should recognize themselves in this post?"],
+  ["language", "Which phrases do they use?"],
+  ["stories", "What stories can we tell firsthand?"],
+  ["beliefs", "What do you believe about your work?"],
+  ["avoid", "What should your copy leave out?"],
+  ["objections", "What objections come up? How do you answer them?"],
+] as const;
+const money = (amount: number, currency = "USD") =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
+    amount / 100,
+  );
+export default async function Director({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; post?: string }>;
+}) {
+  const s = await context();
+  if (s.role === "member") redirect("/overview");
+  const { active } = await currentAccount(),
+    account = active?.id;
+  const now = new Date(),
+    params = await searchParams;
+  const month =
+    params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)
+      ? params.month
+      : now.toISOString().slice(0, 7);
+  const db = intelligence(s.userId, s.id, account);
+  const access = await workspaceLimits(s.userId, s.id);
+  const [brain, posts, watch, ledger, orders, profile] = await Promise.all([
+    db.brain.read(),
+    planning(s.userId, s.id).stats(account),
+    access.automatic ? db.watch.read() : null,
+
+    access.portal && account ? db.costs.read() : null,
+    access.automatic ? store(s.userId, s.id).orders() : [],
+    s.profile(),
+  ]);
+  const results = access.automatic
+    ? await db.outcomesFor(posts.map((p) => p.id))
+    : null;
+  const examples = profile.learnEdits
+    ? await content(s.userId, s.id).examples(account)
+    : [];
+  const scope = { workspace: s.id, account: account ?? "" };
+  const goal = brain.value?.goal ?? "Engagement";
+  const wins = evidence(posts, goal, now);
+  const refs = watch?.value ?? [];
+  const report = ledger?.value?.find((c) => c.month === month);
+  const profit = report && margin(report);
+  const sales = attribution(
+    posts,
+    orders
+      .filter((o) => !o.revoked_at)
+      .map((o) => ({
+        id: o.id,
+        label: o.label,
+        origin: o.origin_post,
+        amount: o.amount,
+        currency: o.currency,
+        paid: o.paid_at,
+      })),
+    {},
+  ).filter((g) => g.post);
+  const tracked = posts.filter(
+    (p) => results?.value?.[p.id] || sales.some((g) => g.post?.id === p.id),
+  );
+  const chosen = posts.find((p) => p.id === params.post) ?? posts[0];
+  const record = chosen && results?.value?.[chosen.id];
+  return (
+    <Shell active="/director">
+      <div className={css.board} key={s.id + ":" + account}>
+        <header>
+          <div className="eyebrow">
+            {active ? "@" + active.handle : "All accounts"} · Strategy
+          </div>
+          <h1>Content Director</h1>
+          <nav>
+            <a href="#brain">Brand Brain</a>
+            {watch && <a href="#watch">Competitors</a>}
+            {results && <a href="#results">Revenue</a>}
+            {ledger && <a href="#margin">Client margin</a>}
+            <Link href="/week#director">30-day planner →</Link>
+          </nav>
+        </header>
+        <section className={css.lead}>
+          <div className="eyebrow">Your next experiment · {goal}</div>
+          {wins.length ? (
+            wins.map(({ network, top, value, median, count, preferred }) => (
+              <article key={network}>
+                <h2>{top.title}</h2>
+                <p>
+                  {value.toFixed(2)}% {goal.toLowerCase()} per reach against a{" "}
+                  {median.toFixed(2)}% median across {count} {network} posts.
+                  Try a {preferred ?? "different opening"} with a new example
+                  and compare the next result.
+                </p>
+                <Link href={"/week?post=" + top.id}>Plan a follow-up →</Link>
+              </article>
+            ))
+          ) : (
+            <>
+              <h2>Start with a measurable experiment</h2>
+              <p>
+                Publish three posts on one platform. Keep the topic consistent
+                and test different openings.
+              </p>
+              <Link href="/performance">Check your post data →</Link>
+            </>
+          )}
+          <p>
+            Uses posts from the last 90 days with at least 100 reach and 24
+            hours of history. Only above-median results appear.
+          </p>
+        </section>
+        <section id="brain">
+          <h2>Brand Brain</h2>
+          <p className="hint">
+            Shared by managers for{" "}
+            {active ? "@" + active.handle : "unassigned drafts"}. These answers
+            supplement <Link href="/onboarding">voice training</Link> and{" "}
+            <Link href="/customers">customer profiles</Link>. Keep personal
+            details out.
+          </p>
+          <Edit
+            {...scope}
+            section="brain"
+            revision={brain.revision}
+            label="Save Brand Brain"
+          >
+            <label>
+              Optimize for
+              <select name="goal" defaultValue={goal}>
+                {["Engagement", "Saves", "Shares"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <div className={css.grid}>
+              {prompts.map(([field, prompt]) => (
+                <label key={field}>
+                  {prompt}
+                  <textarea
+                    name={field}
+                    maxLength={500}
+                    defaultValue={brain.value?.[field] ?? ""}
+                  />
+                </label>
+              ))}
+            </div>
+            <label className="check">
+              <input
+                name="useAI"
+                type="checkbox"
+                defaultChecked={brain.value?.useAI}
+              />{" "}
+              Include these notes in future Claude writing requests for this
+              profile
+            </label>
+          </Edit>
+          <details>
+            <summary>Writing examples · {examples.length}</summary>
+            <p>
+              Recent eligible edits for drafts without a specific customer.
+              Manage learning in <Link href="/onboarding">voice training</Link>.
+            </p>
+            {examples.map((e, i) => (
+              <p key={i}>{e.copy.lines[0]}</p>
+            ))}
+          </details>
+        </section>
+        {watch && (
+          <section id="watch">
+            <h2>Competitor watchlist</h2>
+            <p>
+              Compare public post views to the creator’s usual views. Look for
+              an angle you can demonstrate with your own experience. Counts are
+              snapshots and can depend on post age.
+            </p>
+            {refs
+              .map((row, i) => ({ row, i }))
+              .sort(
+                (a, b) =>
+                  b.row.views / b.row.baseline - a.row.views / a.row.baseline,
+              )
+              .map(({ row: r, i }) => (
+                <article key={r.url}>
+                  <div className="eyebrow">
+                    {r.creator} · {r.network} ·{" "}
+                    {(r.views / r.baseline).toFixed(2)}× baseline
+                  </div>
+                  <h3>
+                    <a href={r.url} target="_blank" rel="noreferrer">
+                      {r.title} ↗
+                    </a>
+                  </h3>
+                  <p>
+                    {r.views.toLocaleString("en-US")} views ·{" "}
+                    {r.baseline.toLocaleString("en-US")} typical
+                  </p>
+                  <Link
+                    href={
+                      "/week?watch=" +
+                      i +
+                      "&version=" +
+                      digest(
+                        JSON.stringify([s.id, account, watch.revision, r.url]),
+                      )
+                    }
+                  >
+                    Develop an original angle →
+                  </Link>
+                  <Edit {...scope} section="watch" revision={watch.revision}>
+                    <button
+                      className="secondary small"
+                      name="remove"
+                      value={r.url}
+                    >
+                      Remove source
+                    </button>
+                  </Edit>
+                </article>
+              ))}
+            {process.env.YOUTUBE_DATA_API_KEY && (
+              <details>
+                <summary>Find a YouTube standout</summary>
+                <p>
+                  Checks up to 12 recent uploads against their median views.
+                  Uses YouTube API quota.
+                </p>
+                <Edit
+                  {...scope}
+                  section="watch"
+                  revision={watch.revision}
+                  label="Check channel"
+                >
+                  <label>
+                    Channel handle
+                    <input name="handle" required maxLength={31} />
+                  </label>
+                </Edit>
+              </details>
+            )}
+            <details open={!refs.length}>
+              <summary>Track a post · {refs.length}/10</summary>
+              <Edit
+                {...scope}
+                section="watch"
+                revision={watch.revision}
+                label="Save comparison"
+              >
+                <div className={css.grid}>
+                  <label>
+                    Creator
+                    <input required name="creator" maxLength={64} />
+                  </label>
+                  <label>
+                    Platform
+                    <select name="network">
+                      {platform.map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Public post link
+                    <input required type="url" name="url" maxLength={400} />
+                  </label>
+                  <label>
+                    Topic in your words
+                    <input
+                      name="title"
+                      required
+                      minLength={2}
+                      maxLength={140}
+                    />
+                  </label>
+                  <label>
+                    Views
+                    <input type="number" name="views" min="0" required />
+                  </label>
+                  <label>
+                    Typical views
+                    <input type="number" name="baseline" min="1" required />
+                  </label>
+                </div>
+              </Edit>
+            </details>
+          </section>
+        )}
+        {results && (
+          <section id="results">
+            <h2>Post revenue</h2>
+            <p>
+              Matches up to 50 recent Studio orders to the latest 200 posts by
+              source ID. Enter cumulative leads, bookings and outside sales
+              separately. Exclude Studio payments from outside sales.
+            </p>
+            {tracked.map((p) => {
+              const data = results.value?.[p.id];
+              return (
+                <article key={p.id}>
+                  <h3>
+                    <Link href={"/director?post=" + p.id + "#results"}>
+                      {p.title}
+                    </Link>
+                  </h3>
+                  {data && (
+                    <p>
+                      {data.leads} leads · {data.bookings} bookings ·{" "}
+                      {money(data.external * 100)} outside sales
+                    </p>
+                  )}
+                  {sales
+                    .filter((g) => g.post?.id === p.id)
+                    .map((g) => (
+                      <p key={g.currency}>
+                        {money(g.amount, g.currency)} · {g.count} Studio orders
+                      </p>
+                    ))}
+                </article>
+              );
+            })}
+            {chosen ? (
+              <>
+                <form action="/director#results">
+                  <label>
+                    Choose a post
+                    <select
+                      name="post"
+                      key={chosen.id}
+                      defaultValue={chosen.id}
+                    >
+                      {posts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title} · {p.published.toISOString().slice(0, 10)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="secondary small">Load post</button>
+                </form>
+                <Edit
+                  key={chosen.id}
+                  {...scope}
+                  section="outcomes"
+                  revision={results.revisions.get(chosen.id) ?? 0}
+                  label="Save outcomes"
+                >
+                  <input type="hidden" name="post" value={chosen.id} />
+                  <strong>{chosen.title}</strong>
+                  <div className={css.grid}>
+                    {(["leads", "bookings", "external"] as const).map((k) => (
+                      <label key={k}>
+                        {k === "external"
+                          ? "Outside sales (USD)"
+                          : k === "leads"
+                            ? "Leads"
+                            : "Bookings"}
+                        <input
+                          type="number"
+                          required
+                          name={k}
+                          min={0}
+                          step={k === "external" ? 0.01 : 1}
+                          defaultValue={record?.[k] ?? 0}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {record && (
+                    <button className="secondary small" name="remove" value="1">
+                      Remove manual outcomes
+                    </button>
+                  )}
+                </Edit>
+              </>
+            ) : (
+              <Link href="/performance">Import or add a published post →</Link>
+            )}
+          </section>
+        )}
+        {ledger && (
+          <section id="margin">
+            <h2>Client profitability</h2>
+            <p>
+              Record fees and direct delivery costs in USD. This estimate
+              excludes taxes and overhead.
+            </p>
+            <form action="/director#margin">
+              <label>
+                Reporting month
+                <input
+                  name="month"
+                  type="month"
+                  required
+                  defaultValue={month}
+                />
+              </label>
+              <button className="secondary small">Load month</button>
+            </form>
+            {profit && (
+              <h3>
+                {money(profit.profit)} profit ·{" "}
+                {profit.percent === null
+                  ? "No fee"
+                  : profit.percent.toFixed(1) + "% margin"}{" "}
+                · {money(profit.cost)} cost
+              </h3>
+            )}
+            <Edit
+              key={month}
+              {...scope}
+              section="costs"
+              revision={ledger.revision}
+              label="Save monthly costs"
+            >
+              <strong>{month}</strong>
+              <input type="hidden" name="month" value={month} />
+              <label>
+                Delivery lead
+                <input name="lead" maxLength={70} defaultValue={report?.lead} />
+              </label>
+              <div className={css.grid}>
+                {(["fee", "hours", "hourly", "expenses"] as const).map(
+                  (k, i) => (
+                    <label key={k}>
+                      {
+                        [
+                          "Client fee",
+                          "Hours worked",
+                          "Hourly cost",
+                          "Other costs",
+                        ][i]
+                      }
+                      <input
+                        type="number"
+                        required
+                        name={k}
+                        min={0}
+                        step={0.01}
+                        defaultValue={report?.[k] ?? 0}
+                      />
+                    </label>
+                  ),
+                )}
+              </div>
+              {report && (
+                <button className="secondary small" name="remove" value="1">
+                  Remove month
+                </button>
+              )}
+            </Edit>
+          </section>
+        )}
+      </div>
+    </Shell>
+  );
+}

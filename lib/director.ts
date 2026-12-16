@@ -169,10 +169,12 @@ export function campaignCards(
   sell: boolean,
   preferred?: Card["kind"],
 ): Card[] {
-  const notes = source
-    .split(/\n+|(?<=[.?!])\s+/u)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const highlights = transcriptHighlights(source, dates.length);
+  const notes = highlights.length
+    ? highlights
+    : source.trim()
+      ? [source.trim()]
+      : [];
   const focus = topic.trim().replace(/\s+/g, " ").slice(0, 150);
   if (focus.length < 2 || dates.length > 30)
     throw Error("Check topic and dates");
@@ -217,4 +219,38 @@ export function campaignCards(
       angle: position,
     };
   });
+}
+
+// Split by sentence, then spread the strongest independent details over the
+// full recording. Keep original wording for the creator to review.
+export function transcriptHighlights(source: string, slots: number) {
+  const sentences = Array.from(
+    new Set(
+      source
+        .slice(0, 50000)
+        .split(/\n+|(?<=[.!?])\s+/u)
+        .map((line) => line.trim().replace(/\s+/g, " "))
+        .filter((line) => line.length >= 12),
+    ),
+  );
+  const score = (line: string) =>
+    Number(/\d/.test(line)) * 3 +
+    Number(
+      /\b(because|learned|instead|example|mistake|changed|first|before|after)\b/i.test(
+        line,
+      ),
+    ) *
+      2 +
+    Number(line.length >= 35 && line.length <= 200) * 2 -
+    Number(/^(and|so|um|uh|but|yeah)\b/i.test(line)) * 2;
+  const count = Math.min(slots, sentences.length);
+  return Array.from({ length: count }, (_, i) =>
+    sentences
+      .slice(
+        Math.floor((i * sentences.length) / count),
+        Math.floor(((i + 1) * sentences.length) / count),
+      )
+      .sort((a, b) => score(b) - score(a))[0]
+      .slice(0, 500),
+  );
 }

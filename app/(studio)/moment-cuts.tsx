@@ -5,6 +5,7 @@ import {
   exportQueue,
   type FolderQueue,
 } from "@/lib/reel-folder";
+import { reelStyle } from "@/lib/reel-style";
 import { openings } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
 import { useState, useEffect, useRef } from "react";
@@ -37,7 +38,7 @@ type Pick = Moment & {
 function stamp(n: number) {
   return Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 }
-export function polishSettings(c: Moment) {
+export function polishSettings(c: Moment, style?: Partial<Job["settings"]>) {
   return {
     ...defaults,
     editorial: true,
@@ -46,6 +47,8 @@ export function polishSettings(c: Moment) {
     transition: "cut" as const,
     silence: true,
     fillers: c.words.length > 0,
+    ...style,
+    format: "portrait" as const,
   };
 }
 function TrimPick({
@@ -237,6 +240,7 @@ function TrimPick({
 }
 
 export default function MomentCuts({
+  styleScope,
   source,
   signedIn,
   autoRank,
@@ -252,9 +256,23 @@ export default function MomentCuts({
   draft: Draft;
   workspace?: string;
   disabled: boolean;
-  open: (m: Moment) => void;
+  styleScope?: string;
+  open: (m: Moment, settings: Job["settings"]) => void;
   onBusy: (b: boolean) => void;
 }) {
+  const style = useRef<Partial<Job["settings"]> | undefined>(undefined);
+  useEffect(() => {
+    style.current = undefined;
+    if (!styleScope) return;
+    try {
+      const raw = localStorage.getItem(
+        "ics:finish:v1:" + styleScope + ":picks",
+      );
+      if (raw) style.current = reelStyle.parse(JSON.parse(raw));
+    } catch (error) {
+      reportFailure("video.style", error);
+    }
+  }, [styleScope]);
   const [clips, set] = useState<Pick[]>([]),
     [status, tell] = useState(""),
     [error, fail] = useState(""),
@@ -270,6 +288,33 @@ export default function MomentCuts({
   const consent = useRef(autoRank);
   const levels = useRef<Float32Array | null>(null);
   const running = !!status;
+  useEffect(() => {
+    if (!running || !navigator.wakeLock) return;
+    let closed = false,
+      pending = false,
+      lock: WakeLockSentinel | undefined;
+    async function acquire() {
+      if (closed || document.hidden || pending || (lock && !lock.released))
+        return;
+      pending = true;
+      try {
+        const acquired = await navigator.wakeLock.request("screen");
+        if (closed || document.hidden) await acquired.release();
+        else lock = acquired;
+      } catch {
+        // Some devices deny wake locks in battery saver mode. Rendering can continue.
+      } finally {
+        pending = false;
+      }
+    }
+    void acquire();
+    document.addEventListener("visibilitychange", acquire);
+    return () => {
+      closed = true;
+      document.removeEventListener("visibilitychange", acquire);
+      void lock?.release().catch(() => {});
+    };
+  }, [running]);
   const selected = clips.slice(first, Math.min(first + number, last));
   const batch = selected.filter((c) => !c.skipped);
   function clear() {
@@ -279,7 +324,7 @@ export default function MomentCuts({
   const job = (c: Moment, mode: Job["action"], useMp4 = mp4): Job => ({
     action: mode,
     mp4: useMp4,
-    settings: polishSettings(c),
+    settings: polishSettings(c, style.current),
     scriptless: true,
     draft,
     files: [source.file!],
@@ -593,6 +638,7 @@ export default function MomentCuts({
         </strong>
         <small>
           {stamp(source.duration)} source · {method}
+          {style.current ? " · Profile style" : ""}
         </small>
       </div>
       <p className="hint">
@@ -600,7 +646,8 @@ export default function MomentCuts({
         signal a shift. Check each opening and ending before posting. Picks stay
         in this tab. Longer recordings can yield up to 20 picks. Import
         subtitles for captions across all batches. Automatic local transcription
-        runs on the first batch.
+        runs on the first batch. Keep this tab open and visible. On supported
+        devices, the screen stays awake during processing.
       </p>
       {status && (
         <div className={css.row}>
@@ -718,7 +765,7 @@ export default function MomentCuts({
                     type="button"
                     className="secondary"
                     disabled={disabled || running}
-                    onClick={() => open(c)}
+                    onClick={() => open(c, polishSettings(c, style.current))}
                   >
                     Edit clip
                   </button>

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "./scoped";
 const limits = {
   clientReview: [60, 600],
+  director: [12, 600],
   feedback: [20, 600],
   feedbackVote: [60, 600],
   instagramInbox: [12, 600],

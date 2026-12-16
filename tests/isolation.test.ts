@@ -1,3 +1,4 @@
+import { intelligence } from "../lib/db/intelligence";
 import { customerProfiles } from "../lib/db/customers";
 import { fromBrand } from "../lib/customers";
 import { accountKits } from "../lib/db/kits";
@@ -105,6 +106,56 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         "done",
       );
       assert.equal((await own.get(row.id))?.name, "First-time hosts");
+    },
+  );
+  await t.test(
+    "Brand Brain isolates profiles, protects workspace access and rejects stale revisions",
+    async () => {
+      const db = intelligence(a.person.id, a.id, "manual:first").brain;
+      const value = {
+        goal: "Engagement" as const,
+        audience: "Hosts",
+        language: "",
+        beliefs: "",
+        avoid: "",
+        stories: "",
+        objections: "",
+        useAI: false,
+      };
+      assert.ok(await db.save(value, 0));
+      assert.equal(await db.save(value, 0), false);
+      assert.deepEqual((await db.read()).value, value);
+      assert.equal(
+        (await intelligence(a.person.id, a.id, "manual:second").brain.read())
+          .value,
+        null,
+      );
+      assert.equal(
+        (await intelligence(b.person.id, b.id, "manual:first").brain.read())
+          .value,
+        null,
+      );
+      await assert.rejects(
+        intelligence(b.person.id, a.id, "manual:first").brain.read(),
+      );
+    },
+  );
+  await t.test(
+    "Post outcomes follow their post across views without overwriting other reports",
+    async () => {
+      const post = "a1c31991-3d02-4ae7-b5e1-3b3459e00278";
+      const own = intelligence(a.person.id, a.id, "manual:first");
+      const data = { [post]: { leads: 3, bookings: 1, external: 9.5 } };
+      assert.ok(await own.outcome(post).save(data, 0));
+      const all = intelligence(a.person.id, a.id);
+      assert.deepEqual((await all.outcomesFor([post])).value, data);
+      assert.equal(await all.outcome(post).save({}, 0), false);
+      assert.deepEqual(
+        (await intelligence(b.person.id, b.id).outcomesFor([post])).value,
+        {},
+      );
+      assert.ok(await all.outcome(post).save({}, 1));
+      assert.equal((await own.outcomesFor([post])).revisions.get(post), 2);
     },
   );
   await t.test(

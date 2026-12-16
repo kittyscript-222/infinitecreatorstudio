@@ -80,6 +80,57 @@ export async function agencyFlow(
   await page.waitForURL(origin + "/week?campaign=*");
   await page.getByRole("button", { name: "Open client campaign" }).click();
   await page.getByText(/Campaigns · Greenhouse planting/).waitFor();
+  await page.goto(origin + "/director", { waitUntil: "networkidle" });
+  await page
+    .getByRole("heading", { name: "Content Director", exact: true })
+    .waitFor();
+  const stories = page.locator('textarea[name="stories"]');
+  await stories.fill("Growing my first garden");
+  await page.getByRole("button", { name: "Save Brand Brain" }).click();
+  await page.locator("#brain").getByRole("status").waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await stories.inputValue(), "Growing my first garden");
+  for (const [field, value] of Object.entries({
+    fee: "1000",
+    hours: "5",
+    hourly: "60",
+    expenses: "100",
+  }))
+    await page.locator('#margin input[name="' + field + '"]').fill(value);
+  await page.getByRole("button", { name: "Save monthly costs" }).click();
+  await page.getByText(/600.00 profit/).waitFor();
+  for (const [field, value] of Object.entries({
+    creator: "Example",
+    title: "Plan a vegetable garden",
+    url: "https://www.instagram.com/p/sample/",
+    views: "300",
+    baseline: "100",
+  }))
+    await page.locator('#watch input[name="' + field + '"]').fill(value);
+  await page.getByRole("button", { name: "Save comparison" }).click();
+  await page.getByText(/3.00× baseline/).waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.getByRole("link", { name: /Develop an original angle/ }).click();
+  await page.waitForURL(origin + "/week?watch=*");
+  await page
+    .getByText(/Plan a vegetable garden/)
+    .first()
+    .waitFor();
+  await page
+    .getByLabel("Your angle", { exact: true })
+    .fill("What survived our first frost");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page
+    .getByRole("button", { name: "Plan seven posts · Free", exact: true })
+    .click();
+  await page
+    .getByText(/Seven briefs ready/)
+    .first()
+    .waitFor();
   await page.goto(url);
   await first.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.waitForURL(origin + "/planner**");

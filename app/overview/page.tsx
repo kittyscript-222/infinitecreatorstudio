@@ -1,3 +1,5 @@
+import { intelligence } from "@/lib/db/intelligence";
+import { evidence } from "@/lib/intelligence";
 import { strategy } from "@/lib/strategy";
 import { workspacePage } from "@/lib/site-metadata";
 import Start from "./start";
@@ -37,18 +39,33 @@ export default async function Overview() {
     account = active?.id;
   const library = editorial(s.userId, s.id);
   const now = new Date();
-  const [profile, summary, ideas, queue, posts, plans, handoffs] =
-    await Promise.all([
-      s.profile(),
-      db.dashboard(now, account),
-      ideaBank(s.userId, s.id, account).count(),
-      library.search({ state: "review" }, account),
-      db.stats(account),
-      campaigns(s.userId, s.id, account).list(),
-      s.role === "member" || active?.manual
-        ? []
-        : inbox(s.userId, s.id, connection).list("Handoff", "", 0, 5),
-    ]);
+  const [
+    profile,
+    summary,
+    ideas,
+    queue,
+    posts,
+    plans,
+    memory,
+    qualified,
+    handoffs,
+  ] = await Promise.all([
+    s.profile(),
+    db.dashboard(now, account),
+    ideaBank(s.userId, s.id, account).count(),
+    library.search({ state: "review" }, account),
+    db.stats(account),
+    campaigns(s.userId, s.id, account).list(),
+    s.role === "member"
+      ? null
+      : intelligence(s.userId, s.id, account).brain.read(),
+    s.role === "member" || active?.manual
+      ? []
+      : inbox(s.userId, s.id, connection).list("Qualified", "", 0, 5),
+    s.role === "member" || active?.manual
+      ? []
+      : inbox(s.userId, s.id, connection).list("Handoff", "", 0, 5),
+  ]);
   const { drafts, week, planned, total, approved, firstApproved, totals } =
     summary;
   const resume = drafts[0];
@@ -73,6 +90,8 @@ export default async function Overview() {
   const empty = days.slice(1).find((d) => !d.posts);
   const recommendation = strategy(posts, now);
   const strongest = recommendation?.winner;
+  const goal = memory?.value?.goal ?? "Engagement";
+  const signal = evidence(posts, goal, now)[0];
   const tasks = [
     ...(handoffs.length
       ? [
@@ -81,6 +100,32 @@ export default async function Overview() {
             title: "Conversations need a reply",
             action: "Open inbox",
             url: "/agents?stage=Handoff",
+          },
+        ]
+      : []),
+    ...(qualified.length
+      ? [
+          {
+            icon: MessagesSquare,
+            title: "Qualified leads to review",
+            action: "Review next steps",
+            url: "/agents?stage=Qualified",
+          },
+        ]
+      : []),
+    ...(signal
+      ? [
+          {
+            icon: Sparkles,
+            title:
+              signal.network +
+              " · " +
+              goal +
+              " " +
+              signal.lift.toFixed(1) +
+              " points above median",
+            action: "Plan a follow-up",
+            url: "/week?post=" + signal.top.id,
           },
         ]
       : []),
@@ -160,6 +205,11 @@ export default async function Overview() {
           <h1>{active ? "@" + active.handle : "Your studio"}</h1>
         </div>
         <div className="actions-inline">
+          {s.role !== "member" && (
+            <Link className="blue" href="/director">
+              Content Director →
+            </Link>
+          )}
           <CreateButton>New post</CreateButton>
         </div>
       </div>

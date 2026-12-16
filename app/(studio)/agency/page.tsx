@@ -1,3 +1,5 @@
+import { agencyMargins } from "@/lib/db/intelligence";
+import { margin } from "@/lib/intelligence";
 import Brief from "./brief";
 import { campaigns } from "@/lib/db/creator-plans";
 import { agencyCampaign } from "@/lib/agency-campaign";
@@ -35,6 +37,24 @@ export default async function Agency({
     roster.map((a) => a.id),
     new Date(),
   );
+  const month = new Date().toISOString().slice(0, 7);
+  const accounts = elite
+    ? await agencyMargins(
+        userId,
+        id,
+        roster.map((a) => a.id),
+        month,
+      )
+    : new Map<string, import("@/lib/intelligence").Costs>();
+  const profit = [...accounts.values()].reduce(
+    (n, c) => n + margin(c).profit,
+    0,
+  );
+  const usd = (amount: number) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(amount / 100);
   const byId = new Map(counts.map((c) => [c.profile, c]));
   const clients = roster
     .map((account) => {
@@ -46,7 +66,12 @@ export default async function Agency({
         scheduled: 0,
         pending: 0,
       };
-      return { account, ...load, ...productionTask(load, goal) };
+      return {
+        account,
+        budget: accounts.get(account.id),
+        ...load,
+        ...productionTask(load, goal),
+      };
     })
     .sort(
       (a, b) =>
@@ -138,6 +163,12 @@ export default async function Agency({
             {elite ? "Elite Agency" : "Single profile preview"}
           </div>
           <h1>Agency desk</h1>
+          {accounts.size > 0 && (
+            <p>
+              <strong>{usd(profit)} estimated profit</strong> · {accounts.size}{" "}
+              of {roster.length} clients with costs entered for {month}
+            </p>
+          )}
           <p>
             Plan the next seven days. Only approved reels and carousels with a
             date count toward each client’s target.
@@ -237,6 +268,12 @@ export default async function Agency({
                 <input type="hidden" name="profile" value={c.account.id} />
                 <div>
                   <h3>@{c.account.handle}</h3>
+                  {c.budget && (
+                    <small>
+                      {c.budget.lead || "Unassigned"} ·{" "}
+                      {usd(margin(c.budget).profit)} profit
+                    </small>
+                  )}
                   <small>
                     {c.account.manual
                       ? "Manual · this browser"
@@ -264,6 +301,11 @@ export default async function Agency({
                   </button>
                 </div>
                 <div className={styles.links}>
+                  {elite && (
+                    <button className="bare" name="go" value="margin">
+                      Client margin
+                    </button>
+                  )}
                   {(
                     [
                       [

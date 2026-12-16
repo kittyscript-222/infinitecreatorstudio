@@ -4,18 +4,21 @@ import { useState } from "react";
 export default function Composer({
   suggestion,
   write,
+  canUseNotes,
   reply,
   practice,
   live,
   ai,
 }: {
   suggestion: string;
-  write: () => Promise<{ text?: string; error?: string }>;
+  canUseNotes: boolean;
+  write: (includeNotes: boolean) => Promise<{ text?: string; error?: string }>;
   reply: (f: FormData) => Promise<void>;
   practice: boolean;
   live: boolean;
   ai: boolean;
 }) {
+  const [useNotes, setUseNotes] = useState(false);
   const [body, set] = useState(suggestion),
     [error, say] = useState(""),
     [busy, wait] = useState(false);
@@ -50,6 +53,18 @@ export default function Composer({
             AI drafting shares the last message, voice summary and offer
             instructions with Anthropic. Check the response before sending.
           </p>
+          {canUseNotes && (
+            <label>
+              <input
+                type="checkbox"
+                checked={useNotes}
+                onChange={(e) => setUseNotes(e.target.checked)}
+                disabled={busy}
+              />{" "}
+              Include this account’s Brand Brain objection notes with the
+              request to Anthropic
+            </label>
+          )}
           <button
             className="secondary"
             type="button"
@@ -58,7 +73,7 @@ export default function Composer({
               wait(true);
               say("");
               try {
-                const result = await write();
+                const result = await write(canUseNotes && useNotes);
                 if (result.text) set(result.text);
                 else say(result.error || "No draft returned.");
               } catch (failure) {

@@ -38,7 +38,12 @@ export default function Pricing({
                   {plan.credits.toLocaleString("en-US")} AI credits per paid
                   month
                 </li>
+                <li>Brand Brain and Content Director</li>
                 <li>AI video editing</li>
+                {plan.automatic && (
+                  <li>Competitor tracking and post revenue</li>
+                )}
+                {key === "ELITE_MONTH" && <li>Client profitability</li>}
                 {plan.automatic && <li>Advanced Instagram automations</li>}
                 {key === "ELITE_MONTH" && (
                   <>

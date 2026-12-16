@@ -1,4 +1,6 @@
 "use server";
+import { creativeSignal, guidance } from "@/lib/intelligence";
+import { intelligence } from "@/lib/db/intelligence";
 import { planning } from "@/lib/db/planning";
 import { feedback as creatorFeedback } from "@/lib/db/feedback";
 import { learningFocus } from "@/lib/strategy";
@@ -155,6 +157,25 @@ export async function createDraft(
         pending: state.pending,
       };
     try {
+      const writing = r.ai && r.kind !== "trend";
+      const memory =
+        writing && s.role !== "member"
+          ? (await intelligence(s.userId, id, brandId).brain.read()).value
+          : null;
+      const sample =
+        writing &&
+        p.learnEdits &&
+        !r.rewrite &&
+        !r.sourceId &&
+        (r.kind === "reel" || r.kind === "carousel")
+          ? (await planning(s.userId, id).stats(brandId)).filter(
+              (post) =>
+                brandId ||
+                (!post.sourceConnection &&
+                  (!post.external ||
+                    post.external.startsWith("recorded:workspace:"))),
+            )
+          : undefined;
       const focus =
         r.focus ??
         (r.ai &&
@@ -162,12 +183,7 @@ export async function createDraft(
         !r.rewrite &&
         !r.sourceId &&
         (r.kind === "carousel" || r.kind === "reel")
-          ? learningFocus(
-              await planning(s.userId, id).stats(brandId),
-              r.platform,
-              r.kind,
-              new Date(),
-            )
+          ? learningFocus(sample ?? [], r.platform, r.kind, new Date())
           : undefined);
       const examples = p.learnEdits
         ? (await db.examples(brandId, avatarId)).map((x) => ({
@@ -210,6 +226,15 @@ export async function createDraft(
       };
       const draft = r.ai
         ? await generate({ ...r, focus }, base, {
+            brandNotes: guidance(memory),
+            experiment: sample
+              ? creativeSignal(
+                  sample,
+                  r.platform,
+                  memory?.goal ?? "Engagement",
+                  new Date(),
+                )
+              : undefined,
             preferences:
               r.kind === "trend"
                 ? undefined

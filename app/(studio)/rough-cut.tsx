@@ -35,7 +35,7 @@ import {
   type Shot,
 } from "@/lib/rough-cut";
 import css from "./cut-tools.module.css";
-import MomentCuts, { polishSettings } from "./moment-cuts";
+import MomentCuts from "./moment-cuts";
 import { momentShots } from "@/lib/reel-moments";
 import FinishReel, { type FinishControls } from "./finish-reel";
 import { download } from "@/lib/render";
@@ -842,6 +842,11 @@ export default function RoughCut({
         sources[0].duration >= 60 && (
           <div ref={gallery} style={{ scrollMarginTop: 80, minWidth: 0 }}>
             <MomentCuts
+              styleScope={
+                userId === "guest"
+                  ? undefined
+                  : JSON.stringify([userId, workspace, account])
+              }
               signedIn={userId !== "guest"}
               key={sources[0].url}
               autoRank={reviewURL === sources[0].url}
@@ -850,14 +855,14 @@ export default function RoughCut({
               workspace={cloudScenes ? workspace : undefined}
               disabled={busy || disabled}
               onBusy={setFinding}
-              open={(c) => {
+              open={(c, settings) => {
                 if (
                   !window.confirm(
                     "Open this clip in the timeline? It replaces the current timeline and caption edits. Your Reel picks stay here.",
                   )
                 )
                   return;
-                setSnapshot({ settings: polishSettings(c), words: c.words });
+                setSnapshot({ settings, words: c.words });
                 bump((v) => v + 1);
                 frame(50);
                 zoom(true);

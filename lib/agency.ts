@@ -44,6 +44,7 @@ export type Load = {
   pending: number;
 };
 export const destinations = {
+  margin: "/director#margin",
   revisions: "/content?state=changes",
   review: "/review",
   schedule: "/content?state=approved&plan=undated",

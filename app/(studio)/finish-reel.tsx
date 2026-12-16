@@ -328,14 +328,23 @@ export default function FinishReel({
   const styleKey = recordingScope
     ? "ics:finish:v1:" + recordingScope
     : undefined;
-  function styleAction(action: "save" | "load" | "remove") {
+  function styleAction(action: "save" | "load" | "remove" | "picks") {
     if (!styleKey) return;
     fail("");
     tell("");
     try {
       if (action === "remove") {
         localStorage.removeItem(styleKey);
+        localStorage.removeItem(styleKey + ":picks");
         tell("Saved style removed from this browser.");
+      } else if (action === "picks") {
+        localStorage.setItem(
+          styleKey + ":picks",
+          JSON.stringify(reelStyle.parse(settings)),
+        );
+        tell(
+          "Future Reel picks will use this profile’s pacing, color and caption settings in this browser.",
+        );
       } else if (action === "save") {
         if (
           localStorage.getItem(styleKey) &&
@@ -714,6 +723,13 @@ export default function FinishReel({
                 onClick={() => styleAction("save")}
               >
                 Save current style
+              </button>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => styleAction("picks")}
+              >
+                Use for future Reel picks
               </button>
               <button
                 type="button"

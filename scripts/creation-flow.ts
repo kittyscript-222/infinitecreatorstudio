@@ -137,6 +137,37 @@ export async function creationFlow(
       await p.getByLabel("Subject", { exact: true }).inputValue(),
       "Watch how the shadows change",
     );
+    await button("+ Add section").click();
+    await p.getByLabel("Message 2", { exact: true }).fill("A new section.");
+    await button("Move section 2 up").click();
+    assert.equal(
+      await p.getByLabel("Message", { exact: true }).inputValue(),
+      "A new section.",
+    );
+    await button("Forest").click();
+    await button("Save for review").click();
+    await p.getByText("Campaign saved.", { exact: true }).waitFor();
+    await p.setViewportSize({ width: 360, height: 816 });
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await p.reload({ waitUntil: "networkidle" });
+    assert.equal(
+      await p.getByLabel("Message", { exact: true }).inputValue(),
+      "A new section.",
+    );
+    await p.getByLabel("Subject", { exact: true }).fill("A different window");
+    await button("Update draft").click();
+    await p
+      .getByRole("heading", {
+        name: "A different window",
+        exact: true,
+        level: 3,
+      })
+      .waitFor();
+    await p.setViewportSize({ width: 1360, height: 920 });
     await p.goto(origin + "/content/" + storyId, { waitUntil: "networkidle" });
     await p.locator('canvas.artboard[height="1920"]').waitFor();
     const [storyBundle] = await Promise.all([

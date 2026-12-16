@@ -1,3 +1,7 @@
+import Composer from "./composer";
+import { configured } from "@/lib/ai/provider";
+import { contacts } from "@/lib/commerce/contacts";
+import { store, money } from "@/lib/commerce/store";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { z } from "zod";
@@ -13,13 +17,26 @@ import { campaignReady } from "@/lib/commerce/mail";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ result?: string; from?: string }>;
+  searchParams: Promise<{
+    result?: string;
+    from?: string;
+    edit?: string;
+    copyId?: string;
+  }>;
 }) {
   const c = await context(),
     id = c.id;
   if (c.role === "member") redirect("/overview");
   const rows = await campaigns(c.userId, id).list(),
-    { result, from } = await searchParams;
+    { result, from, edit, copyId } = await searchParams;
+  const [{ page }, stats] = await Promise.all([
+    store(c.userId, id).read(),
+    contacts(c.userId, id).stats(),
+  ]);
+  const selected = rows.find((r) => r.id === (edit || copyId));
+  const editing =
+    !!edit && selected && !selected.cancelled && !selected.scheduled;
+  const sendable = campaignReady() && page?.published && page.optin;
   const source =
     from && z.uuid().safeParse(from).success
       ? await content(c.userId, id).item(from)
@@ -38,16 +55,15 @@ export default async function Page({
       const key = String(f.get("campaign"));
       let result = "error";
       try {
-        if (f.has("draft") && (await api.save(Object.fromEntries(f))))
-          result = "saved";
-        else if (f.has("cancel") && (await api.cancel(key)))
-          result = "cancelled";
+        if (f.has("cancel") && (await api.cancel(key))) result = "cancelled";
         else if (
           f.has("approve") &&
           (await api.schedule(
             key,
             String(f.get("date")),
             String(f.get("zone")),
+            Number(f.get("revision")),
+            Number(f.get("expected")),
           ))
         )
           result = "scheduled";
@@ -86,50 +102,58 @@ export default async function Page({
       {["saved", "scheduled", "cancelled"].includes(result || "") && (
         <p role="status">Campaign {result}.</p>
       )}
-      <div className="columns mt-6">
-        <form
-          action={act}
-          key={(rows[0]?.id || "new") + (from ?? "")}
-          className="panel fields"
-        >
-          <h2>New newsletter</h2>
-          {from && (
-            <p role="status">
-              {copy
-                ? "Adapted from a saved post. Review the subject and message before saving."
-                : "Source unavailable for this account."}
-            </p>
-          )}
-          <label>
-            Subject
-            <input
-              required
-              name="subject"
-              defaultValue={copy?.lines[0]
-                .replace(/[\r\n]+/g, " ")
-                .slice(0, 140)}
-              maxLength={140}
-              placeholder="What I learned this week"
-            />
-          </label>
-          <label>
-            Message
-            <textarea
-              required
-              name="body"
-              defaultValue={copy?.lines.slice(1).join("\n\n")}
-              maxLength={10000}
-              rows={10}
-              placeholder="Write to one reader…"
-            />
-          </label>
-          <p className="hint">
-            Your store name, mailing address and unsubscribe link are added
-            automatically.
-          </p>
-          <input type="hidden" name="draft" value="yes" />
-          <button>Save for review</button>
-        </form>
+      <div className="row mt-6">
+        <span>
+          {stats.active} subscribed ·{" "}
+          {rows.filter((r) => !r.scheduled && !r.cancelled).length} recent
+          drafts
+        </span>
+        <Link className="blue" href="/store#sequence">
+          Signup &amp; welcome sequence →
+        </Link>
+        {(selected || from) && (
+          <Link href="/audience/campaigns" className="blue">
+            New newsletter →
+          </Link>
+        )}
+      </div>
+      {ready && !sendable && (
+        <p className="inset">
+          Enable signups and publish your storefront before scheduling.
+        </p>
+      )}
+      {from && (
+        <p role="status">
+          {copy
+            ? "Adapted from a saved post. Check your message before saving."
+            : "Source unavailable for this account."}
+        </p>
+      )}
+      <Composer
+        key={[id, account, edit, copyId, selected?.revision, from].join(":")}
+        workspace={id}
+        account={account}
+        ai={configured()}
+        tags={stats.tags}
+        brand={page?.name || "Your store"}
+        initial={
+          selected
+            ? {
+                subject: selected.subject,
+                body: selected.body,
+                settings: selected.settings,
+                ...(editing
+                  ? { id: selected.id, revision: selected.revision }
+                  : {}),
+              }
+            : {
+                subject:
+                  copy?.lines[0].replace(/[\r\n]+/g, " ").slice(0, 140) ?? "",
+                body: copy?.lines.slice(1).join("\n\n") ?? "",
+              }
+        }
+      />
+      <div>
         <section className="panel fields">
           <h2>Recent campaigns</h2>
           <p className="hint">
@@ -149,10 +173,53 @@ export default async function Page({
                       ? "Scheduled"
                       : "Finished"}
               </div>
-              <h3>{r.subject}</h3>
+              <div className="row">
+                <h3>{r.subject}</h3>
+                <Link
+                  className="blue"
+                  href={
+                    "/audience/campaigns?" +
+                    (!r.scheduled && !r.cancelled ? "edit" : "copyId") +
+                    "=" +
+                    r.id
+                  }
+                >
+                  {!r.scheduled && !r.cancelled ? "Edit draft" : "Duplicate"}
+                </Link>
+              </div>
+              {r.settings.alternate && (
+                <p>Subject B · {r.settings.alternate}</p>
+              )}
+              <p className="hint">
+                {r.settings.segment}
+                {r.settings.tag ? " · " + r.settings.tag : ""} ·{" "}
+                {r.scheduled ? r.recipients : r.eligible}{" "}
+                {r.scheduled ? "recipients" : "currently eligible"} ·{" "}
+                {r.settings.theme}
+              </p>
+              {r.scheduled && r.settings.alternate && (
+                <p>
+                  A · {r.accepted_a} accepted &nbsp; B · {r.accepted_b} accepted
+                </p>
+              )}
+              {r.orders.map((o) => (
+                <p key={o.currency + o.variant}>
+                  Subject {o.variant} · {o.orders} paid orders ·{" "}
+                  {money(o.total, o.currency)} via store link
+                </p>
+              ))}
               <details>
                 <summary>Review message</summary>
+                <p>{r.settings.preheader}</p>
                 <p className="whitespace-pre-wrap">{r.body}</p>
+                {r.settings.button && (
+                  <p>
+                    {r.settings.button} →{" "}
+                    {r.settings.destination === "Store"
+                      ? "Store"
+                      : r.settings.link}
+                  </p>
+                )}
               </details>
               {r.scheduled && (
                 <>
@@ -168,9 +235,11 @@ export default async function Page({
               )}
               {!r.cancelled && (!r.scheduled || r.pending > 0) && (
                 <>
-                  {!r.scheduled && ready && (
+                  {!r.scheduled && sendable && (
                     <form action={act} className="fields">
                       <input type="hidden" name="campaign" value={r.id} />
+                      <input type="hidden" name="revision" value={r.revision} />
+                      <input type="hidden" name="expected" value={r.eligible} />
                       <label>
                         Send on
                         <input name="date" type="datetime-local" required />
@@ -186,10 +255,17 @@ export default async function Page({
                       </label>
                       <label className="check">
                         <input name="approve" type="checkbox" required />I
-                        reviewed this message and approve sending to my
-                        subscribed audience.
+                        reviewed this message and approve sending to my selected
+                        audience of {r.eligible} subscribers.
                       </label>
-                      <button>Schedule campaign</button>
+                      <button
+                        disabled={
+                          r.eligible < (r.settings.alternate ? 2 : 1) ||
+                          r.eligible > 5000
+                        }
+                      >
+                        Schedule campaign
+                      </button>
                     </form>
                   )}
                   <details>

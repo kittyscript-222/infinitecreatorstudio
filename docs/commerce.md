@@ -1,6 +1,6 @@
 # Commerce and automation operator guide
 
-This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0028 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
+This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0039 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
 
 ## Review without credentials
 
@@ -60,3 +60,12 @@ Agency desk uses the workspace’s existing profile permissions. Owners and admi
 ### Preparing monthly prices
 
 Run `npm run stripe:catalog` in a private environment. Without a key it previews amounts offline. With a test key it checks configured price IDs or the Studio lookup keys in Stripe. Set existing IDs first if products were created manually without those lookup keys. After checking the account, `npm run stripe:catalog -- --apply` creates missing test prices and their products. Repeat with a live key and `--live` for a read-only live check. Only add `--apply` when ready to create missing live prices. Copy the three returned price IDs into the corresponding deployment. This command never creates subscriptions, activates checkout or modifies existing products. Test webhook delivery separately.
+
+## Newsletter workflow
+
+1. Use a separate workspace for each client. Changing the Instagram selection does not change the mailing list. In Audience, download the CSV template. Import at most 500 unique, opted-in addresses per file. Separate tags with a pipe and prefix custom columns with `field_`. Keep proof of consent. Import skips existing addresses, including past unsubscribes. Reconcile suppressions with Kit before migrating and pause overlapping sequences to prevent duplicates.
+2. In Store, set the signup introduction, tag and welcome letters. Share `/s/{handle}?newsletter=1` after publishing. Confirmation starts the sequence. The first letter can link to an HTTPS resource. Anyone with that URL may share it. Leave a message blank to skip it. Follow-ups run on two increasing days within 30 days. A purchase stops subsequent welcome mail.
+3. In Email marketing, start from scratch or use Adapt for email on existing content. Optional AI drafting uses three credits. Use `{{first_name}}` in the message for personalization. Save and review the draft, call to action and audience before scheduling. Customers have a paid order that has not been revoked. Prospects have never paid. An optional tag narrows either group. The worker checks eligibility again at dispatch.
+4. For a subject test, add a store button and a second subject. Each eligible subscriber in the snapshot receives one version at most. The signed store link attributes purchases to that version. Forwarding a link can affect attribution. External buttons have no store attribution. Compare orders and revenue alongside delivery counts. Small differences in small lists are inconclusive.
+
+Follow the [delivery checklist](release.md#scheduled-newsletters) before enabling campaigns. Use controlled test addresses for signup, confirmation, unsubscribe, bounce and complaint checks. Never use a customer list for smoke tests.

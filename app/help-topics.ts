@@ -244,13 +244,13 @@ export const topics = [
     "/audience",
     "Growth",
     "Audience and subscribers",
-    "Review subscribers and consent status. Check the intended audience before creating a campaign. Keep unsubscribed contacts excluded.",
+    "Add confirmed subscribers manually or import a CSV with up to 500 rows. Use tags to group subscribers. Existing opt-outs are preserved. Set up the signup page and welcome sequence under Store. Keep each client in a separate workspace.",
   ],
   [
     "/audience/campaigns",
     "Growth",
     "Email campaigns",
-    "Choose an audience, write a subject and message, then review the recipients. Delivery requires a configured sender. Check campaign status before retrying a send.",
+    "Start from a saved post or write a letter. Drag sections or use the arrows. Choose a tag and customer segment, preview and save. To test subjects, include a store button and a second subject. Review eligible recipients before scheduling. Paid orders are counted by link, excluding revoked purchases. Sending requires a verified sender, webhook, mailing address and enabled campaigns.",
   ],
   [
     "/offers",

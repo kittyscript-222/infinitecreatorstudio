@@ -27,6 +27,8 @@ export const operations = [
   "analytics.refresh",
   "analytics.sync",
   "audience.campaign",
+  "audience.writer",
+  "audience.contacts",
   "audio.record",
   "automation.generate",
   "automation.save",

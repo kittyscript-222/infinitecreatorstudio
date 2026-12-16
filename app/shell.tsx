@@ -10,6 +10,7 @@ import {
   CalendarDays,
   ChartColumn,
   MessageSquare,
+  Mail,
   Compass,
   FolderOpen,
   LogOut,
@@ -38,16 +39,9 @@ const primary = [
     "Grow",
     "/agents",
     MessageSquare,
-    [
-      "/performance",
-      "/pipeline",
-      "/automations",
-      "/offers",
-      "/store",
-      "/audience",
-      "/audience/campaigns",
-    ],
+    ["/performance", "/pipeline", "/automations", "/offers", "/store"],
   ],
+  ["Email marketing", "/audience/campaigns", Mail, ["/audience"]],
 ] as const;
 const auxiliary = [
   "/agency",

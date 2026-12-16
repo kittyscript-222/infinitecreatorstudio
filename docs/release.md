@@ -24,7 +24,7 @@ Read docs/creator-workflows.md for the creator flow, docs/instagram-operations.m
 
 Follow [the container and recovery runbook](production.md) for production configuration. Uploads require a private ClamAV socket outside local mailbox development.
 
-1. Back up the database and test restoration. Apply every migration in the release (currently through 0038) with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
+1. Back up the database and test restoration. Apply every migration in the release (currently through 0039) with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
 2. Configure separate HTTPS studio and admin hosts, host-only cookies, private signing keys and verified sign-in email. Disable LOCAL_MAILBOX. Restrict access to the admin origin at the edge. Review tenant boundaries and owner access before accepting customers.
 3. Run `npm run release:check` in the runtime environment. It prints fixed labels and pass or check results. A nonzero exit indicates missing full-suite settings or a database check failure. Leave unapproved features disabled. The owner portal displays the configuration subset. Neither check contacts providers or certifies compliance.
 4. Complete Meta permissions review and staging tests with tester accounts. Verify webhook signatures, consent, owner handoff, time zones, cancellation and deletion. Verify Stripe test events, email suppression, refunds and provider spending limits. Schedule the jobs in docs/commerce.md and the DNS job below. Monitor queue age and provider errors.
@@ -52,7 +52,7 @@ Public acknowledgements require INSTAGRAM_INBOX, INSTAGRAM_SEND, INSTAGRAM_AUTOM
 
 ## Scheduled newsletters
 
-Go to Audience and open Email campaigns. Save a draft and review its message. Each newsletter requires a separate scheduling approval. Use an IANA time zone such as America/New_York. Ambiguous or nonexistent daylight saving times are rejected. The schedule must be between one minute and 90 days ahead, with more than 24 hours between campaigns.
+Open Email marketing. Save a draft and review its message. Each newsletter requires a separate scheduling approval. Use an IANA time zone such as America/New_York. Ambiguous or nonexistent daylight saving times are rejected. The schedule must be between one minute and 90 days ahead, with more than 24 hours between campaigns.
 
 Scheduling takes a snapshot of up to 5,000 consenting subscribers from the active workspace. The store must be published with signups enabled. Delivery rechecks subscriber status, the store and cancellation. Newly enrolled subscribers wait for the next campaign. Cancelling stops queued messages. An email in transit may still arrive. A campaign expires 24 hours after the planned time. The last 50 campaigns appear in the interface. Delivery counts come from retained jobs, normally 30 days after processing. Provider acceptance cannot confirm inbox placement.
 

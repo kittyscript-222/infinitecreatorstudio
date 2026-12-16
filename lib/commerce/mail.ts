@@ -1,3 +1,5 @@
+import { journey, options, personalize, renderLetter } from "./letters";
+import { eligible } from "./segments";
 import { mailWebhookReady } from "../mail-events";
 import { reportFailure } from "../failures";
 import { checkKitConsent } from "./kit";
@@ -82,14 +84,19 @@ export async function respond(
       await tx.execute<{
         id: string;
         email: string;
-      }>(sql`insert into subscribers(workspace_id,email,name,status,source,consent)
- select g.workspace_id,g.email,'','Subscribed','Storefront double opt-in',now() from signups g join shops p using(workspace_id) where g.workspace_id=${id} and g.id=${target} and p.published and p.optin and g.created_at>now()-interval '24 hours'
+      }>(sql`insert into subscribers(workspace_id,email,name,status,source,consent,labels)
+ select g.workspace_id,g.email,'','Subscribed','Storefront double opt-in',now(),array_remove(array[nullif(p.journey->>'signupTag','')],null) from signups g join shops p using(workspace_id) where g.workspace_id=${id} and g.id=${target} and p.published and p.optin and g.created_at>now()-interval '24 hours'
  on conflict do nothing returning id,email`)
     ).rows;
     if (!person) return false;
-    for (const day of [0, 2, 5])
+    const [shop] = (
+      await tx.execute<{ journey: unknown }>(
+        sql`select journey from shops where workspace_id=${id}`,
+      )
+    ).rows;
+    for (const [index, day] of journey.parse(shop.journey).days.entries())
       await tx.execute(
-        sql`insert into mail_jobs(workspace_id,email,kind,target,due) values(${id},${person.email},${"welcome" + day},${person.id},now()+${day}*interval '1 day')`,
+        sql`insert into mail_jobs(workspace_id,email,kind,target,due) values(${id},${person.email},${"welcome" + [0, 2, 5][index]},${person.id},now()+${day}*interval '1 day')`,
       );
     return true;
   });
@@ -116,6 +123,9 @@ export async function dispatch(
       await tx.execute<{
         kind: string;
         campaign: string | null;
+        variant: string;
+        handle: string;
+        journey: unknown;
         email: string;
         target: string;
         name: string;
@@ -124,7 +134,7 @@ export async function dispatch(
         optin: boolean;
         published: boolean;
       }>(
-        sql`select m.campaign,m.kind,m.email,m.target,m.attempts,s.name,s.welcome,s.optin,s.published from mail_jobs m join shops s using(workspace_id) where m.id=${job} and m.workspace_id=${id} and state='queued' and due<=now() for update of m skip locked`,
+        sql`select m.campaign,m.variant,s.handle,s.journey,m.kind,m.email,m.target,m.attempts,s.name,s.welcome,s.optin,s.published from mail_jobs m join shops s using(workspace_id) where m.id=${job} and m.workspace_id=${id} and state='queued' and due<=now() for update of m skip locked`,
       )
     ).rows;
     if (!m) return;
@@ -144,6 +154,7 @@ export async function dispatch(
         target: m.target,
         code: proof(action, id, m.target),
       });
+    let html: string | undefined, plain: string | undefined;
     let subject,
       url,
       label,
@@ -196,14 +207,49 @@ export async function dispatch(
     } else if (m.campaign) {
       if (!campaignReady() || !m.published || !m.optin) return skip();
       const [letter] = (
-        await tx.execute<{ subject: string; body: string }>(sql`
- select c.subject,c.body from campaigns c join subscribers s using(workspace_id)
+        await tx.execute<{
+          subject: string;
+          body: string;
+          settings: unknown;
+          name: string;
+        }>(sql`
+ select c.subject,c.body,c.settings,s.name from campaigns c join subscribers s using(workspace_id)
  where c.workspace_id=${id} and c.id=${m.campaign} and c.scheduled<=now() and c.scheduled>now()-interval '24 hours'
  and c.cancelled is null and s.id=${m.target} and s.email=${m.email} and s.status='Subscribed' and s.consent is not null`)
       ).rows;
       if (!letter) return skip();
-      subject = letter.subject;
-      text = letter.body;
+      const style = options.parse(letter.settings);
+      subject = m.variant === "B" ? style.alternate : letter.subject;
+      text = personalize(letter.body, letter.name);
+      const href =
+        style.destination === "Store"
+          ? base +
+            "/s/" +
+            m.handle +
+            "?ref=" +
+            m.campaign +
+            "." +
+            proof("newsletter-" + m.variant, id, m.campaign)
+          : style.link;
+      html = renderLetter(
+        style,
+        m.name,
+        subject,
+        text,
+        href,
+        link("unsubscribe"),
+        process.env.MAILING_ADDRESS!,
+      );
+      plain = [
+        m.name,
+        subject,
+        text,
+        style.button ? style.button + " " + href : "",
+        process.env.MAILING_ADDRESS,
+        "Unsubscribe " + link("unsubscribe"),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       marketing = true;
       label = "Unsubscribe";
       url = link("unsubscribe");
@@ -221,7 +267,28 @@ export async function dispatch(
       )
         return skip();
       marketing = true;
-      subject = ["Welcome", "A note for you", "Next steps"][index];
+      const flow = journey.parse(m.journey);
+      subject =
+        flow.subjects[index] ||
+        ["Welcome", "A note for you", "Next steps"][index];
+      if (index === 0 && flow.gift) {
+        html = renderLetter(
+          options.parse({ button: "Get your resource" }),
+          m.name,
+          subject,
+          m.welcome[index],
+          flow.gift,
+          link("unsubscribe"),
+          process.env.MAILING_ADDRESS || "",
+        );
+        plain = [
+          subject,
+          m.welcome[index],
+          flow.gift,
+          process.env.MAILING_ADDRESS,
+          "Unsubscribe " + link("unsubscribe"),
+        ].join("\n\n");
+      }
       text = m.welcome[index];
       label = "Unsubscribe";
       url = link("unsubscribe");
@@ -236,22 +303,24 @@ export async function dispatch(
         from: process.env.EMAIL_FROM,
         to: [m.email],
         subject: subject + " · " + m.name.replace(/[\r\n]/g, " "),
+        ...(plain ? { text: plain } : {}),
         html:
+          html ??
           '<div style="max-width:520px;margin:auto;font:16px/1.6 Arial;color:#202532"><strong>' +
-          escape(m.name) +
-          "</strong><h1>" +
-          escape(subject) +
-          "</h1><p>" +
-          escape(text) +
-          '</p><a href="' +
-          escape(url) +
-          '">' +
-          label +
-          "</a>" +
-          (marketing && process.env.MAILING_ADDRESS
-            ? "<p>" + escape(process.env.MAILING_ADDRESS) + "</p>"
-            : "") +
-          "</div>",
+            escape(m.name) +
+            "</strong><h1>" +
+            escape(subject) +
+            "</h1><p>" +
+            escape(text) +
+            '</p><a href="' +
+            escape(url) +
+            '">' +
+            label +
+            "</a>" +
+            (marketing && process.env.MAILING_ADDRESS
+              ? "<p>" + escape(process.env.MAILING_ADDRESS) + "</p>"
+              : "") +
+            "</div>",
         ...(marketing
           ? {
               headers: {
@@ -291,7 +360,8 @@ export async function dispatch(
             (
               await tx.execute(sql`select 1 from subscribers s join mail_jobs m on m.target=s.id and m.workspace_id=s.workspace_id
  join shops p on p.workspace_id=s.workspace_id left join campaigns c on c.id=m.campaign
- where s.workspace_id=${id} and s.id=${payload.person} and s.status='Subscribed' and s.email=m.email and s.consent is not null and m.id=${job} and m.state='queued' and m.attempts=${payload.attempts} and p.published and p.optin and c.cancelled is null`)
+ where s.workspace_id=${id} and s.id=${payload.person} and s.status='Subscribed' and s.email=m.email and s.consent is not null and m.id=${job} and m.state='queued' and m.attempts=${payload.attempts} and p.published and p.optin and c.cancelled is null and ${eligible}
+ and (m.campaign is not null or not exists(select from purchases o where o.workspace_id=s.workspace_id and o.email=s.email and o.paid_at is not null))`)
             ).rowCount,
         ));
       if (!allowed) {

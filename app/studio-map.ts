@@ -7,7 +7,8 @@ export const studioGroups = [
   ],
   ["Calendar", ["planner"]],
   ["Inbox", ["agents", "pipeline"]],
-  ["Grow", ["performance", "audience", "campaigns"]],
+  ["Grow", ["performance"]],
+  ["Email marketing", ["campaigns", "audience"]],
   ["Business", ["agency", "offers", "store", "automations"]],
   [
     "Settings",

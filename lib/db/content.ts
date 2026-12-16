@@ -173,7 +173,11 @@ export function content(user: string, id: string) {
             .limit(50),
         };
       }),
-    reserve: (key: string, action: Kind | "reply" | "design", paid: boolean) =>
+    reserve: (
+      key: string,
+      action: Kind | "reply" | "design" | "newsletter",
+      paid: boolean,
+    ) =>
       run(async (tx) => {
         await tx
           .select({ id: profiles.id })

@@ -1,4 +1,4 @@
-import { readOrigin } from "./origin";
+import { readOrigin, readNewsletter } from "./origin";
 import { reportFailure } from "../failures";
 import Stripe from "stripe";
 import { sql } from "drizzle-orm";
@@ -79,7 +79,8 @@ export async function checkout(
   const s = await resolve("public", handle);
   if (!s) return;
   const w = s.id;
-  const post = readOrigin(w, origin);
+  const post = readOrigin(w, origin),
+    letter = readNewsletter(w, origin);
   const order = await s.run(async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${w},41))`,
@@ -91,9 +92,10 @@ export async function checkout(
         amount: number;
         currency: string;
         account: string;
-      }>(sql`insert into purchases(workspace_id,file_id,label,amount,currency,account,origin_post)
+      }>(sql`insert into purchases(workspace_id,file_id,label,amount,currency,account,origin_post,newsletter,edition)
  select s.workspace_id,f.id,o.name,o.price,o.currency,s.account,
- (select p.id from post_results p where p.workspace_id=s.workspace_id and p.id=${post}::uuid and p.published<=now())
+ (select p.id from post_results p where p.workspace_id=s.workspace_id and p.id=${post}::uuid and p.published<=now()),
+ (select c.id from campaigns c where c.workspace_id=s.workspace_id and c.id=${letter?.id ?? null}::uuid and c.scheduled<=now()),${letter?.variant ?? null}
  from shops s join product_files f using(workspace_id) join offers o on o.workspace_id=s.workspace_id and o.id=f.offer_id
  where s.workspace_id=${w} and s.published and s.handle=${handle} and s.ready and s.account is not null and f.id=${file} and f.active and not o.archived and o.price between 50 and 99999999 and
  (select count(*) from purchases where workspace_id=${w} and created_at>now()-interval '1 minute')<60

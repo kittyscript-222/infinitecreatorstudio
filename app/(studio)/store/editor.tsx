@@ -94,22 +94,87 @@ export default function Editor({
           <input type="checkbox" name="optin" defaultChecked={p.optin} />{" "}
           Collect confirmed email signups
         </label>
-        <details>
-          <summary>Welcome emails · days 0, 2 and 5</summary>
+        <details id="sequence" open={true}>
+          <summary>Signup page &amp; welcome sequence</summary>
+          <label>
+            Signup heading
+            <input
+              name="joinTitle"
+              maxLength={140}
+              defaultValue={p.journey.headline}
+            />
+          </label>
+          <label>
+            What will readers receive?
+            <textarea
+              name="intro"
+              rows={3}
+              maxLength={450}
+              defaultValue={p.journey.intro}
+            />
+          </label>
+          <label>
+            Tag confirmed signups
+            <input
+              name="signupTag"
+              defaultValue={p.journey.signupTag}
+              maxLength={40}
+            />
+          </label>
+          <label>
+            Resource link for the first email
+            <input
+              name="gift"
+              type="url"
+              pattern="https://.+"
+              placeholder="https://…"
+              defaultValue={p.journey.gift}
+            />
+          </label>
+          <p className="hint">
+            Share /s/{p.handle}?newsletter=1. Confirmation starts this sequence.
+            Add a first message to deliver your resource. Set increasing days up
+            to 30. New timing applies to future signups.
+          </p>
           <p className="hint">
             Leave a message blank to skip it. Emails stop after a purchase or
             unsubscribe.
           </p>
-          {[0, 2, 5].map((d, i) => (
-            <label key={d}>
-              Day {d}
-              <textarea
-                name="welcome"
-                rows={3}
-                maxLength={1200}
-                defaultValue={p.welcome[i]}
-              />
-            </label>
+          {p.journey.days.map((d, i) => (
+            <div key={i} className="inset fields">
+              {i === 0 ? (
+                <strong>On confirmation</strong>
+              ) : (
+                <label>
+                  Send on day
+                  <input
+                    type="number"
+                    required
+                    name="stepDay"
+                    min={i}
+                    max={29 + i - 1}
+                    defaultValue={d}
+                  />
+                </label>
+              )}
+              <label>
+                Subject
+                <input
+                  name="stepSubject"
+                  defaultValue={p.journey.subjects[i]}
+                  maxLength={140}
+                />
+              </label>
+              <label>
+                Message {i + 1}
+                <textarea
+                  name="welcome"
+                  rows={3}
+                  maxLength={1200}
+                  defaultValue={p.welcome[i]}
+                />
+              </label>
+            </div>
           ))}
         </details>
         <button>Save storefront</button>

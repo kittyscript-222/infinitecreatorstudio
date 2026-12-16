@@ -1,3 +1,5 @@
+import { contacts } from "../lib/commerce/contacts";
+import { readNewsletter } from "../lib/commerce/origin";
 import { voiceNotes } from "../lib/db/voice-notes";
 import { validNote, verifyNote } from "../lib/voice-note";
 import { GET as audioGET } from "../app/api/publish/media/voice/[token]/route";
@@ -97,6 +99,11 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       published: true,
       optin: true,
       welcome: ["Hello", "Two", "Five"],
+      journey: {
+        days: [0, 3, 8],
+        signupTag: "readers",
+        gift: "https://example.test/guide",
+      },
     };
   assert.ok(await shop.save(page, 0));
   assert.equal(await other.save(page, 0), false);
@@ -160,6 +167,25 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   assert.equal(await respond("confirm", w, target, code), false);
   await drain();
   assert.equal(mails.length, 2);
+  assert.ok(mails[1].includes("https://example.test/guide"));
+  assert.deepEqual(
+    (
+      await root.query(
+        "select labels from subscribers where workspace_id=$1 and email=$2",
+        [w, email],
+      )
+    ).rows[0].labels,
+    ["readers"],
+  );
+  assert.deepEqual(
+    (
+      await root.query(
+        "select round(extract(epoch from due-now())/86400)::int as days from mail_jobs where workspace_id=$1 and email=$2 and kind in ('welcome2','welcome5') order by due",
+        [w, email],
+      )
+    ).rows,
+    [{ days: 3 }, { days: 8 }],
+  );
   const account = "acct_" + randomUUID();
   await root.query(
     "update shops set account=$2,ready=true where workspace_id=$1",
@@ -1018,6 +1044,79 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       assert.equal((await list.list("early@"))[0].status, "Unsubscribed");
       assert.equal(summary.failed, 2);
       assert.equal(summary.skipped, 1);
+      const people = contacts(a.person.id, w);
+      const csv =
+        "email,first_name,tags,field_city,status\nclick@example.test,No,workshop,Tampa,active\na1@example.test,Anna,workshop|summer,Miami,active\na2@example.test,Al,workshop,Miami,subscribed\na3@example.test,Ada,workshop,Paris,confirmed";
+      assert.equal(
+        await people.importCsv(csv, "Workshop form", false),
+        undefined,
+      );
+      assert.deepEqual(await people.importCsv(csv, "Workshop form", true), {
+        added: 3,
+        total: 4,
+      });
+      assert.equal((await list.list("click@"))[0].status, "Unsubscribed");
+      const tagged = await list.list("", 0, 10, "workshop");
+      assert.equal(tagged.length, 3);
+      assert.ok(tagged.some((c) => c.attributes.city === "Paris"));
+      const letter = {
+        subject: "A",
+        alternate: "B",
+        body: "Hi {{first_name}}!",
+        tag: "Workshop",
+        segment: "Prospects",
+        button: "Read more",
+      };
+      const news = await api.save(letter);
+      assert.ok(news);
+      assert.equal(await api.save(letter, { id: news, revision: 1 }), news);
+      assert.equal(
+        await api.save(letter, { id: news, revision: 1 }),
+        undefined,
+      );
+      const later = new Date(Date.now() + 3 * 86400000)
+        .toISOString()
+        .slice(0, 16);
+      assert.equal(await api.schedule(news, later, "UTC", 1, 3), false);
+      assert.equal(await api.schedule(news, later, "UTC", 2, 4), false);
+      assert.equal(await api.schedule(news, later, "UTC", 2, 3), true);
+      assert.equal(
+        await api.save(letter, { id: news, revision: 2 }),
+        undefined,
+      );
+      const jobs = (
+        await root.query(
+          "select id,target,variant from mail_jobs where campaign=$1 order by variant",
+          [news],
+        )
+      ).rows;
+      assert.deepEqual(
+        jobs.map((j) => j.variant),
+        ["A", "A", "B"],
+      );
+      assert.equal(await people.update(jobs[0].target, "other"), true);
+      await root.query("update campaigns set scheduled=now() where id=$1", [
+        news,
+      ]);
+      await root.query("update mail_jobs set due=now() where campaign=$1", [
+        news,
+      ]);
+      const variants: string[] = [];
+      for (const j of jobs)
+        await dispatch(
+          { actor: a.person.id, workspace: w, job: j.id },
+          async (_, init) => {
+            const data = JSON.parse(String(init?.body));
+            assert.match(data.text, /Hi A[a-z]+!/);
+            const ref = data.text.match(/ref=([\w.-]+)/)[1];
+            assert.equal(readNewsletter(b.id, ref), undefined);
+            const attribution = readNewsletter(w, ref)!;
+            assert.equal(attribution.id, news);
+            variants.push(attribution.variant);
+            return Response.json({ id: randomUUID() });
+          },
+        );
+      assert.deepEqual(variants, ["A", "B"]);
     },
   );
 });

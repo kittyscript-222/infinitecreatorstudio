@@ -11,20 +11,25 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ handle: string }>;
-  searchParams: Promise<{ ref?: string; check?: string }>;
+  searchParams: Promise<{ ref?: string; check?: string; newsletter?: string }>;
 }) {
   const { handle } = await params,
     s = await resolve("public", handle);
   if (!s) notFound();
   const { page, products } = await store(s.user, s.id).read();
   if (!page?.published || page.handle !== handle) notFound();
-  const ref = (await searchParams).ref;
+  const { ref, newsletter } = await searchParams;
+  const focused = page.optin && newsletter === "1";
   async function join(f: FormData) {
     "use server";
     return track("action.s.handle.join", async () => {
       if (deliveryReady() && f.has("permission") && !f.get("website"))
         await signup(handle, f.get("email"));
-      redirect("/s/" + handle + "?check=1#join");
+      redirect(
+        "/s/" +
+          handle +
+          (focused ? "?newsletter=1&check=1#join" : "?check=1#join"),
+      );
     });
   }
   return (
@@ -35,15 +40,21 @@ export default async function Page({
       }}
     >
       <h1 className="sr-only">{page.name}</h1>
-      <ShopView
-        origin={typeof ref === "string" && ref.length === 80 ? ref : undefined}
-        page={page}
-        products={products}
-        checkout={page.ready && canSell()}
-      />
+      {!focused && (
+        <ShopView
+          origin={
+            typeof ref === "string" && ref.length === 80 ? ref : undefined
+          }
+          page={page}
+          products={products}
+          checkout={page.ready && canSell()}
+        />
+      )}
       {page.optin && (
         <section className="panel fields" id="join">
-          <h2>Stay in touch</h2>
+          {focused && <div className="eyebrow">{page.name}</div>}
+          <h2>{page.journey?.headline || "Stay in touch"}</h2>
+          {page.journey?.intro && <p>{page.journey.intro}</p>}
           {(await searchParams).check ? (
             <p role="status">
               If eligible, check your email for a confirmation link.

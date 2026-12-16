@@ -1,3 +1,4 @@
+import { journey } from "./letters";
 import { cleanUpload } from "../scanner";
 import { reserve } from "../db/limits";
 import { sql } from "drizzle-orm";
@@ -39,6 +40,7 @@ export const pageSchema = z.object({
   theme: z.string().refine((t) => themes.some((x) => x.name === t)),
   published: z.boolean(),
   optin: z.boolean(),
+  journey: journey.prefault({}),
   welcome: z.array(z.string().trim().max(1200)).length(3),
 });
 export type Shop = z.infer<typeof pageSchema> & {
@@ -99,10 +101,10 @@ export function store(user: string, id: string) {
         )}]`;
         const saved = rev
           ? await tx.execute(
-              sql`update shops set handle=${p.handle},name=${p.name},headline=${p.headline},bio=${p.bio},theme=${p.theme},published=${p.published},optin=${p.optin},welcome=${letters},revision=revision+1 where workspace_id=${id} and revision=${rev}`,
+              sql`update shops set handle=${p.handle},name=${p.name},headline=${p.headline},bio=${p.bio},theme=${p.theme},published=${p.published},optin=${p.optin},welcome=${letters},journey=${JSON.stringify(p.journey)}::jsonb,revision=revision+1 where workspace_id=${id} and revision=${rev}`,
             )
           : await tx.execute(
-              sql`insert into shops(workspace_id,handle,name,headline,bio,theme,published,optin,welcome) values(${id},${p.handle},${p.name},${p.headline},${p.bio},${p.theme},${p.published},${p.optin},${letters}) on conflict do nothing`,
+              sql`insert into shops(workspace_id,handle,name,headline,bio,theme,published,optin,welcome,journey) values(${id},${p.handle},${p.name},${p.headline},${p.bio},${p.theme},${p.published},${p.optin},${letters},${JSON.stringify(p.journey)}::jsonb) on conflict do nothing`,
             );
         return saved.rowCount === 1;
       }),

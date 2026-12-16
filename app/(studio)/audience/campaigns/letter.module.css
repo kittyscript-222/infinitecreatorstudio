@@ -1,0 +1,98 @@
+.compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin: 24px 0;
+}
+.compose fieldset,
+.preview,
+.block {
+  min-width: 0;
+}
+.compose small,
+.preview small {
+  font-size: 13px;
+  color: #596781;
+  line-height: 1.55;
+}
+.preview {
+  position: sticky;
+  top: 18px;
+  background: #eff3fa;
+  border-radius: 18px;
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.paper {
+  margin: 18px auto;
+  background: white;
+  border-top: 5px solid;
+  padding: clamp(18px, 3vw, 36px);
+  border-radius: 5px;
+  box-shadow: 0 10px 25px #1e325612;
+}
+.inbox {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: #5c6d89;
+}
+.paper h2 {
+  margin: 18px 0;
+  font-size: 25px;
+  line-height: 1.2;
+}
+.paper p {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  margin: 14px 0;
+  font-size: 16px;
+  color: #202532;
+}
+.paper span {
+  display: inline-block;
+  padding: 10px 18px;
+  color: white;
+  border-radius: 8px;
+}
+.paper hr {
+  margin: 26px 0 12px;
+  border-color: var(--line);
+}
+.tools,
+.tools span,
+.choices {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tools span {
+  cursor: grab;
+  margin-right: auto;
+  font-size: 14px;
+}
+.tools button {
+  background: white;
+  color: var(--blue);
+  padding: 7px;
+  min-height: 32px;
+}
+.choices {
+  margin-top: 16px;
+}
+.preview button[aria-pressed="true"] {
+  color: white;
+  background: var(--blue);
+}
+@media (max-width: 940px) {
+  .compose {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .preview {
+    position: static;
+    padding: 14px;
+  }
+}

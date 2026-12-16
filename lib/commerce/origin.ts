@@ -15,3 +15,19 @@ export function readOrigin(workspace: string, ref: unknown) {
     ? post
     : null;
 }
+
+export function readNewsletter(w: string, ref: unknown) {
+  if (
+    typeof ref !== "string" ||
+    ref.length !== 80 ||
+    Buffer.byteLength(ref) !== 80
+  )
+    return;
+  const id = ref.slice(0, 36);
+  if (!z.uuid().safeParse(id).success) return;
+  for (const variant of ["A", "B"]) {
+    const actual = id + "." + proof("newsletter-" + variant, w, id);
+    if (timingSafeEqual(Buffer.from(ref), Buffer.from(actual)))
+      return { id, variant };
+  }
+}

@@ -440,6 +440,8 @@ export const subscribers = pgTable(
     source: text().notNull(),
     status: text().notNull(),
     consent: time("consent"),
+    labels: text().array().notNull().default([]),
+    attributes: jsonb().$type<Record<string, string>>().notNull().default({}),
   },
   (t) => [
     uniqueIndex().on(t.workspaceId, t.email),

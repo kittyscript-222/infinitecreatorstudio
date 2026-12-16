@@ -1,3 +1,4 @@
+import { journey } from "@/lib/commerce/letters";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import StudioEmpty from "@/app/studio-empty";
@@ -60,6 +61,14 @@ export default async function Page({
             published: f.has("published"),
             optin: f.has("optin"),
             welcome: f.getAll("welcome"),
+            journey: {
+              intro: f.get("intro"),
+              signupTag: f.get("signupTag"),
+              headline: f.get("joinTitle"),
+              subjects: f.getAll("stepSubject"),
+              days: [0, ...f.getAll("stepDay")],
+              gift: f.get("gift"),
+            },
           },
           rev,
         )
@@ -116,6 +125,17 @@ export default async function Page({
           </Link>
         )}
       </div>
+      {page?.published && page.optin && (
+        <p className="inset">
+          Signup page ·{" "}
+          <Link
+            className="blue break-all"
+            href={"/s/" + page.handle + "?newsletter=1"}
+          >
+            {process.env.APP_URL}/s/{page.handle}?newsletter=1
+          </Link>
+        </p>
+      )}
       {result === "saved" && <p role="status">Changes saved.</p>}
       {result === "error" && (
         <p role="alert">
@@ -134,6 +154,7 @@ export default async function Page({
           published: !!page?.published,
           optin: !!page?.optin,
           welcome: page?.welcome || [],
+          journey: journey.parse(page?.journey ?? {}),
         }}
         products={products}
         save={save}

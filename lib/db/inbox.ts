@@ -638,7 +638,7 @@ export function audience(user: string, id: string) {
   const { run } = scopedDb(user, id);
   const owned = eq(subscribers.workspaceId, id);
   return {
-    list: (q: string, offset = 0, limit = 100) =>
+    list: (q: string, offset = 0, limit = 100, label = "") =>
       run((tx) =>
         tx
           .select()
@@ -646,6 +646,7 @@ export function audience(user: string, id: string) {
           .where(
             and(
               owned,
+              label ? sql`${label}=any(${subscribers.labels})` : undefined,
               sql`strpos(lower(${subscribers.email}),${q.trim().toLowerCase().slice(0, 254)})>0`,
             ),
           )

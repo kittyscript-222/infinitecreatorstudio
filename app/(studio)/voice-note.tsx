@@ -42,7 +42,17 @@ export default function VoiceNote({
   function cancel() {
     const r = session.current;
     session.current = null;
-    r?.abort();
+    try {
+      r?.abort();
+    } catch (failure) {
+      reportFailure("audio.record", failure);
+    }
+  }
+  function dismiss() {
+    // Stop capture synchronously. Native close events are queued and may
+    // arrive after the user has already opened a new recording.
+    cancel();
+    dialog.current?.close();
   }
   useEffect(() => {
     function hide() {
@@ -181,7 +191,15 @@ export default function VoiceNote({
         className="studio-dialog voice-dialog"
         ref={dialog}
         aria-label="Voice notes"
-        onClose={() => {
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.stopPropagation();
+          dismiss();
+        }}
+        onCancel={cancel}
+        onClose={(event) => {
+          if (event.currentTarget.open) return;
           cancel();
           stage("idle");
           write("");
@@ -194,7 +212,7 @@ export default function VoiceNote({
             className="secondary small"
             aria-label="Discard voice edits"
             type="button"
-            onClick={() => dialog.current?.close()}
+            onClick={dismiss}
           >
             <X size={17} />
           </button>
@@ -282,7 +300,7 @@ export default function VoiceNote({
               }
               onClick={() => {
                 apply(text.trim());
-                dialog.current?.close();
+                dismiss();
               }}
             >
               {weekly ? "Use weekly notes" : "Use transcript"}

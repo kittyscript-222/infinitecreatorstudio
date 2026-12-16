@@ -16,7 +16,7 @@ export async function voiceFlow(context: BrowserContext, origin: string) {
  this.onresult({results:[{0:{transcript:"Try a softer light."},isFinal:true},{0:{transcript:"Place it near the window. Use a white sheet to soften the shadows. Move closer for a brighter shot."},isFinal:true}]});
  this.onend()
  }
- abort(){window.aborted=true}
+ abort(){window.aborted=(window.aborted||0)+1;this.onend()}
  }
  `);
     const button = (name: string) =>
@@ -46,7 +46,18 @@ export async function voiceFlow(context: BrowserContext, origin: string) {
     await button("Start dictation").click();
     await button("Stop listening").waitFor();
     await page.keyboard.press("Escape");
-    await page.waitForFunction("window.aborted");
+    await page
+      .getByRole("dialog", { name: "Voice notes" })
+      .waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate("window.aborted"), 1);
+    assert.equal(await topic.inputValue(), "Original idea");
+    await button("Speak your carousel").click();
+    await button("Start dictation").click();
+    await button("Discard voice edits").click();
+    await page
+      .getByRole("dialog", { name: "Voice notes" })
+      .waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate("window.aborted"), 2);
     assert.equal(await topic.inputValue(), "Original idea");
     await topic.fill("");
     await button("Speak your carousel").click();

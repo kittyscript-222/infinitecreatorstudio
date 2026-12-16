@@ -311,6 +311,7 @@ function Preview({
   products,
 }: NoteActions & { live: boolean; rule?: Settings; products: Product[] }) {
   const active = products.filter((o) => cleanKeyword(o.keyword));
+  const [batch, showBatch] = useState(false);
   const [simulate, simulateAuto] = useState(false);
   const [body, write] = useState(active[0]?.keyword || "Tell me more");
   const [channel, choose] = useState("Comment");
@@ -352,7 +353,7 @@ function Preview({
           Samples stay on this device. No messages sent or credits used.
         </p>
         {rule && now && active.length > 0 && (
-          <details>
+          <details onToggle={(e) => showBatch(e.currentTarget.open)}>
             <summary>Check every keyword</summary>
             <p className="hint">
               Preview new conversations during opening hours with replies
@@ -360,91 +361,92 @@ function Preview({
               allow or block a reply. Delivery and generated copy are outside
               this check.
             </p>
-            {active
-              .filter((p) => !p.archived)
-              .map((o) => {
-                const checks = [
-                  {
-                    title: "New DM",
-                    channel: "DM",
-                    body: o.keyword,
-                    expected: "",
-                  },
-                  {
-                    title: "Comment",
-                    channel: "Comment",
-                    body: o.keyword,
-                    expected: "",
-                  },
-                  {
-                    title: "Opt-out",
-                    channel: "DM",
-                    body: o.keyword + " stop",
-                    expected: "Opted out",
-                  },
-                  {
-                    title: "Expired DM",
-                    channel: "DM",
-                    body: o.keyword,
-                    expected: "Outside the 24-hour reply window",
-                    expired: true,
-                  },
-                  {
-                    title: "At reply limit",
-                    channel: "DM",
-                    body: o.keyword,
-                    expected: "Reply limit reached",
-                    limit: true,
-                  },
-                ].map((t) => {
-                  const outcome = replyPlan(
+            {batch &&
+              active
+                .filter((p) => !p.archived)
+                .map((o) => {
+                  const checks = [
                     {
-                      body: t.body,
-                      channel: t.channel,
-                      sent: t.expired ? new Date(+now - 86400000) : now,
+                      title: "New DM",
+                      channel: "DM",
+                      body: o.keyword,
+                      expected: "",
                     },
                     {
-                      turns: t.limit ? rule.cap : 0,
-                      stage: "New",
-                      product: null,
-                      blocked: false,
-                      paused: false,
+                      title: "Comment",
+                      channel: "Comment",
+                      body: o.keyword,
+                      expected: "",
                     },
-                    products,
-                    { ...rule, enabled: true },
-                    now,
-                    rule.opens,
+                    {
+                      title: "Opt-out",
+                      channel: "DM",
+                      body: o.keyword + " stop",
+                      expected: "Opted out",
+                    },
+                    {
+                      title: "Expired DM",
+                      channel: "DM",
+                      body: o.keyword,
+                      expected: "Outside the 24-hour reply window",
+                      expired: true,
+                    },
+                    {
+                      title: "At reply limit",
+                      channel: "DM",
+                      body: o.keyword,
+                      expected: "Reply limit reached",
+                      limit: true,
+                    },
+                  ].map((t) => {
+                    const outcome = replyPlan(
+                      {
+                        body: t.body,
+                        channel: t.channel,
+                        sent: t.expired ? new Date(+now - 86400000) : now,
+                      },
+                      {
+                        turns: t.limit ? rule.cap : 0,
+                        stage: "New",
+                        product: null,
+                        blocked: false,
+                        paused: false,
+                      },
+                      products,
+                      { ...rule, enabled: true },
+                      now,
+                      rule.opens,
+                    );
+                    const pass =
+                      outcome.reason === t.expected &&
+                      (!!t.expected ||
+                        (outcome.offer?.id === o.id && !!outcome.suggestion));
+                    return {
+                      title: t.title,
+                      pass,
+                      detail:
+                        outcome.reason ||
+                        (outcome.offer?.id !== o.id
+                          ? "Unexpected offer"
+                          : outcome.suggestion
+                            ? "Matched"
+                            : "Review offer text"),
+                    };
+                  });
+                  return (
+                    <details key={o.id}>
+                      <summary>
+                        {o.name} · {checks.filter((c) => c.pass).length}/
+                        {checks.length} passed
+                      </summary>
+                      {checks.map((c) => (
+                        <p className="hint" key={c.title}>
+                          {c.pass ? "Pass" : "Check"} · {c.title} · {c.detail}
+                        </p>
+                      ))}
+                    </details>
                   );
-                  const pass =
-                    outcome.reason === t.expected &&
-                    (!!t.expected ||
-                      (outcome.offer?.id === o.id && !!outcome.suggestion));
-                  return {
-                    title: t.title,
-                    pass,
-                    detail:
-                      outcome.reason ||
-                      (outcome.offer?.id !== o.id
-                        ? "Unexpected offer"
-                        : outcome.suggestion
-                          ? "Matched"
-                          : "Review offer text"),
-                  };
-                });
-                return (
-                  <details key={o.id}>
-                    <summary>
-                      {o.name} · {checks.filter((c) => c.pass).length}/
-                      {checks.length} passed
-                    </summary>
-                    {checks.map((c) => (
-                      <p className="hint" key={c.title}>
-                        {c.pass ? "Pass" : "Check"} · {c.title} · {c.detail}
-                      </p>
-                    ))}
-                  </details>
-                );
-              })}
+                })}
           </details>
         )}
         <label className="check">

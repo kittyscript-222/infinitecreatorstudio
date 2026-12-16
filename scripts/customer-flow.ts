@@ -471,6 +471,19 @@ export async function customerFlow(
     await button("All day").click();
     await page.getByText("Ready for your review").waitFor();
     await shot("rules-mobile");
+    const keywordPreview = page.getByText("Check every keyword", {
+      exact: true,
+    });
+    await keywordPreview.click();
+    const summary = page
+      .locator("summary")
+      .filter({ hasText: /Workshop series · 5\/5 passed/ });
+    await summary.click();
+    await page
+      .getByText("Pass · Opt-out · Opted out", { exact: true })
+      .waitFor();
+    await keywordPreview.click();
+    await summary.waitFor({ state: "detached" });
     await button("STOP").click();
     await page.getByText("Opted out").waitFor();
     await button("Talk to a person").click();

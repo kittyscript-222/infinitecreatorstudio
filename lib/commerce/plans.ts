@@ -1,3 +1,4 @@
+import { monthlyPlans, monthlyLabel } from "../pricing";
 import { elitePlans, elitePlan } from "../agency";
 import type Stripe from "stripe";
 import { sql } from "drizzle-orm";
@@ -6,9 +7,9 @@ import { resolve } from "./store";
 import { scopedDb } from "../db/scoped";
 export function plans() {
   const choices = Object.entries({
-    STUDIO_MONTH: "Studio · $99 monthly",
+    STUDIO_MONTH: monthlyLabel("STUDIO_MONTH"),
     STUDIO_YEAR: "Studio · annual",
-    PRO_MONTH: "Pro · $249 monthly",
+    PRO_MONTH: monthlyLabel("PRO_MONTH"),
     PRO_YEAR: "Pro · annual",
     ELITE_MONTH: elitePlans.ELITE_MONTH.label,
     ELITE_YEAR: elitePlans.ELITE_YEAR.label,
@@ -75,7 +76,8 @@ export function matchesPrice(key: string, price: Stripe.Price) {
     (!!elite ||
       !monthly ||
       (price.currency === "usd" &&
-        price.unit_amount === (key === "STUDIO_MONTH" ? 9900 : 24900)))
+        (key === "STUDIO_MONTH" || key === "PRO_MONTH") &&
+        price.unit_amount === monthlyPlans[key].dollars * 100))
   );
 }
 

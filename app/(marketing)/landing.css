@@ -152,3 +152,8 @@
     flex-basis: 100%;
   }
 }
+@media (max-width: 620px) {
+  .landing > header nav a[href="#method"] {
+    display: none;
+  }
+}

@@ -1,7 +1,8 @@
+import { monthlyPlans, monthlyLabel } from "./pricing";
 export const elitePlans = {
   ELITE_MONTH: {
-    label: "Elite Agency · $599 monthly",
-    cents: 59900,
+    label: monthlyLabel("ELITE_MONTH"),
+    cents: monthlyPlans.ELITE_MONTH.dollars * 100,
     credits: 3000,
   },
   ELITE_YEAR: {

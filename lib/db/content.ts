@@ -1,3 +1,4 @@
+import { subscription } from "./tier";
 import { designSchema, type Design } from "../design";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { scopedDb } from "./scoped";
@@ -197,11 +198,7 @@ export function content(user: string, id: string) {
         if (cost) {
           if (
             process.env.BILLING_REQUIRED === "true" &&
-            !(
-              await tx.execute(
-                sql`select from accounts_billing where workspace_id=${id} and status in ('active','trialing') and valid_until>now()`,
-              )
-            ).rowCount
+            !(await subscription(tx, id)).tier
           )
             return {
               error: "Choose an active plan to use AI. Templates are free.",

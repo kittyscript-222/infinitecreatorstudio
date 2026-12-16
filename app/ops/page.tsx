@@ -1,5 +1,5 @@
 import { MetaSetup } from "./meta-setup";
-import { providerChecks, publicLaunchChecks } from "@/lib/launch";
+import { launchReport } from "@/lib/launch-report";
 import { support } from "@/lib/db/feedback";
 import FeedbackDesk from "./feedback-desk";
 import { track } from "@/lib/trace";
@@ -83,9 +83,7 @@ export default async function Ops({
   );
   const workers = await workerStatus();
   const launch =
-    params.launch === "1"
-      ? [...(await providerChecks()), ...publicLaunchChecks(workers)]
-      : null;
+    params.launch === "1" ? await launchReport(true, workers) : null;
   const url = (i: number) => "/ops?q=" + encodeURIComponent(search) + "&p=" + i;
   return (
     <>
@@ -102,8 +100,9 @@ export default async function Ops({
         <details open={!!launch} className="panel fields my-5">
           <summary>Public launch checks</summary>
           <p>
-            Check live prices, Instagram webhook routing, YouTube examples and
-            recent job runs. Meta app approval and delivery still need separate
+            Check database permissions, file scanning, live prices, job health
+            and provider routes. Verify event delivery, Stripe account scope and
+            Meta approval separately. Sending-only keys may require manual
             verification.
           </p>
           <form action="/ops" method="get">
@@ -118,14 +117,16 @@ export default async function Ops({
                 passed ·{" "}
                 {new Date().toISOString().slice(0, 16).replace("T", " ")} UTC
               </p>
-              {launch.map((c) => (
-                <div className="row" key={c.label}>
-                  <span>{c.label}</span>
-                  <strong className={c.ok ? "blue" : ""}>
-                    {c.ok ? "Passed" : "Needs attention"}
-                  </strong>
-                </div>
-              ))}
+              {[...launch]
+                .sort((a, b) => Number(a.ok) - Number(b.ok))
+                .map((c) => (
+                  <div className="row" key={c.label}>
+                    <span>{c.label}</span>
+                    <strong className={c.ok ? "blue" : ""}>
+                      {c.ok ? "Passed" : "Needs attention"}
+                    </strong>
+                  </div>
+                ))}
             </>
           )}
         </details>

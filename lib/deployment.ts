@@ -28,6 +28,10 @@ export function runtimeChecks(
     env.MEDIA_SIGNING_KEY,
     env.TOKEN_ENCRYPTION_KEY,
     env.META_WEBHOOK_VERIFY_TOKEN,
+    env.CRON_SECRET,
+    env.STRIPE_WEBHOOK_SECRET,
+    env.STRIPE_CONNECT_WEBHOOK_SECRET,
+    env.RESEND_WEBHOOK_SECRET,
   ].filter(Boolean);
   const policy = accessPolicy(env);
   return [
@@ -82,7 +86,13 @@ export function vercelChecks(
   const inbox = env.INSTAGRAM_INBOX === "true";
   const send = env.INSTAGRAM_SEND === "true";
   const automatic = env.INSTAGRAM_AUTOMATIC === "true";
-  const staging = env.APP_URL !== "https://www.infinitecreatorstudio.io";
+  const staging =
+    env.APP_URL !== "https://www.infinitecreatorstudio.io" ||
+    env.VERCEL_ENV !== "production";
+  const monthly = ["STUDIO", "PRO", "ELITE"].map(
+    (plan) => env["STRIPE_PRICE_" + plan + "_MONTH"],
+  );
+  const paid = env.BILLING_REQUIRED === "true";
   return [
     ...runtimeChecks(env),
     {
@@ -131,7 +141,9 @@ export function vercelChecks(
         (env.STRIPE_ENABLED !== "true" ||
           !!(
             env.STRIPE_SECRET_KEY &&
-            /^(sk|rk)_(test|live)_/.test(env.STRIPE_SECRET_KEY) &&
+            (staging ? /^(sk|rk)_test_\S+$/ : /^(sk|rk)_live_\S+$/).test(
+              env.STRIPE_SECRET_KEY,
+            ) &&
             (env.STRIPE_WEBHOOK_SECRET || env.STRIPE_CONNECT_WEBHOOK_SECRET) &&
             env.STRIPE_WEBHOOK_SECRET !== env.STRIPE_CONNECT_WEBHOOK_SECRET
           )),
@@ -148,6 +160,32 @@ export function vercelChecks(
         env.STORED_UPLOADS === "disabled" ||
         (env.STORED_UPLOADS === "canvas" &&
           accessPolicy(env).mode === "invite"),
+    },
+    {
+      label:
+        "Paid access has a subscription webhook and three distinct monthly prices",
+      ok:
+        !paid ||
+        (env.STRIPE_ENABLED === "true" &&
+          /^whsec_\S+$/.test(env.STRIPE_WEBHOOK_SECRET ?? "") &&
+          monthly.every((p) => /^price_[a-zA-Z0-9_]+$/.test(p ?? "")) &&
+          new Set(monthly).size === 3),
+    },
+    {
+      label: "Staging and preview registration stay invite-only",
+      ok: accessPolicy(env).mode !== "open" || !staging,
+    },
+    {
+      label: "Scheduled delivery has a dedicated cron secret",
+      ok:
+        !(
+          env.COMMERCE_EMAIL === "true" ||
+          env.INSTAGRAM_INSIGHTS === "true" ||
+          env.INSTAGRAM_AUTOMATIC === "true" ||
+          env.INSTAGRAM_PUBLISH === "true" ||
+          env.KIT_SYNC === "true" ||
+          env.STOREFRONT_CNAME
+        ) || (env.CRON_SECRET?.trim().length ?? 0) >= 32,
     },
     { label: "Explicit registration mode", ok: !!env.STUDIO_ACCESS },
     {

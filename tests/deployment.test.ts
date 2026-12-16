@@ -292,3 +292,36 @@ test("Claude edits and audio transcription require independent opt-in and creden
     }),
   );
 });
+
+test("hosted access requires explicit registration and live paid launch settings", () => {
+  for (const hosted of [
+    { NODE_ENV: "production" },
+    { VERCEL_ENV: "preview" },
+    { APP_URL: env.APP_URL },
+  ])
+    assert.equal(accessPolicy(hosted).mode, "invalid");
+  const live = {
+    ...env,
+    STUDIO_ACCESS: "open",
+    STUDIO_INVITE_EMAILS: "",
+    BILLING_REQUIRED: "true",
+    STRIPE_ENABLED: "true",
+    STRIPE_SECRET_KEY: "rk_live_fixture",
+    STRIPE_WEBHOOK_SECRET: "whsec_fixture",
+    STRIPE_PRICE_STUDIO_MONTH: "price_studio",
+    STRIPE_PRICE_PRO_MONTH: "price_pro",
+    STRIPE_PRICE_ELITE_MONTH: "price_elite",
+  };
+  assert.ok(vercelChecks(live).every((c) => c.ok));
+  for (const bad of [
+    { STRIPE_SECRET_KEY: "sk_test_fixture" },
+    { STRIPE_PRICE_ELITE_MONTH: "price_pro" },
+    { STRIPE_PRICE_STUDIO_MONTH: "" },
+    { STRIPE_WEBHOOK_SECRET: "" },
+    { STRIPE_PRICE_STUDIO_MONTH: "price_bad!" },
+    { COMMERCE_EMAIL: "true" },
+    { CRON_SECRET: env.AUTH_SECRET },
+  ]) {
+    assert.ok(vercelChecks({ ...live, ...bad }).some((c) => !c.ok));
+  }
+});

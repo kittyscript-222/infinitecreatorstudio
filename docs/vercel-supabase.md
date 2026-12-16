@@ -55,7 +55,7 @@ Leave DIRECT_DATABASE_URL unset on the web service. Keep Vercel system environme
 
 In invitation mode, sign-in requests, session creation and existing sessions are checked against the list. Include the owner before activation. The list does not grant administrator privileges or workspace memberships and sends no mail. Malformed settings block sign-in. Removing an address blocks the next server-side session check after redeployment. For permanent suspension use the owner portal, which revokes sessions. A local project may remain in the user's browser.
 
-For public registration, deliberately set `STUDIO_ACCESS=open` and clear `STUDIO_INVITE_EMAILS` together. Outside the Vercel check, omitting both retains the original open-registration behavior.
+For public registration, deliberately set `STUDIO_ACCESS=open` and clear `STUDIO_INVITE_EMAILS` together. Hosted deployments reject an omitted registration mode. Keep staging invite-only. For commercial launch set BILLING_REQUIRED=true with enabled live Stripe credentials, the subscription signing secret and three distinct monthly price IDs.
 
 ## 3. Verify before launch
 

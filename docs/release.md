@@ -24,7 +24,7 @@ Read docs/creator-workflows.md for the creator flow, docs/instagram-operations.m
 
 Follow [the container and recovery runbook](production.md) for production configuration. Uploads require a private ClamAV socket outside local mailbox development.
 
-1. Back up the database and test restoration. Apply migrations through 0028 with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
+1. Back up the database and test restoration. Apply every migration in the release (currently through 0038) with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
 2. Configure separate HTTPS studio and admin hosts, host-only cookies, private signing keys and verified sign-in email. Disable LOCAL_MAILBOX. Restrict access to the admin origin at the edge. Review tenant boundaries and owner access before accepting customers.
 3. Run `npm run release:check` in the runtime environment. It prints fixed labels and pass or check results. A nonzero exit indicates missing full-suite settings or a database check failure. Leave unapproved features disabled. The owner portal displays the configuration subset. Neither check contacts providers or certifies compliance.
 4. Complete Meta permissions review and staging tests with tester accounts. Verify webhook signatures, consent, owner handoff, time zones, cancellation and deletion. Verify Stripe test events, email suppression, refunds and provider spending limits. Schedule the jobs in docs/commerce.md and the DNS job below. Monitor queue age and provider errors.
@@ -32,7 +32,7 @@ Follow [the container and recovery runbook](production.md) for production config
 
 ## Commercial launch verification
 
-Run `npm run release:check -- --public` from the protected runtime when assessing all hosted features for general access. This adds checks for open registration, a working private scanner, separate live Stripe signing secrets, the configured Stripe catalog and recent successful job runs. It makes read-only price lookups when payments are configured. It never starts workers, opens access, changes billing or sends mail. Use the ordinary check for an isolated rehearsal. A green availability probe verifies the deployed site and can coexist with commercial features that are still disabled.
+Run `npm run release:check -- --public` from the protected runtime when assessing all hosted features for general access. This adds checks for open registration, a working private scanner, separate live Stripe signing secrets, the configured Stripe catalog and recent successful job runs. It reads Stripe prices, expanded products and webhook routes, plus Resend webhook settings when configured. It never starts workers, opens access, changes billing or sends mail. Use the ordinary check for an isolated rehearsal. A green availability probe verifies the deployed site and can coexist with commercial features that are still disabled.
 
 The job checks use the built-in scheduler history. Verify externally scheduled jobs in their own console. Confirm Meta approval and test with a real account, verify email delivery and confirm that administrator access requires MFA before opening access. The report cannot establish those facts from settings alone.
 
@@ -103,3 +103,11 @@ order by requested_at;
 ```
 
 Use a verified business channel to establish ownership before disclosing or changing anything. The request alone proves no identity. For waitlist removal, verify the address before removing the matching entry. For workspace requests, check shared content and membership, connected providers, billing and any applicable retention requirements before taking action. Device copies are under the visitor’s control. After responding, remove the resolved request by ID when retention permits. Never export this list to a public issue, workflow log or chat. Review the public notices with the operator as the service and providers change.
+
+### Before opening registration
+
+- Run **Extended launch rehearsal** from GitHub Actions for an isolated 4K export and a 64-session load test. These use synthetic data and local PostgreSQL. Check latency against your hosting targets separately.
+- Protect the admin hostname with MFA before routing it. Confirm the verified owner is allowed to sign in. The first owner grant revokes existing sessions. Retrying the same grant preserves sessions and audit history. Verify the owner host and ensure the public studio still returns 404 for /ops.
+- Inspect **Public launch checks** in the owner portal. This runs the same report as the full command above. The full report includes private scanning. A Vercel deployment with original uploads disabled cannot certify private file storage. Keep those features disabled until a protected worker is available.
+- Confirm webhook subscriptions at /api/webhooks/stripe, /api/webhooks/stripe-connect and /api/webhooks/resend. Checks inspect up to 100 entries per provider. If a restricted key cannot list endpoints, check the provider console. Keep the least privileged key in the web runtime. Validate actual signed deliveries separately, including billing mode, connected-account scope, API versions, bounces and complaints.
+- Keep the invite list active during rehearsals. Verify all three products and monthly prices, subscription cancellation, account isolation and rollback before public enrollment. To close registration again, restore the exact invite list and invite mode together on a new deployment. This also limits existing sessions.

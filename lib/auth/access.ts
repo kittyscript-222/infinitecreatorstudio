@@ -7,7 +7,12 @@ export function accessPolicy(
   env: Record<string, string | undefined> = process.env,
 ): Access {
   const emails = new Set<string>();
-  const mode = env.STUDIO_ACCESS ?? "open";
+  // Only local development may omit the registration decision.
+  const hosted =
+    env.NODE_ENV === "production" ||
+    !!env.VERCEL_ENV ||
+    env.APP_URL?.startsWith("https://");
+  const mode = env.STUDIO_ACCESS ?? (hosted ? "invalid" : "open");
   const list = env.STUDIO_INVITE_EMAILS?.trim();
   if (mode === "open" && !list) return { mode, emails };
   if (mode !== "invite" || !list) return { mode: "invalid", emails };

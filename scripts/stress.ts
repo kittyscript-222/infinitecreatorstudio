@@ -55,6 +55,7 @@ async function main() {
           NODE_ENV: "production",
           VERCEL: "1",
           APP_URL: origin,
+          STUDIO_ACCESS: "open",
           ADMIN_HOST: "admin.localhost:3187",
           DATABASE_URL: db,
           AUTH_SECRET: randomBytes(32).toString("hex"),

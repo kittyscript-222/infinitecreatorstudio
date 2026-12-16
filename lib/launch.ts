@@ -1,3 +1,4 @@
+import { resendRouting, stripeRouting } from "./provider-routing";
 import { monthlyPlans } from "./pricing";
 import { config } from "./instagram";
 import { callbackStatus } from "./instagram-callback";
@@ -88,13 +89,20 @@ export async function catalogReady(api = stripe()) {
         if (!plan.configured || !plan.price) return false;
         const price = await api.prices.retrieve(
           plan.price,
-          {},
+          { expand: ["product"] },
           {
             timeout: 6000,
             maxNetworkRetries: 0,
           },
         );
-        return price.livemode && matchesPrice(plan.key, price);
+        return (
+          price.livemode &&
+          typeof price.product === "object" &&
+          price.product &&
+          !price.product.deleted &&
+          price.product.active &&
+          matchesPrice(plan.key, price)
+        );
       }),
     );
     return checks.every(Boolean);
@@ -107,7 +115,9 @@ export async function catalogReady(api = stripe()) {
 // Run only on explicit operator request. Never return provider payloads.
 export async function providerChecks() {
   const ig = config();
-  const [catalog, callback, videos] = await Promise.all([
+  const [routing, mail, catalog, callback, videos] = await Promise.all([
+    stripeRouting(stripe(), process.env.APP_URL),
+    resendRouting(),
     catalogReady(),
     ig
       ? callbackStatus(
@@ -124,6 +134,18 @@ export async function providerChecks() {
       label:
         "Stripe · All three live monthly prices and any configured extras match",
       ok: catalog,
+    },
+    {
+      label: "Stripe · Live billing endpoint and subscription events",
+      ok: routing.stripe,
+    },
+    {
+      label: "Stripe · Live Connect endpoint and payment events",
+      ok: routing["stripe-connect"],
+    },
+    {
+      label: "Resend · Bounce and complaint endpoint · " + mail,
+      ok: mail === "matching",
     },
     {
       label: "Instagram · Messages and comments webhook · " + callback,

@@ -65,6 +65,7 @@ test("live catalog preflight rejects missing, test, mispriced or unreachable pro
           id,
           livemode: true,
           active: true,
+          product: { active: true },
           billing_scheme: "per_unit",
           unit_amount:
             id === "price_pro" ? 29900 : id === "price_elite" ? 59900 : 9900,
@@ -87,6 +88,10 @@ test("live catalog preflight rejects missing, test, mispriced or unreachable pro
   process.env.STRIPE_PRICE_ELITE_MONTH = "price_elite";
   assert.equal(await catalogReady(fixture()), true);
   assert.equal(await catalogReady(fixture({ livemode: false })), false);
+  assert.equal(
+    await catalogReady(fixture({ product: { active: false } })),
+    false,
+  );
   assert.equal(await catalogReady(fixture({ unit_amount: 3500 })), false);
   assert.equal(
     await catalogReady({

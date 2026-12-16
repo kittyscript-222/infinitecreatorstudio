@@ -1,33 +1,7 @@
-import { publicLaunchChecks, providerChecks } from "../lib/launch";
-import { workerStatus } from "../lib/db/worker";
-import { databaseAccess } from "../lib/db/runtime";
-import { storedUploadsDisabled, uploadPolicyReady } from "../lib/scanner";
-import { readiness } from "../lib/readiness";
+import { launchReport } from "../lib/launch-report";
 import { pool } from "../lib/db/scoped";
 async function run() {
-  const checks = readiness();
-  const access = await databaseAccess();
-  const full = process.argv.includes("--public");
-  checks.push({
-    label:
-      !full && storedUploadsDisabled()
-        ? "Stored uploads disabled"
-        : "Private file scanner responding",
-    ok: (!full || !storedUploadsDisabled()) && (await uploadPolicyReady()),
-  });
-  if (full)
-    checks.push(
-      ...publicLaunchChecks(await workerStatus()),
-      ...(await providerChecks()),
-    );
-  checks.push(
-    {
-      label: "Restricted runtime database role and tenant policies",
-      ok: access.restricted,
-    },
-    { label: "One active verified platform owner", ok: access.owner },
-    { label: "Migrations and private form permissions", ok: access.migrated },
-  );
+  const checks = await launchReport(process.argv.includes("--public"));
   for (const c of checks) console.log(c.ok ? "PASS" : "CHECK", c.label);
   if (checks.some((c) => !c.ok)) process.exitCode = 1;
 }

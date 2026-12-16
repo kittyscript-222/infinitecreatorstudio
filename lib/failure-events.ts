@@ -44,6 +44,8 @@ export const operations = [
   "content.preview",
   "content.upload",
   "launch.catalog",
+  "launch.resendRouting",
+  "launch.stripeRouting",
   "cron.delivery",
   "cron.insights",
   "cut.match",

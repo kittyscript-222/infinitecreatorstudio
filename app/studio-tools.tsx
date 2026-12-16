@@ -1,4 +1,5 @@
 "use client";
+import { Briefing } from "./briefing";
 import { reportFailure } from "@/lib/failures";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -31,11 +32,13 @@ const guidance: Record<string, string> = {
 };
 export default function StudioTools({
   workspace,
+  member,
   account,
   active,
   ai,
   advice,
 }: {
+  member: boolean;
   workspace: string;
   account?: string;
   active: string;
@@ -43,12 +46,17 @@ export default function StudioTools({
   advice?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [format, choose] = useState<"idea" | "carousel" | "reel">("idea"),
+    [useAI, enable] = useState(!!ai);
   const [busy, wait] = useState(false),
     [message, say] = useState(""),
     [result, show] = useState("");
   const [customers, setCustomers] = useState<Choice[]>([]);
   const [avatarId, target] = useState<string | null>();
   const [pending, keep] = useState<{
+    kind: "idea" | "carousel" | "reel";
+    ai: boolean;
     key: string;
     topic: string;
     avatarId?: string | null;
@@ -97,6 +105,28 @@ export default function StudioTools({
               advice ||
               "Choose a specific audience, one goal and one next step for your content."}
           </p>
+          <Briefing
+            workspace={workspace}
+            account={account}
+            member={member}
+            prepare={
+              pending
+                ? undefined
+                : (v) => {
+                    const f = field.current;
+                    if (
+                      !f ||
+                      (f.value.trim() && !confirm("Replace the current topic?"))
+                    )
+                      return;
+                    f.value = v.slice(0, 1200);
+                    f.focus();
+                    show("");
+                    say("");
+                  }
+            }
+          />
+          <h3>Start a draft</h3>
           <form
             className="fields"
             onSubmit={async (e) => {
@@ -104,6 +134,8 @@ export default function StudioTools({
               if (busy) return;
               const request = pending ?? {
                 key: crypto.randomUUID(),
+                kind: format,
+                ai: useAI,
                 avatarId,
                 topic: String(
                   new FormData(e.currentTarget).get("topic"),
@@ -121,12 +153,12 @@ export default function StudioTools({
                 const reply = await createDraft(workspace, {
                   ...request,
                   account,
-                  kind: "idea",
+
                   mode: "Teach",
                   intent: "Grow",
                   platform: "Instagram",
                   count: 7,
-                  ai: !!ai,
+
                   topic:
                     request.topic +
                     "\nContext: " +
@@ -152,6 +184,7 @@ export default function StudioTools({
             <label>
               What would you like to write about?
               <textarea
+                ref={field}
                 name="topic"
                 required
                 readOnly={!!pending}
@@ -159,6 +192,29 @@ export default function StudioTools({
                 rows={4}
               />
             </label>
+            <label>
+              Format
+              <select
+                value={format}
+                onChange={(e) => choose(e.target.value as typeof format)}
+                disabled={!!pending}
+              >
+                <option value="idea">Idea</option>
+                <option value="carousel">Carousel</option>
+                <option value="reel">Reel script</option>
+              </select>
+            </label>
+            {ai && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={useAI}
+                  onChange={(e) => enable(e.target.checked)}
+                  disabled={!!pending}
+                />{" "}
+                Write with Claude
+              </label>
+            )}
             {customers.length > 0 && (
               <CustomerPicker
                 people={customers}
@@ -168,23 +224,23 @@ export default function StudioTools({
               />
             )}
             <p className="hint">
-              {ai
+              {useAI
                 ? "Claude receives your topic, this tool’s guidance, selected customer and brand context. Private messages and footage are excluded."
                 : "Use the free workspace template."}{" "}
-              Creates a new idea for review.
+              Creates a new draft for review.
             </p>
             <button disabled={busy}>
               {pending
-                ? "Retry idea"
-                : ai
-                  ? "Draft with Claude · " + costs.idea + " credits"
-                  : "Draft an idea · Free"}
+                ? "Retry draft"
+                : useAI
+                  ? "Draft with Claude · " + costs[format] + " credits"
+                  : "Create draft · Free"}
             </button>
           </form>
           {message && <span role="status">{message}</span>}
           {result && (
             <Link className="blue" href={"/content/" + result}>
-              Review new idea →
+              Review new draft →
             </Link>
           )}
         </div>

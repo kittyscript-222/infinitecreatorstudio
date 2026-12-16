@@ -25,6 +25,36 @@ export const topics = [
     "Choose Create, then Speak, Upload footage or Saved ideas. You can also type a brief and add a reference link. Summarize the link in your words. Choose a format and check the cost before creating. Your draft stays in My content.",
   ],
   [
+    "/overview",
+    "Home",
+    "Ask about your work",
+    "Open Assistant, set your time budget and choose Plan my day. Calendar shows the next seven days in UTC. Engagement compares two 14-day periods. Best posts looks for standout results. Choose Use in a draft when available. Studio insights use saved data and rules. Only creating a draft with Claude spends credits.",
+  ],
+  [
+    "/ideas",
+    "Create",
+    "Get ten directions from one idea",
+    "Expand One source, ten directions on a saved idea or a recording sent from Reel Studio to Create my week. Choose a format, edit the brief and make a template or a Claude draft. Newsletter and long-form directions produce outlines. Download all briefs to keep unsaved edits before leaving.",
+  ],
+  [
+    "/week",
+    "Create",
+    "Plan a launch",
+    "Select an offer and a start date. In Plan the next month, pick a launch day within the 30-day window. Check dates and goals before applying the plan. The launch replaces a slot in its week and leaves occupied dates alone when skipping is on. Review each brief before creating drafts.",
+  ],
+  [
+    "/carousels",
+    "Create",
+    "Compare designs and check your copy",
+    "Open a carousel and compare three design directions. Applying a direction replaces the photo background on the whole deck. Use Restore original design before leaving to reverse it. In Refine copy, choose Check current copy for wording flags and prompts based on the selected reader. These prompts are simulated.",
+  ],
+  [
+    "/content",
+    "Create",
+    "Track adaptations and approvals",
+    "Choose Review board to group the current page by approval status. Open a post and use Created from this post to see its recent active adaptations. Source takes you back to the original. Use the post page to request changes or approve work.",
+  ],
+  [
     "/settings/instagram",
     "Setup",
     "Use a personal Instagram account",

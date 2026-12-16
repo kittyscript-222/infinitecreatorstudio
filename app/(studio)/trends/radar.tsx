@@ -187,6 +187,7 @@ export default function RadarIndex({
   const [hidden, hide] = useState<string[]>([]);
   const [query, search] = useState("");
   const [network, choose] = useState("");
+  const [order, sortBy] = useState("default");
   const [source, setSource] = useState("");
   const [job, filter] = useState("");
   const [dismissed, view] = useState(false);
@@ -243,6 +244,12 @@ export default function RadarIndex({
           .includes(t),
       ),
   );
+  if (order === "hook")
+    cards.sort((a, b) => hookScore(b.hooks) - hookScore(a.hooks));
+  if (order === "recent")
+    cards.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  if (order === "proof")
+    cards.sort((a, b) => (b.links?.length ?? 0) - (a.links?.length ?? 0));
   return (
     <>
       <details className="radar-browse">
@@ -277,6 +284,16 @@ export default function RadarIndex({
             {intents.map((n) => (
               <option key={n}>{n}</option>
             ))}
+          </select>
+          <select
+            aria-label="Sort examples"
+            value={order}
+            onChange={(e) => sortBy(e.target.value)}
+          >
+            <option value="default">Recommended order</option>
+            <option value="recent">Latest research</option>
+            <option value="hook">Strongest writing</option>
+            <option value="proof">Most source links</option>
           </select>
           <select
             aria-label="Filter source"
@@ -315,6 +332,7 @@ export default function RadarIndex({
             onClick={() => {
               search("");
               filter("");
+              sortBy("default");
               setSource("");
               choose("");
               view(false);

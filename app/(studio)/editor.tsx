@@ -1,4 +1,5 @@
 "use client";
+import ArtDirection from "./art-direction";
 import { Rate } from "@/app/feedback-center";
 import { reportFailure, withReference } from "@/lib/failures";
 import CustomerPicker from "@/app/customer-picker";
@@ -307,6 +308,7 @@ export default function Editor({
       </div>
       <div className="actions-inline my-4" id="export-options">
         <WritingAssistant
+          member={!manager}
           workspace={id}
           id={item.id}
           draft={d}
@@ -389,6 +391,14 @@ export default function Editor({
           </a>
         )}
       </div>
+      {!reel && (
+        <ArtDirection
+          draft={d}
+          story={stories}
+          disabled={busy || !!latest}
+          apply={(v) => set({ ...d, style: v }, "")}
+        />
+      )}
       {(customers.length > 0 || d.avatarId) && (
         <section className="panel my-4">
           <CustomerPicker

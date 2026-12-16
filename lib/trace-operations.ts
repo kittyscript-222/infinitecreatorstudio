@@ -1,4 +1,6 @@
 export const operations = [
+  "action.studio.ask",
+  "action.studio.voice",
   "action.client.review",
   "action.agency.create",
   "api.agency.calendar.GET",

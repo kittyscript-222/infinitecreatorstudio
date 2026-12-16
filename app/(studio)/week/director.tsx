@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import {
+  anchorLaunch,
+  launchSequence,
   campaignDates,
   campaignCards,
   formatEvidence,
@@ -38,12 +40,23 @@ export default function Director({
     [mix, setMix] = useState("suggest");
   const evidence = formatEvidence(posts, target, metric, now);
   const valid = /^20\d\d-\d\d-\d\d$/.test(start) && start <= "2099-12-02";
-  const dates = valid ? campaignDates(start, pace, skip ? occupied : []) : [];
+  const [launch, pin] = useState("");
+  const managed = sell && launch;
+  const available = valid
+    ? campaignDates(start, pace, skip ? occupied : [])
+    : [];
+  const dates =
+    managed && valid && /^20\d\d-\d\d-\d\d$/.test(launch)
+      ? anchorLaunch(available, start, launch, skip ? occupied : [])
+      : managed
+        ? []
+        : available;
   const preferred = mix === "suggest" ? evidence.preferred : undefined;
-  const cards =
+  const plan =
     dates.length && topic.trim().length >= 2
-      ? campaignCards(dates, topic, source, target, sell, preferred)
+      ? campaignCards(dates, topic, source, target, sell && !managed, preferred)
       : [];
+  const cards = managed && plan.length ? launchSequence(plan, launch) : plan;
   const reels = cards.filter((c) => c.kind === "reel").length;
   return (
     <section className={styles.director} id="director">
@@ -127,6 +140,31 @@ export default function Director({
         />
         Skip dates with scheduled posts (UTC)
       </label>
+      {sell ? (
+        <label>
+          Launch date (optional)
+          <input
+            type="date"
+            value={launch}
+            min={start}
+            onChange={(e) => pin(e.target.value)}
+          />
+          <small>
+            Pick a day within the 30-day plan. One slot that week moves to
+            launch day. Earlier posts build awareness and later posts address
+            questions.
+          </small>
+        </label>
+      ) : (
+        <p className="hint">
+          Choose an offer above to plan around a launch date.
+        </p>
+      )}
+      {managed && !dates.length && (
+        <p role="alert">
+          Choose an open launch date in the next 30 days from the start date.
+        </p>
+      )}
       {cards.length > 0 ? (
         <>
           <div className="row">
@@ -152,6 +190,7 @@ export default function Director({
               <div key={c.date} className="row hint">
                 <span>{c.date}</span>
                 <span>
+                  {managed && c.brief.split("\n")[1].split(" · ")[0] + " · "}
                   {c.kind} · {c.intent}
                 </span>
               </div>

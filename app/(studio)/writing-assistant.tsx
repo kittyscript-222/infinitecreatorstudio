@@ -1,4 +1,5 @@
 "use client";
+import { Briefing, VoiceCheck } from "../briefing";
 import { reportFailure } from "@/lib/failures";
 import { useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
@@ -8,6 +9,7 @@ import { writeVariation } from "./create";
 
 type Copy = Pick<Draft, "lines" | "caption">;
 export default function WritingAssistant({
+  member,
   workspace,
   id,
   draft,
@@ -17,6 +19,7 @@ export default function WritingAssistant({
   apply,
   locked,
 }: {
+  member: boolean;
   workspace: string;
   id: string;
   draft: Draft;
@@ -108,6 +111,17 @@ export default function WritingAssistant({
               <X size={16} />
             </button>
           </div>
+          <details>
+            <summary>Ask about your workspace</summary>
+            <Briefing member={member} workspace={workspace} account={account} />
+          </details>
+          {draft.brandId === account ? (
+            <VoiceCheck workspace={workspace} account={account} draft={draft} />
+          ) : (
+            <p>
+              Switch to this draft’s profile for its voice and reader check.
+            </p>
+          )}
           <section className="inset fields">
             <span className="eyebrow">Current opening</span>
             {draft.lines[0]}

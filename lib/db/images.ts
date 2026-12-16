@@ -6,6 +6,42 @@ export function library(user: string, id: string) {
   const owned = eq(images.workspaceId, id);
   const one = (key: string) => and(owned, eq(images.id, key));
   return {
+    catalog: () =>
+      run(async (tx) => {
+        const selected = await tx
+          .select({
+            id: images.id,
+            label: images.label,
+            folder: images.folder,
+            hash: sql<string>`md5(${images.pixels})`,
+          })
+          .from(images)
+          .where(owned)
+          .orderBy(desc(images.createdAt))
+          .limit(100);
+        if (!selected.length) return [];
+        const photo = sql<string>`${pieces.data}->'style'->>'photo'`;
+        const counts = await tx
+          .select({ photo, n: sql<number>`count(*)::int` })
+          .from(pieces)
+          .where(
+            and(
+              eq(pieces.workspaceId, id),
+              eq(pieces.archived, false),
+              sql`${photo} is not null`,
+            ),
+          )
+          .groupBy(photo);
+        const uses = new Map(counts.map((c) => [c.photo, c.n]));
+        const grouped = new Map<string, number>();
+        for (const item of selected)
+          grouped.set(item.hash, (grouped.get(item.hash) ?? 0) + 1);
+        return selected.map(({ hash, ...item }) => ({
+          ...item,
+          uses: uses.get(item.id) ?? 0,
+          duplicate: (grouped.get(hash) ?? 0) > 1,
+        }));
+      }),
     list: () =>
       run((tx) =>
         tx

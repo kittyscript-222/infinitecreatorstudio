@@ -1,3 +1,4 @@
+import { directions } from "../repurpose";
 import { angles } from "../director";
 import type { CustomerAnswers } from "../customers";
 import { spokenSlides } from "./spoken";
@@ -221,7 +222,22 @@ export function localDraft(
   ];
   const about =
     r.kind === "carousel" && p.aboutEnabled && p.aboutHeadline && p.aboutBody;
-  if (r.spoken && r.kind !== "trend") {
+  if (r.direction !== undefined && r.kind !== "trend") {
+    const [name, guide] = directions[r.direction];
+    const [excerpt, ...rest] = r.topic.split("\n");
+    const parts =
+      rest
+        .filter((s) => s.trim() && s !== name)
+        .join(" ")
+        .trim() || guide;
+    const prompts = parts.split(/(?<=[!?\.])\s+/u).filter(Boolean);
+    first = short(excerpt || topic, 10).slice(0, 135);
+    lines[0] = first;
+    const pieces = [...prompts, ...(source?.lines.slice(1, -1) ?? []), ...body];
+    for (let i = 1; i < lines.length - 1; i++)
+      lines[i] = pieces[i - 1].slice(0, 240);
+    variants[0] = short(name + " · " + topic, 10).slice(0, 150);
+  } else if (r.spoken && r.kind !== "trend") {
     const slides = spokenSlides(r.topic, lines.length - (about ? 2 : 1));
     if (!slides) throw new OutlineTooLong();
     lines.splice(0, slides.length, ...slides);
@@ -278,7 +294,7 @@ export function localDraft(
       !first.includes(r.topic.trim().replace(/[.?!]+$/, ""))
         ? [r.topic.split("\n")[0].slice(0, 240)]
         : []),
-      r.spoken || source || customer || r.focus
+      r.direction !== undefined || r.spoken || source || customer || r.focus
         ? lines.slice(1, 4).join(" ")
         : r.weekIndex === undefined && !format
           ? opening

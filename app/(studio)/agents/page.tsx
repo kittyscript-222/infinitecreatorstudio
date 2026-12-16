@@ -1,3 +1,5 @@
+import Practice from "./practice";
+import { customerProfiles } from "@/lib/db/customers";
 import { intelligence } from "@/lib/db/intelligence";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
@@ -108,12 +110,13 @@ export default async function Page({
         : ("current" as const);
     });
   }
-  const [rows, products, rule, detail, reviews] = await Promise.all([
+  const [rows, products, rule, detail, reviews, people] = await Promise.all([
     db.list(stage, q, (page - 1) * pageSize, pageSize + 1, channel),
     s.offers(),
     db.policy(),
     key ? inbox(s.userId, id).detail(key) : undefined,
     db.reviews(),
+    customerProfiles(s.userId, id).list(),
   ]);
   if (key && !detail) notFound();
   if (
@@ -384,10 +387,15 @@ export default async function Page({
                   <option>Comment</option>
                 </select>
               </label>
-              <label>
-                Incoming message
-                <textarea name="body" rows={3} maxLength={2000} required />
-              </label>
+              <Practice
+                examples={Array.from(
+                  new Set(
+                    people.flatMap((p) =>
+                      p.answers.objections.map((o) => o.concern),
+                    ),
+                  ),
+                ).slice(0, 30)}
+              />
               <button>Start practice</button>
             </form>
           </details>

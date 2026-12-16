@@ -5,6 +5,8 @@ import {
   exportQueue,
   type FolderQueue,
 } from "@/lib/reel-folder";
+import { download } from "@/lib/render";
+import { omitWord } from "@/lib/edit";
 import { reelStyle } from "@/lib/reel-style";
 import { openings } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
@@ -649,6 +651,50 @@ export default function MomentCuts({
         runs on the first batch. Keep this tab open and visible. On supported
         devices, the screen stays awake during processing.
       </p>
+      {included.length > 0 && (
+        <details>
+          <summary>Production sheet · {included.length} included clips</summary>
+          <p className="hint">
+            Download source timecodes, edit notes and available caption text for
+            each pick. Check transcription and wording before publishing.
+          </p>
+          <button
+            className="secondary small"
+            type="button"
+            disabled={running}
+            onClick={() => {
+              const text = included
+                .map((c, i) => {
+                  const words = c.words.filter(
+                    (w) =>
+                      !omitWord(w, polishSettings(c, style.current).fillers),
+                  );
+                  const transcript = words.map((w) => w.word).join(" ");
+                  return [
+                    "REEL " + (i + 1) + " · " + c.title,
+                    stamp(c.start) + " – " + stamp(c.start + c.length),
+                    c.reason,
+                    transcript
+                      ? "Cover idea · " +
+                        words
+                          .slice(0, 7)
+                          .map((w) => w.word)
+                          .join(" ")
+                      : "Captions unavailable",
+                    transcript,
+                  ].join("\n");
+                })
+                .join("\n\n");
+              download(
+                new Blob([text], { type: "text/plain;charset=utf-8" }),
+                "reel-production-sheet.txt",
+              );
+            }}
+          >
+            Download sheet
+          </button>
+        </details>
+      )}
       {status && (
         <div className={css.row}>
           <span role="status">{status}</span>

@@ -1,4 +1,5 @@
 "use client";
+import Directions from "../directions";
 import { reportFailure } from "@/lib/failures";
 import { takeRecording } from "@/app/recording";
 import { strategy } from "@/lib/strategy";
@@ -440,6 +441,14 @@ export default function WeekBoard({
         <section className="panel fields" id="recording">
           <div className="eyebrow blue">From Reel Studio</div>
           <h2>One recording, seven drafts</h2>
+          <Directions
+            key={target}
+            source={incoming}
+            platform={target}
+            avatarId={week.avatarId}
+            ai={ai}
+            generate={generate}
+          />
           <p>
             {incoming.slice(0, 220)}
             {incoming.length > 220 ? "…" : ""}

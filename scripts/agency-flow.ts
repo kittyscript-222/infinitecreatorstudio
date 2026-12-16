@@ -84,6 +84,27 @@ export async function agencyFlow(
   await page
     .getByRole("heading", { name: "Content Director", exact: true })
     .waitFor();
+  await page.getByRole("button", { name: "Assistant", exact: true }).click();
+  const assistant = page.getByRole("dialog", { name: "Studio assistant" });
+  await assistant.getByRole("button", { name: "Plan my day" }).click();
+  await assistant
+    .getByText(/Estimated time for up to three priorities/)
+    .waitFor();
+  assert.ok(
+    await assistant.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await assistant
+    .getByRole("button", { name: "Engagement", exact: true })
+    .click();
+  await assistant.getByText(/Median interactions per reach/).waitFor();
+  await assistant
+    .getByRole("button", { name: "Calendar", exact: true })
+    .click();
+  await assistant.getByText("Next seven days").waitFor();
+  assert.equal(await assistant.locator('a[href^="/planner?date="]').count(), 7);
+  await assistant.getByRole("button", { name: "Clients", exact: true }).click();
+  await assistant.getByText("Client priorities").waitFor();
+  await assistant.getByRole("button", { name: "Close dialog" }).click();
   const stories = page.locator('textarea[name="stories"]');
   await stories.fill("Growing my first garden");
   await page.getByRole("button", { name: "Save Brand Brain" }).click();

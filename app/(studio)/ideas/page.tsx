@@ -1,3 +1,4 @@
+import { configured } from "@/lib/ai/provider";
 import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
@@ -152,6 +153,9 @@ export default async function Page({
       </div>
       {feed.rows.length ? (
         <Feed
+          workspace={id}
+          account={account}
+          ai={configured()}
           key={userId + id + account + href(feed.page)}
           storage={"ics:ideas:" + userId + ":" + id + ":" + (account ?? "all")}
           rows={feed.rows}

@@ -51,6 +51,30 @@ export function editorial(user: string, workspace: string) {
   const scope = eq(pieces.workspaceId, workspace);
   const byId = (id: string) => and(scope, eq(pieces.id, id));
   return {
+    adaptations: (id: string, brand?: string) =>
+      run((tx) =>
+        tx
+          .select({
+            id: pieces.id,
+            title: pieces.title,
+            kind: pieces.kind,
+            review: pieces.review,
+            scheduled: pieces.scheduledFor,
+          })
+          .from(pieces)
+          .where(
+            and(
+              scope,
+              eq(pieces.archived, false),
+              sql`${pieces.data}->>'parentId'=${id}`,
+              brand
+                ? sql`${pieces.data}->>'brandId'=${brand}`
+                : sql`${pieces.data}->>'brandId' is null`,
+            ),
+          )
+          .orderBy(desc(pieces.updatedAt))
+          .limit(20),
+      ),
     byReader: (account?: string) =>
       run((tx) => {
         const reader = sql<string>`${pieces.data}->>'avatarId'`;

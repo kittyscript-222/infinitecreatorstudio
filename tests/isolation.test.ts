@@ -865,6 +865,18 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         otherLib = library(b.person.id, b.id);
       await lib.add("test", "test", Buffer.from("photo"));
       const image = (await lib.list())[0].id;
+      const duplicate = randomUUID();
+      await lib.add("Copy", "test", Buffer.from("photo"), duplicate);
+      assert.equal((await lib.catalog()).filter((i) => i.duplicate).length, 2);
+      assert.equal(
+        (await otherLib.catalog()).some((i) => i.id === image),
+        false,
+      );
+      await lib.remove(duplicate);
+      assert.equal(
+        (await lib.catalog()).find((i) => i.id === image)?.duplicate,
+        false,
+      );
       assert.equal(await otherLib.read(image), undefined);
       assert.equal((await lib.read(image))?.toString(), "photo");
       const keyImage = randomUUID();

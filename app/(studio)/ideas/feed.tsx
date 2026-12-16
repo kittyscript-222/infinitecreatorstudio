@@ -1,4 +1,6 @@
 "use client";
+import Directions from "../directions";
+import { createDraft } from "../create";
 import { reportFailure } from "@/lib/failures";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -18,9 +20,15 @@ const icons = { Instagram: Camera, TikTok: Music2, YouTube: Play };
 
 export default function Feed({
   rows,
+  workspace,
+  account,
+  ai,
   storage,
   remove,
 }: {
+  workspace: string;
+  account?: string;
+  ai: boolean;
   rows: { id: string; data: Draft; sequence: number }[];
   storage: string;
   remove: (id: string, sequence: number) => Promise<boolean>;
@@ -149,6 +157,16 @@ export default function Feed({
                     ))}
                   </details>
                 )}
+                <Directions
+                  key={hook}
+                  source={[hook, d.caption].join("\n")}
+                  platform={d.platform}
+                  ai={ai}
+                  idea={{ id, data: d }}
+                  generate={(input) =>
+                    createDraft(workspace, { ...input, account })
+                  }
+                />
                 <Link className="blue" href={"/week?idea=" + id}>
                   Build a week from this idea →
                 </Link>

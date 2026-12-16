@@ -1,0 +1,87 @@
+.box {
+  border: 1px solid #dbe4f6;
+  border-radius: 16px;
+  padding: clamp(14px, 3vw, 21px);
+  background: linear-gradient(140deg, #f2f6ff, #fbfcff);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: #1a243c;
+  overflow-wrap: anywhere;
+}
+.box h3,
+.box p {
+  margin: 0;
+}
+.box p,
+.box li {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.box li + li {
+  margin-top: 10px;
+}
+.box ul {
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+.box input,
+.box select {
+  min-width: 0;
+  width: 100%;
+  background: white;
+}
+.box form,
+.box article,
+.rows {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.actions button,
+.actions a {
+  width: auto;
+  min-height: 39px;
+  max-width: 100%;
+  text-wrap: wrap;
+}
+.actions button[aria-pressed="true"] {
+  background: #254ad7;
+  color: white;
+}
+.box article {
+  border-radius: 12px;
+  padding: 14px;
+  background: white;
+  border: 1px solid #dbe4f6;
+}
+.box article a {
+  font-weight: 600;
+  color: #2347ce;
+}
+.box summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.box summary + div {
+  margin-top: 14px;
+}
+.box button {
+  white-space: normal;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+  gap: 12px;
+  margin: 18px 0;
+}
+.board section {
+  padding: 13px;
+}

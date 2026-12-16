@@ -1,3 +1,4 @@
+import css from "../../briefing.module.css";
 import Form from "next/form";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
@@ -18,6 +19,7 @@ export default async function Content({
   searchParams: Promise<Record<string, string>>;
 }) {
   const s = await context();
+  const board = (await searchParams).view === "board";
   const [{ rows, total, counts, pages, filter: f }, customers] =
     await Promise.all([
       editorial(s.userId, s.id).search(
@@ -31,6 +33,7 @@ export default async function Content({
   const states = { all: "All content", ...labels, archived: "Archived" };
   function url(state: string, page = 1, plan: string = f.plan ?? "all") {
     const q = new URLSearchParams();
+    if (board) q.set("view", "board");
     if (state !== "all") q.set("state", state);
     if (state !== "archived" && plan !== "all") q.set("plan", plan);
     if (f.reader) q.set("reader", f.reader);
@@ -41,6 +44,9 @@ export default async function Content({
     return "/content?" + q;
   }
   const state = f.state ?? "all";
+  const toggle = new URL(url(state, f.page), "https://studio.invalid");
+  if (board) toggle.searchParams.delete("view");
+  else toggle.searchParams.set("view", "board");
   return (
     <Shell active="/content">
       <div className="eyebrow">03 · Publish</div>
@@ -77,6 +83,7 @@ export default async function Content({
       </nav>
       <Form className="panel library-search" key={url(state)} action="/content">
         {f.plan && <input type="hidden" name="plan" value={f.plan} />}
+        {board && <input type="hidden" name="view" value="board" />}
         {f.state && <input type="hidden" name="state" value={state} />}
         <input
           name="q"
@@ -169,7 +176,48 @@ export default async function Content({
           {total} {total === 1 ? "item" : "items"}
         </span>
       </div>
-      <PostGallery items={rows} archived={state === "archived"} />
+      <div className="actions-inline">
+        <Link className="blue" href={toggle.pathname + toggle.search}>
+          {board ? "Gallery view" : "Review board"} →
+        </Link>
+      </div>
+      {board && rows.length ? (
+        <>
+          <p className="hint">
+            Current page grouped by approval status. Open a card to review its
+            history and change status.
+          </p>
+          <div className={css.board}>
+            {Object.entries(labels).map(([key, label]) => {
+              const group = rows.filter((r) => r.review === key);
+              return (
+                <section key={key} className={css.box}>
+                  <strong>
+                    {label} · {group.length}
+                  </strong>
+                  {group.map((r) => (
+                    <article key={r.id}>
+                      <div className="eyebrow">
+                        {r.story ? "Story" : r.kind} · {r.intent}
+                      </div>
+                      <Link href={"/content/" + r.id}>{r.title} →</Link>
+                      <small>
+                        {r.platform} ·{" "}
+                        {r.scheduledFor
+                          ? r.scheduledFor.toISOString().slice(0, 10) + " UTC"
+                          : "No date"}{" "}
+                        · v{r.version}
+                      </small>
+                    </article>
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <PostGallery items={rows} archived={state === "archived"} />
+      )}
       {!total &&
         (state === "all" && !filtered ? (
           <StudioEmpty

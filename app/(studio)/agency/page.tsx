@@ -205,6 +205,51 @@ export default async function Agency({
           </section>
         ) : (
           <>
+            {elite && (
+              <div className="panel fields">
+                <div className="eyebrow">Weekly briefing · All clients</div>
+                <h2>
+                  {
+                    clients.filter(
+                      (c) => c.gap > 0 || c.review || c.changes || c.pending,
+                    ).length
+                  }{" "}
+                  profiles need attention
+                </h2>
+                <p>
+                  {clients.reduce((sum, c) => sum + c.changes, 0)} revisions ·{" "}
+                  {clients.reduce(
+                    (sum, c) => sum + Math.max(0, c.gap - c.ready),
+                    0,
+                  )}{" "}
+                  slots without approved work ·{" "}
+                  {
+                    clients.filter(
+                      (c) => c.budget && margin(c.budget).profit < 0,
+                    ).length
+                  }{" "}
+                  negative client margins this month
+                </p>
+                {clients
+                  .filter((c) => c.pending || c.gap || c.review || c.changes)
+                  .slice(0, 3)
+                  .map((c) => (
+                    <p key={c.account.id}>
+                      <strong>@{c.account.handle}</strong> ·{" "}
+                      {c.pending
+                        ? "Review dated posts awaiting approval"
+                        : c.label}{" "}
+                      · {c.gap} open slots{" "}
+                      {c.budget?.lead && " · " + c.budget.lead}
+                    </p>
+                  ))}
+                <small>
+                  Based on the selected weekly target. Costs entered for{" "}
+                  {clients.filter((c) => c.budget).length} of {clients.length}{" "}
+                  profiles.
+                </small>
+              </div>
+            )}
             <div className={styles.stats}>
               {[
                 ["Profiles", clients.length],

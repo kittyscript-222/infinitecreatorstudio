@@ -21,15 +21,36 @@ export const metadata = workspacePage("Image Library");
 export default async function Library({
   searchParams,
 }: {
-  searchParams: Promise<{ folder?: string; error?: string }>;
+  searchParams: Promise<{
+    folder?: string;
+    error?: string;
+    q?: string;
+    usage?: string;
+  }>;
 }) {
   const s = await context(),
     id = s.id,
-    items = await library(s.userId, id).list(),
-    { folder: requested, error } = await searchParams;
+    items = await library(s.userId, id).catalog(),
+    { folder: requested, error, q, usage } = await searchParams;
   const folder = items.some((item) => item.folder === requested)
     ? requested
     : undefined;
+  const query = typeof q === "string" ? q.slice(0, 120).trim() : "";
+  const tokens = query.toLowerCase().split(/\s+/);
+  const visible = items.filter(
+    (i) =>
+      (!folder || i.folder === folder) &&
+      tokens.every((token) =>
+        (i.label + " " + i.folder).toLowerCase().includes(token),
+      ) &&
+      (usage === "unused"
+        ? !i.uses
+        : usage === "used"
+          ? !!i.uses
+          : usage === "duplicates"
+            ? i.duplicate
+            : true),
+  );
   async function upload(form: FormData) {
     "use server";
     return track("action.library.upload", async () => {
@@ -154,6 +175,40 @@ export default async function Library({
               )}
             </form>
           )}
+          {items.length > 0 && (
+            <form action="/library" className="panel fields">
+              {folder && <input type="hidden" name="folder" value={folder} />}
+              <label>
+                Search names and folders
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={query}
+                  maxLength={120}
+                  placeholder="Try a subject or collection"
+                />
+              </label>
+              <label>
+                Usage in this studio
+                <select name="usage" defaultValue={usage}>
+                  <option value="">All images</option>
+                  <option value="unused">Unused</option>
+                  <option value="used">In active content</option>
+                  <option value="duplicates">Matching image files</option>
+                </select>
+              </label>
+              <div className="actions-inline">
+                <button className="small">Filter images</button>
+                <Link className="blue" href="/library">
+                  Clear filters
+                </Link>
+              </div>
+              <p role="status">
+                {visible.length} matches in the latest {items.length} images.
+                Counts exclude archived drafts.
+              </p>
+            </form>
+          )}
           {!items.length && (
             <StudioEmpty compact icon="library" title="No images yet">
               Upload your first photo, then choose it as a background in the
@@ -161,38 +216,39 @@ export default async function Library({
             </StudioEmpty>
           )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
-            {items
-              .filter((i) => !folder || folder === i.folder)
-              .map((o) => (
-                <article key={o.id}>
-                  <div
-                    role="img"
-                    aria-label={o.label}
-                    style={{
-                      aspectRatio: "4/5",
-                      borderRadius: 12,
-                      background:
-                        "center / cover url(/api/images/" + o.id + ")",
-                    }}
-                  />
-                  <p>{o.label}</p>
-                  <details>
-                    <summary>Remove</summary>
-                    <p>
-                      Removing this image clears approvals and planned times for
-                      drafts using it. Choose a replacement before review.
-                    </p>
-                    <form method="post" action="/api/images/remove">
-                      <input type="hidden" name="workspace" value={id} />
-                      <input type="hidden" name="image" value={o.id} />
-                      <input type="hidden" name="folder" value={folder ?? ""} />
-                      <button name="confirm" value="yes">
-                        Confirm removal
-                      </button>
-                    </form>
-                  </details>
-                </article>
-              ))}
+            {visible.map((o) => (
+              <article key={o.id}>
+                <div
+                  role="img"
+                  aria-label={o.label}
+                  style={{
+                    aspectRatio: "4/5",
+                    borderRadius: 12,
+                    background: "center / cover url(/api/images/" + o.id + ")",
+                  }}
+                />
+                <p>{o.label}</p>
+                <small>
+                  {o.uses ? o.uses + " active uses" : "Unused"}
+                  {o.duplicate ? " · Matching file in library" : ""}
+                </small>
+                <details>
+                  <summary>Remove</summary>
+                  <p>
+                    Removing this image clears approvals and planned times for
+                    drafts using it. Choose a replacement before review.
+                  </p>
+                  <form method="post" action="/api/images/remove">
+                    <input type="hidden" name="workspace" value={id} />
+                    <input type="hidden" name="image" value={o.id} />
+                    <input type="hidden" name="folder" value={folder ?? ""} />
+                    <button name="confirm" value="yes">
+                      Confirm removal
+                    </button>
+                  </form>
+                </details>
+              </article>
+            ))}
           </div>
         </section>
       </div>

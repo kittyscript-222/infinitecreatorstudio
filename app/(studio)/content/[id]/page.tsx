@@ -38,6 +38,10 @@ export default async function Review({
     d = p.data,
     sequence = p.sequence,
     url = "/content/" + id;
+  const adaptations = await editorial(s.userId, s.id).adaptations(
+    id,
+    d.brandId,
+  );
   const editable = p.kind === "carousel" || p.kind === "reel";
   async function act(_: string, form: FormData) {
     "use server";
@@ -92,6 +96,24 @@ export default async function Review({
         )}
       </div>
       <h1 className="break-words">{p.title}</h1>
+      {adaptations.length > 0 && (
+        <details className="panel my-4">
+          <summary>
+            Created from this post · {adaptations.length}
+            {adaptations.length === 20 ? " latest" : ""}
+          </summary>
+          {adaptations.map((child) => (
+            <p key={child.id}>
+              <Link className="blue" href={"/content/" + child.id}>
+                {child.title} →
+              </Link>{" "}
+              · {child.kind} · {labels[child.review]}{" "}
+              {child.scheduled &&
+                " · " + child.scheduled.toISOString().slice(0, 10) + " UTC"}
+            </p>
+          ))}
+        </details>
+      )}
       {d.avatarId && <p className="hint">Customer · {d.reader}</p>}
       {!p.archived && (
         <div className="actions-inline my-4">

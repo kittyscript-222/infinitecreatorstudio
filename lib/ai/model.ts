@@ -21,6 +21,7 @@ export const requestSchema = z.object({
   reference: referenceSchema.optional(),
   story: z.boolean().optional(),
   spoken: z.boolean().optional(),
+  direction: z.number().int().min(0).max(9).optional(),
   campaignAngle: z.number().int().min(0).max(29).optional(),
   weekIndex: z.number().int().min(0).max(6).optional(),
   kind: z.enum(kinds),

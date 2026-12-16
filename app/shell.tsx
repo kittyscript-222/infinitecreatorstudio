@@ -189,7 +189,11 @@ export default async function Shell({
             member={member}
             active={route}
           />
-          <StudioTools {...tool} />
+          <StudioTools
+            key={JSON.stringify([user.id, workspace.id, chosen?.id, route])}
+            {...tool}
+            member={member}
+          />
         </div>
         {chosen?.expired && active !== "/settings/instagram" && (
           <p role="status" className="panel mb-4">

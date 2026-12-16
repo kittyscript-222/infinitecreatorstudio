@@ -254,3 +254,87 @@ export function transcriptHighlights(source: string, slots: number) {
       .slice(0, 500),
   );
 }
+
+// Substitute one slot in the same cadence week. Never silently move the launch.
+export function anchorLaunch(
+  dates: string[],
+  start: string,
+  launch: string,
+  occupied: string[],
+) {
+  const origin = Temporal.PlainDate.from(start);
+  const offset = (d: string) => origin.until(Temporal.PlainDate.from(d)).days;
+  const delta = offset(launch);
+  if (delta < 0 || delta >= 30 || occupied.includes(launch)) return [];
+  if (dates.includes(launch)) return dates;
+  const week = dates.filter(
+    (d) => Math.floor(offset(d) / 7) === Math.floor(delta / 7),
+  );
+  const nearest = week.sort(
+    (a, b) => Math.abs(offset(a) - delta) - Math.abs(offset(b) - delta),
+  )[0];
+  if (!nearest) return [];
+  return dates.map((d) => (d === nearest ? launch : d)).sort();
+}
+export function launchSequence(cards: Card[], launch: string): Card[] {
+  const date = Temporal.PlainDate.from(launch);
+  return cards.map((card, i) => {
+    const delta = date.until(Temporal.PlainDate.from(card.date)).days;
+    const [phase, prompt, intent] =
+      delta < -10
+        ? ([
+            "Awareness",
+            "Show the everyday cost of the problem and one useful first step.",
+            "Grow",
+          ] as const)
+        : delta < -4
+          ? ([
+              "Proof",
+              "Describe a real example and explain how you measured the result.",
+              "Brand",
+            ] as const)
+          : delta < 0
+            ? ([
+                "Preview",
+                "Demonstrate the method and invite questions before launch.",
+                "Brand",
+              ] as const)
+            : delta === 0
+              ? ([
+                  "Launch",
+                  "Introduce the offer, its intended audience and a single next step.",
+                  "Sell",
+                ] as const)
+              : i % 3 === 0
+                ? ([
+                    "Education",
+                    "Teach a practical lesson that stands on its own.",
+                    "Grow",
+                  ] as const)
+                : i % 3 === 1
+                  ? ([
+                      "Questions",
+                      "Answer a real buying objection using verified terms.",
+                      "Sell",
+                    ] as const)
+                  : ([
+                      "Follow-up",
+                      "Explain who benefits from the offer and who should skip it.",
+                      "Sell",
+                    ] as const);
+    const [topic, angle, ...notes] = card.brief.split("\n");
+    return {
+      ...card,
+      intent,
+      mode:
+        intent === "Brand"
+          ? "Story"
+          : card.kind === "carousel"
+            ? "List"
+            : "Teach",
+      brief: [topic, phase + " · " + prompt + " " + angle, ...notes]
+        .join("\n")
+        .slice(0, 900),
+    };
+  });
+}

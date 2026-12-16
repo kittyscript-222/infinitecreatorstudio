@@ -1,4 +1,5 @@
 export const operations = [
+  "studio.ask",
   "feedback.submit",
   "feedback.owner",
   "feedback.read",

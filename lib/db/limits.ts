@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "./scoped";
 const limits = {
+  studioAsk: [60, 300],
   clientReview: [60, 600],
   director: [12, 600],
   feedback: [20, 600],

@@ -1,3 +1,4 @@
+import { mailWebhookReady } from "./mail-events";
 import { runtimeChecks } from "./deployment";
 import { configured } from "./ai/provider";
 import { campaignReady, deliveryReady } from "./commerce/mail";
@@ -33,6 +34,10 @@ export function readiness() {
         send &&
         env.INSTAGRAM_AUTOMATIC === "true" &&
         env.INSTAGRAM_PUBLIC_REPLIES === "true",
+    },
+    {
+      label: "Resend bounce and complaint signing key",
+      ok: mailWebhookReady(),
     },
     { label: "Scheduled newsletters", ok: campaignReady() },
     { label: "Receipts and subscriber emails", ok: deliveryReady() },

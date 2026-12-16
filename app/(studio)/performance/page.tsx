@@ -301,6 +301,12 @@ export default async function Performance({
                     c.insightsIssue && (
                       <p key={c.id} role="status" className="hint">
                         @{c.handle} · {problems[c.insightsIssue]}
+                        {c.insightsIssue === "permissions" && (
+                          <Link className="blue" href="/settings/instagram">
+                            {" "}
+                            Review account access →
+                          </Link>
+                        )}
                       </p>
                     ),
                 )}

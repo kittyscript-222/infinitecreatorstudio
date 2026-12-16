@@ -39,19 +39,23 @@ export async function runDue(
     );
     if (!claimed.rowCount) return false;
     let ok = false;
+    let recorded = false;
     try {
       await execute();
       ok = true;
-      return true;
     } finally {
-      await pool.query(
+      const result = await pool.query(
         `update worker_schedule set lease=null,expires=null,completed=now(),
  failures=case when $3 then 0 else failures+1 end,
  due=case when $3 then due else now()+least($4::int,30*power(2,least(failures,6)))*interval '1 second' end
- where task=$1 and lease=$2`,
+ where task=$1 and lease=$2 and expires>now()`,
         [job.name, lease, ok, job.seconds],
       );
+      recorded = result.rowCount === 1;
     }
+    // A stale worker must never acknowledge a job after its lease has lapsed.
+    if (!recorded) throw Error("Worker lease lost before completion");
+    return true;
   });
 }
 export async function workerStatus() {

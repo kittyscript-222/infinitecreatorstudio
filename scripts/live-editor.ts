@@ -2,7 +2,7 @@
 import { guestFlow } from "./guest-flow";
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 async function run() {
@@ -45,6 +45,14 @@ async function run() {
     try {
       const context = await browser.newContext({ serviceWorkers: "block" });
       const page = await context.newPage();
+      const license = await page.request.get(origin + "/licenses/opencv.txt", {
+        maxRedirects: 0,
+      });
+      assert.equal(license.status(), 200);
+      assert.equal(
+        await license.text(),
+        await readFile("public/licenses/opencv.txt", "utf8"),
+      );
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.name));
       await context.route("**/*", (route) => {

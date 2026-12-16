@@ -1,3 +1,4 @@
+import { mailWebhookReady } from "../mail-events";
 import { reportFailure } from "../failures";
 import { checkKitConsent } from "./kit";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -18,7 +19,7 @@ export function deliveryReady() {
 export const campaignReady = () =>
   deliveryReady() &&
   process.env.CAMPAIGNS_ENABLED === "true" &&
-  /^whsec_[A-Za-z0-9+/=]{24,}$/.test(process.env.RESEND_WEBHOOK_SECRET || "") &&
+  mailWebhookReady() &&
   !!process.env.MAILING_ADDRESS?.trim();
 export function proof(action: string, id: string, target: string) {
   const secret = process.env.DELIVERY_SECRET;

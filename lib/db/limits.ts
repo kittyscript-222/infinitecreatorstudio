@@ -8,6 +8,7 @@ const limits = {
   feedback: [20, 600],
   feedbackVote: [60, 600],
   instagramInbox: [12, 600],
+  instagramPermissions: [6, 600],
   instagramCheck: [6, 600],
   login: [5, 900],
   studioLogin: [120, 60],

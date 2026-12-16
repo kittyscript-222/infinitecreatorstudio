@@ -8,6 +8,12 @@ import { context } from "@/lib/context";
 import { social } from "@/lib/db/social";
 import { syncInsights } from "@/lib/db/health";
 import { reserve } from "@/lib/db/limits";
+import PermissionCheck from "./permission-check";
+import {
+  inspectPermissions,
+  type Capability,
+  type PermissionResult,
+} from "@/lib/instagram-permissions";
 import InboxDelivery, { type InboxResult } from "./inbox-delivery";
 import {
   captions,
@@ -172,7 +178,15 @@ export default async function Instagram({
         </p>
       )}
       {rows.map(
-        ({ id: connection, account, handle, expires, problem, sync }) => (
+        ({
+          id: connection,
+          account,
+          handle,
+          expires,
+          problem,
+          sync,
+          insightsIssue,
+        }) => (
           <section key={account} className="panel fields mb-5">
             <h2>@{handle}</h2>
             <p>
@@ -192,6 +206,57 @@ export default async function Instagram({
                 </>
               )}
             </p>
+            {expires > new Date() &&
+              config()?.loginConfig &&
+              (inboxEnabled ||
+                process.env.INSTAGRAM_INSIGHTS === "true" ||
+                process.env.INSTAGRAM_PUBLISH === "true") && (
+                <PermissionCheck
+                  denied={insightsIssue === "permissions"}
+                  action={async (): Promise<PermissionResult> => {
+                    "use server";
+                    return track(
+                      "action.settings.instagram.permissions",
+                      async () => {
+                        const c = await accountContext(
+                          id,
+                          connection,
+                          activeId,
+                        );
+                        const settings = config();
+                        if (!settings?.loginConfig) return "unknown";
+                        try {
+                          if (
+                            !(await reserve("instagramPermissions", connection))
+                          )
+                            return "limit";
+                          const sealed = await social(c.userId, id).token(
+                            account,
+                            connection,
+                          );
+                          if (!sealed) return "expired";
+                          const enabled: Capability[] = [];
+                          if (process.env.INSTAGRAM_INSIGHTS === "true")
+                            enabled.push("insights");
+                          if (process.env.INSTAGRAM_INBOX === "true")
+                            enabled.push("comments", "messages");
+                          if (process.env.INSTAGRAM_PUBLISH === "true")
+                            enabled.push("publishing");
+                          return inspectPermissions(
+                            settings,
+                            openToken(sealed, settings.key, id + ":" + account),
+                            account,
+                            enabled,
+                          );
+                        } catch (error) {
+                          reportFailure("instagram.diagnostics", error);
+                          return "unknown";
+                        }
+                      },
+                    );
+                  }}
+                />
+              )}
             {expires <= new Date() && config()?.loginConfig && (
               <form method="post" action="/api/instagram/recheck">
                 <input type="hidden" name="workspace" value={id} />

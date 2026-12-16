@@ -243,12 +243,15 @@ test("A late completion cannot overwrite a replacement worker's lease or failure
     await root.query("delete from worker_schedule where task=$1", [job.name]);
   });
   const replacement = randomUUID();
-  await runDue(job, async () => {
-    await root.query(
-      "update worker_schedule set lease=$2, failures=2 where task=$1",
-      [job.name, replacement],
-    );
-  });
+  await assert.rejects(
+    runDue(job, async () => {
+      await root.query(
+        "update worker_schedule set lease=$2, failures=2 where task=$1",
+        [job.name, replacement],
+      );
+    }),
+    /Worker lease lost/,
+  );
   const {
     rows: [row],
   } = await root.query(

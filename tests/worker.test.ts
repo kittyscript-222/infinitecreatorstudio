@@ -49,6 +49,20 @@ test("Scheduler rejects unknown tasks and leases each due job once", async (t) =
   await runDue(task, run);
   assert.equal((await status()).failures, 0);
   assert.equal(count, 2);
+  await reset();
+  await assert.rejects(
+    runDue(task, async () => {
+      await admin.query(
+        "update worker_schedule set expires=now()-interval '1 second' where task=$1",
+        [task.name],
+      );
+    }),
+    /Worker lease lost/,
+  );
+  assert.equal((await status()).status, "Lease expired");
+  await reset();
+  assert.equal(await runDue(task, run), true);
+  assert.equal((await status()).status, "Last run succeeded");
 });
 
 test("Scheduler health checks only enabled jobs and tolerates transient retries", () => {

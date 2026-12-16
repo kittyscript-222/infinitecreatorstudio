@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { middleware } from "../middleware";
-import { verifiedMailEvent } from "../lib/mail-events";
+import { mailWebhookReady, verifiedMailEvent } from "../lib/mail-events";
 import { openToken, seal } from "../lib/instagram";
 import { receive, stripe } from "../lib/commerce/payments";
 
@@ -56,6 +56,23 @@ test("Signed mail events enforce freshness and bind the exact message, body and 
     });
   }
   const valid = signed(0);
+  const env = { RESEND_WEBHOOK_SECRET: secret };
+  assert.ok(mailWebhookReady(env));
+  assert.ok(
+    !mailWebhookReady({
+      ...env,
+      STRIPE_WEBHOOK_SECRET: secret.replace(/=+$/, ""),
+    }),
+  );
+  assert.ok(
+    !mailWebhookReady({ RESEND_WEBHOOK_SECRET: "whsec_" + "=".repeat(32) }),
+  );
+  assert.ok(!mailWebhookReady({ RESEND_WEBHOOK_SECRET: secret + "=" }));
+  const malformed = new Headers(valid);
+  malformed.append("svix-signature", "extra");
+  assert.equal(verifiedMailEvent(malformed, raw, secret), false);
+  malformed.set("svix-signature", "v1,broken " + valid.get("svix-signature"));
+  assert.ok(verifiedMailEvent(malformed, raw, secret));
   assert.ok(verifiedMailEvent(valid, raw, secret));
   assert.equal(verifiedMailEvent(valid, Buffer.from("{}"), secret), false);
   assert.equal(

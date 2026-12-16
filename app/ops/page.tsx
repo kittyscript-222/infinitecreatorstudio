@@ -1,3 +1,4 @@
+import { MetaSetup } from "./meta-setup";
 import { providerChecks, publicLaunchChecks } from "@/lib/launch";
 import { support } from "@/lib/db/feedback";
 import FeedbackDesk from "./feedback-desk";
@@ -128,6 +129,7 @@ export default async function Ops({
             </>
           )}
         </details>
+        <MetaSetup />
         <details className="panel fields my-5">
           <summary>Launch configuration</summary>
           <p>

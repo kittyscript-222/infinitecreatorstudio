@@ -66,6 +66,7 @@ export const operations = [
   "action.settings.instagram.history",
   "action.settings.instagram.inbox",
   "action.settings.instagram.insights",
+  "action.settings.instagram.permissions",
   "action.shell.signOut",
   "action.store.change",
   "action.store.connect",

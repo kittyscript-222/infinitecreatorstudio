@@ -76,7 +76,7 @@ export const topics = [
     "/settings/instagram",
     "Setup",
     "Connect Instagram and import captions",
-    "When available, choose Connect Instagram and select one professional account in Meta. Review permissions and return in the same browser. Choose the connected account and import captions. If access expires, reconnect. For missing DMs, check the Live inbox subscription and latest delivery.",
+    "When available, choose Connect Instagram and select one professional account in Meta. Review permissions and return in the same browser. Choose the connected account and import captions. If access expires, reconnect. On Unified Login, choose Check permissions to review Insights and inbox access. If access is missing, ask the app owner to enable it and reconnect the same account. For missing DMs, check the Live inbox subscription and latest delivery.",
   ],
   [
     "/onboarding",

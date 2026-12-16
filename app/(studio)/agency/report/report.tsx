@@ -9,12 +9,15 @@ type Row = {
   day: string;
   reach: number;
   interactions: number;
+  leads?: number;
+  bookings?: number;
 };
 export default function Report({
   handle,
   date,
   summary,
   previous,
+  experiment,
   rows,
 }: {
   handle: string;
@@ -22,9 +25,11 @@ export default function Report({
   summary: { reach: number; total: number; average: number };
   previous: { average: number; count: number };
   rows: Row[];
+  experiment?: string;
 }) {
   const [name, brand] = useState("");
   const [accent, color] = useState("#3459dd");
+  const [include, includeOutcomes] = useState(false);
   const [notes, write] = useState("");
   return (
     <main className={styles.report}>
@@ -79,12 +84,24 @@ export default function Report({
                 first.reach +
                 " (" +
                 ((100 * first.interactions) / first.reach).toFixed(1) +
-                "% engagement). Test a different opening on the same topic and format. Compare engagement after the same number of days.",
+                "% engagement). " +
+                (experiment ??
+                  "Test a different opening on the same topic and format. Compare engagement after the same number of days."),
             );
           }}
         >
           Draft recommendations
         </button>
+        {rows.some((row) => row.leads !== undefined) && (
+          <label>
+            <input
+              type="checkbox"
+              checked={include}
+              onChange={(e) => includeOutcomes(e.target.checked)}
+            />{" "}
+            Include recorded leads and bookings in the client copy
+          </label>
+        )}
         <button disabled={!rows.length} onClick={() => window.print()}>
           Print or save PDF
         </button>
@@ -139,6 +156,11 @@ export default function Report({
                   interactions · {((100 * r.interactions) / r.reach).toFixed(1)}
                   %
                 </p>
+                {include && r.leads !== undefined && (
+                  <p>
+                    Recorded · {r.leads} leads · {r.bookings} bookings
+                  </p>
+                )}
               </section>
             ))}
           </>

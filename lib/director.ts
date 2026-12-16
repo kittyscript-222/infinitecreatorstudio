@@ -161,6 +161,43 @@ export function campaignDates(start: string, pace: number, occupied: string[]) {
   }
   return dates;
 }
+// Prefer an angle supported by the actual excerpt. Resolve all matches before
+// filling gaps so an earlier generic slot cannot steal a later specific match.
+export function matchAngles(excerpts: string[]) {
+  const rules: [number, RegExp][] = [
+    [18, /\bbefore\b.*\bafter\b/i],
+    [9, /[$€£]|\b(price|budget|costs?|expensive|paid)\b/i],
+    [4, /\b(mistake|wrong|error|failed|forgot)\b/i],
+    [10, /\b(myth|misconception|untrue)\b/i],
+    [17, /\b(tool|software|app|equipment|gear)\b/i],
+    [11, /\b(measure|ratio|average|percent|metric)\b|\d%/i],
+    [22, /\b(weeks?|months?|timeline|deadline|delay)\b/i],
+    [8, /\b(ten|10)[ -]minutes?\b/i],
+    [16, /[?？]/],
+    [2, /\b(changed my mind|used to think|believed)\b/i],
+    [5, /\b(versus|vs|compare|both options)\b/i],
+    [1, /\b(checklist|prepare|pack|supplies)\b/i],
+    [13, /\b(for example|for instance)\b/i],
+    [19, /\b(lesson|learned|differently)\b/i],
+    [21, /\b(objection|hesitate|worried|afraid)\b/i],
+    [20, /\b(shortcut|faster|save time)\b/i],
+  ];
+  const used = new Set<number>();
+  const selected = excerpts.map((line) => {
+    const found = rules.find(([n, re]) => !used.has(n) && re.test(line));
+    if (found) used.add(found[0]);
+    return found?.[0];
+  });
+  return selected.map((n, i) => {
+    if (n !== undefined) return n;
+    const base = Math.floor((i * angles.length) / excerpts.length);
+    let next = base;
+    for (let j = 0; j < angles.length && used.has(next); j++)
+      next = (next + 1) % angles.length;
+    used.add(next);
+    return next;
+  });
+}
 export function campaignCards(
   dates: string[],
   topic: string,
@@ -178,8 +215,13 @@ export function campaignCards(
   const focus = topic.trim().replace(/\s+/g, " ").slice(0, 150);
   if (focus.length < 2 || dates.length > 30)
     throw Error("Check topic and dates");
+  const excerpts = dates.map(
+    (_, i) =>
+      notes[Math.floor((i * notes.length) / dates.length)]?.slice(0, 500) ?? "",
+  );
+  const positions = matchAngles(excerpts);
   return dates.map((date, i) => {
-    const position = Math.floor((i * 30) / dates.length);
+    const position = positions[i];
     const intent =
       sell && (i === dates.length - 1 || (i + 1) % 5 === 0)
         ? "Sell"
@@ -203,10 +245,7 @@ export function campaignCards(
       (intent === "Sell"
         ? " Connect it to the offer and give one next step."
         : "");
-    const note = notes[Math.floor((i * notes.length) / dates.length)]?.slice(
-      0,
-      500,
-    );
+    const note = excerpts[i];
     return {
       date,
       brief: [focus, prompt, note].filter(Boolean).join("\n"),

@@ -9,15 +9,19 @@ type Post = {
   intent: string;
   review: string;
   kind: string;
+  story?: boolean;
+  palette?: string[] | null;
 };
 export default function MonthCheck({
   groups,
+  reschedule,
   length,
   month,
   today,
   select,
 }: {
   month: string;
+  reschedule: (id: string) => void;
   today: string;
   select: (d: string) => void;
   groups: [string, Post[]][];
@@ -27,8 +31,8 @@ export default function MonthCheck({
   const { weeks, mix, repeats, review } = calendarReview(groups, length, goal);
   const dates = openDates(groups, month, today, length, goal);
   const grid = groups
-    .flatMap(([, posts]) => posts)
-    .filter((p) => p.platform === "Instagram")
+    .flatMap(([day, posts]) => posts.map((p) => ({ ...p, day })))
+    .filter((p) => p.platform === "Instagram" && !p.story)
     .reverse()
     .slice(0, 12);
   return (
@@ -104,46 +108,63 @@ export default function MonthCheck({
       </Link>
       {grid.length > 0 && (
         <>
-          <strong>Instagram grid · draft titles</strong>
+          <strong>Instagram grid · planned covers</strong>
           <small>
-            Latest planned posts first, across the selected accounts. This shows
-            posting order only.
+            Latest first across selected accounts. Preview titles and palettes,
+            excluding Stories. Choose a cover to change its date and time, then
+            save in the planner.
           </small>
           <div className="grid grid-cols-3 gap-2">
-            {grid.map((p, i) => (
-              <Link
-                key={p.id}
-                className="panel"
-                style={{
-                  aspectRatio: "4/5",
-                  overflow: "hidden",
-                  padding: "8%",
-                  background:
-                    p.intent === "Grow"
-                      ? "#ebf1ff"
-                      : p.intent === "Sell"
-                        ? "#e4f5ef"
-                        : "#f6f8fc",
-                }}
-                href={"/content/" + p.id}
-              >
-                <small>
-                  {i + 1} · {p.kind}
-                </small>
-                <p
+            {grid.map((p, i) => {
+              const colors =
+                Array.isArray(p.palette) &&
+                p.palette.length === 3 &&
+                p.palette.every((c) => /^#[0-9a-f]{6}$/i.test(c))
+                  ? p.palette
+                  : ["#eef3ff", "#172340", "#315bdf"];
+              return (
+                <button
+                  type="button"
+                  key={p.id}
+                  onClick={() => reschedule(p.id)}
+                  aria-label={"Reschedule " + p.title + " on " + p.day}
                   style={{
-                    overflowWrap: "anywhere",
-                    display: "-webkit-box",
-                    WebkitLineClamp: 4,
-                    WebkitBoxOrient: "vertical",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "start",
+                    justifyContent: "space-between",
+                    whiteSpace: "normal",
+                    width: "100%",
+                    minWidth: 0,
+                    aspectRatio: "4/5",
                     overflow: "hidden",
-                    fontSize: "clamp(12px,1.4vw,20px)",
+                    padding: "9%",
+                    textAlign: "left",
+                    background: colors[0],
+                    color: colors[1],
+                    border: "1px solid var(--line)",
+                    borderTop: "4px solid " + colors[2],
                   }}
                 >
-                  {p.title}
-                </p>
-              </Link>
-            ))}
+                  <span style={{ fontSize: 11 }}>
+                    {i + 1} · {p.day.slice(5)}
+                  </span>
+                  <span
+                    style={{
+                      overflowWrap: "anywhere",
+                      display: "-webkit-box",
+                      WebkitLineClamp: 4,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      fontSize: "clamp(12px,1.4vw,20px)",
+                    }}
+                  >
+                    {p.title}
+                  </span>
+                  <span style={{ fontSize: 11 }}>{p.kind}</span>
+                </button>
+              );
+            })}
           </div>
         </>
       )}

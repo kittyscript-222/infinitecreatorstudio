@@ -93,6 +93,15 @@ export async function agencyFlow(
   await page
     .getByRole("heading", { name: "Content Director", exact: true })
     .waitFor();
+  const lab = page.locator("#lab");
+  await lab.getByLabel("Optimize for").selectOption("Saves");
+  await lab
+    .getByRole("textbox")
+    .first()
+    .fill("Unlock your potential with one change");
+  await lab.getByRole("textbox").last().fill("I moved the lamp three feet.");
+  await lab.getByText(/Replace the stock promise/).waitFor();
+  assert.ok(await lab.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await page.getByRole("button", { name: "Assistant", exact: true }).click();
   const assistant = page.getByRole("dialog", { name: "Studio assistant" });
   await assistant.getByRole("button", { name: "Plan my day" }).click();

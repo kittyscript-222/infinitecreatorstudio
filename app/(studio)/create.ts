@@ -1,6 +1,7 @@
 "use server";
 import { learnedOpenings } from "@/lib/voice-patterns";
-import { creativeSignal, guidance } from "@/lib/intelligence";
+import { writingTest } from "@/lib/editorial-lab";
+import { guidance } from "@/lib/intelligence";
 import { intelligence } from "@/lib/db/intelligence";
 import { planning } from "@/lib/db/planning";
 import { feedback as creatorFeedback } from "@/lib/db/feedback";
@@ -237,14 +238,16 @@ export async function createDraft(
               },
               () => intelligence(s.userId, id, brandId).openings(),
             ),
-            experiment: sample
-              ? creativeSignal(
-                  sample,
-                  r.platform,
-                  memory?.goal ?? "Engagement",
-                  new Date(),
-                )
-              : undefined,
+            experiment:
+              sample && !avatarId && !r.focus
+                ? writingTest(
+                    sample,
+                    r.platform,
+                    r.kind,
+                    memory?.goal ?? "Engagement",
+                    new Date(),
+                  )
+                : undefined,
             preferences:
               r.kind === "trend"
                 ? undefined

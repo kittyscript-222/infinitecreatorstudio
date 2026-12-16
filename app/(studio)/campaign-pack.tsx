@@ -109,6 +109,13 @@ export default function Pack({
         workspace,
         account: account ?? undefined,
         avatarId: reader?.id ?? plan.avatarId,
+        network: plan.platform,
+        kind:
+          items[index].kind === "Reel"
+            ? "reel"
+            : items[index].kind === "Carousel"
+              ? "carousel"
+              : undefined,
         lines,
         caption: rest.slice(0, 2500),
       });

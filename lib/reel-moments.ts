@@ -1,3 +1,4 @@
+import { arc } from "./spoken-evidence";
 import { emphasis } from "./reel-finish";
 import type { Word } from "./edit";
 import type { Sample } from "./rough-cut";
@@ -160,6 +161,18 @@ export function moments(
       /\?|\b(why|how|mistake|secret|never|stop|instead|what if)\b/i.test(text);
     const complete =
       timed.length >= 6 && /[.!?…]["’”)]?$/.test(timed.at(-1)!.word);
+    const narrative =
+      timed.length >= 12
+        ? arc(
+            text,
+            timed
+              .slice(Math.max(16, Math.floor(timed.length * 0.55)))
+              .map((w) => w.word)
+              .join(" "),
+            timed.length,
+            length,
+          )
+        : undefined;
     const continuation =
       /^(?:and then|as i said|like i said|so anyway|um|uh)\b/i.test(text);
     return {
@@ -168,7 +181,8 @@ export function moments(
       words: timed,
       title: text || "Moment " + (i + 1),
       reason:
-        complete && hook && !continuation
+        narrative?.note ??
+        (complete && hook && !continuation
           ? "Strong opening with a complete closing thought."
           : hook
             ? "Opens with a question or a strong cue."
@@ -176,8 +190,9 @@ export function moments(
               ? "Sustained audio with few gaps."
               : quality
                 ? "Selected for frame clarity."
-                : "A separate section of your recording.",
+                : "A separate section of your recording."),
       score:
+        (narrative?.score ?? 0) +
         density * 2 +
         change +
         quality / 35 +

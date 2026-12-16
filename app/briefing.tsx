@@ -196,13 +196,30 @@ export function VoiceCheck({
   const [busy, wait] = useState(false),
     [answer, show] = useState<{ key: string; items: string[] }>();
   const { lines, caption, avatarId } = draft;
-  const key = JSON.stringify([workspace, account, lines, caption, avatarId]);
+  const alternatives = [
+    ...new Set(
+      draft.variants.filter(
+        (v) => v !== lines[0] && v.trim().split(/\s+/).length <= 11,
+      ),
+    ),
+  ];
+  const key = JSON.stringify([
+    workspace,
+    account,
+    lines,
+    caption,
+    avatarId,
+    alternatives,
+    draft.platform,
+    draft.kind,
+  ]);
   return (
     <div className={styles.box}>
       <strong>Voice & reader check</strong>
       <p>
         Check for generic phrases, absolute claims and missed objections. Reader
-        prompts are simulated from the selected profile.
+        prompts are simulated from the selected profile. Opening scores reflect
+        editing checks, not predicted reach.
       </p>
       <button
         type="button"
@@ -214,6 +231,9 @@ export function VoiceCheck({
             show({
               key,
               items: await checkVoice({
+                alternatives,
+                network: draft.platform,
+                kind: draft.kind,
                 workspace,
                 account,
                 lines,

@@ -1,3 +1,4 @@
+import Lab from "./lab";
 import { postCohort } from "@/lib/operations-review";
 import { comparisons } from "@/lib/creative-review";
 import Memory from "./memory";
@@ -101,6 +102,7 @@ export default async function Director({
           </div>
           <h1>Content Director</h1>
           <nav>
+            <a href="#lab">Creative brief</a>
             <a href="#experiments">Title comparisons</a>
             <a href="#brain">Brand Brain</a>
             {watch && <a href="#watch">Competitors</a>}
@@ -109,6 +111,55 @@ export default async function Director({
             <Link href="/week#director">30-day planner →</Link>
           </nav>
         </header>
+        <Lab
+          posts={posts
+            .filter(
+              (p) =>
+                account ||
+                (!p.sourceConnection &&
+                  (!p.external ||
+                    p.external.startsWith("recorded:workspace:"))),
+            )
+            .map(
+              ({
+                id,
+                title,
+                platform,
+                format,
+                published,
+                reach,
+                likes,
+                shares,
+                saves,
+                comments,
+              }) => ({
+                id,
+                title,
+                platform,
+                format,
+                published,
+                reach,
+                likes,
+                shares,
+                saves,
+                comments,
+              }),
+            )}
+          sales={sales.map((g) => ({
+            id: g.post!.id,
+            amount: g.amount,
+            currency: g.currency,
+            count: g.count,
+          }))}
+          initial={goal}
+          now={now}
+          language={brain.value?.language ?? ""}
+          avoid={brain.value?.avoid ?? ""}
+          stories={brain.value?.stories ?? ""}
+          objections={brain.value?.objections ?? ""}
+          watch={refs}
+          outcomes={results?.value ?? null}
+        />
         <section className={css.lead}>
           <div className="eyebrow">Your next experiment · {goal}</div>
           {wins.length ? (

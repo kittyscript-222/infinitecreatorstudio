@@ -25,20 +25,21 @@ import StudioTools from "./studio-tools";
 import { studioMap } from "./studio-map";
 import ToolFinder from "./tool-finder";
 const primary = [
-  ["Home", "/overview", LayoutDashboard, ["/director"]],
+  ["Today", "/overview", LayoutDashboard, ["/director"]],
   ["Discover", "/trends", Compass, ["/ideas"]],
   [
     "Create",
     "/content",
     FolderOpen,
-    ["/carousels", "/reels", "/week", "/library", "/review"],
+    ["/carousels", "/reels", "/week", "/library"],
   ],
-  ["Publish", "/planner", CalendarDays, ["/performance"]],
+  ["Publish", "/planner", CalendarDays, ["/review"]],
   [
-    "Convert",
+    "Grow",
     "/agents",
     MessageSquare,
     [
+      "/performance",
       "/pipeline",
       "/automations",
       "/offers",

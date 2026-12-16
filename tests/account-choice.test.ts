@@ -32,8 +32,8 @@ test("manual names cannot authorize an account even with a matching handle", () 
   ])
     assert.equal(manualHandle(invalid), "");
   assert.equal(
-    readChoice("|" + Array.from({ length: 20 }, (_, i) => "test" + i).join("|"))
+    readChoice("|" + Array.from({ length: 22 }, (_, i) => "test" + i).join("|"))
       .handles.length,
-    15,
+    20,
   );
 });

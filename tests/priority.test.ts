@@ -24,7 +24,7 @@ test("tier credits and managed brands follow billing period", () => {
   for (const [name, brands, credits] of [
     ["STUDIO", 1, 300],
     ["PRO", 5, 1200],
-    ["ELITE", 15, 3000],
+    ["ELITE", 20, 3000],
   ] as const) {
     assert.equal(tierFor(name + "_YEAR")?.brands, brands);
     assert.equal(tierFor(name + "_MONTH")?.automatic, name !== "STUDIO");

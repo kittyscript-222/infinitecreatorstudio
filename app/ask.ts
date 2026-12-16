@@ -1,4 +1,6 @@
 "use server";
+import { pattern, reviewOpening } from "@/lib/editorial-lab";
+import { kinds, platform } from "@/lib/ai/model";
 import { voicePatterns } from "@/lib/voice-patterns";
 import { comparisons } from "@/lib/creative-review";
 import { z } from "zod";
@@ -502,10 +504,22 @@ export async function askStudio(input: unknown): Promise<Brief | string> {
 export async function checkVoice(input: unknown) {
   return track("action.studio.voice", async () => {
     try {
-      const { workspace, account, avatarId, lines, caption } = schema
+      const {
+        workspace,
+        account,
+        avatarId,
+        lines,
+        caption,
+        alternatives,
+        network,
+        kind,
+      } = schema
         .pick({ workspace: true, account: true })
         .extend({
           avatarId: z.uuid().nullish(),
+          alternatives: z.array(z.string().max(160)).max(3).default([]),
+          network: z.enum(platform).optional(),
+          kind: z.enum(kinds).optional(),
           lines: z.array(z.string().max(500)).min(1).max(10),
           caption: z.string().max(2500),
         })
@@ -521,7 +535,55 @@ export async function checkVoice(input: unknown) {
           : intelligence(s.userId, s.id, account).brain.read(),
         avatarId ? customerProfiles(s.userId, s.id).get(avatarId) : undefined,
       ]);
-      return reviewCopy(lines, caption, notes?.value ?? null, person?.answers);
+      const brain = notes?.value;
+      const feedback = reviewCopy(
+        lines,
+        caption,
+        brain ?? null,
+        person?.answers,
+      );
+      if (!network || (kind !== "reel" && kind !== "carousel")) return feedback;
+      const history =
+        s.role === "member"
+          ? []
+          : (await planning(s.userId, s.id).stats(account)).filter(
+              (p) =>
+                p.platform === network &&
+                (account ||
+                  (!p.sourceConnection &&
+                    (!p.external ||
+                      p.external.startsWith("recorded:workspace:")))),
+            );
+      const signal = pattern(
+        history,
+        network,
+        kind,
+        brain?.goal ?? "Engagement",
+        new Date(),
+      );
+      const titles = history.map((p) => p.title);
+      const checks = [lines[0], ...alternatives].flatMap((hook, index) => {
+        const result = reviewOpening(
+          hook,
+          titles,
+          person?.answers.language || brain?.language || "",
+          [brain?.avoid, person?.answers.avoid].filter(Boolean).join("\n"),
+          signal,
+        );
+        return result ? [{ ...result, index, hook }] : [];
+      });
+      for (const c of checks.sort((a, b) => b.score - a.score)) {
+        feedback.push(
+          (c.index ? "Alternative" : "Current") +
+            " · " +
+            c.score +
+            "/10 · “" +
+            c.hook.slice(0, 90) +
+            "” " +
+            (c.flags[0] || c.notes[0] || "No opening flags."),
+        );
+      }
+      return feedback;
     } catch (error) {
       reportFailure("studio.ask", error);
       return ["Couldn’t review the draft. Check its length and retry."];

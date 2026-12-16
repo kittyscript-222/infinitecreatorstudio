@@ -1,3 +1,4 @@
+import { arc } from "./spoken-evidence";
 import { z } from "zod";
 import { kinds, type Adaptation, type Segment } from "./campaign-pack";
 import type { RequestData } from "./ai/model";
@@ -119,7 +120,14 @@ export function shortlist(clips: Segment[]) {
     .flatMap((c, i) => {
       const text = c.text.trim();
       if (text.length < 8) return [];
+      const words = text.split(/\s+/);
       const score =
+        arc(
+          words.slice(0, 16).join(" "),
+          words.slice(Math.max(1, Math.floor(words.length * 0.55))).join(" "),
+          words.length,
+          c.length,
+        ).score +
         Number(/[?？0-9]/.test(text.slice(0, 100))) +
         Number(/\b(instead|learned|because|result|changed)\b/i.test(text)) -
         clipNotes(c).length * 3;

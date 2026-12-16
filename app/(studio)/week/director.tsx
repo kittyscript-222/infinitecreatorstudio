@@ -192,6 +192,12 @@ export default function Director({
                 <span>
                   {managed && c.brief.split("\n")[1].split(" · ")[0] + " · "}
                   {c.kind} · {c.intent}
+                  <small className="block">{c.brief.split("\n")[1]}</small>
+                  {c.brief.split("\n")[2] && (
+                    <small className="block">
+                      Source · {c.brief.split("\n")[2]}
+                    </small>
+                  )}
                 </span>
               </div>
             ))}

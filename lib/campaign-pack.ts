@@ -1,3 +1,4 @@
+import { storyBeats } from "./spoken-evidence";
 export type Segment = { start: number; length: number; text: string };
 export const kinds = [
   "Reel",
@@ -52,33 +53,19 @@ export function campaignPack(clips: Segment[], start: string) {
     });
   }
   for (const [j, { i, lines }] of usable.entries()) {
-    const hook = lines[0];
-    const quote =
-      lines.find(
-        (s) =>
-          s.length < 160 &&
-          /\d|\?|\b(because|instead|learned|mistake)\b/i.test(s),
-      ) || hook;
+    const { first, question, opener } = storyBeats(lines);
+    const copy = opener && lines.length > 1 ? lines.slice(1) : lines;
     add("Reel", lines.join(" "), [i]);
-    if (j < 15 && quote.length <= 210)
-      add(
-        "Story",
-        quote +
-          "\n\n" +
-          (quote.endsWith("?")
-            ? "Reply with your take."
-            : "Does this match your experience?"),
-        [i],
-      );
-    if (j < 10 && lines.length >= 2)
-      add(
-        "Post",
-        hook +
-          "\n\n" +
-          lines.slice(1).join(" ") +
-          "\n\nWhat would you try first?",
-        [i],
-      );
+    if (j < 15 && first.text.length <= 210) {
+      const pair =
+        question &&
+        first.index === question.index + 1 &&
+        first.text.length + question.text.length <= 205;
+      add("Story", pair ? question.text + "\n\n" + first.text : first.text, [
+        i,
+      ]);
+    }
+    if (j < 10 && copy.length >= 2) add("Post", copy.join("\n\n"), [i]);
   }
   // Keep excerpts chronological within a deck. Never invent a quote for missing footage.
   const chronological = usable
@@ -93,23 +80,20 @@ export function campaignPack(clips: Segment[], start: string) {
     if (slides.length >= 5)
       add(
         "Carousel",
-        [...slides, "Which part would you put into practice?"]
-          .map((s, i) => i + 1 + " · " + s)
-          .join("\n\n"),
+        slides.map((s, i) => i + 1 + " · " + s).join("\n\n"),
         group.map((c) => c.i),
       );
   }
   for (let j = 0; j < chronological.length && j < 18; j += 6) {
     const group = chronological.slice(j, j + 6);
     if (group.length < 2) break;
-    const subject = group[0].lines[0];
+    const subject = storyBeats(group[0].lines).first.text;
     add(
       "Newsletter",
       [
         "Subject · " +
           (subject.length > 90 ? subject.slice(0, 87) + "…" : subject),
         ...group.map((c) => c.lines.join(" ")),
-        "What questions did this bring up for you? Hit reply and tell me.",
       ].join("\n\n"),
       group.map((c) => c.i),
     );

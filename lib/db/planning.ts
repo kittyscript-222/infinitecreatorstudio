@@ -26,6 +26,9 @@ const accountResults = (account?: string) =>
     ? sql`(${results.sourceConnection}::text=${account} or starts_with(${results.external},${"recorded:" + account + ":"}))`
     : undefined;
 const slotColumns = {
+  story: sql<boolean>`coalesce((${pieces.data}->>'story')='true',false)`,
+  palette: sql<string[] | null>`${pieces.data}->'style'->'palette'`,
+
   id: pieces.id,
   version: pieces.version,
   title: pieces.title,
@@ -38,7 +41,6 @@ const slotColumns = {
 };
 const cardColumns = {
   ...slotColumns,
-  story: sql<boolean>`coalesce(${pieces.data}->>'story','false')='true'`,
   style: sql<import("../ai/model").Draft["style"]>`${pieces.data}->'style'`,
   avatarId: sql<string | null>`${pieces.data}->>'avatarId'`,
   offerId: sql<string | null>`${pieces.data}->>'offerId'`,

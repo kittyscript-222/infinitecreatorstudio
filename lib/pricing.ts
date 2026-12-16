@@ -20,7 +20,7 @@ export const monthlyPlans = {
       "Build campaigns together, review drafts and use post performance to decide what to make next.",
   },
   ELITE_MONTH: {
-    brands: 15,
+    brands: 20,
     credits: 3000,
     automatic: true,
     name: "Elite Agency",

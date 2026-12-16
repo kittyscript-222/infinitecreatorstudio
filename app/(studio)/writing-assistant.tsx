@@ -140,6 +140,21 @@ export default function WritingAssistant({
           <section className="inset fields">
             <span className="eyebrow">Current opening</span>
             {draft.lines[0]}
+            {!preview && hooks.length > 1 && (
+              <label>
+                Compare openings
+                <select
+                  value={index % hooks.length}
+                  onChange={(e) => select(Number(e.target.value))}
+                >
+                  {hooks.map((hook, i) => (
+                    <option key={hook} value={i}>
+                      {hook}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {!copy && (
               <p>
                 All suggested openings match your current copy or exceed eleven

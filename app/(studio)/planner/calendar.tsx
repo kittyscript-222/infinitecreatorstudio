@@ -381,6 +381,12 @@ export default function Calendar({
           </summary>
           {inspect && (
             <MonthCheck
+              reschedule={(id) => {
+                if (!busy) {
+                  choose(id);
+                  focusPlan();
+                }
+              }}
               month={monthKey}
               today={todayKey}
               select={(d) => {

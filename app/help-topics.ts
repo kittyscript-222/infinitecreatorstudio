@@ -46,7 +46,7 @@ export const topics = [
     "/director",
     "Home",
     "Plan with Content Director",
-    "Choose a profile before saving Brand Brain notes. Managers can opt in to use them in Claude writing. Compare posts with their platform median and open an experiment in Create my week. Pro and Elite include competitor comparisons and manual outcomes alongside attributed Studio orders. Elite managers can select a client and enter a fee and delivery costs for each month.",
+    "Choose a profile before saving Brand Brain notes. Managers can opt in to use them in Claude writing. In Creative brief, pick a platform and goal to compare posts with similar work. Try two openings in Hook lab. Download your brief before leaving. Open the source in Create my week, Carousel Studio or Reel Studio. In a draft, choose Check current copy to compare available openings against your reader and past titles. Pro and Elite include competitor comparisons and manual outcomes alongside attributed Studio orders. Elite managers can select a client and enter a fee and delivery costs for each month.",
   ],
   [
     "/overview",

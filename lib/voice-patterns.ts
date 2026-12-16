@@ -25,6 +25,28 @@ const rules = [
     "Start with a first-person observation.",
     (a: string, b: string) => !/^i\b/i.test(a) && /^i\b/i.test(b),
   ],
+  [
+    "Remove greeting and setup. Start with the first meaningful action.",
+    (a: string, b: string) =>
+      /^(?:welcome|hey|hello|hi everyone|in this video)\b/i.test(a) &&
+      !/^(?:welcome|hey|hello|hi everyone|in this video)\b/i.test(b),
+  ],
+  [
+    "Avoid inflated promises and generic transformation language.",
+    (a: string, b: string) =>
+      /\b(unlock|elevate|game[ -]changer|revolutionary|ultimate)\b/i.test(a) &&
+      !/\b(unlock|elevate|game[ -]changer|revolutionary|ultimate)\b/i.test(b),
+  ],
+  [
+    "Use understated punctuation without exclamation points.",
+    (a: string, b: string) => a.includes("!") && !b.includes("!"),
+  ],
+  [
+    "Use a specific time or duration only when it is in the source.",
+    (a: string, b: string) =>
+      !/\b(minutes?|hours?|days?|weeks?|yesterday|tonight)\b/i.test(a) &&
+      /\b(minutes?|hours?|days?|weeks?|yesterday|tonight)\b/i.test(b),
+  ],
 ] as const;
 export function voicePatterns(pairs: RevisionPair[]) {
   const unique = [...new Map(pairs.map((p) => [p.id, p])).values()].filter(

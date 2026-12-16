@@ -28,7 +28,7 @@ const messages: Record<string, string> = {
   invalid_handle:
     "Enter a valid Instagram username with up to 30 letters, numbers, periods or underscores.",
   limit:
-    "Remove a manual profile before adding another. This browser can remember 12 per workspace.",
+    "You’ve reached the brand limit. Remove a profile or review your workspace plan before adding another.",
   verified:
     "Meta confirmed access to the same Instagram account. Your existing data is unchanged.",
   reconnect:

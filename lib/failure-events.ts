@@ -88,6 +88,8 @@ export const operations = [
   "plan.capture",
   "plan.clear",
   "plan.cloud",
+  "radar.youtube",
+  "client.review",
   "plan.draft",
   "plan.insights",
   "plan.notes",

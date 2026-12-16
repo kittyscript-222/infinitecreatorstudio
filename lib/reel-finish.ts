@@ -155,3 +155,47 @@ export function mixUnderVoice(
     }
   }
 }
+
+// Keep the spoken phrase steady while its highlight moves from word to word.
+export function highlightGroups(words: Word[]) {
+  const groups: { first: number; end: number; until: number }[] = [];
+  for (let first = 0; first < words.length;) {
+    let end = first + 1;
+    while (end < words.length && end - first < 5) {
+      const prev = words[end - 1],
+        next = words[end];
+      if (
+        endOfThought.test(prev.word) ||
+        next.start - prev.end >= 0.32 ||
+        next.end - words[first].start > 2.5 ||
+        (end - first >= 3 && clause.test(prev.word))
+      )
+        break;
+      end++;
+    }
+    if (
+      end - first === 5 &&
+      words[end] &&
+      connector.test(words[end - 1].word) &&
+      !endOfThought.test(words[end - 1].word) &&
+      words[end].start - words[end - 1].end < 0.32
+    )
+      end--;
+    const until = Math.min(
+      words[end - 1].end + 0.12,
+      words[end]?.start ?? Infinity,
+    );
+    for (let i = first; i < end; i++)
+      groups.push({
+        first,
+        end,
+        until: Math.min(
+          until,
+          words[i + 1]?.start ?? Infinity,
+          words[i].end + 0.16,
+        ),
+      });
+    first = end;
+  }
+  return groups;
+}

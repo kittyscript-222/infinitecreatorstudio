@@ -1,3 +1,5 @@
+import Signals from "./trends/signals";
+import { trendingVideos } from "@/lib/trend-signals";
 import { customerProfiles } from "@/lib/db/customers";
 import { choices } from "@/lib/customers";
 import { kitFor } from "@/lib/kit";
@@ -11,7 +13,7 @@ import { planning } from "@/lib/db/planning";
 import { context } from "@/lib/context";
 import { content } from "@/lib/db/content";
 import { configured } from "@/lib/ai/provider";
-import type { Kind } from "@/lib/ai/model";
+import { type Kind, intents, platform } from "@/lib/ai/model";
 import Shelf from "./shelf";
 import Shell from "@/app/shell";
 import { paths } from "@/lib/ai/model";
@@ -43,12 +45,14 @@ export default async function Collection({
   kind,
   from,
   expand,
+  video,
   example,
   hook,
 }: {
   kind: Kind;
   from?: string;
   expand?: string;
+  video?: string;
   example?: string;
   hook?: string;
 }) {
@@ -74,7 +78,7 @@ export default async function Collection({
         )
       ).find((row) => row.id === expand)
     : undefined;
-  if (expand && !winner) notFound();
+  if (expand && (!winner || from)) notFound();
   if (from && (!source || (account && source.data.brandId !== account)))
     notFound();
   const format =
@@ -83,36 +87,57 @@ export default async function Collection({
       : undefined;
   const index = hook === "1" ? 1 : hook === "2" ? 2 : 0;
   const trend = source?.data.kind === "trend" ? source.data : undefined;
-  const brief =
-    source?.data.kind === "idea"
+  const publicVideo =
+    video && !from && !expand && kind === "reel"
+      ? (await trendingVideos())?.find((v) => v.id === video)
+      : undefined;
+  const brief = publicVideo
+    ? {
+        topic: publicVideo.title,
+        intent: "Grow" as const,
+        platform: "YouTube" as const,
+        description:
+          "Write an original take on this topic. Use your own examples and wording.",
+      }
+    : winner
       ? {
-          topic:
-            hook === "0" || hook === "1" || hook === "2"
-              ? source.data.variants[index]
-              : source.data.lines[0],
-          intent: source.data.intent,
-          platform: source.data.platform,
-          description: source.data.caption,
-          formatId: source.data.parentId
-            ? undefined
-            : source.data.radarKey?.split(":")[0],
+          topic: winner.title,
+          intent: z.enum(intents).catch("Grow").parse(winner.intent),
+          platform: z.enum(platform).catch("Instagram").parse(winner.platform),
+          description:
+            "Build a fresh angle on this post while keeping its audience and goal.",
         }
-      : format
+      : source?.data.kind === "idea"
         ? {
-            formatId: format.id,
-            topic: format.hooks[index],
-            platform: format.platform,
-            intent: format.intent,
-            description: format.description,
+            topic:
+              hook === "0" || hook === "1" || hook === "2"
+                ? source.data.variants[index]
+                : source.data.lines[0],
+            intent: source.data.intent,
+            platform: source.data.platform,
+            description: source.data.caption,
+            formatId: source.data.parentId
+              ? undefined
+              : source.data.radarKey?.split(":")[0],
           }
-        : trend
+        : format
           ? {
-              topic: (trend.links.length ? trend.lines : trend.variants)[index],
-              platform: trend.platform,
-              intent: trend.intent,
-              description: trend.caption,
+              formatId: format.id,
+              topic: format.hooks[index],
+              platform: format.platform,
+              intent: format.intent,
+              description: format.description,
             }
-          : undefined;
+          : trend
+            ? {
+                topic: (trend.links.length ? trend.lines : trend.variants)[
+                  index
+                ],
+                platform: trend.platform,
+                intent: trend.intent,
+                description: trend.caption,
+              }
+            : undefined;
   const [section, title, description] = intros[kind];
   return (
     <Shell active={paths[kind]}>
@@ -149,6 +174,14 @@ export default async function Collection({
           ← Back to Idea Bank
         </Link>
       )}
+      {kind === "trend" && (
+        <Signals user={s.userId} id={s.id} account={account} />
+      )}
+      {video && !publicVideo && (
+        <p role="status">
+          This example is no longer on the chart. Enter your own topic below.
+        </p>
+      )}
       <Shelf
         design={kind === "carousel" ? design?.design : undefined}
         saved={saved}
@@ -159,7 +192,7 @@ export default async function Collection({
         key={
           s.id +
           (account || "all") +
-          (from || expand || example || "") +
+          (from || expand || video || example || "") +
           (hook ?? "original")
         }
         id={s.id}

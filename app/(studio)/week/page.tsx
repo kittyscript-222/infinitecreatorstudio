@@ -24,9 +24,9 @@ export const metadata = workspacePage("Weekly Planner");
 export default async function WeekPage({
   searchParams,
 }: {
-  searchParams: Promise<{ post?: string; campaign?: string }>;
+  searchParams: Promise<{ post?: string; idea?: string; campaign?: string }>;
 }) {
-  const { post, campaign } = await searchParams;
+  const { post, campaign, idea } = await searchParams;
   const s = await context(),
     { active } = await currentAccount(),
     account = active?.id,
@@ -54,6 +54,14 @@ export default async function WeekPage({
     customerProfiles(user, id).list(),
     planning(user, id).occupied(account),
   ]);
+  const savedIdea =
+    idea && z.uuid().safeParse(idea).success ? await db.item(idea) : undefined;
+  const selectedIdea =
+    savedIdea?.kind === "idea" &&
+    !savedIdea.archived &&
+    (!account || account === savedIdea.data.brandId)
+      ? savedIdea.data
+      : undefined;
   async function readKit(ids: string[]) {
     "use server";
     return track("action.week.readKit", async () => {
@@ -184,9 +192,23 @@ export default async function WeekPage({
         Creative director · {active ? "@" + active.handle : "All accounts"}
       </div>
       <h1>Create my week</h1>
+      {idea && !selectedIdea && (
+        <p role="alert">
+          Idea unavailable. Check the selected profile and Idea Bank.
+        </p>
+      )}
       <WeekBoard
         key={user + id + account}
         storage={JSON.stringify([user, id, account])}
+        idea={
+          selectedIdea
+            ? {
+                title: selectedIdea.lines[0],
+                notes: selectedIdea.caption,
+                platform: selectedIdea.platform,
+              }
+            : undefined
+        }
         seed={posts.find((p) => p.id === post)?.id}
         occupied={occupied}
         now={new Date()}

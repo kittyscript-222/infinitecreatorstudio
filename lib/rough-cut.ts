@@ -439,17 +439,51 @@ export async function matchScenes(
 export function cutaways(sources: Source[], shots: Shot[], beats: Beat[]) {
   if (sources.length < 2 || sources[0].duration < beats.at(-1)!.end)
     throw Error("Use a full-length first take and one or more cutaways.");
-  const alternatives = plan(sources.slice(1), beats);
-  return beats.flatMap((b, beat) => {
-    if (beat % 2 === 0)
-      return [{ source: 0, beat, start: b.start, length: b.end - b.start }];
+  const slots = beats.map((b, beat) => {
+    const narration = {
+      source: 0,
+      beat,
+      start: b.start,
+      length: b.end - b.start,
+    };
+    if (beat % 2 === 0) return [narration];
     const existing = shots.filter((s) => s.beat === beat);
-    return existing.length && existing.every((s) => s.source > 0)
-      ? existing
-      : alternatives
-          .filter((s) => s.beat === beat)
-          .map((s) => ({ ...s, source: s.source + 1 }));
+    if (existing.length && existing.every((s) => s.source > 0)) return existing;
+    return narration.length < 0.7 ? [narration] : [];
   });
+  // Reserve high-quality scenes for actual gaps. Return to the speaker
+  // instead of looping a short insert or flashing a sliver of another shot.
+  const gaps = beats.flatMap((_, i) => (slots[i].length ? [] : [i]));
+  const pool = sources
+    .slice(1)
+    .map((s) => (s.duration < 0.7 ? { ...s, samples: [] } : s));
+  const inserts = pool.some(
+    (s) => s.samples.length && Number.isFinite(s.duration),
+  )
+    ? plan(
+        pool,
+        gaps.map((i) => beats[i]),
+      )
+    : [];
+  gaps.forEach((beat, i) => {
+    const b = beats[beat];
+    let cursor = b.start;
+    const used = new Set<number>();
+    for (const shot of inserts.filter((s) => s.beat === i)) {
+      if (shot.length < 0.7 || used.has(shot.source)) break;
+      slots[beat].push({ ...shot, beat, source: shot.source + 1 });
+      cursor += shot.length;
+      used.add(shot.source);
+    }
+    if (b.end - cursor > 0.001)
+      slots[beat].push({
+        source: 0,
+        beat,
+        start: cursor,
+        length: b.end - cursor,
+      });
+  });
+  return slots.flat();
 }
 
 // Quick cuts have no fixed script slots. Use each shot as a slot and

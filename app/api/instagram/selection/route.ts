@@ -1,3 +1,4 @@
+import { workspaceLimits } from "@/lib/db/tier";
 import { track } from "@/lib/trace";
 import { studioForm } from "@/lib/studio-form";
 import { currentAccount, remember } from "@/lib/account";
@@ -44,7 +45,11 @@ export async function POST(req: Request) {
         others,
       );
     } else {
-      if (others.length >= 12) return back(settings + "?status=limit");
+      if (
+        !handles.includes(handle) &&
+        options.length >= (await workspaceLimits(c.userId, c.id)).brands
+      )
+        return back(settings + "?status=limit");
       await remember(c.userId, c.id, "manual:" + handle, [handle, ...others]);
     }
     return back(settings);

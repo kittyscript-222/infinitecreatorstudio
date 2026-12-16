@@ -14,7 +14,6 @@ test("public monthly prices match the billing catalog and reject the former Pro 
     ],
   );
   process.env.STRIPE_PRICE_PRO_MONTH = "price_pro_test";
-  process.env.PRO_PERIOD_CREDITS = "100";
   const pro = plans().find((p) => p.key === "PRO_MONTH");
   assert.equal(pro?.name, "Pro · $299 monthly");
   const price = {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { BrowserContext } from "playwright-core";
+import type { BrowserContext, Dialog } from "playwright-core";
 
 export async function radarFlow(context: BrowserContext, origin: string) {
   const page = await context.newPage();
@@ -63,6 +63,14 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await button("Find ideas").click();
     await page.waitForURL(/origin=radar/);
     assert.equal(await ideas.count(), 1);
+    await ideas.getByText("Build a week from this idea").click();
+    await page.waitForURL("**/week?idea=*");
+    const replacePlan = (d: Dialog) => d.accept();
+    page.once("dialog", replacePlan);
+    await button("Plan seven posts · Free").click();
+    await page.getByText(/Seven briefs ready/).waitFor();
+    page.off("dialog", replacePlan);
+    await page.goBack({ waitUntil: "networkidle" });
     await ideas.locator(".bank-alt").first().click();
     const alternate = (await ideas.locator("h2").innerText()).slice(1, -1);
     assert.ok(!alternate.includes("back-to-back"));

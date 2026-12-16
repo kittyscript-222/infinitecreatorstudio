@@ -1,4 +1,5 @@
 export const operations = [
+  "action.client.review",
   "action.agency.create",
   "api.agency.calendar.GET",
   "action.agency.open",

@@ -1,4 +1,4 @@
-import { monthlyPlans, monthlyLabel } from "../pricing";
+import { tierFor, monthlyPlans, monthlyLabel } from "../pricing";
 import { elitePlans, elitePlan } from "../agency";
 import type Stripe from "stripe";
 import { sql } from "drizzle-orm";
@@ -17,15 +17,9 @@ export function plans() {
     CREDITS_LARGE: "Large credit pack",
   }).map(([key, name]) => {
     const pack = key.startsWith("CREDITS"),
-      credits =
-        elitePlan(key)?.credits ??
-        Number(
-          process.env[
-            pack
-              ? key.split("_")[1] + "_PACK_CREDITS"
-              : key.split("_")[0] + "_PERIOD_CREDITS"
-          ],
-        );
+      credits = pack
+        ? Number(process.env[key.split("_")[1] + "_PACK_CREDITS"])
+        : (tierFor(key)?.credits ?? 0) * (key.endsWith("_YEAR") ? 12 : 1);
     const price = process.env["STRIPE_PRICE_" + key];
     return {
       key,

@@ -187,6 +187,15 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
         INSTAGRAM_REDIRECT_URI: process.env.APP_URL + "/api/instagram/callback",
         TOKEN_ENCRYPTION_KEY: key.toString("base64"),
       });
+      await root.query(
+        "insert into accounts_billing(workspace_id,subscription,plan,status,valid_until) values($1,$2,'PRO_MONTH','active',now()+interval '1 day')",
+        [w, "sub_auto_" + w],
+      );
+      t.after(async () => {
+        await root.query("delete from accounts_billing where workspace_id=$1", [
+          w,
+        ]);
+      });
       const box = inbox(a.person.id, w);
       assert.ok(
         await social(a.person.id, w).connect({
@@ -763,7 +772,6 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   await billingEvent({ ...invoice, id: "another" }, mock);
   assert.equal((await ledger.ledger()).balance, 50);
   process.env.STRIPE_PRICE_STUDIO_MONTH = "price_month";
-  process.env.STUDIO_PERIOD_CREDITS = "250";
   const sub = {
     object: "subscription",
     id: "sub_demo",
@@ -879,7 +887,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       await payment("in_wrong", 9900, wrong);
       assert.equal((await ledger.ledger()).balance, 50);
       await Promise.all([payment("in_month", 9900), payment("in_month", 9900)]);
-      assert.equal((await ledger.ledger()).balance, 300);
+      assert.equal((await ledger.ledger()).balance, 350);
     },
   );
   const key2 = randomUUID();

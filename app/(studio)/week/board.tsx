@@ -32,6 +32,7 @@ import VoiceNote from "../voice-note";
 import Capture from "./capture";
 
 type Props = {
+  idea?: { title: string; notes: string; platform: Card["platform"] };
   seed?: string;
   cloud: CloudProps;
   occupied: string[];
@@ -59,6 +60,7 @@ type Props = {
 
 export default function WeekBoard({
   cloud,
+  idea,
   seed,
   occupied,
   now,
@@ -356,6 +358,42 @@ export default function WeekBoard({
           </a>
         )}
       </div>
+      {idea && (
+        <section className="panel fields">
+          <div className="eyebrow">From Idea Bank · {idea.platform}</div>
+          <h2>{idea.title}</h2>
+          <button
+            disabled={busy || !start}
+            onClick={() => {
+              if (
+                (week.cards.length || week.topic || source) &&
+                !confirm(
+                  "Replace this working plan with seven new briefs? Saved drafts stay in My content.",
+                )
+              )
+                return;
+              const topic = idea.title.trim().slice(0, 150);
+              if (topic.length < 2) {
+                say("Choose a longer opening in Idea Bank.");
+                return;
+              }
+              setSource(idea.notes);
+              setTarget(idea.platform);
+              save({
+                ...emptyWeek,
+                topic,
+                cards: planWeek(start, topic, idea.notes, idea.platform, false),
+              });
+              reset((n) => n + 1);
+              say(
+                "Seven briefs ready. Check the copy and choose how to create drafts.",
+              );
+            }}
+          >
+            Plan seven posts · Free
+          </button>
+        </section>
+      )}
       {incoming && (
         <section className="panel fields" id="recording">
           <div className="eyebrow blue">From Reel Studio</div>

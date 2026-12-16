@@ -1,3 +1,6 @@
+import { limits } from "./tier";
+import { sql, count } from "drizzle-orm";
+export class BrandLimitError extends Error {}
 import { digest, scopedDb } from "./scoped";
 import { oauthStates, instagram, leads, messages } from "./schema";
 import { randomBytes } from "node:crypto";
@@ -114,13 +117,19 @@ export function social(userId: string, workspaceId: string) {
           )
           .groupBy(leads.connection, messages.channel);
       }),
-    connect: (data: {
-      account: string;
-      handle: string;
-      sealed: string;
-      expires: Date;
-    }) =>
+    connect: (
+      data: {
+        account: string;
+        handle: string;
+        sealed: string;
+        expires: Date;
+      },
+      manualCount = 0,
+    ) =>
       run(async (tx) => {
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${workspaceId}),hashtext('managed-brands'))`,
+        );
         const [old] = await tx
           .select({ id: instagram.id })
           .from(instagram)
@@ -141,6 +150,12 @@ export function social(userId: string, workspaceId: string) {
             .where(and(owned, eq(instagram.id, old.id)));
           return true;
         }
+        const [{ total }] = await tx
+          .select({ total: count() })
+          .from(instagram)
+          .where(owned);
+        if (total + manualCount >= (await limits(tx, workspaceId)).brands)
+          throw new BrandLimitError();
         return (
           (
             await tx

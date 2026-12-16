@@ -1,3 +1,4 @@
+import { limits } from "./tier";
 import { noteUrl } from "../voice-note";
 import { matchOffer } from "../reply-rules";
 import { reportFailure } from "../failures";
@@ -421,7 +422,9 @@ export function inbox(user: string, id: string, connection?: string) {
           !rule ||
           rule.revision !== ruleVersion ||
           (automated &&
-            (!rule.automatic || process.env.INSTAGRAM_AUTOMATIC !== "true"))
+            (!rule.automatic ||
+              process.env.INSTAGRAM_AUTOMATIC !== "true" ||
+              !(await limits(tx, id)).automatic))
         )
           return;
         const [lead] = await tx

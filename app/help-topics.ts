@@ -58,7 +58,7 @@ export const topics = [
     "/agency",
     "Setup",
     "Run a client production meeting",
-    "Managers can open Agency desk from Search studio. Set a weekly target and check approved posts planned for the next seven days. Pick a client action to switch profiles and continue in the relevant tool. With Elite, open New client campaign, choose a profile and enter the topic, goal and notes. Select Open client campaign in the planner to review the briefs before generating drafts. Download each profile’s approved calendar separately. A planned date does not confirm publication. Use separate workspaces for clients who need private team access.",
+    "Managers can open Agency desk from Search studio. Set a weekly target and check approved posts planned for the next seven days. Pick a client action to switch profiles and continue in the relevant tool. With Elite, open New client campaign, choose a profile and enter the topic, goal and notes. Select Open client campaign in the planner to review the briefs before generating drafts. Download each profile’s approved calendar separately. A planned date does not confirm publication. Elite managers can customize a 30-day performance report for each profile and print it or save a PDF. Use separate workspaces for clients who need private team access.",
   ],
   [
     "/billing",
@@ -88,13 +88,13 @@ export const topics = [
     "/trends",
     "Planning",
     "Trend Radar",
-    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. The flame scores hook length, questions, direct address and numbers.",
+    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. Compare recent posts by measured interactions and reuse a topic in the editor. The optional YouTube chart shows US results across topics. The flame scores hook length, questions, direct address and numbers.",
   ],
   [
     "/ideas",
     "Planning",
     "Idea Bank",
-    "Find saved trends and studio drafts by hook, topic, goal, platform or source. Select an alternate opening, then choose Carousel or Reel script. The original idea stays intact. X hides a card on this device. Show hidden brings it back. The bookmark archives it for the workspace after confirmation. Use Create & browse drafts for generated ideas.",
+    "Find saved trends and studio drafts by hook, topic, goal, platform or source. Select an alternate opening, then choose Carousel or Reel script. Choose Build a week from this idea to plan seven briefs. The original idea stays intact. X hides a card on this device. Show hidden brings it back. The bookmark archives it for the workspace after confirmation. Use Create & browse drafts for generated ideas.",
   ],
   [
     "/reels",
@@ -166,7 +166,7 @@ export const topics = [
     "/review",
     "Publishing",
     "Submit, approve or request changes",
-    "Save a reel or carousel. Open Review & history and choose Submit for review. In Review queue, check the saved version. Add feedback to request changes or approve as a manager. Approval alone never posts. New edits clear approval and scheduling.",
+    "Save a reel or carousel. Open Review & history and choose Submit for review. In Review queue, check the saved version. Add feedback to request changes or approve as a manager. Elite managers can share a private copy review link. Anyone with the link can read that version and respond once within 72 hours. Review the feedback before final approval. Approval alone never posts. New edits clear approval and scheduling.",
   ],
   [
     "/planner",

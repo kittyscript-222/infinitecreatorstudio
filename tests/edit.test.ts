@@ -252,3 +252,29 @@ test("a word spanning a trimmed pause appears once in edited subtitles", () => {
   assert.equal(cut.captions[0].start, 0.7);
   assert.ok(Math.abs(cut.captions[0].end - 1.48) < 0.001);
 });
+test("cutaways reserve the strongest scene for the first gap and avoid looping short inserts", () => {
+  const source = {
+    name: "take",
+    url: "blob:take",
+    duration: 10,
+    samples: [{ time: 1, image: "", quality: 90 }],
+  };
+  const beats = [
+    { start: 0, end: 2, text: "Hook" },
+    { start: 2, end: 6, text: "Example" },
+  ];
+  const alternate = {
+    ...source,
+    samples: [{ time: 1, image: "", quality: 80 }],
+  };
+  assert.equal(cutaways([source, source, alternate], [], beats)[1].source, 1);
+  const shots = cutaways([source, { ...source, duration: 1 }], [], beats);
+  assert.deepEqual(
+    shots.map((s) => [s.source, s.start, s.length]),
+    [
+      [0, 0, 2],
+      [1, 0, 1],
+      [0, 3, 3],
+    ],
+  );
+});

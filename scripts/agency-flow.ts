@@ -83,6 +83,53 @@ export async function agencyFlow(
   await page.goto(url);
   await first.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.waitForURL(origin + "/planner**");
+  const report =
+    origin +
+    "/agency/report?" +
+    new URLSearchParams({ workspace, profile: profile.id });
+  await page.goto(report);
+  await page.getByRole("heading", { name: "@first_fixture" }).waitFor();
+  const inserted = await root.query(
+    `insert into content_pieces(workspace_id,kind,intent,title,data) values($1,'reel','Grow','Private review test',$2::jsonb) returning id`,
+    [
+      workspace,
+      JSON.stringify({
+        brandId: profile.id,
+        platform: "Instagram",
+        lines: ["A fresh start", "Test line"],
+        caption: "Review me",
+        reader: "Hidden audience notes",
+      }),
+    ],
+  );
+  const piece = inserted.rows[0].id;
+  await scopedDb(owner.rows[0].created_by, workspace).run(async (tx) => {
+    await tx.execute(
+      sql`update content_pieces set review='review' where id=${piece}`,
+    );
+  });
+  await page.goto(origin + "/review?item=" + piece);
+  await page.getByText("Client review link", { exact: true }).click();
+  const link = await page.getByLabel("Copy private link").inputValue();
+  const guest = await page
+    .context()
+    .browser()!
+    .newPage({ viewport: { width: 375, height: 812 } });
+  try {
+    guest.setDefaultTimeout(12000);
+    await guest.goto(link);
+    await guest.getByText("Test line").waitFor();
+    assert.ok(!(await guest.content()).includes("Hidden audience notes"));
+    await guest.getByLabel("Feedback").fill("Please shorten the closing line");
+    await guest.getByRole("button", { name: "Request changes" }).click();
+    await guest.getByText(/Feedback received/).waitFor();
+    await guest.reload();
+    await guest.getByText(/This link is unavailable/).waitFor();
+  } finally {
+    await guest.close();
+  }
+  await page.reload();
+  await page.getByText(/Please shorten the closing line/).waitFor();
   await root.query(
     "update accounts_billing set status='canceled' where workspace_id=$1",
     [workspace],

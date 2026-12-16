@@ -1,3 +1,4 @@
+import { workspaceLimits } from "@/lib/db/tier";
 import { voiceNotes } from "@/lib/db/voice-notes";
 import { z } from "zod";
 import { workerStatus, jobs } from "@/lib/db/worker";
@@ -16,9 +17,12 @@ import Link from "next/link";
 import Rules from "./rules";
 export const metadata = workspacePage("Automations");
 
-function capabilities() {
+async function capabilities(user: string, id: string) {
   const delivery = live();
-  const auto = delivery && process.env.INSTAGRAM_AUTOMATIC === "true";
+  const auto =
+    delivery &&
+    (await workspaceLimits(user, id)).automatic &&
+    process.env.INSTAGRAM_AUTOMATIC === "true";
   return {
     delivery,
     auto,
@@ -36,7 +40,7 @@ export default async function Page() {
     voiceNotes(s.userId, id).list(),
     inbox(s.userId, id).deliveryActivity(),
   ]);
-  const available = capabilities();
+  const available = await capabilities(s.userId, id);
   const runs = await workerStatus();
   const channels = [
     {
@@ -115,7 +119,7 @@ export default async function Page() {
     return track("action.automations.save", async () => {
       const c = await context(id);
       const data = policy.safeParse(input),
-        flags = capabilities();
+        flags = await capabilities(c.userId, id);
       if (
         !Number.isSafeInteger(revision) ||
         revision < 0 ||

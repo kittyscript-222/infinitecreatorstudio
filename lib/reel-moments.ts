@@ -158,19 +158,32 @@ export function moments(
       .join(" ");
     const hook =
       /\?|\b(why|how|mistake|secret|never|stop|instead|what if)\b/i.test(text);
+    const complete =
+      timed.length >= 6 && /[.!?…]["’”)]?$/.test(timed.at(-1)!.word);
+    const continuation =
+      /^(?:and then|as i said|like i said|so anyway|um|uh)\b/i.test(text);
     return {
       start,
       length,
       words: timed,
       title: text || "Moment " + (i + 1),
-      reason: hook
-        ? "Opens with a question or a strong cue."
-        : density > 0.65
-          ? "Sustained audio with few gaps."
-          : quality
-            ? "Selected for frame clarity."
-            : "A separate section of your recording.",
-      score: density * 2 + change + quality / 35 + Number(hook),
+      reason:
+        complete && hook && !continuation
+          ? "Strong opening with a complete closing thought."
+          : hook
+            ? "Opens with a question or a strong cue."
+            : density > 0.65
+              ? "Sustained audio with few gaps."
+              : quality
+                ? "Selected for frame clarity."
+                : "A separate section of your recording.",
+      score:
+        density * 2 +
+        change +
+        quality / 35 +
+        Number(hook) +
+        Number(complete) * 0.65 -
+        Number(continuation) * 0.7,
     };
   });
   // Demote repeated takes with the same opening. Always retain alternatives

@@ -1,5 +1,10 @@
 import { balanceVoice, limitPeaks } from "./reel-audio";
-import { phraseCues, steadyPosition, mixUnderVoice } from "./reel-finish";
+import {
+  highlightGroups,
+  phraseCues,
+  steadyPosition,
+  mixUnderVoice,
+} from "./reel-finish";
 import { UserError } from "./user-error";
 import { encodeToPort } from "./disk-render";
 import { cutDuration } from "./reel-timeline";
@@ -128,6 +133,7 @@ function naturalCaptions(
 }
 
 function captions(
+  groups: ReturnType<typeof highlightGroups>,
   c: OffscreenCanvasRenderingContext2D,
   job: Job,
   words: Word[],
@@ -137,11 +143,11 @@ function captions(
 ) {
   if (job.scriptless && !job.words.length) return;
   const { alignment, fonts, size, palette } = job.draft.style;
-  const active = words.findIndex((w) => w.start <= t && w.end > t);
+  const active = words.findIndex((w, i) => w.start <= t && groups[i].until > t);
   if (job.words.length && active < 0) return;
-  const group = Math.floor(active / 4) * 4;
+  const group = groups[active]?.first ?? 0;
   const line = job.words.length
-    ? words.slice(group, group + 4).map((w) => w.word)
+    ? words.slice(group, groups[active]?.end).map((w) => w.word)
     : job.draft.lines[beat].trim().split(/\s+/);
   const current = job.words.length
     ? active - group
@@ -375,6 +381,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     settings.editorial && !settings.highlight && words.length
       ? naturalCaptions(c, job, words)
       : undefined;
+  const groups = highlightGroups(words);
   let priorSource = -1,
     focus = job.focus / 100,
     vertical = 0.5,
@@ -508,6 +515,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       if (clean) clean(t);
       else
         captions(
+          groups,
           c,
           job,
           words,

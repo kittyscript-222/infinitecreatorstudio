@@ -34,6 +34,6 @@ test("manual names cannot authorize an account even with a matching handle", () 
   assert.equal(
     readChoice("|" + Array.from({ length: 20 }, (_, i) => "test" + i).join("|"))
       .handles.length,
-    12,
+    15,
   );
 });

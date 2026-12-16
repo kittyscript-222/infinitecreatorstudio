@@ -149,6 +149,9 @@ export default function Feed({
                     ))}
                   </details>
                 )}
+                <Link className="blue" href={"/week?idea=" + id}>
+                  Build a week from this idea →
+                </Link>
                 <div className="bank-actions">
                   <Link href={"/content/" + id} title="Review & history">
                     {d.mode === "Teach" ? "Talking head" : d.mode}

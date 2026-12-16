@@ -4,13 +4,21 @@ export const metadata = workspacePage("Carousel Studio");
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ example?: string; hook?: string; from?: string }>;
+  searchParams: Promise<{
+    expand?: string;
+    video?: string;
+    example?: string;
+    hook?: string;
+    from?: string;
+  }>;
 }) {
   return (
     <Collection
       kind="carousel"
       example={(await searchParams).example}
       hook={(await searchParams).hook}
+      expand={(await searchParams).expand}
+
       from={(await searchParams).from}
     />
   );

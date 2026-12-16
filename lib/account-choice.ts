@@ -6,7 +6,7 @@ export function readChoice(value = "") {
   const [selected, ...items] = value.split("|");
   const handles = [...new Set(items.map(manualHandle).filter(Boolean))].slice(
     0,
-    12,
+    15,
   );
   return { selected, handles };
 }

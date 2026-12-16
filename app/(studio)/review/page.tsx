@@ -1,3 +1,5 @@
+import { issueReview } from "@/lib/client-review";
+import { workspaceLimits } from "@/lib/db/tier";
 import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
@@ -22,6 +24,8 @@ export default async function ReviewQueue({
   const s = await context(),
     id = s.id,
     account = (await currentAccount()).active?.id;
+  const portal =
+    s.role !== "member" && (await workspaceLimits(s.userId, id)).portal;
   const db = editorial(s.userId, id);
   const { rows, total, filter, pages } = await db.search(
     { state: "review", page },
@@ -135,6 +139,32 @@ export default async function ReviewQueue({
               <p role="status" className="whitespace-pre-wrap">
                 Latest feedback · {result.events[0].note}
               </p>
+            )}
+            {portal && (
+              <details className="panel">
+                <summary>Client review link</summary>
+                <p>
+                  Anyone with this link can read this draft’s copy and leave one
+                  response within 72 hours. A comment or edit invalidates the
+                  link. You retain final approval.
+                </p>
+                <label>
+                  Copy private link
+                  <input
+                    readOnly
+                    value={
+                      process.env.APP_URL +
+                      "/client-review#" +
+                      issueReview({
+                        user: s.userId,
+                        workspace: id,
+                        piece: piece.id,
+                        sequence: piece.sequence,
+                      })
+                    }
+                  />
+                </label>
+              </details>
             )}
             <Actions
               queue

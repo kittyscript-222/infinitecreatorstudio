@@ -112,3 +112,23 @@
     margin: 6px 0;
   }
 }
+.benefits {
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid #a3b6de66;
+  list-style: none;
+  font-size: 14px;
+  display: grid;
+  gap: 10px;
+}
+.benefits li {
+  display: flex;
+  gap: 8px;
+}
+.benefits li::before {
+  content: "✓";
+  color: #4674ea;
+}
+.elite .benefits li::before {
+  color: #a1c1ff;
+}

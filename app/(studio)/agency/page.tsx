@@ -283,6 +283,19 @@ export default async function Agency({
                     </button>
                   ))}
                   {elite && (
+                    <Link
+                      href={
+                        "/agency/report?" +
+                        new URLSearchParams({
+                          workspace: id,
+                          profile: c.account.id,
+                        })
+                      }
+                    >
+                      Client report →
+                    </Link>
+                  )}
+                  {elite && (
                     <a
                       href={
                         "/agency/calendar?" +

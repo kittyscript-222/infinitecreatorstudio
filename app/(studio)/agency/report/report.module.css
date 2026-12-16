@@ -1,0 +1,39 @@
+.report {
+  width: min(92%, 800px);
+  margin: 28px auto;
+  overflow-wrap: anywhere;
+}
+.report article {
+  margin-top: 24px;
+  padding: clamp(16px, 4vw, 42px);
+  background: white;
+}
+.report h1 {
+  font-size: 32px;
+  margin: 16px 0;
+}
+.report h2 {
+  font-size: 22px;
+  margin: 24px 0 6px;
+}
+.report p {
+  margin: 6px 0 14px;
+}
+.report section {
+  padding-top: 12px;
+  border-top: 1px solid #dae2f2;
+  break-inside: avoid;
+}
+@media print {
+  .report > div {
+    display: none;
+  }
+  .report {
+    width: 100%;
+    margin: 0;
+  }
+  .report article {
+    margin: 0;
+    padding: 12px;
+  }
+}

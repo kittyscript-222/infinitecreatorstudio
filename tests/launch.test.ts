@@ -78,7 +78,6 @@ test("live catalog preflight rejects missing, test, mispriced or unreachable pro
     }) as unknown as Stripe;
   assert.equal(await catalogReady(fixture()), false);
   process.env.STRIPE_PRICE_STUDIO_MONTH = "price_month";
-  process.env.STUDIO_PERIOD_CREDITS = "250";
   assert.equal(await catalogReady(fixture()), true);
   assert.equal(await catalogReady(fixture({ livemode: false })), false);
   assert.equal(await catalogReady(fixture({ unit_amount: 3500 })), false);

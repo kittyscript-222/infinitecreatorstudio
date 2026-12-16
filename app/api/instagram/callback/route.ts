@@ -1,9 +1,9 @@
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
-import { remember } from "@/lib/account";
+import { currentAccount, remember } from "@/lib/account";
 import { ProfileLookupError } from "@/lib/instagram-assets";
 import { context } from "@/lib/context";
-import { social } from "@/lib/db/social";
+import { BrandLimitError, social } from "@/lib/db/social";
 import { MetaGrantError, exchange, seal, config } from "@/lib/instagram";
 export async function GET(req: Request) {
   return track("api.instagram.callback.GET", async () => {
@@ -28,10 +28,14 @@ export async function GET(req: Request) {
     if (!code || params.has("error")) return back("denied");
     try {
       const { token, ...data } = await exchange(c, code);
-      const ok = await db.connect({
-        ...data,
-        sealed: seal(token, c.key, s.id + ":" + data.account),
-      });
+      const { handles } = await currentAccount();
+      const ok = await db.connect(
+        {
+          ...data,
+          sealed: seal(token, c.key, s.id + ":" + data.account),
+        },
+        handles.length,
+      );
       if (ok) {
         const linked = (await db.list()).find(
           (a) => a.account === data.account,
@@ -40,6 +44,7 @@ export async function GET(req: Request) {
       }
       return back(ok ? "connected" : "taken");
     } catch (e) {
+      if (e instanceof BrandLimitError) return back("limit");
       reportFailure("instagram.callback", e);
       if (e instanceof ProfileLookupError) {
         console.warn("Meta profile lookup failed", e.diagnostic);

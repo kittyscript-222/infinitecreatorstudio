@@ -199,6 +199,9 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
   // Run the long-video path under the same no-upload assertion.
   const galleryPage = await page.context().newPage();
   try {
+    await galleryPage.addInitScript(
+      `Object.defineProperty(window,"showDirectoryPicker",{value:async()=>navigator.storage.getDirectory()})`,
+    );
     await galleryPage.goto(origin + "/editor", { waitUntil: "networkidle" });
     const multiBatch = new URL(origin).hostname === "127.0.0.1";
     const footage = execFileSync(
@@ -262,6 +265,28 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
       );
       return v && Math.abs(v.duration - 9) < 0.2;
     });
+    if (multiBatch) {
+      await gallery.getByText("Save all included picks (8)").waitFor();
+      for (let i = 1; i < 4; i++)
+        await gallery.getByLabel("Include in batch").nth(i).uncheck();
+    }
+    await gallery.getByText("Save this batch (1)").click();
+    await gallery.getByText(/Saved 1 HD reel and/).waitFor({ timeout: 120000 });
+    const dimensions = await galleryPage.evaluate(`(async()=>{
+      const parent=await navigator.storage.getDirectory();
+      for await(const [name,folder] of parent.entries()){
+        if(!name.startsWith("Studio reels "))continue;
+        for await(const [filename,entry] of folder.entries()){
+          if(!filename.endsWith(".mp4"))continue;
+          const video=document.createElement("video");
+          const loaded=new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=reject});
+          video.src=URL.createObjectURL(await entry.getFile());
+          await loaded;
+          return [video.videoWidth,video.videoHeight,Math.round(video.duration)];
+        }
+      }
+    })()`);
+    assert.deepEqual(dimensions, [1080, 1920, 9]);
     galleryPage.once("dialog", (dialog) => dialog.accept());
     await gallery.getByText("Edit clip", { exact: true }).first().click();
     await galleryPage

@@ -109,3 +109,11 @@ On the configured admin host, sign in as the platform owner and open **Customers
 - Configure a separate Meta app for production if staging still needs its webhook. Register `https://www.infinitecreatorstudio.io/api/instagram/callback` and `https://www.infinitecreatorstudio.io/api/webhooks/instagram`. Verify app review and the permissions for each enabled feature in Meta. Test a connected account separately.
 - Set the server-only `YOUTUBE_DATA_API_KEY` with access restricted to YouTube Data API v3. The popular chart uses a public US feed. A fetch can consume quota.
 - Check the three distinct live Stripe monthly price IDs for Studio, Pro and Elite Agency. Verify the platform and Connect signing secrets independently and rehearse checkout and cancellation in test mode. Keep access invite-only until webhook deliveries, media capacity and job health have been verified.
+
+### Saving multiple reels locally
+
+In Reel picks, browsers with a directory picker can export checked clips to a new subfolder. Save this batch uses the visible selection. Save all included picks also includes checked clips in other batches and any checked picks without previews. Review each batch before choosing that option. The editor encodes one HD reel at a time. It writes the selected video format and a separate SRT file when timed words are available.
+
+Keep the tab open and the device awake. Stop preserves completed files. Resume uses the original selection, trims and format in that tab. Reloading, navigating away or replacing the recording ends the queue. Individual HD downloads remain available without folder access. This workflow uses local device capacity and does not provide unattended cloud rendering.
+
+Run `CHROME_BIN=/usr/bin/chromium npm run test:editor -- --guest-only` after a build with local PostgreSQL and FFmpeg to exercise the editor. The test substitutes an isolated browser directory for the OS picker and verifies the rendered video dimensions and duration.

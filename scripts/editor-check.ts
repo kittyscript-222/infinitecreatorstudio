@@ -158,6 +158,10 @@ async function edit(
         ? route.continue()
         : route.abort(),
     );
+    if (process.argv.includes("--guest-only")) {
+      await page.goto(origin, { waitUntil: "networkidle" });
+      return await guestFlow(page, origin, files[0]);
+    }
     if (
       process.argv.includes("--agency-only") ||
       process.argv.includes("--planner-only") ||

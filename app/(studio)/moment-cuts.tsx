@@ -1,4 +1,10 @@
 "use client";
+import {
+  folderPicker,
+  createQueue,
+  exportQueue,
+  type FolderQueue,
+} from "@/lib/reel-folder";
 import { openings } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
 import { useState, useEffect, useRef } from "react";
@@ -270,6 +276,94 @@ export default function MomentCuts({
     urls.current.forEach((u) => URL.revokeObjectURL(u));
     urls.current.clear();
   }
+  const job = (c: Moment, mode: Job["action"], useMp4 = mp4): Job => ({
+    action: mode,
+    mp4: useMp4,
+    settings: polishSettings(c),
+    scriptless: true,
+    draft,
+    files: [source.file!],
+    shots: momentShots(c),
+    focus: 50,
+    punch: true,
+    words: c.words,
+  });
+
+  const [folders, enableFolders] = useState(false);
+  const [paused, resumable] = useState<FolderQueue | null>(null);
+  const [receipt, saved] = useState("");
+  const [completed, advance] = useState(0);
+  const [total, size] = useState(0);
+  useEffect(() => enableFolders(typeof folderPicker() === "function"), []);
+  const included = clips.filter((c) => !c.skipped);
+  async function saveFolder(items: Pick[], resume?: FolderQueue) {
+    if (controller.current) return;
+    const abort = new AbortController(),
+      signal = abort.signal;
+    controller.current = abort;
+    onBusy(true);
+    fail("");
+    saved("");
+    tell("Choose an export folder…");
+    let queue = resume;
+    try {
+      queue = resume ?? (await createQueue(items, mp4, signal));
+      signal.throwIfAborted();
+      const q = queue;
+      size(q.clips.length);
+      advance(q.done);
+      await exportQueue(
+        q,
+        signal,
+        async (clip, writer) => {
+          const message =
+            "Saving reel " + (q.done + 1) + " of " + q.clips.length;
+          tell(message);
+          return render(
+            job(clip, "hd", q.mp4),
+            signal,
+            (p) => tell(message + " · " + Math.round(p) + "%"),
+            writer,
+          );
+        },
+        advance,
+      );
+      resumable(null);
+      saved(
+        "Saved " +
+          q.done +
+          " HD " +
+          (q.done === 1 ? "reel" : "reels") +
+          " and " +
+          q.captions +
+          " subtitle " +
+          (q.captions === 1 ? "file" : "files") +
+          " in " +
+          q.directory.name +
+          ".",
+      );
+    } catch (e) {
+      if (!queue && e instanceof DOMException && e.name === "AbortError")
+        return;
+      if (queue) resumable(queue);
+      if (!signal.aborted) {
+        reportFailure("video.moments", e);
+        fail(
+          feedback(
+            e,
+            "Couldn’t save to this folder. Check free space and write permissions, or use individual HD downloads.",
+          ),
+        );
+      }
+    } finally {
+      if (controller.current === abort) {
+        controller.current = null;
+        onBusy(false);
+        tell("");
+        size(0);
+      }
+    }
+  }
   async function run(
     action: "scan" | "claude" | "hd" | "preview",
     file?: File,
@@ -285,18 +379,6 @@ export default function MomentCuts({
     tell("Looking for strong openings…");
     let picks = clips;
     const targetPage = action === "scan" ? 0 : page;
-    const job = (c: Moment, mode: Job["action"]): Job => ({
-      action: mode,
-      mp4,
-      settings: polishSettings(c),
-      scriptless: true,
-      draft,
-      files: [source.file!],
-      shots: momentShots(c),
-      focus: 50,
-      punch: true,
-      words: c.words,
-    });
     try {
       if (action === "scan") {
         if (source.duration > 7200)
@@ -713,6 +795,87 @@ export default function MomentCuts({
                 : "Render " + batch.length + " in HD"}
             </button>
           </fieldset>
+          {folders && (
+            <div className={css.folder}>
+              <strong>
+                <Download size={18} /> Export to a folder
+              </strong>
+              {total > 0 ? (
+                <>
+                  <progress
+                    aria-label="Reels saved"
+                    max={total}
+                    value={completed}
+                  />
+                  <small>
+                    {completed} of {total} complete · Keep this tab open
+                  </small>
+                </>
+              ) : paused ? (
+                <>
+                  <p className="hint">
+                    Paused after {paused.done} of {paused.clips.length} reels in{" "}
+                    {paused.directory.name}. Resume uses the original picks and
+                    settings. Keep this tab open.
+                  </p>
+                  <div className={css.row}>
+                    <button
+                      type="button"
+                      disabled={disabled || running}
+                      onClick={() => void saveFolder([], paused)}
+                    >
+                      Resume export
+                    </button>
+                    <button
+                      type="button"
+                      disabled={disabled || running}
+                      className="secondary"
+                      onClick={() => {
+                        resumable(null);
+                        fail("");
+                      }}
+                    >
+                      End queue and keep files
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="hint">
+                    Save HD {mp4 ? "MP4" : "WebM"} files one at a time in a new
+                    subfolder, with SRT files for captioned reels. Keep this tab
+                    open. Stopping keeps finished files.
+                  </p>
+                  <div className={css.row}>
+                    <button
+                      type="button"
+                      disabled={disabled || running || !batch.length}
+                      onClick={() => void saveFolder(batch)}
+                    >
+                      Save this batch ({batch.length})
+                    </button>
+                    {included.length > batch.length && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={disabled || running}
+                        onClick={() => void saveFolder(included)}
+                      >
+                        Save all included picks ({included.length})
+                      </button>
+                    )}
+                  </div>
+                  {included.length > batch.length && (
+                    <small>
+                      All included picks also saves unpreviewed picks and other
+                      batches. Unchecked clips are skipped.
+                    </small>
+                  )}
+                  {receipt && <p role="status">{receipt}</p>}
+                </>
+              )}
+            </div>
+          )}
           <details>
             <summary>
               Improve picks with captions{workspace ? " or Claude" : ""}

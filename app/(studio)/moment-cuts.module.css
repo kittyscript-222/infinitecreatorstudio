@@ -145,3 +145,21 @@
   font-size: 12px;
   color: #51628a;
 }
+.folder {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #d9e3f5;
+  background: #f6f9ff;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.folder progress {
+  width: 100%;
+  accent-color: #3459df;
+}
+.folder button {
+  white-space: normal;
+  max-width: 100%;
+}

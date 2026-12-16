@@ -26,6 +26,7 @@ test("owner provisioning revokes sessions once, rejects takeover and preserves t
         {
           env: {
             PATH: process.env.PATH,
+            NODE_ENV: "test",
             STUDIO_ACCESS: "open",
             DIRECT_DATABASE_URL: url.href,
           },

@@ -8,7 +8,7 @@ export const studioGroups = [
   ["Calendar", ["planner"]],
   ["Inbox", ["agents", "pipeline"]],
   ["Grow", ["performance", "audience", "campaigns"]],
-  ["Business", ["offers", "store", "automations"]],
+  ["Business", ["agency", "offers", "store", "automations"]],
   [
     "Settings",
     ["instagram", "onboarding", "design", "customers", "team", "billing"],
@@ -162,6 +162,13 @@ const tools: Record<Key, Entry> = {
     "/team",
     "Invite collaborators or join a workspace. Review shared drafts together.",
     ["review", "content"],
+  ],
+  agency: [
+    "Agency desk",
+    "/agency",
+    "Track client deadlines, approvals and weekly production targets across profiles.",
+    ["week", "review", "billing"],
+    true,
   ],
   billing: [
     "Plan",

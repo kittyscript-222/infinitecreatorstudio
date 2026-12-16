@@ -1,0 +1,315 @@
+import Brief from "./brief";
+import { campaigns } from "@/lib/db/creator-plans";
+import { agencyCampaign } from "@/lib/agency-campaign";
+import { reportFailure } from "@/lib/failures";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import Shell from "@/app/shell";
+import { currentAccount, remember } from "@/lib/account";
+import { context } from "@/lib/context";
+import { track } from "@/lib/trace";
+import { workspacePage } from "@/lib/site-metadata";
+import { billing } from "@/lib/commerce/plans";
+import { hasElite, productionTask, destinations } from "@/lib/agency";
+import { productionLoad } from "@/lib/db/agency";
+import styles from "./desk.module.css";
+export const metadata = workspacePage("Agency desk");
+export default async function Agency({
+  searchParams,
+}: {
+  searchParams: Promise<{ target?: string; focus?: string; changed?: string }>;
+}) {
+  const { userId, id, role } = await context();
+  if (role === "member") redirect("/overview");
+  const params = await searchParams;
+  const target = Number(params.target);
+  const goal =
+    Number.isInteger(target) && target >= 1 && target <= 14 ? target : 3;
+  const { active, options } = await currentAccount();
+  const elite = hasElite(await billing(userId, id));
+  const roster = elite ? options : active ? [active] : options.slice(0, 1);
+  const counts = await productionLoad(
+    userId,
+    id,
+    roster.map((a) => a.id),
+    new Date(),
+  );
+  const byId = new Map(counts.map((c) => [c.profile, c]));
+  const clients = roster
+    .map((account) => {
+      const load = byId.get(account.id) ?? {
+        drafts: 0,
+        changes: 0,
+        review: 0,
+        ready: 0,
+        scheduled: 0,
+        pending: 0,
+      };
+      return { account, ...load, ...productionTask(load, goal) };
+    })
+    .sort(
+      (a, b) =>
+        b.pending - a.pending ||
+        b.changes - a.changes ||
+        b.review - a.review ||
+        b.gap - a.gap ||
+        a.account.handle.localeCompare(b.account.handle),
+    );
+  const filters = {
+    all: "All clients",
+    risk: "Needs approval",
+    gap: "Below target",
+    covered: "On target",
+  };
+  const focus =
+    params.focus === "risk" ||
+    params.focus === "gap" ||
+    params.focus === "covered"
+      ? params.focus
+      : "all";
+  const visible = clients.filter(
+    (c) =>
+      focus === "all" ||
+      (focus === "risk"
+        ? c.pending > 0
+        : focus === "gap"
+          ? c.gap > 0
+          : c.gap === 0),
+  );
+  const campaignId = crypto.randomUUID();
+  async function create(_: string, form: FormData) {
+    "use server";
+    return track("action.agency.create", async () => {
+      const s = await context(id);
+      if (
+        s.userId !== userId ||
+        s.role === "member" ||
+        !hasElite(await billing(s.userId, id))
+      )
+        return "Elite access changed. Reload Agency desk.";
+      const profile = (await currentAccount()).options.find(
+        (a) => a.id === form.get("profile"),
+      );
+      if (!profile) return "Select an available client profile.";
+      const campaign = agencyCampaign(Object.fromEntries(form));
+      if (!campaign) return "Complete each field and choose a valid date.";
+      try {
+        const saved = await campaigns(s.userId, id, profile.id).save({
+          id: campaignId,
+          ...campaign,
+        });
+        if (!saved)
+          return "Check your saved campaigns for this brief or the 50 campaign limit. Reload before trying again.";
+      } catch (error) {
+        reportFailure("plan.cloud", error);
+        return "Couldn’t confirm the save. Check the client’s saved campaigns before retrying.";
+      }
+      await remember(userId, id, profile.id);
+      revalidatePath("/", "layout");
+      redirect("/week?campaign=" + campaignId);
+    });
+  }
+  async function open(form: FormData) {
+    "use server";
+    return track("action.agency.open", async () => {
+      const s = await context(id);
+      const key = String(form.get("go"));
+      const profile = (await currentAccount()).options.find(
+        (a) => a.id === form.get("profile"),
+      );
+      if (
+        s.role === "member" ||
+        s.userId !== userId ||
+        !profile ||
+        !Object.hasOwn(destinations, key)
+      )
+        redirect("/agency?changed=1");
+      await remember(userId, id, profile.id);
+      revalidatePath("/", "layout");
+      redirect(destinations[key as keyof typeof destinations]);
+    });
+  }
+  return (
+    <Shell active="/agency">
+      <div className={styles.desk}>
+        <div>
+          <div className="eyebrow blue">
+            {elite ? "Elite Agency" : "Single profile preview"}
+          </div>
+          <h1>Agency desk</h1>
+          <p>
+            Plan the next seven days. Only approved reels and carousels with a
+            date count toward each client’s target.
+          </p>
+        </div>
+        {!elite && (
+          <div className={styles.banner}>
+            <div>
+              <strong>Manage every profile together</strong>
+              <p>
+                Elite Agency includes the full client roster and separate 30-day
+                calendar exports.
+              </p>
+            </div>
+            <Link href="/billing#elite">See pricing →</Link>
+          </div>
+        )}
+        {params.changed && (
+          <p role="alert">
+            That profile changed. Check the current workspace and select it
+            again.
+          </p>
+        )}
+        {!clients.length ? (
+          <section className="panel">
+            <h2>Add your first client</h2>
+            <p>
+              Connect an Instagram account or add a manual profile. Manual
+              profiles are saved in this browser.
+            </p>
+            <Link className="blue" href="/settings/instagram">
+              Add a profile →
+            </Link>
+          </section>
+        ) : (
+          <>
+            <div className={styles.stats}>
+              {[
+                ["Profiles", clients.length],
+                ["Awaiting review", clients.reduce((a, c) => a + c.review, 0)],
+                [
+                  "Approved & planned",
+                  clients.reduce((a, c) => a + c.scheduled, 0),
+                ],
+                ["Open slots", clients.reduce((a, c) => a + c.gap, 0)],
+              ].map(([label, n]) => (
+                <div key={label}>
+                  {label}
+                  <strong>{n}</strong>
+                </div>
+              ))}
+            </div>
+            {elite && (
+              <Brief
+                profiles={roster.map(({ id, handle }) => ({ id, handle }))}
+                create={create}
+              />
+            )}
+            <form className={styles.controls}>
+              <label>
+                Posts per client
+                <input
+                  type="number"
+                  min="1"
+                  max="14"
+                  required
+                  name="target"
+                  defaultValue={goal}
+                />
+              </label>
+              <label>
+                Show
+                <select name="focus" defaultValue={focus}>
+                  {Object.entries(filters).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button>Update view</button>
+            </form>
+            <div>
+              <h2>Production queue</h2>
+              <p>
+                Choose an action to switch to that profile. A planned post still
+                needs to be published.
+              </p>
+            </div>
+            {!visible.length && (
+              <Link className="blue" href={"/agency?target=" + goal}>
+                No matches. Show all clients →
+              </Link>
+            )}
+            {visible.map((c) => (
+              <form action={open} key={c.account.id} className={styles.client}>
+                <input type="hidden" name="profile" value={c.account.id} />
+                <div>
+                  <h3>@{c.account.handle}</h3>
+                  <small>
+                    {c.account.manual
+                      ? "Manual · this browser"
+                      : c.account.expired
+                        ? "Instagram access expired"
+                        : "Connected"}
+                  </small>
+                </div>
+                <div>
+                  <strong>
+                    {c.scheduled} / {goal} planned
+                  </strong>
+                  <progress
+                    aria-label={"Approved posts for " + c.account.handle}
+                    max={goal}
+                    value={Math.min(goal, c.scheduled)}
+                  />
+                  {c.pending > 0 && (
+                    <small>{c.pending} dated without approval</small>
+                  )}
+                </div>
+                <div className={styles.actions}>
+                  <button name="go" value={c.go}>
+                    {c.label} →
+                  </button>
+                </div>
+                <div className={styles.links}>
+                  {(
+                    [
+                      [
+                        "drafts",
+                        c.drafts === 1 ? "1 draft" : c.drafts + " drafts",
+                      ],
+                      ["revisions", c.changes + " to revise"],
+                      ["review", c.review + " in review"],
+                      ["schedule", c.ready + " ready to plan"],
+                      ["calendar", "Calendar"],
+                      ["week", "Create"],
+                      ["analytics", "Performance"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button key={key} className="bare" name="go" value={key}>
+                      {label}
+                    </button>
+                  ))}
+                  {elite && (
+                    <a
+                      href={
+                        "/agency/calendar?" +
+                        new URLSearchParams({
+                          workspace: id,
+                          profile: c.account.id,
+                        })
+                      }
+                      download
+                    >
+                      Approved calendar · CSV ↓
+                    </a>
+                  )}
+                </div>
+              </form>
+            ))}
+          </>
+        )}
+        <p className="hint">
+          Profiles organize work within a shared team. Use separate workspaces
+          for clients who need private access. Untagged content stays in{" "}
+          <Link href="/content" className="blue">
+            My content
+          </Link>{" "}
+          under All accounts.
+        </p>
+      </div>
+    </Shell>
+  );
+}

@@ -43,3 +43,16 @@ For subscribers linked by the sync job, marketing delivery checks the Kit contac
 - Restrict body size, request duration and rates at the edge. Configure the private ClamAV socket described in production.md. New image, PDF and reel uploads require a clean scan in production. Scanning does not sanitize files. Review older files separately and plan private object storage before scaling downloads. Private files are in PostgreSQL. Finished MP4 uploads are capped at 25 MB each and 20 queued files per workspace. Terminal release states remove queued bytes. Inspect stalled releases separately.
 - The local database benchmark is not a full deployment test. Test upload memory, CDN range requests, realistic concurrent sessions, queue throughput and provider quotas on the intended infrastructure.
 - Confirm privacy notice, terms, erasure of derivative data, retention and backup policies, anti-abuse controls, payment reconciliation and accessibility. TLS provisioning, unlimited historical Instagram backfill, free-form public comments, automatic recurring newsletters and automatic affiliate payouts are outside this implementation.
+
+### Elite Agency
+
+The proposed USD prices apply per shared workspace. Set the optional Stripe price IDs only after testing the recurring, licensed, quantity-one products in a sandbox.
+
+| Environment variable     | Interval | Charge | Credits on paid invoice |
+| ------------------------ | -------- | -----: | ----------------------: |
+| STRIPE_PRICE_ELITE_MONTH | Monthly  |   $599 |                   3,000 |
+| STRIPE_PRICE_ELITE_YEAR  | Annual   | $5,990 |                  36,000 |
+
+Annual credits arrive in one grant. There is no separate monthly grant on an annual plan. A trial can open Agency desk without a paid invoice. AI actions still require a positive credit balance. Use distinct price IDs and the existing signed Stripe webhook. Verify checkout, renewal, duplicates, failed payment and cancellation in test mode before activating paid plans. Update the public waitlist copy at launch.
+
+Agency desk uses the workspace’s existing profile permissions. Owners and admins can preview one profile. With an active or trialing Elite subscription they can manage the roster, build private campaigns and download each profile’s approved calendar for the next 30 days in UTC. A profile filter does not isolate users. Keep separate teams in separate workspaces. The CSV includes planned dates, formats and approved titles only. Run `npm run test:editor -- --agency-only` on the local test database for the two-profile rehearsal.

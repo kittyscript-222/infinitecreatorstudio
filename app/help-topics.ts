@@ -55,6 +55,12 @@ export const topics = [
     "Owners and admins can open Team and use Invite a member. Share the invitation privately. Check roles before sharing client work. Members can create drafts, while managers approve versions.",
   ],
   [
+    "/agency",
+    "Setup",
+    "Run a client production meeting",
+    "Managers can open Agency desk from Search studio. Set a weekly target and check approved posts planned for the next seven days. Pick a client action to switch profiles and continue in the relevant tool. With Elite, open New client campaign, choose a profile and enter the topic, goal and notes. Select Open client campaign in the planner to review the briefs before generating drafts. Download each profile’s approved calendar separately. A planned date does not confirm publication. Use separate workspaces for clients who need private team access.",
+  ],
+  [
     "/billing",
     "Setup",
     "Plan, AI credits and billing",

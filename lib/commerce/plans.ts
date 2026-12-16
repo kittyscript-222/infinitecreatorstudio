@@ -1,3 +1,4 @@
+import { elitePlans, elitePlan } from "../agency";
 import type Stripe from "stripe";
 import { sql } from "drizzle-orm";
 import { stripe } from "./payments";
@@ -9,17 +10,21 @@ export function plans() {
     STUDIO_YEAR: "Studio · annual",
     PRO_MONTH: "Pro · $249 monthly",
     PRO_YEAR: "Pro · annual",
+    ELITE_MONTH: elitePlans.ELITE_MONTH.label,
+    ELITE_YEAR: elitePlans.ELITE_YEAR.label,
     CREDITS_SMALL: "Small credit pack",
     CREDITS_LARGE: "Large credit pack",
   }).map(([key, name]) => {
     const pack = key.startsWith("CREDITS"),
-      credits = Number(
-        process.env[
-          pack
-            ? key.split("_")[1] + "_PACK_CREDITS"
-            : key.split("_")[0] + "_PERIOD_CREDITS"
-        ],
-      );
+      credits =
+        elitePlan(key)?.credits ??
+        Number(
+          process.env[
+            pack
+              ? key.split("_")[1] + "_PACK_CREDITS"
+              : key.split("_")[0] + "_PERIOD_CREDITS"
+          ],
+        );
     const price = process.env["STRIPE_PRICE_" + key];
     return {
       key,
@@ -58,13 +63,17 @@ export function matchesPrice(key: string, price: Stripe.Price) {
   )
     return false;
   if (plan.pack) return price.type === "one_time" && !price.recurring;
+  const elite = elitePlan(key);
+  if (elite && (price.currency !== "usd" || price.unit_amount !== elite.cents))
+    return false;
   const monthly = key.endsWith("_MONTH");
   return (
     price.type === "recurring" &&
     price.recurring?.interval === (monthly ? "month" : "year") &&
     price.recurring.interval_count === 1 &&
     price.recurring.usage_type === "licensed" &&
-    (!monthly ||
+    (!!elite ||
+      !monthly ||
       (price.currency === "usd" &&
         price.unit_amount === (key === "STUDIO_MONTH" ? 9900 : 24900)))
   );
@@ -196,7 +205,15 @@ export async function billingEvent(event: Stripe.Event, api = stripe()) {
       : undefined;
   const item = current?.items.data[0],
     plan = plans().find(
-      (p) => p.configured && !p.pack && p.price === item?.price.id,
+      (p) =>
+        p.configured &&
+        !p.pack &&
+        p.price === item?.price.id &&
+        (!elitePlan(p.key) ||
+          (current?.items.data.length === 1 &&
+            !current.items.has_more &&
+            item?.quantity === 1 &&
+            matchesPrice(p.key, item.price))),
     );
   await s.run(async (tx) => {
     if (

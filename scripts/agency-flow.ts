@@ -1,0 +1,101 @@
+import { scopedDb } from "../lib/db/scoped";
+import { sql } from "drizzle-orm";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import type { Client } from "pg";
+
+export async function agencyFlow(
+  page: Page,
+  origin: string,
+  root: Client,
+  workspace: string,
+) {
+  page.setDefaultTimeout(12000);
+  const url = origin + "/agency";
+  const {
+    rows: [profile],
+  } = await root.query(
+    "select id from instagram_accounts where workspace_id=$1 and handle='first_fixture'",
+    [workspace],
+  );
+  const download =
+    origin +
+    "/agency/calendar?" +
+    new URLSearchParams({ workspace, profile: profile.id });
+  assert.equal((await page.request.get(download)).status(), 403);
+  await root.query(
+    "insert into accounts_billing(workspace_id,subscription,plan,status,valid_until) values($1,$2,'ELITE_MONTH','active',now()+interval '1 day') on conflict(workspace_id) do update set subscription=excluded.subscription,plan=excluded.plan,status=excluded.status,valid_until=excluded.valid_until",
+    [workspace, "sub_" + workspace],
+  );
+  await root.query(
+    `insert into content_pieces(workspace_id,kind,intent,title,data,scheduled_for)
+ select workspace_id,'carousel','Grow',handle||n,jsonb_build_object('platform','Instagram','brandId',id::text),now()+interval '1 day'
+ from instagram_accounts cross join generate_series(1,2)n where workspace_id=$1`,
+    [workspace],
+  );
+  const owner = await root.query(
+    "select created_by from workspaces where id=$1",
+    [workspace],
+  );
+  await scopedDb(owner.rows[0].created_by, workspace).run(async (tx) => {
+    for (const state of ["review", "approved"])
+      await tx.execute(
+        sql`update content_pieces set review=${state} where workspace_id=${workspace} and title in ('first_fixture1','second_fixture1')`,
+      );
+  });
+  await page.goto(url, { waitUntil: "networkidle" });
+  const skip = page.getByRole("button", { name: "Skip guide" });
+  if (await skip.isVisible()) await skip.click();
+  const first = page
+    .locator("form")
+    .filter({ has: page.getByRole("heading", { name: "@first_fixture" }) });
+  await first.getByText(/planned/).waitFor();
+  for (const width of [1280, 320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.CREATOR_SHOTS)
+      await page.screenshot({ path: "/tmp/agency-" + width + ".png" });
+  }
+  const res = await page.request.get(download);
+  assert.equal(res.status(), 200);
+  const csv = await res.text();
+  assert.match(csv, /first_fixture1/);
+  assert.doesNotMatch(csv, /second_fixture|first_fixture2/);
+  await page.getByText(/New client campaign/).click();
+  const brief = page
+    .locator("form")
+    .filter({ has: page.locator('select[name="profile"]') });
+  await brief.locator('select[name="profile"]').selectOption(profile.id);
+  await brief.locator('[name="topic"]').fill("Greenhouse planting");
+  await brief.locator('[name="goal"]').fill("Help first-time gardeners");
+  await brief
+    .locator('[name="notes"]')
+    .fill("The last frost arrived in April.");
+  await brief.locator('[name="start"]').fill("2027-05-03");
+  await brief.getByRole("button", { name: "Build campaign briefs" }).click();
+  await page.waitForURL(origin + "/week?campaign=*");
+  await page.getByRole("button", { name: "Open client campaign" }).click();
+  await page.getByText(/Campaigns · Greenhouse planting/).waitFor();
+  await page.goto(url);
+  await first.getByRole("button", { name: "Calendar", exact: true }).click();
+  await page.waitForURL(origin + "/planner**");
+  await root.query(
+    "update accounts_billing set status='canceled' where workspace_id=$1",
+    [workspace],
+  );
+  assert.equal((await page.request.get(download)).status(), 403);
+  await page.goto(url);
+  await page.getByText("Single profile preview").waitFor();
+  assert.equal(await page.locator('input[name="profile"]').count(), 1);
+  assert.equal(
+    await page.locator('input[name="profile"]').inputValue(),
+    profile.id,
+  );
+  console.log(
+    "Agency roster, mobile controls, profile handoff, subscription expiry and isolated calendar export passed",
+  );
+}

@@ -1623,6 +1623,46 @@ export default async function Home({
             </div>
           </section>
           <section
+            id="agency"
+            className="scroll-mt-20 border-b border-border px-6 py-16"
+          >
+            <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-widest text-primary">
+                  Elite Agency · planned pricing
+                </p>
+                <h2 className="mt-4 font-display text-4xl font-medium tracking-tight">
+                  Run your client roster from one desk.
+                </h2>
+                <p className="mt-4 leading-relaxed text-muted-foreground">
+                  See which clients need drafts, which posts need approval and
+                  where next week’s calendar has gaps. Open the right profile to
+                  create, review or schedule, then export its approved 30-day
+                  calendar.
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-white p-6">
+                <p className="text-3xl font-medium">
+                  $599 <span className="text-base">per month</span>
+                </p>
+                <p className="mt-2">
+                  Or $5,990 per year. Save $1,198 annually.
+                </p>
+                <p className="my-4 text-sm leading-relaxed text-muted-foreground">
+                  Per shared workspace in USD. Includes 3,000 AI credits per
+                  paid month or 36,000 per paid year. Separate workspaces
+                  require separate plans. Checkout is not open yet.
+                </p>
+                <a
+                  className="inline-flex min-h-11 items-center text-primary"
+                  href="#waitlist"
+                >
+                  Join the waitlist →
+                </a>
+              </div>
+            </div>
+          </section>
+          <section
             id="method"
             className="scroll-mt-20 border-b border-border bg-secondary/40"
           >

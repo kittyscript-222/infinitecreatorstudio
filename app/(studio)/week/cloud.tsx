@@ -5,6 +5,7 @@ import type { Campaign } from "@/lib/db/creator-plans";
 import type { Week } from "@/lib/week";
 export type CloudProps = {
   initial: Campaign[];
+  suggested?: string;
   persist: (
     item: Omit<Campaign, "revision"> & { revision?: number },
     remove: boolean,
@@ -12,12 +13,14 @@ export type CloudProps = {
 };
 export default function Cloud({
   initial,
+  suggested,
   persist,
   week,
   load,
   busy,
 }: CloudProps & { week: Week; load: (w: Week) => void; busy: boolean }) {
   const [items, update] = useState(initial);
+  const candidate = items.find((item) => item.id === suggested);
   const [active, select] = useState<Campaign>();
   const [name, title] = useState(""),
     [goal, aim] = useState("");
@@ -98,7 +101,7 @@ export default function Cloud({
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty, saving]);
   return (
-    <details className="panel">
+    <details className="panel" open={!!suggested || undefined}>
       <summary>
         Campaigns · {active?.name || "Save or open a plan"}
         {oversized
@@ -112,6 +115,37 @@ export default function Cloud({
                 : ""}
       </summary>
       <fieldset disabled={saving || busy} className="fields mt-4">
+        {candidate && !active && (
+          <div className="inset fields">
+            <strong>
+              {candidate.name} · {candidate.plan.cards.length} briefs
+            </strong>
+            <p>{candidate.goal}</p>
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  (week.cards.length ||
+                    week.topic ||
+                    week.voice ||
+                    week.offer) &&
+                  !confirm(
+                    "Replace the working plan with this campaign? Saved drafts stay in the studio.",
+                  )
+                )
+                  return;
+                sync(false);
+                warn("");
+                select(candidate);
+                title(candidate.name);
+                aim(candidate.goal);
+                load(candidate.plan);
+              }}
+            >
+              Open client campaign
+            </button>
+          </div>
+        )}
         <p>
           Private to your login, workspace and selected account. Save the
           campaign briefs, dates, offer, voice preferences and links to drafts.

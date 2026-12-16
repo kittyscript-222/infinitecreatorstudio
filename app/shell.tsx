@@ -42,6 +42,7 @@ const primary = [
   ["Automations", "/automations", Zap, []],
 ] as const;
 const auxiliary = [
+  "/agency",
   "/settings/instagram",
   "/team",
   "/billing",

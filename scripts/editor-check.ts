@@ -1,3 +1,4 @@
+import { agencyFlow } from "./agency-flow";
 import { plannerFlow } from "./planner-flow";
 import { homeFlow } from "./home-flow";
 import { customerFlow } from "./customer-flow";
@@ -158,6 +159,7 @@ async function edit(
         : route.abort(),
     );
     if (
+      process.argv.includes("--agency-only") ||
       process.argv.includes("--planner-only") ||
       process.argv.includes("--home-only") ||
       process.argv.includes("--customer-only") ||
@@ -170,7 +172,10 @@ async function edit(
       await context.addCookies([
         { name: "authjs.session-token", value: token, url: origin },
       ]);
-      if (process.argv.includes("--planner-only"))
+      if (
+        process.argv.includes("--planner-only") ||
+        process.argv.includes("--agency-only")
+      )
         return await largeCalendar(page);
       if (process.argv.includes("--customer-only")) {
         await customerFlow(context, origin, partial);
@@ -909,7 +914,15 @@ async function main() {
             ],
           );
         },
-        (page) => plannerFlow(page, origin, root, included.id),
+        async (page) => {
+          if (!process.argv.includes("--agency-only"))
+            await plannerFlow(page, origin, root, included.id);
+          if (
+            process.argv.includes("--agency-only") ||
+            process.argv.includes("--customer-only")
+          )
+            await agencyFlow(page, origin, root, included.id);
+        },
       );
     } finally {
       if (server.exitCode === null) server.kill("SIGTERM");

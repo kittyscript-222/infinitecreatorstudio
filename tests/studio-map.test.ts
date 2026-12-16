@@ -22,6 +22,7 @@ test("Member navigation excludes private inbox, contacts and management tools", 
     (t) => !studioMap(true).some((v) => v.href === t.href),
   );
   assert.deepEqual(restricted.map((t) => t.href).sort(), [
+    "/agency",
     "/agents",
     "/audience",
     "/audience/campaigns",

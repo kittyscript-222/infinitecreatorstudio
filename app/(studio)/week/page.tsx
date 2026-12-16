@@ -24,9 +24,9 @@ export const metadata = workspacePage("Weekly Planner");
 export default async function WeekPage({
   searchParams,
 }: {
-  searchParams: Promise<{ post?: string }>;
+  searchParams: Promise<{ post?: string; campaign?: string }>;
 }) {
-  const { post } = await searchParams;
+  const { post, campaign } = await searchParams;
   const s = await context(),
     { active } = await currentAccount(),
     account = active?.id,
@@ -191,7 +191,11 @@ export default async function WeekPage({
         occupied={occupied}
         now={new Date()}
         readKit={readKit}
-        cloud={{ initial, persist }}
+        cloud={{
+          initial,
+          persist,
+          suggested: z.uuid().safeParse(campaign).data,
+        }}
         generate={generate}
         simulate={policy ? simulate : undefined}
         insights={

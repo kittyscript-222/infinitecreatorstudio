@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { elitePlan } from "@/lib/agency";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
@@ -43,9 +45,37 @@ export default async function Page({
     <Shell active="/billing">
       <div className="eyebrow">Setup</div>
       <h1>Credits and preferences</h1>
+      <section id="elite" className="panel fields mb-6">
+        <div className="eyebrow blue">Elite Agency · per workspace</div>
+        <h2>$599 monthly or $5,990 annually</h2>
+        <p>
+          Manage all profiles in a shared production queue, check weekly
+          targets, flag unapproved dates and download a separate 30-day approved
+          calendar per client.
+        </p>
+        <p className="hint">
+          USD. Includes 3,000 credits per paid month or 36,000 per paid year.
+          Credits arrive after payment. Client teams that need separate access
+          require separate workspaces.
+        </p>
+        {s.role !== "member" && (
+          <Link href="/agency" className="blue">
+            Open Agency desk →
+          </Link>
+        )}
+        {(!enabled ||
+          !plans().some((p) => p.configured && elitePlan(p.key))) && (
+          <small>Planned pricing. Elite checkout is unavailable.</small>
+        )}
+      </section>
       <section className="panel fields mb-6">
         <div className="row">
-          <h2>Plan · {info?.plan || "Free templates"}</h2>
+          <h2>
+            Plan ·{" "}
+            {elitePlan(info?.plan ?? null)?.label ||
+              info?.plan ||
+              "Free templates"}
+          </h2>
           <span>{info?.status}</span>
         </div>
         {!enabled && (

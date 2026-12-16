@@ -1,3 +1,5 @@
+import { faceMeter } from "./face-frame";
+import { pan, pushIn, filmGrade } from "./camera";
 import { quietRoom, balanceVoice, limitPeaks } from "./reel-audio";
 import {
   highlightGroups,
@@ -384,9 +386,14 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       : undefined;
   const groups = highlightGroups(words);
   let priorSource = -1,
+    priorEnd = -Infinity,
     focus = job.focus / 100,
     vertical = 0.5,
     light = 1;
+  const useFaces = settings.track && settings.faces && !settings.fit;
+  let detect: ReturnType<typeof faceMeter> | undefined;
+  let targetX = focus,
+    targetY = vertical;
   const frameCount = Math.round(duration * fps);
   for (const clip of clips) {
     const track = await inputs[clip.source].getPrimaryVideoTrack();
@@ -414,13 +421,20 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     const carry =
       settings.editorial &&
       priorSource === clip.source &&
+      (!useFaces || Math.abs(clip.start - priorEnd) < 1) &&
       clip.direction?.subject === undefined;
     if (!carry) {
       focus = job.focus / 100;
       vertical = 0.5;
       light = 1;
     }
+    if (!carry) {
+      detect = undefined;
+      targetX = focus;
+      targetY = vertical;
+    }
     priorSource = clip.source;
+    priorEnd = clip.start + clip.length;
     let first = true;
     const origin = await track.getFirstTimestamp();
     for await (const result of sink.canvasesAtTimestamps(
@@ -439,36 +453,48 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         ? 1
         : !settings.editorial
           ? 1.09
-          : clip.until - clip.at < 1.2
-            ? 1
-            : 1.045 + 0.035 * progress * progress * (3 - 2 * progress);
+          : pushIn(progress, clip.until - clip.at, grade === "cinematic");
       const { w, h } = framing(frameSize, image, !!settings.fit, zoom);
-      const interval = settings.editorial ? fps / 5 : 3;
+      const interval = useFaces
+        ? Math.round(fps / 3)
+        : settings.editorial
+          ? fps / 5
+          : 3;
       if (first || frame % interval === 0) {
         const info = meter(image);
         const subject = clip.direction?.subject;
+        const face =
+          useFaces && (w > fw + 1 || h > fh + 1)
+            ? (detect ??= faceMeter())(image, t, (subject ?? job.focus) / 100)
+            : undefined;
+        const y = face?.y ?? info.y;
         const x =
-          subject === undefined
+          face?.x ??
+          (subject === undefined
             ? info.x
             : first || info.x === null
               ? subject / 100
-              : (0.4 * subject) / 100 + 0.6 * info.x;
+              : (0.4 * subject) / 100 + 0.6 * info.x);
         if (settings.track && x !== null && w > fw + 1) {
           const aim = Math.max(0, Math.min(1, (x * w - fw / 2) / (w - fw)));
-          focus =
-            settings.editorial && (!first || carry)
-              ? steadyPosition(focus, aim, interval / fps)
-              : focus + (aim - focus) * (first ? 1 : 0.22);
+          targetX = aim;
+          if (!useFaces || (first && !carry))
+            focus =
+              settings.editorial && (!first || carry)
+                ? steadyPosition(focus, aim, interval / fps)
+                : focus + (aim - focus) * (first ? 1 : 0.22);
         }
-        if (settings.track && info.y !== null && h > fh + 1) {
+        if (settings.track && y !== null && h > fh + 1) {
           const aim = Math.max(
             0,
-            Math.min(1, (info.y * h - fh / 2) / (h - fh)),
+            Math.min(1, (y * h - fh * (face ? 0.42 : 0.5)) / (h - fh)),
           );
-          vertical =
-            settings.editorial && (!first || carry)
-              ? steadyPosition(vertical, aim, interval / fps)
-              : vertical + (aim - vertical) * (first ? 1 : 0.22);
+          targetY = aim;
+          if (!useFaces || (first && !carry))
+            vertical =
+              settings.editorial && (!first || carry)
+                ? steadyPosition(vertical, aim, interval / fps)
+                : vertical + (aim - vertical) * (first ? 1 : 0.22);
         }
         const exposure = settings.editorial
           ? 1 + (info.brightness - 1) * 0.33
@@ -476,6 +502,10 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         light +=
           (exposure - light) *
           (first && !carry ? 1 : settings.editorial ? 0.065 : 0.15);
+      }
+      if (useFaces) {
+        focus = pan(focus, targetX, 1 / fps);
+        vertical = pan(vertical, targetY, 1 / fps);
       }
       first = false;
       if (settings.fit) {
@@ -488,7 +518,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           : grade === "bright"
             ? "brightness(1.13) saturate(1.15)"
             : grade === "cinematic"
-              ? "contrast(1.14) saturate(0.82) sepia(0.1)"
+              ? filmGrade(light)
               : "brightness(" +
                 light +
                 (settings.editorial ? ") contrast(1.015)" : ") contrast(1.04)");

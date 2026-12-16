@@ -52,6 +52,7 @@ export async function updateDirector(
             previous,
             styleNotes: current,
             useAI: input.useAI === "on",
+            autoOpenings: input.autoOpenings === "on",
           }),
           revision,
         );

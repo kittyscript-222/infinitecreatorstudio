@@ -50,6 +50,7 @@ export function polishSettings(c: Moment, style?: Partial<Job["settings"]>) {
   return {
     ...defaults,
     editorial: true,
+    faces: true,
     voiceBalance: c.words.length > 0,
     highlight: false,
     transition: "cut" as const,

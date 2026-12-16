@@ -172,7 +172,9 @@ export default function FinishReel({
 }: Props) {
   const [settings, configure] = useState(
     snapshot?.settings ??
-      (quick ? { ...defaults, editorial: true, highlight: false } : defaults),
+      (quick
+        ? { ...defaults, editorial: true, faces: true, highlight: false }
+        : defaults),
   );
   const hd = renderSize(settings.format, "hd");
   const large = renderSize(settings.format, "4k");
@@ -875,6 +877,7 @@ export default function FinishReel({
             ],
             ["roomReduction", "Reduce steady room noise between phrases"],
             ["track", "Follow movement and detail"],
+            ["faces", "Prioritize a face · on this device"],
             ["highlight", "Highlight words as they play"],
             ["silence", "Trim quiet pauses"],
             ["broll", "Auto B-roll over first take narration"],
@@ -883,13 +886,33 @@ export default function FinishReel({
           <label key={k} className="check">
             <input
               type="checkbox"
-              disabled={k === "track" && settings.fit}
-              checked={k === "track" && settings.fit ? false : !!settings[k]}
+              disabled={
+                k === "faces"
+                  ? !!settings.fit || !settings.track
+                  : k === "track" && settings.fit
+              }
+              checked={
+                k === "faces"
+                  ? !!settings.faces && settings.track && !settings.fit
+                  : k === "track" && settings.fit
+                    ? false
+                    : !!settings[k]
+              }
               onChange={(e) => adjust({ [k]: e.target.checked })}
             />
             {label}
           </label>
         ))}
+        {settings.faces && settings.track && !settings.fit && (
+          <p className="hint">
+            Keeps a visible front-facing person in frame. With several people,
+            use the horizontal focus to guide the first choice. If no face is
+            found, the crop follows movement.{" "}
+            <a href="/licenses/opencv.txt" target="_blank" rel="noopener">
+              OpenCV model license ↗
+            </a>
+          </p>
+        )}
         {settings.editorial && !settings.highlight && (
           <p className="hint">
             Timed captions appear in short phrases. Turn on word highlights for

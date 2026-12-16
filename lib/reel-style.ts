@@ -12,6 +12,7 @@ export const reelStyle = z.object({
     .default("portrait"),
   fit: z.boolean().default(false),
   track: z.boolean(),
+  faces: z.boolean().optional(),
   highlight: z.boolean(),
   silence: z.boolean(),
   grade: z.enum(["auto", "natural", "cinematic", "bright"]),

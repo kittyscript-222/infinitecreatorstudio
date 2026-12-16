@@ -67,6 +67,7 @@ const manifest = z
       fillers: z.boolean(),
       highlight: z.boolean(),
       track: z.boolean(),
+      faces: z.boolean().optional(),
       grade,
       transition: z.enum(["cut", "fade", "auto"]),
       broll: z.boolean(),

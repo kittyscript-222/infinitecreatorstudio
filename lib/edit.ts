@@ -46,6 +46,7 @@ export type Settings = {
   fillers: boolean;
   highlight: boolean;
   track: boolean;
+  faces?: boolean;
   grade: "natural" | "auto" | "cinematic" | "bright";
   transition: "cut" | "fade" | "auto";
   broll: boolean;
@@ -147,6 +148,17 @@ export function instructions(text: string): Partial<Settings> {
   if (/b[- ]?roll|cutaways/.test(s))
     changes.broll = !/no (b[- ]?roll|cutaways)/.test(s);
   if (/follow|track|reframe/.test(s)) changes.track = !/no tracking/.test(s);
+  if (
+    /face tracking|(?:follow|track|frame) (?:my |the )?(?:face|speaker|presenter)/.test(
+      s,
+    )
+  ) {
+    changes.faces =
+      !/(?:no|disable|without|stop) face tracking|do not (?:follow|track|frame)/.test(
+        s,
+      );
+    if (changes.faces) changes.track = true;
+  }
   if (/highlight|karaoke/.test(s))
     changes.highlight = !/no (?:word )?(?:highlight|karaoke)/.test(s);
   if (/beat|sync/.test(s)) changes.musicSync = true;

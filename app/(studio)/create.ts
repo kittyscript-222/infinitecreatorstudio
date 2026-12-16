@@ -1,4 +1,5 @@
 "use server";
+import { learnedOpenings } from "@/lib/voice-patterns";
 import { creativeSignal, guidance } from "@/lib/intelligence";
 import { intelligence } from "@/lib/db/intelligence";
 import { planning } from "@/lib/db/planning";
@@ -227,6 +228,15 @@ export async function createDraft(
       const draft = r.ai
         ? await generate({ ...r, focus }, base, {
             brandNotes: guidance(memory),
+            openingTechniques: await learnedOpenings(
+              {
+                learnEdits: p.learnEdits,
+                memory,
+                avatar: avatarId,
+                rewriting: !!r.rewrite,
+              },
+              () => intelligence(s.userId, id, brandId).openings(),
+            ),
             experiment: sample
               ? creativeSignal(
                   sample,

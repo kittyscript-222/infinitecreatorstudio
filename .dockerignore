@@ -15,3 +15,7 @@
 !drizzle/**
 !tests/
 !tests/**
+
+!public/
+!public/licenses/
+!public/licenses/opencv.txt

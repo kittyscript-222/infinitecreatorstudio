@@ -661,6 +661,7 @@ async function edit(
     await page.getByLabel("Output format").selectOption("landscape");
     await page.getByRole("combobox", { name: "Framing" }).selectOption("fit");
     assert.ok(await page.getByLabel("Follow movement and detail").isDisabled());
+    assert.ok(await page.getByLabel(/Prioritize a face/).isDisabled());
     await page.getByText("Project backup", { exact: true }).click();
     const backup = await download("Download backup");
     await click("Save on device");

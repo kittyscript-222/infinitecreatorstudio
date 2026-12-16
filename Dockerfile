@@ -16,9 +16,10 @@ COPY --from=build /studio/node_modules ./node_modules
 COPY --from=build /studio/.next ./.next
 COPY next.config.mjs tsconfig.json ./
 COPY lib/ ./lib/
+COPY public/licenses/ ./public/licenses/
 COPY scripts/agents.ts scripts/domains.ts scripts/health.mjs scripts/lifecycle.ts scripts/mail.ts scripts/migrate.ts scripts/owner.ts scripts/publish.ts scripts/readiness.ts scripts/refresh.ts scripts/worker-health.ts scripts/worker.ts ./scripts/
 COPY drizzle/ ./drizzle/
-RUN chmod -R a+rX lib scripts drizzle package.json package-lock.json next.config.mjs tsconfig.json
+RUN chmod -R a+rX public lib scripts drizzle package.json package-lock.json next.config.mjs tsconfig.json
 USER node
 EXPOSE 3000
 CMD ["node","node_modules/next/dist/bin/next","start"]

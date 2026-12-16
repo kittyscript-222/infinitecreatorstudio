@@ -47,3 +47,29 @@ export function voicePatterns(pairs: RevisionPair[]) {
     })
     .sort((a, b) => b.count - a.count);
 }
+
+// Only fixed descriptions leave this module. Keep raw revisions, IDs and counts private.
+export async function learnedOpenings(
+  settings: {
+    learnEdits: boolean;
+    memory: { useAI: boolean; autoOpenings?: boolean } | null;
+    avatar?: string | null;
+    rewriting?: boolean;
+  },
+  recent: () => Promise<RevisionPair[]>,
+) {
+  if (
+    !settings.learnEdits ||
+    !settings.memory?.useAI ||
+    !settings.memory.autoOpenings ||
+    settings.avatar ||
+    settings.rewriting
+  )
+    return;
+  const candidates = voicePatterns(await recent());
+  const notes = candidates
+    .filter((rule) => rule.count * 2 > rule.total)
+    .slice(0, 2)
+    .map((rule) => rule.note);
+  return notes.length ? notes : undefined;
+}

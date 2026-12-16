@@ -19,6 +19,7 @@ export const brain = z.object({
   avoid: text,
   objections: text,
   useAI: z.boolean(),
+  autoOpenings: z.boolean().optional(),
   styleNotes: text.optional(),
   previous: z.array(text).max(3).optional(),
 });

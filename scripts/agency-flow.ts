@@ -122,11 +122,15 @@ export async function agencyFlow(
   await assistant.getByRole("button", { name: "Close dialog" }).click();
   const stories = page.locator('textarea[name="stories"]');
   const preference = page.locator('textarea[name="styleNotes"]');
+  const auto = page.locator('input[name="autoOpenings"]');
+  assert.equal(await auto.isChecked(), false);
+  await auto.check();
   await preference.fill("Lead with a concrete example.");
   await stories.fill("Growing my first garden");
   await page.getByRole("button", { name: "Save Brand Brain" }).click();
   await page.locator("#brain").getByRole("status").waitFor();
   await page.reload({ waitUntil: "networkidle" });
+  assert.ok(await auto.isChecked());
   assert.equal(await preference.inputValue(), "Lead with a concrete example.");
   assert.equal(await stories.inputValue(), "Growing my first garden");
   for (const [field, value] of Object.entries({

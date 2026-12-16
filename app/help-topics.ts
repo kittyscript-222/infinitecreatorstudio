@@ -3,6 +3,18 @@ export const topics = [
   [
     "/reels",
     "Create",
+    "Follow a face in a recording",
+    "Choose Fill framing and turn on Follow movement and detail, then Prioritize a face. The crop uses front-facing detections on your device and falls back to motion. For a group, start near the person you want. Check the preview before export. Fit keeps the full frame.",
+  ],
+  [
+    "/director",
+    "Home",
+    "Learn from recurring edits",
+    "A manager can enable edit learning in voice training and select both Claude notes and Adapt new openings in Brand Brain. Save and review current guidance. Turn off Adapt new openings to stop using inferred techniques. Previous drafts stay unchanged.",
+  ],
+  [
+    "/reels",
+    "Create",
     "Build a campaign from one recording",
     "Check captioned clips in Repurpose Studio and open Build a campaign from captions. Load account guidance, choose an objective, reader and weekly cadence, then select a start date. Reflow updates dates without rewriting your drafts. Editing clears approval. Save a private device copy to resume from Repurpose Studio on this browser. Restored drafts need fresh approval. Export approved copy and dates, or adapt individual drafts to review in Planner. Render videos separately. Nothing is scheduled automatically.",
   ],

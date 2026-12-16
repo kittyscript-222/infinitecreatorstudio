@@ -228,6 +228,34 @@ export default async function Director({
               Include these notes in future Claude writing requests for this
               profile
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                name="autoOpenings"
+                defaultChecked={brain.value?.autoOpenings}
+              />
+              Adapt new openings as I edit
+            </label>
+            <p className="hint">
+              Requires Claude notes above and edit learning in voice training.
+              For new drafts without a selected reader, Studio checks the last
+              40 eligible pieces in this profile. A technique must appear in at
+              least three edits and more than half of changed openings. Up to
+              two techniques guide Claude. Your written preferences take
+              priority.
+            </p>
+            {profile.learnEdits &&
+              brain.value?.useAI &&
+              brain.value?.autoOpenings && (
+                <p className="inset">
+                  Current guidance ·{" "}
+                  {patterns
+                    .filter((p) => p.count * 2 > p.total)
+                    .slice(0, 2)
+                    .map((p) => p.note)
+                    .join(" ") || "Waiting for a consistent editing pattern."}
+                </p>
+              )}
           </Edit>
           <details>
             <summary>Writing examples · {examples.length}</summary>

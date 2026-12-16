@@ -32,6 +32,7 @@ export const operations = [
   "action.create.checkDraftRequest",
   "action.create.clearExamples",
   "action.create.createDraft",
+  "action.forecast.evaluateDraft",
   "action.director.update",
   "action.create.customerOptions",
   "action.create.launchOptions",

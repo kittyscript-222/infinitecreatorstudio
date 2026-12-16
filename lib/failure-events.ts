@@ -57,6 +57,7 @@ export const operations = [
   "editor.export",
   "editor.photos",
   "editor.preview",
+  "editor.forecast",
   "editor.save",
   "finder.search",
   "health.ready",

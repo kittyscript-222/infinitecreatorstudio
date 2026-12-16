@@ -1,0 +1,79 @@
+.panel {
+  margin: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  overflow-wrap: anywhere;
+  padding: 16px 20px;
+}
+.panel > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.panel > summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.panel[open] > summary::after {
+  content: "−";
+}
+.panel[open] > summary {
+  margin-bottom: 18px;
+}
+.panel small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.55;
+  font-size: 14px;
+  color: #53627e;
+}
+.metric {
+  font-size: 32px;
+  font-weight: 550;
+  color: #3156ca;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.evidence,
+.candidate,
+.advice {
+  padding: 14px;
+  border-radius: 10px;
+  background: #f5f8ff;
+}
+.candidate {
+  background: white;
+  border: 1px solid var(--line);
+}
+.evidence p,
+.candidate p,
+.copy,
+.advice li {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 6px 0;
+}
+.advice ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+.panel summary {
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .panel {
+    padding: 14px;
+  }
+  .panel input,
+  .panel select {
+    min-width: 0;
+    width: 100%;
+  }
+}

@@ -251,6 +251,46 @@ export function planning(user: string, id: string) {
           .returning({ id: pieces.id });
         return !!row;
       }),
+    forecastHistory: (
+      account: string | undefined,
+      channel: string,
+      format: string,
+    ) =>
+      run((tx) =>
+        tx
+          .select({
+            id: results.id,
+            title: results.title,
+            published: results.published,
+            updatedAt: results.updatedAt,
+            history: results.history,
+            reach: results.reach,
+            likes: results.likes,
+            comments: results.comments,
+            saves: results.saves,
+            shares: results.shares,
+          })
+          .from(results)
+          .where(
+            and(
+              resultScope(account),
+              account
+                ? undefined
+                : and(
+                    isNull(results.sourceConnection),
+                    or(
+                      isNull(results.external),
+                      sql`starts_with(${results.external},'recorded:workspace:')`,
+                    ),
+                  ),
+              eq(results.platform, channel),
+              eq(results.format, format),
+              sql`${results.published} between now()-interval '365 days' and now()-interval '24 hours'`,
+            ),
+          )
+          .orderBy(desc(results.published), results.id)
+          .limit(200),
+      ),
     stats: (account?: string, includeId?: string) =>
       run((tx) =>
         tx

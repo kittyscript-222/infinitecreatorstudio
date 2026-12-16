@@ -126,6 +126,59 @@ export async function agencyFlow(
     [new URL(page.url()).pathname.split("/").at(-1), workspace],
   );
   assert.equal(saved.rows[0].data.lines[0], "I moved the lamp three feet.");
+  await page.getByText("Before you post · Forecast").click();
+  await page
+    .getByLabel("Alternative opening", { exact: true })
+    .fill("A different lamp changed this room.");
+  await page.getByRole("button", { name: "Check post potential" }).click();
+  await page.getByText(/Building your baseline/).waitFor();
+  await page.getByText("Compare openings for reader fit").click();
+  await page
+    .getByText("A different lamp changed this room.", { exact: true })
+    .waitFor();
+  const fixtures = await root.query(
+    `insert into post_results(workspace_id,title,platform,format,intent,published,updated_at,reach,likes,saves,shares,comments,external)
+ select $1,'I moved the lamp '||n,'Instagram','Carousel','Grow',now()-n*interval '3 days',now()-(n*3-2)*interval '1 day',1000,10,7,2,1,
+ 'recorded:'||(case when n<=9 then $2::text else 'another-profile' end)||':forecast:'||n from generate_series(1,21)n returning id`,
+    [workspace, saved.rows[0].data.brandId ?? "workspace"],
+  );
+  await page.getByLabel("Forecast goal").selectOption("Saves");
+  await page.getByRole("button", { name: "Check post potential" }).click();
+  await page.getByText(/Middle half of 9 posts/).waitFor();
+  await page.getByText("Historical median only").waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await root.query(
+    "delete from post_results where workspace_id=$1 and id=any($2::uuid[])",
+    [workspace, fixtures.rows.map((r) => r.id)],
+  );
+  const trained = await root.query(
+    `insert into post_results(workspace_id,title,platform,format,intent,published,updated_at,reach,likes,saves,shares,comments,external)
+ select $1,case when n%2=0 then 'I moved the lamp three feet.' else 'Selecting an outdoor backdrop' end,'Instagram','Carousel','Grow',now()-n*interval '3 days',now()-(n*3-2)*interval '1 day',1000,10,case when n%2=0 then 5 else 80 end,2,1,
+ 'recorded:'||$2::text||':forecast:'||n from generate_series(1,60)n returning id`,
+    [workspace, saved.rows[0].data.brandId ?? "workspace"],
+  );
+  await page
+    .getByLabel("Alternative opening", { exact: true })
+    .fill("Selecting an outdoor backdrop");
+  await page.getByRole("button", { name: "Check post potential" }).click();
+  await page.getByText("Estimated rate for this opening").waitFor();
+  await page.getByText("Leading alternative", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Use this opening" }).first().click();
+  assert.equal(
+    await page.locator("#draft-line-0").inputValue(),
+    "Selecting an outdoor backdrop",
+  );
+  await page.getByText(/draft or comparison changed/).waitFor();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await root.query(
+    "delete from post_results where workspace_id=$1 and id=any($2::uuid[])",
+    [workspace, trained.rows.map((r) => r.id)],
+  );
+  await page.getByText("Before you post · Forecast").click();
   await page.getByText("Find and replace", { exact: true }).click();
   await page.getByLabel("Find exact text").fill("lamp");
   await page.getByLabel("Replace with", { exact: true }).fill("camera");

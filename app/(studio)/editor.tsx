@@ -1,4 +1,5 @@
 "use client";
+import ForecastPanel from "./forecast-panel";
 import { CompareVersion, Delivery, SlideReview, Replace } from "./draft-polish";
 import ArtDirection from "./art-direction";
 import { Rate } from "@/app/feedback-center";
@@ -285,6 +286,14 @@ export default function Editor({
       </Link>
       <h1>{reel ? "Edit your reel" : "Edit your carousel"}</h1>
       <Rate area={reel ? "Reel script" : "Carousel"} />
+      <ForecastPanel
+        draft={d}
+        account={account}
+        workspace={id}
+        piece={item.id}
+        locked={locked}
+        apply={(title) => change(0, title)}
+      />
       <div className="row">
         <span role="status">
           {d.source} ·{" "}

@@ -30,6 +30,20 @@ jobs:
       - run: CHROME_BIN="$(command -v google-chrome)" npm run test:editor -- --customer-only
       - run: npm run stress
       - run: npx drizzle-kit check
-      - run: docker build -t ics:release .
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve pinned Node image
+        run: |
+          ref="$(awk 'NR==1 && $1=="FROM" { print $2 }' Dockerfile)"
+          image="$(sh scripts/ci-image.sh "$ref")"
+          echo "NODE_IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Build release container
+        run: |
+          sed "1s|^FROM [^ ]* |FROM $NODE_IMAGE |" Dockerfile | docker build --progress=plain -f - -t ics:release .
       - run: sh scripts/container-check.sh
       - run: sh scripts/restore-check.sh

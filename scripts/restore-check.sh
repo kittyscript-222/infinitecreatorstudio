@@ -6,7 +6,11 @@ name=ics-restore-$$
 export POSTGRES_PASSWORD=$(openssl rand -hex 32)
 export DIRECT_DATABASE_URL="postgres://postgres:$POSTGRES_PASSWORD@127.0.0.1:5432/postgres"
 trap 'docker rm -fv "$name" >/dev/null 2>&1 || true' EXIT
-docker run -d --name "$name" --network none --tmpfs /var/lib/postgresql/data:size=512m -e POSTGRES_PASSWORD postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 >/dev/null
+postgres='postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37'
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+ postgres=$(sh scripts/ci-image.sh "$postgres")
+fi
+docker run -d --name "$name" --network none --tmpfs /var/lib/postgresql/data:size=512m -e POSTGRES_PASSWORD "$postgres" >/dev/null
 for i in $(seq 1 60); do
   if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
   sleep 1

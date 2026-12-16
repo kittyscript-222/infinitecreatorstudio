@@ -1,3 +1,7 @@
+import { postCohort } from "@/lib/operations-review";
+import { comparisons } from "@/lib/creative-review";
+import Memory from "./memory";
+import { voicePatterns } from "@/lib/voice-patterns";
 import { digest } from "@/lib/db/scoped";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -60,8 +64,10 @@ export default async function Director({
   const examples = profile.learnEdits
     ? await content(s.userId, s.id).examples(account)
     : [];
+  const patterns = profile.learnEdits ? voicePatterns(await db.openings()) : [];
   const scope = { workspace: s.id, account: account ?? "" };
   const goal = brain.value?.goal ?? "Engagement";
+  const tests = comparisons(posts, goal, now);
   const wins = evidence(posts, goal, now);
   const refs = watch?.value ?? [];
   const report = ledger?.value?.find((c) => c.month === month);
@@ -80,6 +86,7 @@ export default async function Director({
       })),
     {},
   ).filter((g) => g.post);
+  const cohort = postCohort(posts, month, results?.value ?? null, sales);
   const tracked = posts.filter(
     (p) => results?.value?.[p.id] || sales.some((g) => g.post?.id === p.id),
   );
@@ -94,6 +101,7 @@ export default async function Director({
           </div>
           <h1>Content Director</h1>
           <nav>
+            <a href="#experiments">Title comparisons</a>
             <a href="#brain">Brand Brain</a>
             {watch && <a href="#watch">Competitors</a>}
             {results && <a href="#results">Revenue</a>}
@@ -131,6 +139,50 @@ export default async function Director({
             hours of history. Only above-median results appear.
           </p>
         </section>
+        <section id="experiments" className="fields">
+          <h2>What to test next</h2>
+          <p className="hint">
+            Median {goal.toLowerCase()} per 100 accounts reached. Compare titles
+            on the same platform and format, with at least three posts on each
+            side. Posts must be 1–90 days old and reach at least 100 accounts.
+          </p>
+          {tests.length === 0 ? (
+            <Link href="/performance">
+              Gather more comparable posts in Performance →
+            </Link>
+          ) : (
+            <>
+              {tests.map((t) => (
+                <article key={t.label + t.name} className="panel fields">
+                  <div className="eyebrow">{t.label}</div>
+                  <strong>
+                    With {t.name} · {t.a.toFixed(2)}% ({t.withCount} posts)
+                  </strong>
+                  <span>
+                    Without · {t.b.toFixed(2)}% ({t.withoutCount} posts)
+                  </span>
+                  <p>
+                    {t.a.toFixed(2) === t.b.toFixed(2)
+                      ? "No visible difference."
+                      : "Try a title " +
+                        (t.a > t.b ? "with " : "without ") +
+                        t.name +
+                        "."}{" "}
+                    Keep the topic, posting time and format similar for the next
+                    pair.
+                  </p>
+                  <Link href={"/week?post=" + t.id}>
+                    Plan a test from an example →
+                  </Link>
+                </article>
+              ))}
+              <small>
+                These comparisons suggest experiments. Audience, timing and
+                subject can also explain the difference.
+              </small>
+            </>
+          )}
+        </section>
         <section id="brain">
           <h2>Brand Brain</h2>
           <p className="hint">
@@ -166,6 +218,7 @@ export default async function Director({
                 </label>
               ))}
             </div>
+            <Memory initial={brain.value} patterns={patterns} />
             <label className="check">
               <input
                 name="useAI"
@@ -314,6 +367,41 @@ export default async function Director({
               source ID. Enter cumulative leads, bookings and outside sales
               separately. Exclude Studio payments from outside sales.
             </p>
+            <details className="panel">
+              <summary>Results by posting month · {month}</summary>
+              <form action="/director#results" className="actions-inline">
+                <label>
+                  Published in UTC
+                  <input
+                    type="month"
+                    name="month"
+                    defaultValue={month}
+                    key={month}
+                    required
+                  />
+                </label>
+                <button className="secondary small">Show results</button>
+              </form>
+              <p>
+                {cohort.total} posts · {cohort.logged} with manual outcomes
+              </p>
+              {cohort.logged > 0 && (
+                <p>
+                  {cohort.leads} leads · {cohort.bookings} bookings ·{" "}
+                  {money(cohort.external)} outside sales
+                </p>
+              )}
+              {cohort.amounts.map(([currency, total]) => (
+                <p key={currency}>
+                  {money(total, currency)} {currency} in linked Studio orders
+                </p>
+              ))}
+              <small>
+                Groups the loaded posts by publication month. Outcomes are
+                cumulative, including orders paid later. Each currency is
+                separate.
+              </small>
+            </details>
             {tracked.map((p) => {
               const data = results.value?.[p.id];
               return (

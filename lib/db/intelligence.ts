@@ -51,6 +51,20 @@ export function intelligence(user: string, id: string, account?: string) {
     };
   }
   return {
+    openings: () =>
+      run(async (tx, role) => {
+        if (role === "member") return [];
+        // Count each piece once. Compare the latest saved wording against its first draft.
+        return (
+          await tx.execute<{ id: string; before: string; after: string }>(sql`
+select c.id, h.data->'lines'->>0 as "before",c.data->'lines'->>0 as "after"
+from content_pieces c join piece_versions h on h.piece_id=c.id and h.workspace_id=c.workspace_id and h.version=1
+join piece_versions v on v.piece_id=c.id and v.workspace_id=c.workspace_id and v.version=c.version
+where c.workspace_id=${id} and not c.archived and v.learn and h.data->>'avatarId' is null and (h.data->>'brandId') is not distinct from (c.data->>'brandId') and c.data->>'avatarId' is null and
+(c.data->>'brandId') is not distinct from ${account ?? null}::text
+order by v.created_at desc limit 40`)
+        ).rows;
+      }),
     brain: table("brain"),
     watch: table("watch"),
     costs: table("costs"),

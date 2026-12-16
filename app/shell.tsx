@@ -190,6 +190,7 @@ export default async function Shell({
             active={route}
           />
           <StudioTools
+            userId={user.id}
             key={JSON.stringify([user.id, workspace.id, chosen?.id, route])}
             {...tool}
             member={member}

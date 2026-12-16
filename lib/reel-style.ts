@@ -3,6 +3,7 @@ import { z } from "zod";
 // Only reusable presentation and pacing choices belong in a saved style.
 // Never carry over media, transcripts, duration limits or deleted words.
 export const reelStyle = z.object({
+  preservePauses: z.boolean().optional(),
   editorial: z.boolean().default(false),
   voiceBalance: z.boolean().default(false),
   format: z

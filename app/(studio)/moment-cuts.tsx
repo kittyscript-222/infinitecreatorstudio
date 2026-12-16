@@ -1,4 +1,8 @@
 "use client";
+import { overlaps } from "@/lib/creative-review";
+import Link from "next/link";
+import { queueRecording } from "@/app/recording";
+import { useMemo } from "react";
 import {
   folderPicker,
   createQueue,
@@ -342,7 +346,18 @@ export default function MomentCuts({
   const [completed, advance] = useState(0);
   const [total, size] = useState(0);
   useEffect(() => enableFolders(typeof folderPicker() === "function"), []);
-  const included = clips.filter((c) => !c.skipped);
+  const { included, transcripts, pairs } = useMemo(() => {
+    const included = clips.filter((c) => !c.skipped);
+    const transcripts = included.map((c) =>
+      c.words
+        .filter((w) => !omitWord(w, polishSettings(c, style.current).fillers))
+        .map((w) => w.word)
+        .join(" ")
+        .trim(),
+    );
+    return { included, transcripts, pairs: overlaps(transcripts) };
+  }, [clips]);
+  const combined = transcripts.filter(Boolean).join("\n\n");
   async function saveFolder(items: Pick[], resume?: FolderQueue) {
     if (controller.current) return;
     const abort = new AbortController(),
@@ -651,6 +666,58 @@ export default function MomentCuts({
         runs on the first batch. Keep this tab open and visible. On supported
         devices, the screen stays awake during processing.
       </p>
+      {styleScope && included.length > 0 && (
+        <details className="panel">
+          <summary>
+            Repurpose Studio · {included.length} picks ·{" "}
+            {stamp(included.reduce((s, c) => s + c.length, 0))} of source
+            footage
+          </summary>
+          <p>
+            {transcripts.filter(Boolean).length} captioned picks. Only checked,
+            captioned clips go into the plan. Import subtitles for picks without
+            captions.
+          </p>
+          {pairs.length > 0 && (
+            <>
+              <strong>Review repeated passages</strong>
+              <p>
+                These clips share at least 72% of the shorter set of word pairs.
+                Uncheck a pick below to exclude it. Nothing is removed
+                automatically.
+              </p>
+              {pairs.map((p) => (
+                <p key={p.first + ":" + p.second}>
+                  {stamp(included[p.first].start)} and{" "}
+                  {stamp(included[p.second].start)} · {p.percent}% overlap
+                </p>
+              ))}
+            </>
+          )}
+          {combined.length > 50000 ? (
+            <p>Choose fewer picks to stay under 50,000 characters.</p>
+          ) : (
+            combined.length >= 2 &&
+            !running && (
+              <Link
+                className="blue"
+                href="/week?recording=1#recording"
+                onNavigate={(e) => {
+                  if (
+                    !confirm(
+                      "Leaving this page closes unsaved clips and previews. Export anything you want to keep first. Continue to the planner?",
+                    )
+                  )
+                    return e.preventDefault();
+                  queueRecording(styleScope, combined);
+                }}
+              >
+                Plan a week from these clips →
+              </Link>
+            )
+          )}
+        </details>
+      )}
       {included.length > 0 && (
         <details>
           <summary>Production sheet · {included.length} included clips</summary>

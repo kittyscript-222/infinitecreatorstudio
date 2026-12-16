@@ -47,10 +47,29 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       "Try this between two back-to-back calls.",
     );
     await open();
+    await browse();
+    await page.getByLabel("Sort examples").selectOption("personal");
+    await page
+      .getByText(/Similar to your saves/)
+      .first()
+      .waitFor();
+    await page.getByLabel("Sort examples").selectOption("default");
     await cards.nth(1).getByRole("link", { name: "Open saved ideas" }).click();
     await page.waitForURL("**/ideas", { waitUntil: "networkidle" });
     const ideas = page.locator(".bank-card");
     await ideas.nth(1).waitFor({ timeout: 10000 });
+    assert.equal(await ideas.count(), 2);
+    await ideas.first().getByText("Collection · Add").click();
+    await ideas.first().getByLabel("Collection name").fill("Launch ideas");
+    await button("Save collection").click();
+    await page.reload({ waitUntil: "networkidle" });
+    await page
+      .locator("summary")
+      .filter({ hasText: /^Collections$/ })
+      .click();
+    await button("Launch ideas").click();
+    assert.equal(await ideas.count(), 1);
+    await button("Reset collection").click();
     assert.equal(await ideas.count(), 2);
     if (process.env.RADAR_SCREENSHOTS)
       await page.screenshot({ path: "/tmp/ideas-desktop.png" });

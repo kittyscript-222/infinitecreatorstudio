@@ -1,3 +1,4 @@
+import { layoutAt } from "./draft-edits";
 import { beats, type Draft } from "./ai/model";
 export function download(file: Blob, name: string) {
   const url = URL.createObjectURL(file),
@@ -26,7 +27,8 @@ export function draw(
   canvas.width = 1080;
   canvas.height = story ? 1920 : 1350;
   const c = canvas.getContext("2d")!,
-    { alignment, fonts, palette, size } = d.style;
+    { fonts, palette } = d.style,
+    { alignment, size, position, shade } = layoutAt(d, i);
   c.fillStyle = palette[0];
   c.fillRect(0, 0, 1080, canvas.height);
   if (img) {
@@ -38,7 +40,7 @@ export function draw(
       img.width * s,
       img.height * s,
     );
-    c.fillStyle = "#000a";
+    c.fillStyle = "rgba(0,0,0," + (shade === 67 ? 2 / 3 : shade / 100) + ")";
     c.fillRect(0, 0, 1080, canvas.height);
   }
   if (story) c.translate(0, 285);
@@ -84,7 +86,13 @@ export function draw(
     }
     if (rows.length * n * 1.16 < 875) break;
   }
-  const y = 700 - rows.length * n * 0.58;
+  const height = rows.length * n * 1.16;
+  const y =
+    position === "top"
+      ? 230
+      : position === "bottom"
+        ? 1180 - height
+        : 700 - height / 2;
   c.fillStyle = accent;
   c.fillRect(x - (x === 540 ? 35 : 0), y - 42, 70, 5);
   c.fillStyle = ink;

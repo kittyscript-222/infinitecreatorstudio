@@ -318,4 +318,46 @@ export const topics = [
     "Track adaptations and approvals",
     "Choose Review board to group the current page by approval status. Open a post and use Created from this post to see its recent active adaptations. Source takes you back to the original. Use the post page to request changes or approve work.",
   ],
+  [
+    "/trends",
+    "Research",
+    "Personalise your research",
+    "Open the index filters and sort by For you. Saved topics, platforms and goals move related examples up. Dismissals move them down. In Idea Bank, open Collection on a saved idea to label it on this device. Collections filter the current page.",
+  ],
+  [
+    "/content",
+    "Create",
+    "Export a selection",
+    "Choose Table view and sort by any column. Tick the posts you want, then export the selection as CSV. Changing pages resets the selection. Schedule times are in UTC.",
+  ],
+  [
+    "/reels",
+    "Create",
+    "Match a look and reuse the best clips",
+    "Open Editing presets and reference video to sample up to 20 seconds locally. Review the suggested adjustments before applying. In Repurpose Studio, check repeated passages, export the clips you want to keep and send included captions to the planner.",
+  ],
+  [
+    "/director",
+    "Home",
+    "Review writing preferences",
+    "With edit learning enabled, Brand Brain can suggest changes repeated across at least three posts. Open the examples, add a suggestion and save. Enable earlier versions before replacing preferences if you want to restore them later.",
+  ],
+  [
+    "/library",
+    "Create",
+    "Compare saved images",
+    "With at least two matching images, choose Find similar images and pick a reference. The browser compares colour and composition within the current results. Choose a match to jump to it.",
+  ],
+  [
+    "/automations",
+    "Convert",
+    "Check keyword replies in bulk",
+    "Open Test your rules and choose Check every keyword. Review new conversations, opt-outs, expired messages and reply limits. These checks stay on your device and leave live settings unchanged.",
+  ],
+  [
+    "/carousels",
+    "Create",
+    "Set the layout for a slide",
+    "Choose a numbered slide below the preview, then open its layout controls. Change text position, alignment, scale and photo shading. Reset removes only that slide’s overrides. Duplicating or reordering keeps its layout.",
+  ],
 ] as const;

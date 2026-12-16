@@ -1,3 +1,4 @@
+import { leadAttention } from "@/lib/operations-review";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import { currentAccount } from "@/lib/account";
@@ -23,6 +24,7 @@ export default async function Page({
       (await currentAccount()).connection,
     ).list(undefined, "", (page - 1) * pageSize, pageSize + 1),
     leads = rows.slice(0, pageSize);
+  const attention = leadAttention(leads, new Date());
   return (
     <Shell active="/pipeline">
       <div className="eyebrow">04 · Convert</div>
@@ -36,6 +38,24 @@ export default async function Page({
           Open inbox
         </Link>
       </div>
+      {attention.length > 0 && (
+        <details className="panel">
+          <summary>Review first · {attention.length}</summary>
+          <p className="hint">
+            Handed-off conversations, recent contacts approaching 24 hours and
+            qualified leads on this page. Check the full thread and reply
+            eligibility in the inbox.
+          </p>
+          {attention.map(({ row, label }) => (
+            <div className="row" key={row.id}>
+              <Link href={"/agents?lead=" + row.id} className="blue">
+                @{row.handle}
+              </Link>
+              <span>{label}</span>
+            </div>
+          ))}
+        </details>
+      )}
       {!leads.length && page === 1 ? (
         <StudioEmpty
           icon="inbox"

@@ -1,3 +1,4 @@
+import Visual from "./visual";
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
@@ -215,9 +216,15 @@ export default async function Library({
               carousel editor.
             </StudioEmpty>
           )}
+          {visible.length > 1 && (
+            <Visual
+              key={visible.map((o) => o.id).join(":")}
+              photos={visible.map(({ id, label }) => ({ id, label }))}
+            />
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
             {visible.map((o) => (
-              <article key={o.id}>
+              <article id={"photo-" + o.id} key={o.id}>
                 <div
                   role="img"
                   aria-label={o.label}

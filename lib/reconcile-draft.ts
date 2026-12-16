@@ -43,6 +43,19 @@ export function reconcileDraft(
     draft.lines.some(
       (line, i) => line !== base.lines[i] && base.lines.includes(line),
     );
+  // Keep layouts attached to copy across structural edits. A concurrent
+  // layout edit and reorder must be resolved as a unit.
+  const pack = (d: Draft) => ({
+    lines: d.lines,
+    layouts: d.style.layouts ?? null,
+  });
+  const structural = [mine, saved].some(
+    (d) => d.lines.length !== base.lines.length || moved(d),
+  );
+  const grouped =
+    structural && (old.layouts || local.layouts || remote.layouts)
+      ? combine("Slides and layout", pack(base), pack(mine), pack(saved))
+      : undefined;
   const draft: Draft = {
     ...saved,
     ...combine("Customer profile", reader(base), reader(mine), reader(saved)),
@@ -54,11 +67,12 @@ export function reconcileDraft(
       timing(saved),
     ),
     caption: combine("Caption", base.caption, mine.caption, saved.caption),
-    lines:
-      base.lines.length === mine.lines.length &&
-      saved.lines.length === mine.lines.length &&
-      !moved(mine) &&
-      !moved(saved)
+    lines: grouped
+      ? grouped.lines
+      : base.lines.length === mine.lines.length &&
+          saved.lines.length === mine.lines.length &&
+          !moved(mine) &&
+          !moved(saved)
         ? mine.lines.map((line, i) =>
             combine(
               (mine.kind === "reel" ? "Beat " : "Slide ") + (i + 1),
@@ -69,6 +83,15 @@ export function reconcileDraft(
           )
         : combine("Sequence", base.lines, mine.lines, saved.lines),
     style: {
+      layouts:
+        (grouped
+          ? grouped.layouts
+          : combine(
+              "Slide layout",
+              old.layouts ?? null,
+              local.layouts ?? null,
+              remote.layouts ?? null,
+            )) ?? undefined,
       fonts: combine("Typeface", old.fonts, local.fonts, remote.fonts),
       alignment: combine(
         "Alignment",
@@ -112,5 +135,8 @@ export function draftSignature(d: Draft) {
     size,
     palette,
     photo,
+    d.style.layouts?.map((l) =>
+      l ? [l.position, l.alignment, l.scale, l.shade] : null,
+    ),
   ]);
 }

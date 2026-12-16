@@ -19,6 +19,8 @@ export const brain = z.object({
   avoid: text,
   objections: text,
   useAI: z.boolean(),
+  styleNotes: text.optional(),
+  previous: z.array(text).max(3).optional(),
 });
 export const costs = z.object({
   lead: z.string().trim().max(70),
@@ -111,7 +113,15 @@ export function evidence(posts: Post[], goal: Brain["goal"], now: Date) {
 export function guidance(memory: Brain | null) {
   if (!memory?.useAI) return;
   const { audience, language, stories, beliefs, avoid, objections } = memory;
-  return { audience, language, stories, beliefs, avoid, objections };
+  return {
+    audience,
+    language,
+    stories,
+    beliefs,
+    avoid,
+    objections,
+    styleNotes: memory.styleNotes,
+  };
 }
 
 // Only bounded editorial traits cross the provider boundary, never source copy.

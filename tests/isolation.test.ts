@@ -111,6 +111,10 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
   await t.test(
     "Brand Brain isolates profiles, protects workspace access and rejects stale revisions",
     async () => {
+      assert.deepEqual(
+        await intelligence(a.person.id, a.id, "manual:first").openings(),
+        [],
+      );
       const db = intelligence(a.person.id, a.id, "manual:first").brain;
       const value = {
         goal: "Engagement" as const,

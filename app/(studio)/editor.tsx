@@ -16,6 +16,8 @@ import { draw, picture, download, exportSlides, subtitles } from "@/lib/render";
 import { saveDraft, listPhotos } from "./create";
 import {
   arrange,
+  arrangeLayouts,
+  slideDefaults,
   edit,
   savedEdit,
   startEdits,
@@ -90,7 +92,11 @@ export default function Editor({
   function moveSlide(index: number, action: SlideAction) {
     const result = arrange(d.lines, index, action);
     if (!result) return;
-    set({ ...d, lines: result.lines });
+    set({
+      ...d,
+      lines: result.lines,
+      style: { ...d.style, layouts: arrangeLayouts(d, index, action) },
+    });
     go(result.index);
     requestAnimationFrame(() =>
       document.getElementById("draft-line-" + result.index)?.focus(),
@@ -172,6 +178,26 @@ export default function Editor({
             )
           : "",
     );
+  const layout = style.layouts?.[i] ?? slideDefaults;
+  function place(patch: Partial<typeof layout> | null, group = "") {
+    const layouts = d.lines.map((_, j) =>
+      j === i
+        ? patch
+          ? { ...layout, ...patch }
+          : null
+        : (style.layouts?.[j] ?? null),
+    );
+    set(
+      {
+        ...d,
+        style: {
+          ...style,
+          layouts: layouts.some(Boolean) ? layouts : undefined,
+        },
+      },
+      group ? group + i : "",
+    );
+  }
   const [undo, remember] = useState<{
     before: typeof d;
     applied: Pick<typeof d, "lines" | "caption">;
@@ -308,6 +334,7 @@ export default function Editor({
       </div>
       <div className="actions-inline my-4" id="export-options">
         <WritingAssistant
+          userId={userId}
           member={!manager}
           workspace={id}
           id={item.id}
@@ -396,7 +423,9 @@ export default function Editor({
           draft={d}
           story={stories}
           disabled={busy || !!latest}
-          apply={(v) => set({ ...d, style: v }, "")}
+          apply={(v) =>
+            set({ ...d, style: { ...v, layouts: style.layouts } }, "")
+          }
         />
       )}
       {(customers.length > 0 || d.avatarId) && (
@@ -910,6 +939,85 @@ export default function Editor({
               </button>
             ))}
           </div>
+          {!reel && (
+            <details className="panel">
+              <summary>
+                Slide {i + 1} layout{style.layouts?.[i] ? " · Custom" : ""}
+              </summary>
+              <fieldset className="fields" disabled={locked}>
+                <div className="pair">
+                  <label>
+                    Text position
+                    <select
+                      value={layout.position}
+                      onChange={(e) =>
+                        place({
+                          position: e.target.value as typeof layout.position,
+                        })
+                      }
+                    >
+                      <option value="top">Top</option>
+                      <option value="middle">Middle</option>
+                      <option value="bottom">Bottom</option>
+                    </select>
+                  </label>
+                  <label>
+                    Slide alignment
+                    <select
+                      value={layout.alignment}
+                      onChange={(e) =>
+                        place({
+                          alignment: e.target.value as typeof layout.alignment,
+                        })
+                      }
+                    >
+                      <option value="inherit">Use deck setting</option>
+                      <option value="left">Left</option>
+                      <option value="center">Center</option>
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Text scale · {layout.scale}%
+                  <input
+                    type="range"
+                    min={70}
+                    max={130}
+                    value={layout.scale}
+                    onChange={(e) =>
+                      place({ scale: Number(e.target.value) }, "scale")
+                    }
+                  />
+                </label>
+                {style.photo && (
+                  <label>
+                    Photo shading · {layout.shade}%
+                    <input
+                      type="range"
+                      min={50}
+                      max={90}
+                      value={layout.shade}
+                      onChange={(e) =>
+                        place({ shade: Number(e.target.value) }, "shade")
+                      }
+                    />
+                  </label>
+                )}
+                <small>
+                  Long copy shrinks to fit. Applies to this slide in the preview
+                  and exported images.
+                </small>
+                <button
+                  type="button"
+                  className="secondary small"
+                  disabled={!style.layouts?.[i]}
+                  onClick={() => place(null)}
+                >
+                  Reset slide layout
+                </button>
+              </fieldset>
+            </details>
+          )}
           {
             <div className="panel fields">
               <div className="pair">

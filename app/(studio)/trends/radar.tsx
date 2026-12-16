@@ -1,4 +1,5 @@
 "use client";
+import { preferences } from "@/lib/radar-order";
 import { reportFailure } from "@/lib/failures";
 import { useState, useEffect } from "react";
 import { saveRadar } from "../ideas/save";
@@ -248,6 +249,12 @@ export default function RadarIndex({
     cards.sort((a, b) => hookScore(b.hooks) - hookScore(a.hooks));
   if (order === "recent")
     cards.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  const matches = order === "personal" ? preferences(all, marks, hidden) : null;
+  if (matches)
+    cards.sort(
+      (a, b) =>
+        (matches.get(b.id)?.score ?? 0) - (matches.get(a.id)?.score ?? 0),
+    );
   if (order === "proof")
     cards.sort((a, b) => (b.links?.length ?? 0) - (a.links?.length ?? 0));
   return (
@@ -291,6 +298,7 @@ export default function RadarIndex({
             onChange={(e) => sortBy(e.target.value)}
           >
             <option value="default">Recommended order</option>
+            <option value="personal">For you</option>
             <option value="recent">Latest research</option>
             <option value="hook">Strongest writing</option>
             <option value="proof">Most source links</option>
@@ -343,6 +351,13 @@ export default function RadarIndex({
         </div>
       )}
       {error && <p role="alert">{error}</p>}
+      {matches && (
+        <p className="hint" role="status">
+          {marks.size || hidden.length
+            ? "Sorted by shared title words, goals and platforms from saves and dismissals in this index."
+            : "Save or dismiss examples to personalise this order."}
+        </p>
+      )}
       <div className="radar-grid">
         {cards.map((c) => {
           const Icon = icons[c.platform];
@@ -372,6 +387,11 @@ export default function RadarIndex({
                 </span>
               </div>
               <h2>{c.title}</h2>
+              {matches?.get(c.id)?.reason && (
+                <small>
+                  Similar to your saves · {matches.get(c.id)?.reason}
+                </small>
+              )}
               <p>{c.description}</p>
               <div className="radar-why">
                 <strong>

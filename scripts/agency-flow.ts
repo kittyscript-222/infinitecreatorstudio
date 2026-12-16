@@ -80,6 +80,14 @@ export async function agencyFlow(
   await page.waitForURL(origin + "/week?campaign=*");
   await page.getByRole("button", { name: "Open client campaign" }).click();
   await page.getByText(/Campaigns · Greenhouse planting/).waitFor();
+  await page.goto(origin + "/content?view=table", { waitUntil: "networkidle" });
+  await page.getByLabel("Select current page").check();
+  const pendingDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export selected CSV/ }).click();
+  assert.equal(
+    (await pendingDownload).suggestedFilename(),
+    "studio-content.csv",
+  );
   await page.goto(origin + "/director", { waitUntil: "networkidle" });
   await page
     .getByRole("heading", { name: "Content Director", exact: true })
@@ -106,10 +114,13 @@ export async function agencyFlow(
   await assistant.getByText("Client priorities").waitFor();
   await assistant.getByRole("button", { name: "Close dialog" }).click();
   const stories = page.locator('textarea[name="stories"]');
+  const preference = page.locator('textarea[name="styleNotes"]');
+  await preference.fill("Lead with a concrete example.");
   await stories.fill("Growing my first garden");
   await page.getByRole("button", { name: "Save Brand Brain" }).click();
   await page.locator("#brain").getByRole("status").waitFor();
   await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await preference.inputValue(), "Lead with a concrete example.");
   assert.equal(await stories.inputValue(), "Growing my first garden");
   for (const [field, value] of Object.entries({
     fee: "1000",

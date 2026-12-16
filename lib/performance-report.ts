@@ -19,7 +19,7 @@ export function totals(posts: Parameters<typeof reactions>[0][]) {
 
 // Untrusted post titles can contain literal spreadsheet formulas, separators,
 // embedded line breaks or Unicode formatting characters before an operator.
-function cell(value: string | number) {
+export function cell(value: string | number) {
   if (typeof value === "number") return String(value);
   const escaped = value.replaceAll('"', '""');
   const flag =

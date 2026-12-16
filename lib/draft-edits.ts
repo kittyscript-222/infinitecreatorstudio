@@ -1,6 +1,32 @@
-import type { Draft } from "./ai/model";
+import type { Draft, SlideLayout } from "./ai/model";
 import { draftSignature } from "./reconcile-draft";
 
+export const slideDefaults: SlideLayout = {
+  position: "middle",
+  alignment: "inherit",
+  scale: 100,
+  shade: 67,
+};
+export function layoutAt(d: Pick<Draft, "style" | "lines">, i: number) {
+  const layout = d.style.layouts?.[i] ?? slideDefaults;
+  return {
+    ...layout,
+    alignment:
+      layout.alignment === "inherit" ? d.style.alignment : layout.alignment,
+    size: Math.round((d.style.size * layout.scale) / 100),
+  };
+}
+export function arrangeLayouts(d: Draft, index: number, action: SlideAction) {
+  if (!d.style.layouts) return;
+  const ids = arrange(
+    d.lines.map((_, i) => String(i)),
+    index,
+    action,
+  );
+  return ids?.lines.map((k) =>
+    k === "" ? null : (d.style.layouts?.[Number(k)] ?? null),
+  );
+}
 export function startEdits(data: Draft) {
   return { data, past: [] as Draft[], future: [] as Draft[], group: "", at: 0 };
 }

@@ -1,3 +1,4 @@
+import { clientWork } from "@/lib/operations-review";
 import { agencyMargins } from "@/lib/db/intelligence";
 import { margin } from "@/lib/intelligence";
 import Brief from "./brief";
@@ -266,6 +267,24 @@ export default async function Agency({
                 </div>
               ))}
             </div>
+            {elite && (
+              <details className="panel">
+                <summary>Workload by account lead</summary>
+                <p className="hint">
+                  All client profiles, grouped by the lead entered in this
+                  month’s costs. Approval and revision counts can overlap.
+                </p>
+                {clientWork(clients).map(([name, c]) => (
+                  <div className="rule" key={name}>
+                    <strong>{name}</strong>
+                    <p className="hint">
+                      {c.clients} profiles · {c.pending} pending approvals ·{" "}
+                      {c.changes} revisions · {c.slots} open slots
+                    </p>
+                  </div>
+                ))}
+              </details>
+            )}
             {elite && (
               <Brief
                 profiles={roster.map(({ id, handle }) => ({ id, handle }))}

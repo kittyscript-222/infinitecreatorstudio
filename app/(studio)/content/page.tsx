@@ -1,3 +1,4 @@
+import Sheet from "./sheet";
 import css from "../../briefing.module.css";
 import Form from "next/form";
 import { workspacePage } from "@/lib/site-metadata";
@@ -19,6 +20,7 @@ export default async function Content({
   searchParams: Promise<Record<string, string>>;
 }) {
   const s = await context();
+  const table = (await searchParams).view === "table";
   const board = (await searchParams).view === "board";
   const [{ rows, total, counts, pages, filter: f }, customers] =
     await Promise.all([
@@ -33,6 +35,7 @@ export default async function Content({
   const states = { all: "All content", ...labels, archived: "Archived" };
   function url(state: string, page = 1, plan: string = f.plan ?? "all") {
     const q = new URLSearchParams();
+    if (table) q.set("view", "table");
     if (board) q.set("view", "board");
     if (state !== "all") q.set("state", state);
     if (state !== "archived" && plan !== "all") q.set("plan", plan);
@@ -45,6 +48,9 @@ export default async function Content({
   }
   const state = f.state ?? "all";
   const toggle = new URL(url(state, f.page), "https://studio.invalid");
+  const compact = new URL(toggle);
+  if (table) compact.searchParams.delete("view");
+  else compact.searchParams.set("view", "table");
   if (board) toggle.searchParams.delete("view");
   else toggle.searchParams.set("view", "board");
   return (
@@ -83,6 +89,7 @@ export default async function Content({
       </nav>
       <Form className="panel library-search" key={url(state)} action="/content">
         {f.plan && <input type="hidden" name="plan" value={f.plan} />}
+        {table && <input type="hidden" name="view" value="table" />}
         {board && <input type="hidden" name="view" value="board" />}
         {f.state && <input type="hidden" name="state" value={state} />}
         <input
@@ -177,11 +184,31 @@ export default async function Content({
         </span>
       </div>
       <div className="actions-inline">
+        <Link className="blue" href={compact.pathname + compact.search}>
+          {table ? "Gallery view" : "Table view"} →
+        </Link>
         <Link className="blue" href={toggle.pathname + toggle.search}>
           {board ? "Gallery view" : "Review board"} →
         </Link>
       </div>
-      {board && rows.length ? (
+      {table && rows.length ? (
+        <Sheet
+          key={url(state, f.page) + rows.map((r) => r.id).join(":")}
+          rows={rows.map((r) => ({
+            id: r.id,
+            fields: [
+              r.title,
+              r.platform,
+              r.story ? "Story" : r.kind,
+              r.intent,
+              state === "archived" ? "Archived" : labels[r.review],
+              r.scheduledFor?.toISOString().slice(0, 16).replace("T", " ") ??
+                "",
+              r.version,
+            ],
+          }))}
+        />
+      ) : board && rows.length ? (
         <>
           <p className="hint">
             Current page grouped by approval status. Open a card to review its

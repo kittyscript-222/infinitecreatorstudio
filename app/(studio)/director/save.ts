@@ -32,8 +32,27 @@ export async function updateDirector(
     try {
       let saved = false;
       if (input.section === "brain") {
+        const old = await db.brain.read();
+        if (old.revision !== revision) return conflict;
+        const current = String(input.styleNotes ?? "").trim();
+        const previous =
+          input.remember === "on"
+            ? Array.from(
+                new Set([
+                  old.value?.styleNotes ?? "",
+                  ...(old.value?.previous ?? []),
+                ]),
+              )
+                .filter((v) => v && v !== current)
+                .slice(0, 3)
+            : [];
         saved = await db.brain.save(
-          brain.parse({ ...input, useAI: input.useAI === "on" }),
+          brain.parse({
+            ...input,
+            previous,
+            styleNotes: current,
+            useAI: input.useAI === "on",
+          }),
           revision,
         );
       } else {

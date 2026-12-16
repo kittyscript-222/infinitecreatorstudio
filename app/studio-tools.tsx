@@ -32,12 +32,14 @@ const guidance: Record<string, string> = {
 };
 export default function StudioTools({
   workspace,
+  userId,
   member,
   account,
   active,
   ai,
   advice,
 }: {
+  userId: string;
   member: boolean;
   workspace: string;
   account?: string;
@@ -106,6 +108,8 @@ export default function StudioTools({
               "Choose a specific audience, one goal and one next step for your content."}
           </p>
           <Briefing
+            userId={userId}
+            key={JSON.stringify([userId, workspace, account])}
             workspace={workspace}
             account={account}
             member={member}

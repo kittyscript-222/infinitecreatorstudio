@@ -1,5 +1,8 @@
 export const operations = [
   "studio.ask",
+  "reel.reference",
+  "library.visual",
+  "content.sheet",
   "feedback.submit",
   "feedback.owner",
   "feedback.read",

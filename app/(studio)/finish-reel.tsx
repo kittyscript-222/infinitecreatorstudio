@@ -1,4 +1,5 @@
 "use client";
+import StyleLab from "./style-lab";
 import { reelStyle } from "@/lib/reel-style";
 import { reviewCut } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
@@ -319,7 +320,7 @@ export default function FinishReel({
       ...settings,
       ...change,
       ...(change.silence !== undefined
-        ? { preservePauses: !change.silence }
+        ? { preservePauses: change.preservePauses ?? !change.silence }
         : {}),
     });
     fail("");
@@ -748,6 +749,7 @@ export default function FinishReel({
             </div>
           </details>
         )}
+        {recordingScope && <StyleLab adjust={adjust} />}
         <label>
           Edit with text
           <input

@@ -158,3 +158,25 @@ test("a competing edit on a moved slide keeps both full sequences available", ()
     remote.lines,
   );
 });
+
+import { slideDefaults, layoutAt, arrangeLayouts } from "../lib/draft-edits";
+test("layouts follow the slide and concurrent reordering requires conflict resolution", () => {
+  const a: Draft = {
+    ...base,
+    kind: "carousel",
+    lines: [...base.lines, "Final"],
+  };
+  const layout = { ...slideDefaults, scale: 125 };
+  const b = { ...a, style: { ...a.style, layouts: [layout] } };
+  assert.notEqual(draftSignature(a), draftSignature(b));
+  assert.equal(layoutAt(b, 0).size, 105);
+  assert.equal(layoutAt(b, 1).size, 84);
+  assert.equal(arrangeLayouts(b, 0, "down")?.[1], layout);
+  assert.equal(arrangeLayouts(b, 0, "duplicate")?.[1], layout);
+  assert.equal(arrangeLayouts(b, 0, "insert")?.[1], null);
+  const c = { ...a, lines: arrange(a.lines, 0, "down")!.lines };
+  const result = reconcileDraft(a, b, c);
+  assert.equal(result.conflicts[0].label, "Slides and layout");
+  assert.equal(result.draft.lines[0], a.lines[0]);
+  assert.equal(reconcileDraft(a, b, c, true).draft.style.layouts, undefined);
+});

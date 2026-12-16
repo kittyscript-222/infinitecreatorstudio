@@ -7,12 +7,27 @@ import type { Brief } from "@/lib/briefing";
 import type { Draft } from "@/lib/ai/model";
 import styles from "./briefing.module.css";
 type Scope = { workspace: string; account?: string };
+// Temporary shortcuts only. Never retain responses or write prompts to disk.
+const shortcuts = new Map<string, string[]>();
 export function Briefing({
+  userId,
   workspace,
   account,
   member,
   prepare,
-}: { member: boolean; prepare?: (topic: string) => void } & Scope) {
+}: {
+  userId: string;
+  member: boolean;
+  prepare?: (topic: string) => void;
+} & Scope) {
+  const scope = JSON.stringify([userId, workspace, account]);
+  const [saved, show] = useState<string[]>(() => shortcuts.get(scope) ?? []);
+  function update(next: string[]) {
+    shortcuts.delete(scope);
+    if (next.length) shortcuts.set(scope, next);
+    if (shortcuts.size > 12) shortcuts.delete(shortcuts.keys().next().value!);
+    show(next);
+  }
   const [question, ask] = useState(""),
     [minutes, setMinutes] = useState(30),
     [busy, wait] = useState(false),
@@ -34,6 +49,48 @@ export function Briefing({
   return (
     <div className={styles.box}>
       <div className="eyebrow">Workspace insights · Free</div>
+      <details>
+        <summary>My question shortcuts ({saved.length})</summary>
+        <p className="hint">
+          Pin up to eight questions for this account until you reload. Each
+          click checks fresh workspace data.
+        </p>
+        <div className="actions-inline">
+          {saved.map((q) => (
+            <button
+              key={q}
+              disabled={busy}
+              type="button"
+              className="secondary small"
+              style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}
+              onClick={() => void run(q)}
+            >
+              {q}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="secondary small"
+            disabled={
+              question.trim().length < 2 ||
+              saved.includes(question.trim()) ||
+              saved.length >= 8
+            }
+            onClick={() => update([question.trim(), ...saved])}
+          >
+            Pin current question
+          </button>
+          {saved.length > 0 && (
+            <button
+              type="button"
+              className="secondary small"
+              onClick={() => update([])}
+            >
+              Clear shortcuts
+            </button>
+          )}
+        </div>
+      </details>
       <form
         onSubmit={(e) => {
           e.preventDefault();

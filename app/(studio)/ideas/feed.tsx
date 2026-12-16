@@ -61,9 +61,114 @@ export default function Feed({
       warn("Hidden cards will reappear when you reload.");
     }
   }
+  const key = storage + ":collections";
+  const [groups, assign] = useState<Record<string, string>>({});
+  const [filter, choose] = useState("");
+  const [notice, say] = useState("");
+  function readGroups(storageKey: string): Record<string, string> {
+    const raw = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+      throw new Error("Invalid collections");
+    return Object.fromEntries(
+      Object.entries(raw).filter(
+        ([id, v]) =>
+          /^[a-f0-9-]{36}$/i.test(id) &&
+          typeof v === "string" &&
+          v.length <= 48 &&
+          v.trim(),
+      ),
+    ) as Record<string, string>;
+  }
+  useEffect(() => {
+    try {
+      assign(readGroups(key));
+    } catch (e) {
+      reportFailure("ideas.read", e);
+      say("Couldn’t read collections on this device.");
+    }
+  }, [key]);
+  function change(id?: string, value?: string) {
+    try {
+      const next: Record<string, string> = id ? readGroups(key) : {};
+      if (id) {
+        if (value?.trim()) next[id] = value.trim();
+        else delete next[id];
+        localStorage.setItem(key, JSON.stringify(next));
+      } else localStorage.removeItem(key);
+      assign(next);
+      say(id ? "Collection updated." : "Collections cleared.");
+      if (!Object.values(next).includes(filter)) choose("");
+    } catch (e) {
+      reportFailure("ideas.read", e);
+      say("Couldn’t update collections. Check storage access.");
+    }
+  }
+  const names = Array.from(new Set(Object.values(groups))).sort();
   const count = rows.filter((r) => hidden.includes(r.id)).length;
   return (
     <>
+      <details className="panel mb-4" open={filter ? true : undefined}>
+        <summary>Collections{filter ? " · " + filter : ""}</summary>
+        <p className="hint">
+          Organise ideas on this device. Collections filter the current page
+          only. Open an idea’s collection settings to add it.
+        </p>
+        <div className="actions-inline">
+          <button
+            type="button"
+            className="secondary small"
+            aria-pressed={!filter}
+            onClick={() => choose("")}
+          >
+            All collections
+          </button>
+          {names.map((n) => (
+            <button
+              type="button"
+              className="secondary small"
+              key={n}
+              aria-pressed={filter === n}
+              onClick={() => choose(n)}
+            >
+              {n}
+            </button>
+          ))}
+          {names.length > 0 && (
+            <button
+              type="button"
+              className="secondary small"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Clear collection labels for this account on this device? Saved ideas will stay in the bank.",
+                  )
+                )
+                  change();
+              }}
+            >
+              Clear collections
+            </button>
+          )}
+        </div>
+      </details>
+      {filter && (
+        <p className="hint">
+          Showing {filter} on this page.{" "}
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => choose("")}
+          >
+            Reset collection
+          </button>
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      <datalist id="idea-collections">
+        {names.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       {count > 0 && (
         <button
           className="secondary small mb-4"
@@ -75,7 +180,11 @@ export default function Feed({
       {error && <p role="alert">{error}</p>}
       <div className="bank-grid">
         {rows
-          .filter((r) => viewHidden || !hidden.includes(r.id))
+          .filter(
+            (r) =>
+              (!filter || groups[r.id] === filter) &&
+              (viewHidden || !hidden.includes(r.id)),
+          )
           .map(({ id, data: d, sequence }) => {
             const Icon = icons[d.platform];
             const index = openings[id] ?? -1;
@@ -99,6 +208,43 @@ export default function Feed({
                 </div>
                 <h2>“{hook}”</h2>
                 <h3>{d.topic}</h3>
+                <details>
+                  <summary>Collection · {groups[id] || "Add"}</summary>
+                  <form
+                    className="fields"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      change(
+                        id,
+                        String(
+                          new FormData(e.currentTarget).get("group") ?? "",
+                        ),
+                      );
+                    }}
+                  >
+                    <label>
+                      Collection name
+                      <input
+                        key={groups[id] ?? ""}
+                        name="group"
+                        maxLength={48}
+                        list="idea-collections"
+                        defaultValue={groups[id]}
+                        placeholder="Spring launch"
+                      />
+                    </label>
+                    <button className="secondary small">Save collection</button>
+                    {groups[id] && (
+                      <button
+                        type="button"
+                        className="secondary small"
+                        onClick={() => change(id)}
+                      >
+                        Remove from collection
+                      </button>
+                    )}
+                  </form>
+                </details>
                 <p>{d.caption}</p>
                 {d.angle && (
                   <div className="bank-why">

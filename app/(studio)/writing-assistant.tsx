@@ -9,6 +9,7 @@ import { writeVariation } from "./create";
 
 type Copy = Pick<Draft, "lines" | "caption">;
 export default function WritingAssistant({
+  userId,
   member,
   workspace,
   id,
@@ -19,6 +20,7 @@ export default function WritingAssistant({
   apply,
   locked,
 }: {
+  userId: string;
   member: boolean;
   workspace: string;
   id: string;
@@ -113,7 +115,13 @@ export default function WritingAssistant({
           </div>
           <details>
             <summary>Ask about your workspace</summary>
-            <Briefing member={member} workspace={workspace} account={account} />
+            <Briefing
+              userId={userId}
+              key={JSON.stringify([userId, workspace, account])}
+              member={member}
+              workspace={workspace}
+              account={account}
+            />
           </details>
           {draft.brandId === account ? (
             <VoiceCheck workspace={workspace} account={account} draft={draft} />

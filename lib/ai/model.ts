@@ -41,7 +41,15 @@ export const copySchema = z.object({
   variants: z.array(z.string().min(1).max(160)).length(3),
 });
 export type Copy = z.infer<typeof copySchema>;
+export const slideLayout = z.object({
+  position: z.enum(["top", "middle", "bottom"]),
+  alignment: z.enum(["inherit", "left", "center"]),
+  scale: z.number().int().min(70).max(130),
+  shade: z.number().int().min(50).max(90),
+});
+export type SlideLayout = z.infer<typeof slideLayout>;
 export const styleSchema = z.object({
+  layouts: z.array(slideLayout.nullable()).max(10).optional(),
   photo: z.uuid().optional(),
   fonts: z.enum(["Serif", "Mono", "Sans"]),
   palette: z.array(z.string().regex(/^#[a-f0-9]{6}$/i)).length(3),

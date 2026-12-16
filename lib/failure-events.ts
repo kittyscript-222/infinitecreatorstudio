@@ -15,6 +15,7 @@ export const operations = [
   "auth.login",
   "instagram.diagnostics",
   "video.cleanup",
+  "video.style",
   "video.retakes",
   "analytics.edit",
   "analytics.import",

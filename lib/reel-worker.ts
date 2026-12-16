@@ -1,3 +1,4 @@
+import { balanceVoice, limitPeaks } from "./reel-audio";
 import { phraseCues, steadyPosition, mixUnderVoice } from "./reel-finish";
 import { UserError } from "./user-error";
 import { encodeToPort } from "./disk-render";
@@ -54,8 +55,12 @@ async function audio(input: Input, start: number, length: number) {
       for (let channel = 0; channel < sample.numberOfChannels; channel++) {
         sample.copyTo(data, { planeIndex: channel, format: "f32-planar" });
         for (let i = Math.max(offset, 0); i < last; i++) {
-          const k = Math.floor(((i - offset) * sample.sampleRate) / rate);
-          result[i] += (data[k] || 0) / sample.numberOfChannels;
+          const pos = ((i - offset) * sample.sampleRate) / rate;
+          const k = Math.floor(pos),
+            a = data[k] || 0;
+          result[i] +=
+            (a + ((data[k + 1] ?? a) - a) * (pos - k)) /
+            sample.numberOfChannels;
         }
       }
     } finally {
@@ -257,6 +262,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   }
   const { clips, sound, captions: words, duration } = timeline(job, pcm);
   const settings = job.settings;
+  if (settings.voiceBalance) balanceVoice(sound);
   if (job.music) {
     const music = open(job.music);
     try {
@@ -264,7 +270,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       if (!bed.some((v) => Math.abs(v) > 0.001))
         throw new UserError("Music track is empty or unsupported.");
       if (settings.musicSync) syncCuts(clips, attacks(bed));
-      if (settings.editorial && words.length)
+      if (settings.voiceBalance || (settings.editorial && words.length))
         mixUnderVoice(sound, bed, settings.volume / 100, rate);
       else
         for (let i = 0; i < sound.length; i++)
@@ -281,6 +287,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       music.dispose();
     }
   }
+  if (settings.voiceBalance) limitPeaks(sound);
   const subtitles =
     job.scriptless && !job.words.length
       ? undefined
@@ -414,7 +421,19 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       if (!result) throw new UserError("A frame could not be decoded.");
       const image = result.canvas,
         t = frame / fps;
-      const zoom = job.punch && (clip.beat === 1 || clip.beat === 3) ? 1.09 : 1;
+      const close =
+        job.punch && !settings.fit && (clip.beat === 1 || clip.beat === 3);
+      const progress = Math.min(
+        1,
+        Math.max(0, (t - clip.at) / (clip.until - clip.at)),
+      );
+      const zoom = !close
+        ? 1
+        : !settings.editorial
+          ? 1.09
+          : clip.until - clip.at < 1.2
+            ? 1
+            : 1.045 + 0.035 * progress * progress * (3 - 2 * progress);
       const { w, h } = framing(frameSize, image, !!settings.fit, zoom);
       const interval = settings.editorial ? fps / 5 : 3;
       if (first || frame % interval === 0) {

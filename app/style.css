@@ -1233,7 +1233,9 @@ button:not(:where(.landing *)).cut-drop:hover {
     align-items: center;
     background: white;
     z-index: 4;
-    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+    /* Reserve the sixth slot for the fixed help launcher. */
+    padding: 7px 16.6667% calc(7px + env(safe-area-inset-bottom)) 0;
+    box-shadow: 0 -5px 20px #142d6609;
     border-top: 1px solid var(--line);
   }
   .studio-dock > a,
@@ -1242,8 +1244,10 @@ button:not(:where(.landing *)).cut-drop:hover {
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    font-size: 11px;
-    padding: 5px;
+    font-size: clamp(10px, 2.93vw, 12px);
+    height: 48px;
+    justify-content: center;
+    padding: 4px 1px;
     color: var(--ink);
     min-width: 0;
   }
@@ -1264,7 +1268,7 @@ button:not(:where(.landing *)).cut-drop:hover {
     overflow: auto;
   }
   .shell .workspace :is(button, input, textarea, select, a) {
-    scroll-margin-bottom: 95px;
+    scroll-margin-bottom: calc(78px + env(safe-area-inset-bottom));
   }
 }
 @media (pointer: fine) and (min-width: 901px) {
@@ -1428,13 +1432,33 @@ button.help-replay {
 }
 @media (max-width: 900px) {
   .shell button.help-launch {
-    bottom: calc(86px + env(safe-area-inset-bottom));
-    right: 14px;
+    bottom: calc(9px + env(safe-area-inset-bottom));
+    right: calc(8.3333% - 22px);
     width: 44px;
     height: 44px;
   }
   .shell .workspace {
-    padding-bottom: calc(152px + env(safe-area-inset-bottom));
+    padding-top: 16px;
+  }
+  .shell
+    .workspace
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"]),
+      select,
+      textarea
+    ),
+  .studio-dialog :is(input, select, textarea) {
+    font-size: max(16px, 1rem);
+  }
+  .shell .workspace :is(.tabs button, .check, summary, input[type="range"]) {
+    min-height: 44px;
+  }
+  .shell .workspace summary {
+    align-content: center;
+  }
+  .shell .workspace .studio-tools > button {
+    flex: 1;
+    justify-content: center;
   }
 }
 @media print {
@@ -1595,7 +1619,7 @@ button.help-replay {
   }
   .shell .workspace .studio-tools button {
     padding: 8px;
-    min-height: 42px;
+    min-height: 44px;
     gap: 6px;
   }
   .shell .workspace h1 {
@@ -1689,4 +1713,18 @@ button.help-replay {
     grid-column: auto;
     grid-row: auto;
   }
+}
+
+@media (max-width: 900px) and (max-height: 520px) {
+  .shell > aside {
+    position: relative;
+  }
+  .shell .mobile[open] {
+    top: 0;
+    max-height: calc(100dvh - 68px - env(safe-area-inset-bottom));
+  }
+}
+.finish-reel video.cut-source {
+  max-height: max(190px, min(64svh, calc(100svh - 328px)));
+  scroll-margin-bottom: 144px;
 }

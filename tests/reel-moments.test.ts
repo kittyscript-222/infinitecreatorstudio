@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { trimMoment, moments, momentShots, ranking } from "../lib/reel-moments";
+import {
+  pickBatch,
+  trimMoment,
+  moments,
+  momentShots,
+  ranking,
+} from "../lib/reel-moments";
 import { parseMoments, rankMoments } from "../lib/moment-provider";
 import { cutDuration } from "../lib/reel-timeline";
 import { importSrt } from "../lib/reel-subtitles";
@@ -10,7 +16,7 @@ test("Long takes produce bounded, disjoint edits without repeating footage", () 
     const picks = moments(duration, new Float32Array(0), []).sort(
       (a, b) => a.start - b.start,
     );
-    assert.equal(picks.length, Math.min(8, Math.round(duration / 30)));
+    assert.equal(picks.length, Math.min(20, Math.round(duration / 30)));
     picks.forEach((c, i) => {
       assert.ok(c.start >= 0 && c.start + c.length <= duration + 0.001);
       assert.ok(c.length >= 15 && c.length <= 60);
@@ -109,4 +115,17 @@ test("Trims retain whole words and rebase timestamps without mutating the source
     [3, 1],
   ])
     assert.throws(() => trimMoment(original, a, b));
+});
+
+test("every candidate gets one bounded batch without extra ranking requests", () => {
+  for (let total = 2; total <= 20; total++) {
+    let visited = 0;
+    for (let i = 0; i < pickBatch(total, 0).pages; i++) {
+      const { first, last } = pickBatch(total, i);
+      assert.equal(first, visited);
+      assert.ok(last - first >= 2 && last - first <= 8);
+      visited = last;
+    }
+    assert.equal(visited, total);
+  }
 });

@@ -1,4 +1,5 @@
 "use client";
+import { openings } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
 import { useState, useEffect, useRef } from "react";
 import { Sparkles, Download } from "lucide-react";
@@ -6,6 +7,7 @@ import { defaults, type Word, type Job } from "@/lib/edit";
 import type { Source } from "@/lib/rough-cut";
 import type { Draft } from "@/lib/ai/model";
 import {
+  pickBatch,
   trimMoment,
   moments,
   momentShots,
@@ -33,6 +35,7 @@ export function polishSettings(c: Moment) {
   return {
     ...defaults,
     editorial: true,
+    voiceBalance: c.words.length > 0,
     highlight: false,
     transition: "cut" as const,
     silence: true,
@@ -58,6 +61,7 @@ function TrimPick({
   const player = useRef<HTMLVideoElement>(null);
   const [error, fail] = useState("");
   const [expanded, expand] = useState(false);
+  const choices = expanded ? openings(original.words, to) : [];
   const cut =
     from >= 0 && to <= original.length && to - from >= 1
       ? trimMoment(original, from, to)
@@ -101,6 +105,39 @@ function TrimPick({
                 v.pause();
             }}
           />
+          {choices.length > 0 && (
+            <div className={css.openings}>
+              <strong>Try another opening</strong>
+              <small>From your recording · keeps your end point</small>
+              {choices.map((choice) => (
+                <button
+                  type="button"
+                  className="secondary"
+                  key={choice.at}
+                  aria-pressed={Math.abs(from - choice.at) < 0.001}
+                  onClick={() => {
+                    start(choice.at);
+                    seek(choice.at);
+                  }}
+                >
+                  <small>
+                    {choice.at.toFixed(1)}s · {choice.reason}
+                  </small>
+                  <span>{choice.text}</span>
+                </button>
+              ))}
+              <button
+                className="secondary small"
+                type="button"
+                onClick={() => {
+                  start(0);
+                  seek(0);
+                }}
+              >
+                Restore original opening
+              </button>
+            </div>
+          )}
           {(["Start", "End"] as const).map((name, i) => (
             <label key={name}>
               {name} · {(i ? to : from).toFixed(1)}s
@@ -215,7 +252,10 @@ export default function MomentCuts({
   const [clips, set] = useState<Pick[]>([]),
     [status, tell] = useState(""),
     [error, fail] = useState(""),
-    [method, label] = useState("Local picks");
+    [methods, label] = useState<Record<number, string>>({});
+  const [page, turn] = useState(0);
+  const { first, last, pages } = pickBatch(clips.length, page);
+  const method = methods[page] ?? "Local picks";
   const [number, count] = useState(3),
     [mp4, format] = useState(true);
   const controller = useRef<AbortController | null>(null),
@@ -224,7 +264,7 @@ export default function MomentCuts({
   const consent = useRef(autoRank);
   const levels = useRef<Float32Array | null>(null);
   const running = !!status;
-  const selected = clips.slice(0, number);
+  const selected = clips.slice(first, Math.min(first + number, last));
   const batch = selected.filter((c) => !c.skipped);
   function clear() {
     urls.current.forEach((u) => URL.revokeObjectURL(u));
@@ -244,6 +284,7 @@ export default function MomentCuts({
     fail("");
     tell("Looking for strong openings…");
     let picks = clips;
+    const targetPage = action === "scan" ? 0 : page;
     const job = (c: Moment, mode: Job["action"]): Job => ({
       action: mode,
       mp4,
@@ -284,8 +325,9 @@ export default function MomentCuts({
             "Too many words in a single clip. Check the subtitle timing.",
           );
         if (!file && "LanguageModel" in globalThis) {
-          for (const [i, c] of picks.entries()) {
-            tell("Listening on device · " + (i + 1) + " of " + picks.length);
+          const listen = picks.slice(0, pickBatch(picks.length, 0).last);
+          for (const [i, c] of listen.entries()) {
+            tell("Listening on device · " + (i + 1) + " of " + listen.length);
             try {
               const audio = await render(job(c, "speech"), signal, () => {});
               if (audio.pcm)
@@ -302,9 +344,22 @@ export default function MomentCuts({
         }
         signal.throwIfAborted();
         clear();
-        label(file ? "Subtitle-assisted picks" : "Local picks");
+        label(
+          file
+            ? Object.fromEntries(
+                Array.from(
+                  { length: pickBatch(picks.length, 0).pages },
+                  (_, i) => [i, "Subtitle-assisted picks"],
+                ),
+              )
+            : {},
+        );
+        turn(0);
+        count(3);
         set([...picks]);
       }
+      const range = pickBatch(picks.length, targetPage);
+      const group = picks.slice(range.first, range.last);
       if (action === "scan" || action === "claude") {
         const useCloud =
           action === "claude" || (consent.current && !file && !!workspace);
@@ -316,7 +371,7 @@ export default function MomentCuts({
         );
         const order = await review(
           source,
-          picks,
+          group,
           signal,
           useCloud ? workspace : undefined,
         ).catch((e) => {
@@ -332,19 +387,35 @@ export default function MomentCuts({
         });
         signal.throwIfAborted();
         if (order) {
-          picks = order.map(({ row, title, reason }) => ({
-            ...picks[row],
+          const ranked = order.map(({ row, title, reason }) => ({
+            ...group[row],
             title,
             reason,
           }));
+          picks = [
+            ...picks.slice(0, range.first),
+            ...ranked,
+            ...picks.slice(range.last),
+          ];
           set(picks);
-          label(useCloud ? "Claude picks" : "On-device AI picks");
+          label((current) => ({
+            ...current,
+            [targetPage]: useCloud ? "Claude picks" : "On-device AI picks",
+          }));
         }
       }
       const mode = action === "hd" ? "hd" : "preview";
-      const queue = (only ? [only] : picks.slice(0, number)).filter(
-        (c) => (only || !c.skipped) && (!c[mode] || revision),
-      );
+      const queue = (
+        only
+          ? [only]
+          : picks.slice(
+              range.first,
+              Math.min(
+                range.last,
+                range.first + (action === "scan" ? 3 : number),
+              ),
+            )
+      ).filter((c) => (only || !c.skipped) && (!c[mode] || revision));
       for (const [i, c] of queue.entries()) {
         const message =
           (mode === "hd" ? "Rendering HD" : "Editing preview") +
@@ -445,7 +516,9 @@ export default function MomentCuts({
       <p className="hint">
         Vertical edits keep natural pauses and use close-ups when the words
         signal a shift. Check each opening and ending before posting. Picks stay
-        in this tab.
+        in this tab. Longer recordings can yield up to 20 picks. Import
+        subtitles for captions across all batches. Automatic local transcription
+        runs on the first batch.
       </p>
       {status && (
         <div className={css.row}>
@@ -471,6 +544,36 @@ export default function MomentCuts({
       )}
       {clips.length > 0 && (
         <>
+          {pages > 1 && (
+            <div className={css.row}>
+              <button
+                className="secondary small"
+                type="button"
+                disabled={disabled || running || page === 0}
+                onClick={() => {
+                  turn(page - 1);
+                  count(8);
+                }}
+              >
+                Previous picks
+              </button>
+              <small role="status">
+                Picks {first + 1}–{first + selected.length} of {clips.length} ·
+                Batch {page + 1} of {pages}
+              </small>
+              <button
+                className="secondary small"
+                type="button"
+                disabled={disabled || running || page + 1 === pages}
+                onClick={() => {
+                  turn(page + 1);
+                  count(8);
+                }}
+              >
+                Next picks
+              </button>
+            </div>
+          )}
           <div className={css.grid}>
             {selected.map((c, i) => (
               <article key={c.start}>
@@ -479,7 +582,7 @@ export default function MomentCuts({
                     controls
                     playsInline
                     preload="metadata"
-                    aria-label={"Reel " + (i + 1)}
+                    aria-label={"Reel " + (first + i + 1)}
                     src={c.preview || c.hd}
                     onPlay={(e) => {
                       const v = e.currentTarget;
@@ -496,7 +599,8 @@ export default function MomentCuts({
                   </div>
                 )}
                 <small>
-                  #{i + 1} · {stamp(c.start)} – {stamp(c.start + c.length)}
+                  #{first + i + 1} · {stamp(c.start)} –{" "}
+                  {stamp(c.start + c.length)}
                   {c.words.length ? " · Captioned" : ""}
                 </small>
                 <strong>{c.title}</strong>
@@ -562,13 +666,13 @@ export default function MomentCuts({
             ))}
           </div>
           <fieldset disabled={disabled || running} className={css.options}>
-            {number < clips.length && (
+            {number < last - first && (
               <button
                 type="button"
                 className="secondary"
-                onClick={() => count(clips.length)}
+                onClick={() => count(last - first)}
               >
-                Show all {clips.length}
+                Show all {last - first} in this batch
               </button>
             )}
             {batch.some((c) => !c.preview) && (
@@ -642,8 +746,8 @@ export default function MomentCuts({
               <>
                 <p className="hint">
                   Send three thumbnails and up to 900 characters of captions per
-                  candidate to Claude for ranking. Video and audio stay here.
-                  API charges may apply.
+                  candidate in this batch ({last - first} picks) to Claude for
+                  ranking. Video and audio stay here. API charges may apply.
                 </p>
                 <button
                   type="button"

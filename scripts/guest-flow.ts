@@ -200,6 +200,7 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
   const galleryPage = await page.context().newPage();
   try {
     await galleryPage.goto(origin + "/editor", { waitUntil: "networkidle" });
+    const multiBatch = new URL(origin).hostname === "127.0.0.1";
     const footage = execFileSync(
       "ffmpeg",
       [
@@ -214,7 +215,7 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
         "-i",
         "sine=frequency=440",
         "-t",
-        "62",
+        multiBatch ? "270" : "62",
         "-c:v",
         "libx264",
         "-c:a",
@@ -234,9 +235,20 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
     });
     const gallery = galleryPage.getByRole("region", { name: "Reel picks" });
     await gallery.locator("video").nth(1).waitFor({ timeout: 120000 });
-    assert.equal(await gallery.locator("article").count(), 2);
+    if (multiBatch) {
+      await gallery
+        .getByRole("button", { name: "Next picks" })
+        .click({ timeout: 120000 });
+      await gallery.getByText(/Picks 6–9 of 9/).waitFor();
+      assert.equal(await gallery.locator("article").count(), 4);
+      await gallery.getByRole("button", { name: "Previous picks" }).click();
+      await gallery.getByText(/Picks 1–5 of 9/).waitFor();
+    }
+    assert.equal(await gallery.locator("article").count(), multiBatch ? 5 : 2);
     await gallery.getByLabel("Include in batch").last().uncheck();
-    await gallery.getByText("Render 1 in HD").waitFor();
+    await gallery
+      .getByText(multiBatch ? "Render 4 in HD" : "Render 1 in HD")
+      .waitFor();
     const pick = gallery.locator("article").first();
     await pick.getByText("Trim & review").click();
     await pick.getByLabel("Start within pick").fill("5");

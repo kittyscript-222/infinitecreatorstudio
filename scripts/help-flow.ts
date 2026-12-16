@@ -50,7 +50,15 @@ export async function helpFlow(context: BrowserContext, origin: string) {
     await alert.waitFor({ state: "hidden" });
     const dock = await page.locator(".studio-dock").boundingBox();
     const help = await button("Open help").boundingBox();
-    assert.ok(help && dock && help.y + help.height < dock.y && help.x > 300);
+    const last = await page.locator(".studio-dock a").last().boundingBox();
+    assert.ok(
+      help &&
+        dock &&
+        last &&
+        help.y >= dock.y &&
+        help.x >= last.x + last.width &&
+        help.x + help.width <= 375,
+    );
     await button("Open help").click();
     await dialog.getByText("On this page").waitFor();
     await dialog.getByRole("button", { name: "Report a bug" }).click();

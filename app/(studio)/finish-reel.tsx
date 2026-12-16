@@ -1,4 +1,6 @@
 "use client";
+import { reelStyle } from "@/lib/reel-style";
+import { reviewCut } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
 import Link from "next/link";
 import { queueRecording } from "@/app/recording";
@@ -279,6 +281,7 @@ export default function FinishReel({
     .map((w) => w.word.trim())
     .join(" ")
     .trim();
+  const notes = reviewCut(words, duration, settings);
   const ready = result?.key === key ? result : null;
   const commandInput = useRef<HTMLInputElement>(null);
   const captions = useRef<HTMLDetailsElement>(null);
@@ -312,9 +315,53 @@ export default function FinishReel({
   }));
   const eligible = sources.length >= 2 && sources[0].duration >= duration;
   function adjust(change: Partial<Settings>) {
-    configure({ ...settings, ...change });
+    configure({
+      ...settings,
+      ...change,
+      ...(change.silence !== undefined
+        ? { preservePauses: !change.silence }
+        : {}),
+    });
     fail("");
     tell("");
+  }
+  const styleKey = recordingScope
+    ? "ics:finish:v1:" + recordingScope
+    : undefined;
+  function styleAction(action: "save" | "load" | "remove") {
+    if (!styleKey) return;
+    fail("");
+    tell("");
+    try {
+      if (action === "remove") {
+        localStorage.removeItem(styleKey);
+        tell("Saved style removed from this browser.");
+      } else if (action === "save") {
+        if (
+          localStorage.getItem(styleKey) &&
+          !window.confirm("Replace the saved style for this profile?")
+        )
+          return;
+        localStorage.setItem(
+          styleKey,
+          JSON.stringify(reelStyle.parse(settings)),
+        );
+        tell("Style saved for this profile on this device.");
+      } else {
+        const raw = localStorage.getItem(styleKey);
+        if (!raw) {
+          tell("No saved style yet. Save your current settings first.");
+          return;
+        }
+        adjust(reelStyle.parse(JSON.parse(raw)));
+        tell("Style applied. Preview edits to check the result.");
+      }
+    } catch (error) {
+      reportFailure("video.style", error);
+      fail(
+        "Couldn’t access the saved style. Check browser storage or save a fresh style.",
+      );
+    }
   }
   function apply() {
     const change = instructions(command);
@@ -326,7 +373,7 @@ export default function FinishReel({
     }
     if (!Object.keys(change).length) {
       fail(
-        "Try faster, cinematic, remove pauses, highlight, add B-roll or under 30 seconds.",
+        "Try “balance my voice”, “keep my natural pauses”, “minimalist captions” or “under 30 seconds”.",
       );
       return;
     }
@@ -394,7 +441,7 @@ export default function FinishReel({
             track: true,
             highlight: settings.highlight,
             grade: "auto" as const,
-            silence: true,
+            silence: !settings.preservePauses,
             fillers: true,
           }
         : settings;
@@ -583,7 +630,9 @@ export default function FinishReel({
               )
             )
               return;
-            adjust(defaults);
+            configure(defaults);
+            fail("");
+            tell("");
             load(undefined);
             if (musicInput.current) musicInput.current.value = "";
             type("");
@@ -615,7 +664,10 @@ export default function FinishReel({
             </button>
           </div>
           <p className="hint">
-            Crop to portrait, follow motion, balance color, trim pauses and
+            Crop to portrait, follow motion, balance color,{" "}
+            {settings.preservePauses
+              ? "keep pauses and trim"
+              : "trim pauses and"}
             fillers, and caption speech.{" "}
             {words.length
               ? "Uses your current captions."
@@ -647,12 +699,45 @@ export default function FinishReel({
               </Link>
             )}
         </div>
+        {styleKey && (
+          <details className="panel">
+            <summary>My editing style</summary>
+            <p className="hint">
+              Reuse framing, color, speed, pause trimming, voice balance, music
+              settings and caption style for this profile. Only settings are
+              saved in this browser.
+            </p>
+            <div className="actions-inline">
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => styleAction("save")}
+              >
+                Save current style
+              </button>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => styleAction("load")}
+              >
+                Apply saved style
+              </button>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => styleAction("remove")}
+              >
+                Forget style
+              </button>
+            </div>
+          </details>
+        )}
         <label>
           Edit with text
           <input
             ref={commandInput}
             value={command}
-            placeholder="Widescreen, cinematic, under 30 seconds"
+            placeholder="Balance my voice, keep my natural pauses"
             onChange={(e) => type(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -748,6 +833,10 @@ export default function FinishReel({
             [
               "editorial",
               "Natural edit · steadier framing, softer color and room for pauses",
+            ],
+            [
+              "voiceBalance",
+              "Balance voice · soften rumble, even out speech and lower music under dialogue",
             ],
             ["track", "Follow movement and detail"],
             ["highlight", "Highlight words as they play"],
@@ -1089,6 +1178,25 @@ export default function FinishReel({
             </>
           )}
         </details>
+        <details className="panel">
+          <summary>
+            Before export ·{" "}
+            {notes.length ? notes.length + " to review" : "Timing review"}
+          </summary>
+          {notes.length ? (
+            <ul className="list-disc pl-5">
+              {notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : (
+            <p>No obvious timing issues in the transcript.</p>
+          )}
+          <p className="hint">
+            Preview the cut with sound. Check names, framing and the final
+            sentence.
+          </p>
+        </details>
         {canSave && (
           <label className="check">
             <input
@@ -1189,8 +1297,6 @@ export default function FinishReel({
               aspectRatio: hd.width + "/" + hd.height,
               objectFit: "contain",
               maxWidth: hd.width >= hd.height ? 640 : 330,
-              maxHeight: "max(190px, min(64svh, calc(100svh - 328px)))",
-              scrollMarginBottom: "144px",
             }}
             aria-label="Edited reel"
             ref={player}

@@ -22,15 +22,37 @@ export async function homeFlow(
     const skip = p.getByRole("button", { name: "Skip guide", exact: true });
     if (await skip.isVisible()) await skip.click();
     await shot("home");
-    for (const width of [320, 375]) {
+    for (const width of [320, 375, 430, 768]) {
       await p.setViewportSize({ width, height: 812 });
       await shot("home" + width);
+      assert.ok(
+        await p.evaluate(() => {
+          const targets = [
+            ...document.querySelectorAll(
+              ".studio-dock > *, .shell button.help-launch",
+            ),
+          ]
+            .map((el) => el.getBoundingClientRect())
+            .sort((a, b) => a.left - b.left);
+          return (
+            targets.length === 6 &&
+            targets.every(
+              (r, i) =>
+                r.width >= 44 &&
+                r.height >= 44 &&
+                r.right <= innerWidth + 0.1 &&
+                (!i || r.left >= targets[i - 1].right - 0.1),
+            )
+          );
+        }),
+      );
       assert.ok(
         await p.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
     }
+    await p.setViewportSize({ width: 375, height: 812 });
     const modal = p.getByRole("dialog", { name: "Create content" });
     for (const [label, format] of [
       [/Write a reel/, "Reel"],
@@ -160,6 +182,18 @@ export async function homeFlow(
         .getByLabel("Edit with text")
         .evaluate((el) => el === document.activeElement),
     );
+    await p
+      .getByLabel("Edit with text")
+      .fill("Balance my voice, keep my natural pauses");
+    await p.getByRole("button", { name: "Apply instructions" }).click();
+    const balance = p.getByLabel(/Balance voice/);
+    assert.ok(await balance.isChecked());
+    await p.getByText("My editing style", { exact: true }).click();
+    await p.getByRole("button", { name: "Save current style" }).click();
+    await balance.uncheck();
+    await p.getByRole("button", { name: "Apply saved style" }).click();
+    assert.ok(await balance.isChecked());
+    await p.getByRole("button", { name: "Forget style" }).click();
     await action("Captions").click();
     await p
       .locator("details[open] > summary")
@@ -196,6 +230,32 @@ export async function homeFlow(
       }),
     );
     await shot("cutpreview");
+    for (const [width, height] of [
+      [320, 568],
+      [812, 375],
+      [375, 812],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await player.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await shot("preview" + width);
+      assert.ok(
+        await player.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const dock = document
+            .querySelector(".studio-dock")!
+            .getBoundingClientRect();
+          const bar = document
+            .querySelector('[aria-label="Edit your reel"]')!
+            .getBoundingClientRect();
+          return (
+            rect.top >= Math.max(0, bar.bottom) - 1 &&
+            rect.bottom <= dock.top + 1 &&
+            document.documentElement.scrollWidth <= innerWidth
+          );
+        }),
+        "Unobstructed preview at " + width,
+      );
+    }
     await p.getByRole("button", { name: "Polish & preview" }).click();
     await p
       .getByText(/Preview ready without speech cleanup/)
@@ -212,6 +272,7 @@ export async function homeFlow(
     await p
       .getByText(/Preview ready. Check captions/)
       .waitFor({ timeout: 60000 });
+    assert.ok(!(await p.getByLabel("Trim quiet pauses").isChecked()));
     await action("Export").click();
     assert.ok(
       await p

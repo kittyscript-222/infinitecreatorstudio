@@ -64,8 +64,12 @@
   }
 }
 @media (max-height: 520px) {
+  :global(.shell) .editor,
+  .editor {
+    --top: 0px;
+  }
   .tools {
-    position: static;
+    position: relative;
   }
 }
 @container (max-width:580px) {
@@ -177,5 +181,30 @@
   }
   .adjust {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .editor button,
+  .editor summary,
+  .editor input[type="range"] {
+    min-height: 44px;
+  }
+  .editor :is(select, textarea, input[type="number"], input[type="text"]) {
+    font-size: 16px;
+  }
+  .editor :global(.finish-reel) video:global(.cut-source) {
+    max-height: min(68svh, calc(100svh - 256px - env(safe-area-inset-bottom)));
+    scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 900px) and (max-height: 520px) {
+  .editor :global(.finish-reel) video:global(.cut-source) {
+    max-height: calc(100svh - 100px - env(safe-area-inset-bottom));
+    scroll-margin-top: 12px;
+  }
+  .monitor video:global(.cut-source),
+  .monitor canvas:global(.cut-player) {
+    width: min(100%, 31svh);
   }
 }

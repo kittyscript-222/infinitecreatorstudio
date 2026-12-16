@@ -1,3 +1,4 @@
+import { stretch } from "./reel-audio";
 import type { Shot } from "./rough-cut";
 import type { Draft } from "./ai/model";
 
@@ -36,6 +37,8 @@ export function framing(
 }
 export type Settings = {
   editorial?: boolean;
+  voiceBalance?: boolean;
+  preservePauses?: boolean;
   format?: Format;
   fit?: boolean;
   silence: boolean;
@@ -95,18 +98,35 @@ export function instructions(text: string): Partial<Settings> {
     changes.transition = "fade";
   }
   if (/bright/.test(s)) changes.grade = "bright";
-  if (/natural|no filter/.test(s)) changes.grade = "natural";
+  if (/natural(?!\s+(?:pauses?|pacing|voice|speech))|no filter/.test(s))
+    changes.grade = "natural";
+  if (
+    /(?:clean|balance|level|enhance|polish)(?: up)? (?:my |the )?(?:audio|voice|speech|dialogue)/.test(
+      s,
+    )
+  )
+    changes.voiceBalance = true;
+  if (/(?:original|untouched|raw) (?:audio|voice|sound)/.test(s))
+    changes.voiceBalance = false;
+  if (/minimalist|editorial captions|subtle captions/.test(s)) {
+    changes.editorial = true;
+    changes.highlight = false;
+  }
   if (/hard cuts?|no transitions?/.test(s)) changes.transition = "cut";
   if (/faster|snappier|speed up/.test(s)) changes.speed = 1.2;
   if (/normal speed/.test(s)) changes.speed = 1;
   if (/silence|pauses|dead air/.test(s))
-    changes.silence = !/keep (the )?(silence|pauses|dead air)/.test(s);
+    changes.silence =
+      !/(?:keep|preserve|leave|do not (?:cut|trim|remove)|don[’']t (?:cut|trim|remove)) (?:(?:the|my|natural|intentional|all) )*(silence|pauses|dead air)/.test(
+        s,
+      );
   if (/filler|ums? and uhs?/.test(s))
     changes.fillers = !/keep (the )?filler/.test(s);
   if (/b[- ]?roll|cutaways/.test(s))
     changes.broll = !/no (b[- ]?roll|cutaways)/.test(s);
   if (/follow|track|reframe/.test(s)) changes.track = !/no tracking/.test(s);
-  if (/highlight|karaoke/.test(s)) changes.highlight = !/no highlight/.test(s);
+  if (/highlight|karaoke/.test(s))
+    changes.highlight = !/no (?:word )?(?:highlight|karaoke)/.test(s);
   if (/beat|sync/.test(s)) changes.musicSync = true;
   const length = s.match(
     /\b(under|shorter than|at most|to|limit to)?\s*(\d{1,2})\s*s(ec(ond)?s?)?\b/,
@@ -209,14 +229,13 @@ export function timeline(job: Job, pcm: Float32Array) {
     }
     const first = Math.round(duration * rate),
       last = Math.round((duration + length) * rate);
-    for (let j = first; j < last; j++) {
-      const sample = r.start * rate + (j - first) * s.speed,
-        k = Math.floor(sample);
-      const gain = Math.min(1, (j - first) / 192, (last - j) / 192);
-      sound[j] =
-        ((pcm[k] || 0) * (1 - (sample - k)) +
-          (pcm[k + 1] || 0) * (sample - k)) *
-        gain;
+    const samples = sound.subarray(first, last);
+    const begin = Math.round(r.start * rate);
+    if (s.speed === 1) samples.set(pcm.subarray(begin, begin + samples.length));
+    else stretch(pcm.subarray(begin, Math.round(end * rate)), samples);
+    for (let j = 0; j < Math.min(192, samples.length); j++) {
+      samples[j] *= j / 192;
+      samples[samples.length - 1 - j] *= j / 192;
     }
     duration += length;
   }

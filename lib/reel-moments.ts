@@ -195,7 +195,7 @@ export function moments(
     return true;
   });
   return [...first, ...sorted.filter((c) => !first.includes(c))]
-    .slice(0, 8)
+    .slice(0, 20)
     .sort((a, b) => b.score - a.score);
 }
 
@@ -253,4 +253,13 @@ export function trimMoment(original: Moment, from: number, to: number): Moment {
         .join(" ") || original.title,
     reason: "Custom trim · Preview the opening and ending before export.",
   };
+}
+
+// Each ranking request accepts two to eight candidates. Balance the pages
+// so nine or seventeen picks never leave a single unrankable clip.
+export function pickBatch(total: number, page: number) {
+  const pages = Math.max(1, Math.ceil(total / 8));
+  const size = Math.ceil(total / pages);
+  const first = page * size;
+  return { first, last: Math.min(first + size, total), pages };
 }

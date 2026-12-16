@@ -136,7 +136,7 @@ export const topics = [
     "/trends",
     "Planning",
     "Trend Radar",
-    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. Compare recent posts by measured interactions and reuse a topic in the editor. The optional YouTube chart shows US results across topics. The flame scores hook length, questions, direct address and numbers.",
+    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. Compare recent posts by measured interactions and reuse a topic in the editor. The optional YouTube chart shows US results across topics. The flame scores the selected hook. Expand Opening check to review writing flags or try a higher-scoring option.",
   ],
   [
     "/ideas",
@@ -154,7 +154,7 @@ export const topics = [
     "/reels",
     "Video",
     "Script, teleprompter and auto cut",
-    "Start a script below Quick cut. Edit the five beats, set the duration and save. Rehearse with Teleprompter. Add clips for Auto cut and check each match. Save a backup before rebuilding because trims may reset.",
+    "Start a script below Quick cut. Edit the five beats. Open Delivery to balance timing by word count or time your own read-through. Tap after each beat and apply your take to update the captions. Save before filming. Rehearse with Teleprompter. Add clips for Auto cut and check each match. Save a backup before rebuilding because trims may reset.",
   ],
   [
     "/reels",
@@ -400,6 +400,6 @@ export const topics = [
     "/carousels",
     "Create",
     "Set the layout for a slide",
-    "Choose a numbered slide below the preview, then open its layout controls. Change text position, alignment, scale and photo shading. Reset removes only that slide’s overrides. Duplicating or reordering keeps its layout.",
+    "Open Slide readability to check contrast and split long slides. Find and replace previews wording changes across slides and the caption. Previous versions lets you restore individual lines. Choose a numbered slide below the preview, then open its layout controls. Change text position, alignment, scale and photo shading. Reset removes only that slide’s overrides. Duplicating or reordering keeps its layout.",
   ],
 ] as const;

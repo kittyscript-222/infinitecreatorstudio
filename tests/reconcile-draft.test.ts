@@ -180,3 +180,108 @@ test("layouts follow the slide and concurrent reordering requires conflict resol
   assert.equal(result.draft.lines[0], a.lines[0]);
   assert.equal(reconcileDraft(a, b, c, true).draft.style.layouts, undefined);
 });
+
+import {
+  fitBeats,
+  fromReading,
+  paceReview,
+  splitSlide,
+  replaceCopy,
+  readableInk,
+} from "../lib/draft-polish";
+import { contrast } from "../lib/design";
+import { openingReview, bestOpeningScore } from "../lib/radar";
+import { check } from "../lib/ai/model";
+import { subtitles } from "../lib/render";
+test("timing is whole-second, bounded and respects highly unequal beats", () => {
+  for (let duration = 15; duration <= 60; duration++) {
+    const lines = [
+      "One",
+      "One two",
+      "This is a detailed explanation of the entire method",
+      "One",
+      "One",
+    ];
+    const cuts = fitBeats(lines, duration)!;
+    const d = { ...base, lines, cuts, duration };
+    assert.equal(check(d), "");
+    const review = paceReview(d, 150);
+    assert.equal(
+      review.reduce((n, b) => n + b.seconds, 0),
+      duration,
+    );
+    assert.ok(review[2].seconds > review[1].seconds);
+  }
+  assert.equal(fitBeats(["", "a", "b", "c", "d"], 30), undefined);
+});
+test("rehearsal keeps real time, rejects colliding cues and carries into subtitles", () => {
+  const timing = fromReading([3.1, 8.1, 12.7, 18, 21.4]);
+  assert.deepEqual(timing, { duration: 21, cuts: [3, 8, 13, 18] });
+  assert.match(
+    subtitles({ ...base, ...timing }),
+    /00:00:13,000 --> 00:00:18,000/,
+  );
+  for (const bad of [
+    [1, 2, 3, 4, 10],
+    [1, 1.1, 5, 10, 20],
+    [2, 4, 6, 8, 61],
+    [1, 2, 3, 19.8, 20],
+    [1, 2, NaN, 4, 25],
+  ])
+    assert.equal(fromReading(bad), undefined);
+});
+test("splitting a slide keeps sentences, the photo crop and surrounding layouts", () => {
+  const lines = [
+    "One",
+    "We closed the shop. We took the train.",
+    "three",
+    "four",
+    "five",
+    "six",
+  ];
+  const crop = { ...slideDefaults, focusX: 22 };
+  const deck: Draft = {
+    ...base,
+    lines,
+    kind: "carousel",
+    style: { ...base.style, layouts: [null, crop, slideDefaults] },
+  };
+  const split = splitSlide(deck, 1)!;
+  assert.deepEqual(split.lines.slice(1, 3), [
+    "We closed the shop.",
+    "We took the train.",
+  ]);
+  assert.deepEqual(split.style.layouts?.slice(1, 4), [
+    crop,
+    crop,
+    slideDefaults,
+  ]);
+  assert.equal(
+    splitSlide({ ...deck, lines: Array(10).fill(lines[1]) }, 2),
+    undefined,
+  );
+  assert.equal(splitSlide(base, 1), undefined);
+  assert.equal(deck.lines.length, 6);
+});
+test("replacement is literal, optionally skips caption and undoes as one change", () => {
+  const d = {
+    ...base,
+    caption: "Hook",
+    lines: ["Hook", "Hook again", ...base.lines.slice(2)],
+  };
+  const { next, count } = replaceCopy(d, "Hook", "$&", false);
+  assert.equal(count, 2);
+  assert.equal(next.caption, "Hook");
+  assert.equal(next.lines[0], "$&");
+  assert.equal(replaceCopy(d, "Hook", "New", true).count, 3);
+  assert.deepEqual(step(edit(startEdits(d), next, "", 1), "undo").data, d);
+  for (let i = 0; i < 256; i++) {
+    const paper = "#" + i.toString(16).padStart(2, "0").repeat(3);
+    assert.ok(contrast([paper, readableInk(paper)]) >= 4.5);
+  }
+});
+test("opening scores reflect a selected line and sorting uses the best available option", () => {
+  const options = ["Unlock your potential", "I moved the lamp three feet."];
+  assert.ok(openingReview(options[0]).score < openingReview(options[1]).score);
+  assert.equal(bestOpeningScore(options), openingReview(options[1]).score);
+});

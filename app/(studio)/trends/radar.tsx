@@ -15,7 +15,8 @@ import {
   LayoutGrid,
   Radar,
 } from "lucide-react";
-import { formats, hookScore } from "@/lib/radar";
+import OpeningCheck from "../opening-check";
+import { formats, openingReview, bestOpeningScore } from "@/lib/radar";
 import { platform, intents, type Draft } from "@/lib/ai/model";
 import type { pieces } from "@/lib/db/schema";
 import { costs } from "@/lib/credits";
@@ -262,8 +263,12 @@ export default function RadarIndex({
         ),
       ),
   );
-  if (order === "hook")
-    cards.sort((a, b) => hookScore(b.hooks) - hookScore(a.hooks));
+  if (order === "hook") {
+    const scores = new Map(
+      cards.map((card) => [card.id, bestOpeningScore(card.hooks)]),
+    );
+    cards.sort((a, b) => scores.get(b.id)! - scores.get(a.id)!);
+  }
   if (order === "recent")
     cards.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   const matches =
@@ -328,7 +333,7 @@ export default function RadarIndex({
             <option value="default">Recommended order</option>
             <option value="personal">For you</option>
             <option value="recent">Latest research</option>
-            <option value="hook">Strongest writing</option>
+            <option value="hook">Best available opening</option>
             <option value="proof">Most source links</option>
           </select>
           <select
@@ -354,8 +359,8 @@ export default function RadarIndex({
         </div>
       </details>
       <div className="radar-key">
-        Choose a hook to repurpose. Flame scores rate the writing. Web research
-        includes sources.
+        Choose a hook to repurpose. The flame rates your selected line. Sorting
+        compares each card’s best opening. Web research includes sources.
       </div>
       {localOnly && (
         <p>Browser storage unavailable. Dismissals may reset on reload.</p>
@@ -399,7 +404,7 @@ export default function RadarIndex({
             [c.date ? "from" : "example"]: c.id,
             hook: String(chosen),
           });
-          const score = hookScore(c.hooks);
+          const score = openingReview(c.hooks[chosen]).score;
           const mark = c.id + ":" + chosen;
           return (
             <article className="panel radar-card" key={c.id}>
@@ -412,11 +417,11 @@ export default function RadarIndex({
                 <span className={"radar-goal " + c.intent}>{c.intent}</span>
                 <span
                   className="radar-score"
-                  title="Hook score based on length, questions, direct address and numbers"
-                  aria-label={"Hook score " + score + " out of 100"}
+                  title="Selected opening · Hook Lab writing checklist"
+                  aria-label={"Hook score " + score + " out of 10"}
                 >
                   <Flame size={15} />
-                  {score}
+                  {score}/10
                 </span>
               </div>
               <h2>{c.title}</h2>
@@ -450,6 +455,11 @@ export default function RadarIndex({
                   </button>
                 ))}
               </div>
+              <OpeningCheck
+                options={c.hooks}
+                chosen={chosen}
+                pick={(n) => pick({ ...hook, [c.id]: n })}
+              />
               <div className="radar-actions">
                 <span className="radar-state">
                   {fresh === c.id

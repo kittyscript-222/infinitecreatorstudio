@@ -1,3 +1,4 @@
+import { reviewOpening } from "./editorial-lab";
 import type { Draft } from "./ai/model";
 
 type Example = readonly [
@@ -459,14 +460,15 @@ export const formats = examples.map(
     note,
   }),
 );
-export function hookScore(hooks: string[]) {
+export function openingReview(text: string) {
   return (
-    hooks.reduce(
-      (s, h) => s + (h.trim().split(/\s+/).length <= 11 ? 20 : 10),
-      0,
-    ) +
-    (hooks.some((h) => h.endsWith("?")) ? 15 : 0) +
-    (hooks.some((h) => /\b(you|your)\b/i.test(h)) ? 15 : 0) +
-    (hooks.some((h) => /\d|\b(one|two|three|five|seven)\b/i.test(h)) ? 10 : 0)
+    reviewOpening(text, [], "", "") ?? {
+      score: 0,
+      words: text.trim() ? 1 : 0,
+      flags: ["Add enough detail to compare this opening."],
+    }
   );
+}
+export function bestOpeningScore(options: string[]) {
+  return Math.max(0, ...options.map((line) => openingReview(line).score));
 }

@@ -126,6 +126,29 @@ export async function agencyFlow(
     [new URL(page.url()).pathname.split("/").at(-1), workspace],
   );
   assert.equal(saved.rows[0].data.lines[0], "I moved the lamp three feet.");
+  await page.getByText("Find and replace", { exact: true }).click();
+  await page.getByLabel("Find exact text").fill("lamp");
+  await page.getByLabel("Replace with", { exact: true }).fill("camera");
+  await page.getByRole("button", { name: /Replace [0-9]+ match/ }).click();
+  const hook = page.locator("#draft-line-0");
+  assert.equal(await hook.inputValue(), "I moved the camera three feet.");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  assert.equal(await hook.inputValue(), "I moved the lamp three feet.");
+  const longLine = Array(3)
+    .fill("The first thing I noticed was how quiet the room felt.")
+    .join(" ");
+  await page.locator("#draft-line-1").fill(longLine);
+  await page.getByText(/^Slide readability ·/).click();
+  await page.getByRole("button", { name: "Split slide 2 here" }).click();
+  assert.equal(
+    [
+      await page.locator("#draft-line-1").inputValue(),
+      await page.locator("#draft-line-2").inputValue(),
+    ].join(" "),
+    longLine,
+  );
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.goto(origin + "/director", { waitUntil: "networkidle" });
   await lab
     .getByRole("textbox")
@@ -139,6 +162,45 @@ export async function agencyFlow(
   );
   await page.getByRole("button", { name: "Release opening" }).click();
   assert.equal(await fixed.count(), 0);
+  await page
+    .locator("form.composer")
+    .getByRole("button", { name: "Write reel script", exact: true })
+    .click();
+  await page.waitForURL(/reels\/[0-9a-f-]+$/);
+  await page.getByText(/^Delivery ·/).click();
+  await page
+    .getByRole("button", { name: "Time my delivery", exact: true })
+    .click();
+  const reader = page.getByRole("dialog", { name: "Time my delivery" });
+  await reader.getByRole("button", { name: "Start timing" }).click();
+  await reader.getByRole("button", { name: "Back to writing" }).click();
+  if (process.env.TEST_REAL_READING) {
+    await page
+      .getByRole("button", { name: "Time my delivery", exact: true })
+      .click();
+    await reader.getByRole("button", { name: "Start timing" }).click();
+    for (let i = 0; i < 5; i++) {
+      await page.waitForTimeout(3200);
+      await reader
+        .getByRole("button", { name: i === 4 ? "Finish timing" : "Next cue" })
+        .click();
+    }
+    const take = page.getByRole("button", { name: /Apply [0-9]+s take/ });
+    const seconds = (await take.innerText()).match(/[0-9]+/)![0];
+    await take.click();
+    assert.equal(
+      await page.getByLabel("Length in seconds").inputValue(),
+      seconds,
+    );
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+  }
+  await page.getByRole("button", { name: /Balance timing within/ }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByText(/Saved · v2$/).waitFor();
+  await page.getByText("Previous versions", { exact: true }).click();
+  await page.getByText("Compare copy and timing", { exact: true }).click();
+  await page.getByRole("button", { name: "Restore timing only" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.goto(origin + "/director", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Assistant", exact: true }).click();
   const assistant = page.getByRole("dialog", { name: "Studio assistant" });

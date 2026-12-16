@@ -1,4 +1,5 @@
 "use client";
+import { CompareVersion, Delivery, SlideReview, Replace } from "./draft-polish";
 import ArtDirection from "./art-direction";
 import { Rate } from "@/app/feedback-center";
 import { reportFailure, withReference } from "@/lib/failures";
@@ -560,12 +561,20 @@ export default function Editor({
                   set({ ...d, duration: Number(e.target.value), cuts: null })
                 }
               >
-                {[15, 30, 45, 60].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
+                {Array.from({ length: 46 }, (_, index) => 15 + index).map(
+                  (v) => (
+                    <option key={v}>{v}</option>
+                  ),
+                )}
               </select>
             </label>
           )}
+          {reel ? (
+            <Delivery draft={d} locked={locked} apply={set} />
+          ) : (
+            <SlideReview draft={d} locked={locked} apply={set} select={go} />
+          )}
+          <Replace draft={d} locked={locked} apply={set} />
           {d.lines.map((v, j) => {
             const number = j + 1;
             const controls = [
@@ -690,6 +699,12 @@ export default function Editor({
                 <p>
                   v{h.version} · {h.data.lines[0]}
                 </p>
+                <CompareVersion
+                  draft={d}
+                  saved={h.data}
+                  apply={set}
+                  locked={locked}
+                />
                 <button
                   className="secondary small"
                   disabled={busy || cutBusy || !!latest}

@@ -38,6 +38,9 @@ export async function radarFlow(context: BrowserContext, origin: string) {
         .waitFor({ timeout: 10000 });
     };
     await first.getByText(/Try this between/).click();
+    const openingScore = await first.locator(".radar-score").innerText();
+    await first.getByText(/^Opening check ·/).click();
+    await first.getByText(/It cannot predict reach/).waitFor();
     await save(0);
     await save(1);
     await first.getByText("Create ideas").click();
@@ -94,6 +97,10 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await button("Find ideas").click();
     await page.waitForURL(/origin=radar/);
     assert.equal(await ideas.count(), 1);
+    assert.equal(
+      await ideas.getByLabel("Hook score").innerText(),
+      openingScore.trim(),
+    );
     await ideas.getByText("Build a week from this idea").click();
     await page.waitForURL("**/week?idea=*");
     const replacePlan = (d: Dialog) => d.accept();

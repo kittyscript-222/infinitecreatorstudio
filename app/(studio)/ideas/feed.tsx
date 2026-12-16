@@ -15,7 +15,8 @@ import {
   X,
 } from "lucide-react";
 import type { Draft } from "@/lib/ai/model";
-import { hookScore } from "@/lib/radar";
+import OpeningCheck from "../opening-check";
+import { openingReview } from "@/lib/radar";
 const icons = { Instagram: Camera, TikTok: Music2, YouTube: Play };
 
 export default function Feed({
@@ -215,13 +216,18 @@ export default function Feed({
                   <Icon size={16} />
                   {d.platform}
                   <span
-                    title="Hook score based on length, questions, direct address and numbers"
+                    title="Selected opening · Hook Lab writing checklist"
                     aria-label="Hook score"
                   >
-                    {hookScore(d.variants)}
+                    {openingReview(hook).score}/10
                   </span>
                 </div>
                 <h2>“{hook}”</h2>
+                <OpeningCheck
+                  options={options}
+                  chosen={index + 1}
+                  pick={(n) => select((prev) => ({ ...prev, [id]: n - 1 }))}
+                />
                 <h3>{d.topic}</h3>
                 <details>
                   <summary>Collection · {groups[id] || "Add"}</summary>

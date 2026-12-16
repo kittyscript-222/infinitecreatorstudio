@@ -1,0 +1,42 @@
+.slide {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.tools label {
+  margin-right: auto;
+  font-size: 14px;
+  font-weight: 500;
+}
+.tools button.control {
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  border: 1px solid transparent;
+  padding: 0;
+  width: 36px;
+  min-height: 36px;
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+}
+.tools button.control:hover:enabled,
+.tools button.control:focus-visible {
+  color: var(--blue);
+  background: #eff4ff;
+  border-color: #d7e2fa;
+}
+.slide:focus-within textarea {
+  border-color: var(--blue);
+}
+@media (pointer: coarse) {
+  .tools button.control {
+    width: 40px;
+    min-height: 42px;
+  }
+}

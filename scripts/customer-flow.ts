@@ -223,12 +223,40 @@ export async function customerFlow(
     await modal.getByText(/Customize · Grow/).waitFor();
     await page.keyboard.press("Escape");
     await page.goto(draftUrl, { waitUntil: "networkidle" });
+    const slide = (n: number) => page.getByLabel("Slide " + n, { exact: true });
+    const second = await slide(2).inputValue();
+    const third = await slide(3).inputValue();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await button("Move slide 2 down").click();
+    assert.equal(await slide(3).inputValue(), second);
+    assert.equal(await slide(2).inputValue(), third);
+    await shot("slide-order");
+    await button("Undo").click();
+    assert.equal(await slide(2).inputValue(), second);
+    await button("Redo").click();
+    assert.equal(await slide(3).inputValue(), second);
+    await button("Undo").click();
+    if (await button("Duplicate slide 2").isEnabled()) {
+      await button("Duplicate slide 2").click();
+      assert.equal(await slide(3).inputValue(), second);
+      await button("Remove slide 3").click();
+      assert.equal(await slide(3).inputValue(), third);
+      await button("Add after slide 2").click();
+      assert.equal(await slide(3).inputValue(), "");
+      assert.ok(await button("Save changes").isDisabled());
+      await button("Undo").click();
+    }
+    await page.setViewportSize({ width: 1360, height: 940 });
     await reader.selectOption("");
     await button("Save changes").click();
     await page
       .getByText(/Saved · v2/)
       .first()
       .waitFor();
+    await button("Undo").click();
+    assert.equal(await reader.inputValue(), id);
+    await button("Redo").click();
+    assert.equal(await reader.inputValue(), "");
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await reader.inputValue(), "");
     await open("/performance");

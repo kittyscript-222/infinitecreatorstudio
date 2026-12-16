@@ -36,6 +36,13 @@ export function reconcileDraft(
   const local = mine.style,
     old = base.style,
     remote = saved.style;
+  // Slides have no persistent IDs. A moved line makes a positional merge
+  // unsafe because choosing a single conflicting field can duplicate it.
+  const moved = (draft: Draft) =>
+    draft.kind === "carousel" &&
+    draft.lines.some(
+      (line, i) => line !== base.lines[i] && base.lines.includes(line),
+    );
   const draft: Draft = {
     ...saved,
     ...combine("Customer profile", reader(base), reader(mine), reader(saved)),
@@ -49,7 +56,9 @@ export function reconcileDraft(
     caption: combine("Caption", base.caption, mine.caption, saved.caption),
     lines:
       base.lines.length === mine.lines.length &&
-      saved.lines.length === mine.lines.length
+      saved.lines.length === mine.lines.length &&
+      !moved(mine) &&
+      !moved(saved)
         ? mine.lines.map((line, i) =>
             combine(
               (mine.kind === "reel" ? "Beat " : "Slide ") + (i + 1),

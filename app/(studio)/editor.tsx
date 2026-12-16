@@ -13,7 +13,25 @@ import Link from "next/link";
 import { beats, paths, score, editable, check } from "@/lib/ai/model";
 import { draw, picture, download, exportSlides, subtitles } from "@/lib/render";
 import { saveDraft, listPhotos } from "./create";
-import { Download } from "lucide-react";
+import {
+  arrange,
+  edit,
+  savedEdit,
+  startEdits,
+  step,
+  type SlideAction,
+} from "@/lib/draft-edits";
+import sequence from "./sequence.module.css";
+import {
+  Download,
+  ArrowUp,
+  ArrowDown,
+  Copy,
+  Plus,
+  Trash2,
+  Undo2,
+  Redo2,
+} from "lucide-react";
 import {
   draftSignature,
   reconcileDraft,
@@ -55,13 +73,28 @@ export default function Editor({
     ),
     [scheduled, schedule] = useState(item.scheduledFor),
     [latest, conflict] = useState<Revision & { scheduledFor: Date | null }>(),
-    [d, set] = useState(item.data),
-    [i, go] = useState(0),
+    [timeline, update] = useState(() => startEdits(item.data)),
+    [selected, go] = useState(0),
     [busy, wait] = useState(false),
     [exportStatus, setExportStatus] = useState(""),
     [error, say] = useState(""),
     [broken, fail] = useState(false),
     [clip, load] = useState("");
+  const d = timeline.data,
+    i = Math.min(selected, d.lines.length - 1);
+  function set(data: typeof d, group = "") {
+    const at = Date.now();
+    update((s) => edit(s, data, group, at));
+  }
+  function moveSlide(index: number, action: SlideAction) {
+    const result = arrange(d.lines, index, action);
+    if (!result) return;
+    set({ ...d, lines: result.lines });
+    go(result.index);
+    requestAnimationFrame(() =>
+      document.getElementById("draft-line-" + result.index)?.focus(),
+    );
+  }
   const [focus, frame] = useState(50),
     [punch, zoom] = useState(false),
     [mp4, format] = useState(false);
@@ -84,7 +117,8 @@ export default function Editor({
       ? reconcileDraft(history[0].data, d, latest.data, true).draft
       : merge.draft;
     record(withCurrent(latest, history));
-    set(next);
+    update(startEdits(next));
+    remember(undefined);
     schedule(latest.scheduledFor);
     go(0);
     conflict(undefined);
@@ -120,10 +154,23 @@ export default function Editor({
   useEditExit(() => !reel && dirty);
   const change = (index: number, value: string) => {
     go(index);
-    set({ ...d, lines: d.lines.map((v, j) => (j === index ? value : v)) });
+    set(
+      { ...d, lines: d.lines.map((v, j) => (j === index ? value : v)) },
+      "line" + index,
+    );
   };
   const restyle = (v: Partial<typeof style>) =>
-    set({ ...d, style: { ...style, ...v } });
+    set(
+      { ...d, style: { ...style, ...v } },
+      v.size !== undefined
+        ? "size"
+        : v.palette
+          ? "palette" +
+            v.palette.findIndex(
+              (color, index) => color !== style.palette[index],
+            )
+          : "",
+    );
   const [undo, remember] = useState<{
     before: typeof d;
     applied: Pick<typeof d, "lines" | "caption">;
@@ -164,7 +211,7 @@ export default function Editor({
           const saved = r.data;
           record(withCurrent({ version: r.version, data: saved }, history));
           // Keep any edits typed while the request was in flight.
-          set((current) => (current === d ? saved : current));
+          update((s) => savedEdit(s, d, saved));
           schedule(null);
         }
       } else if (reel) download(new Blob([subtitles(d)]), "captions.srt");
@@ -185,6 +232,15 @@ export default function Editor({
       setExportStatus("");
       wait(false);
     }
+  }
+  const locked = busy || cutBusy || !!latest;
+  function travel(direction: "undo" | "redo") {
+    if (locked) return;
+    const next = step(timeline, direction);
+    if (next === timeline) return;
+    const changed = next.data.lines.findIndex((line, j) => line !== d.lines[j]);
+    go(changed < 0 ? Math.min(i, next.data.lines.length - 1) : changed);
+    update(next);
   }
   return (
     <>
@@ -427,6 +483,27 @@ export default function Editor({
             <span className="eyebrow">Sequence</span>
             <IntentChip intent={d.intent} />
           </div>
+          <div className="actions-inline">
+            <button
+              className="secondary small"
+              disabled={locked || !timeline.past.length}
+              onClick={() => travel("undo")}
+            >
+              <Undo2 size={16} />
+              Undo
+            </button>
+            <button
+              className="secondary small"
+              disabled={locked || !timeline.future.length}
+              onClick={() => travel("redo")}
+            >
+              <Redo2 size={16} />
+              Redo
+            </button>
+            {!reel && (
+              <span aria-live="polite">{d.lines.length} slides · 6–10</span>
+            )}
+          </div>
           {reel && (
             <label>
               Length in seconds
@@ -442,32 +519,81 @@ export default function Editor({
               </select>
             </label>
           )}
-          {d.lines.map((v, j) => (
-            <label key={j} className={j === i ? "blue" : ""}>
-              {reel
-                ? times[j].name +
-                  " · " +
-                  times[j].start +
-                  "–" +
-                  times[j].end +
-                  "s"
-                : "Slide " + (j + 1)}
-              <textarea
-                value={v}
-                rows={2}
-                maxLength={240}
-                onFocus={() => go(j)}
-                onChange={(e) => change(j, e.target.value)}
-              />
-            </label>
-          ))}
+          {d.lines.map((v, j) => {
+            const number = j + 1;
+            const controls = [
+              ["up", ArrowUp, "Move slide " + number + " up", j === 0],
+              [
+                "down",
+                ArrowDown,
+                "Move slide " + number + " down",
+                number === d.lines.length,
+              ],
+              [
+                "insert",
+                Plus,
+                "Add after slide " + number,
+                d.lines.length >= 10,
+              ],
+              [
+                "duplicate",
+                Copy,
+                "Duplicate slide " + number,
+                d.lines.length >= 10,
+              ],
+              ["remove", Trash2, "Remove slide " + number, d.lines.length <= 6],
+            ] as const;
+            return (
+              <div key={j} className={sequence.slide}>
+                <div className={sequence.tools}>
+                  <label
+                    htmlFor={"draft-line-" + j}
+                    className={j === i ? "blue" : ""}
+                  >
+                    {reel
+                      ? times[j].name +
+                        " · " +
+                        times[j].start +
+                        "–" +
+                        times[j].end +
+                        "s"
+                      : "Slide " + number}
+                  </label>
+                  {!reel &&
+                    controls.map(([action, Icon, label, disabled]) => (
+                      <button
+                        key={action}
+                        type="button"
+                        className={sequence.control}
+                        title={label}
+                        aria-label={label}
+                        disabled={locked || disabled}
+                        onClick={() => moveSlide(j, action)}
+                      >
+                        <Icon size={16} />
+                      </button>
+                    ))}
+                </div>
+                <textarea
+                  id={"draft-line-" + j}
+                  value={v}
+                  rows={2}
+                  maxLength={240}
+                  onFocus={() => go(j)}
+                  onChange={(e) => change(j, e.target.value)}
+                />
+              </div>
+            );
+          })}
           <label>
             Caption
             <textarea
               rows={6}
               maxLength={1600}
               value={d.caption}
-              onChange={(e) => set({ ...d, caption: e.target.value })}
+              onChange={(e) =>
+                set({ ...d, caption: e.target.value }, "caption")
+              }
             />
           </label>
           <Rate area="Caption" />
@@ -576,7 +702,7 @@ export default function Editor({
                       onChange={(e) => {
                         const cuts = times.slice(1).map((b) => b.start);
                         cuts[j] = Number(e.target.value);
-                        set({ ...d, cuts });
+                        set({ ...d, cuts }, "timing" + j);
                       }}
                     />
                   </label>

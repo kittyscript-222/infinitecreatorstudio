@@ -124,7 +124,7 @@ export const topics = [
     "/carousels",
     "Design",
     "Build and export a carousel",
-    "Choose Speak your carousel, start dictation, then stop and review the transcript. Select Use transcript and Build carousel. The free option splits your words into slides. Use AI to rewrite them. Your browser may process audio remotely. Edit each slide, keeping the opening hook under 12 words. Review your caption and save changes. Export the PNG bundle and check the images in order before posting.",
+    "Choose Speak your carousel, start dictation, then stop and review the transcript. Select Use transcript and Build carousel. The free option splits your words into slides. Use AI to rewrite them. Your browser may process audio remotely. Edit each slide, keeping the opening hook under 12 words. Use the arrows above a slide to move it, the plus to insert a slide, or the copy and trash icons to duplicate or remove it. Keep 6 to 10 slides. Undo and Redo work across saves until you leave the editor or combine team edits. Review your caption and save changes. Export the PNG bundle and check the images in order before posting.",
   ],
   [
     "/carousels",

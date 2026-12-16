@@ -105,7 +105,7 @@ export function campaigns(user: string, w: string) {
       run(async (tx, role) => {
         if (
           role === "member" ||
-          !campaignReady() ||
+          !campaignReady(w) ||
           !z.uuid().safeParse(id).success
         )
           return false;

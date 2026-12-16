@@ -102,6 +102,14 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       journey: {
         days: [0, 3, 8],
         signupTag: "readers",
+        branches: [
+          {
+            tag: "readers",
+            subject: "Reader update",
+            message: "Thanks for reading",
+          },
+          { tag: "readers" },
+        ],
         gift: "https://example.test/guide",
       },
     };
@@ -147,13 +155,75 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   const email = "reader@example.test";
   const mails: string[] = [];
   const deliver: typeof fetch = async (_, init) => {
-    mails.push(JSON.parse(String(init?.body)).html);
+    const payload = JSON.parse(String(init?.body));
+    if (mails.length < 2) {
+      assert.equal(payload.from, "client@example.test");
+      assert.equal(payload.reply_to, "team@example.test");
+    }
+    mails.push(payload.html);
     return Response.json({ id: randomUUID() });
   };
   const drain = async () => {
     for (const job of (await dueMail()).filter((j) => j.workspace === w))
       await dispatch(job, deliver);
   };
+  process.env.CAMPAIGNS_ENABLED = "false";
+  await signup(handle, email);
+  await drain();
+  assert.equal(mails.length, 0);
+  await t.test(
+    "confirmation-only lists work while marketing is disabled and never create a welcome backlog",
+    async () => {
+      const single = await make();
+      const simple = "plain-" + randomUUID().slice(0, 8);
+      assert.ok(
+        await store(single.person.id, single.id).save(
+          { ...page, handle: simple, journey: {}, welcome: ["", "", ""] },
+          0,
+        ),
+      );
+      await signup(simple, email);
+      const jobs = (await dueMail()).filter((j) => j.workspace === single.id);
+      assert.equal(jobs.length, 1);
+      let html = "";
+      await dispatch(jobs[0], async (_, init) => {
+        html = JSON.parse(String(init?.body)).html;
+        return Response.json({ id: randomUUID() });
+      });
+      const params = new URL(
+        html.split('href="')[1].split('"')[0].replaceAll("&amp;", "&"),
+      ).searchParams;
+      assert.ok(
+        await respond(
+          "confirm",
+          single.id,
+          params.get("target")!,
+          params.get("code")!,
+        ),
+      );
+      assert.equal(
+        (
+          await root.query(
+            "select id from mail_jobs where workspace_id=$1 and kind like 'welcome%'",
+            [single.id],
+          )
+        ).rowCount,
+        0,
+      );
+    },
+  );
+  Object.assign(process.env, {
+    CAMPAIGNS_ENABLED: "true",
+    RESEND_WEBHOOK_SECRET: "whsec_" + Buffer.alloc(32, 2).toString("base64"),
+    MAILING_ADDRESS: "Test address",
+    WORKSPACE_EMAIL_SENDERS: JSON.stringify({
+      [w]: {
+        from: "client@example.test",
+        address: "Client address",
+        replyTo: "team@example.test",
+      },
+    }),
+  });
   await Promise.all([signup(handle, email), signup(handle, email)]);
   await drain();
   assert.equal(mails.length, 1);
@@ -186,6 +256,17 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
     ).rows,
     [{ days: 3 }, { days: 8 }],
   );
+  assert.match(mails[1], /Client address/);
+  await root.query(
+    "update mail_jobs set due=now() where workspace_id=$1 and kind='welcome2'",
+    [w],
+  );
+  await drain();
+  assert.equal(mails.length, 3);
+  assert.match(mails[2], /Thanks for reading/);
+  assert.match(mails[2], /Reader update/);
+  mails.pop();
+  delete process.env.WORKSPACE_EMAIL_SENDERS;
   const account = "acct_" + randomUUID();
   await root.query(
     "update shops set account=$2,ready=true where workspace_id=$1",
@@ -954,6 +1035,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       assert.ok(draft);
       assert.equal((await campaigns(b.person.id, b.id).list()).length, 0);
       const at = new Date(Date.now() + 3600000).toISOString().slice(0, 16);
+      process.env.CAMPAIGNS_ENABLED = "false";
       assert.equal(await api.schedule(draft, at, "UTC"), false);
       const secret = Buffer.alloc(32, 2);
       Object.assign(process.env, {

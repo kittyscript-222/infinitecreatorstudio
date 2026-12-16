@@ -157,6 +157,7 @@ export default function Editor({
                   />
                 </label>
               )}
+              {i > 0 && <strong>Default follow-up</strong>}
               <label>
                 Subject
                 <input
@@ -174,6 +175,45 @@ export default function Editor({
                   defaultValue={p.welcome[i]}
                 />
               </label>
+              {i > 0 && (
+                <details open={!!p.journey.branches[i - 1].tag}>
+                  <summary>Customize this follow-up by tag</summary>
+                  <div className="fields">
+                    <p className="hint">
+                      People with this tag at send time get the alternate
+                      message instead. Leave its message blank to skip them.
+                      Everyone else gets the default above.
+                    </p>
+                    <label>
+                      If the subscriber has this tag
+                      <input
+                        maxLength={40}
+                        name={"tag" + i}
+                        defaultValue={p.journey.branches[i - 1].tag}
+                        placeholder="e.g. workshop"
+                      />
+                    </label>
+                    <label>
+                      Alternate subject
+                      <input
+                        name={"subject" + i}
+                        maxLength={140}
+                        defaultValue={p.journey.branches[i - 1].subject}
+                        placeholder="Use the default subject"
+                      />
+                    </label>
+                    <label>
+                      Alternate message
+                      <textarea
+                        name={"body" + i}
+                        rows={3}
+                        maxLength={1200}
+                        defaultValue={p.journey.branches[i - 1].message}
+                      />
+                    </label>
+                  </div>
+                </details>
+              )}
             </div>
           ))}
         </details>

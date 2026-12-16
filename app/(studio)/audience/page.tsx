@@ -4,7 +4,7 @@ import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import StudioEmpty from "@/app/studio-empty";
 import { kit, kitReady } from "@/lib/commerce/kit";
-import { deliveryReady } from "@/lib/commerce/mail";
+import { campaignReady } from "@/lib/commerce/mail";
 import Link from "next/link";
 import Pager, { pageNumber, pageSize } from "../pager";
 import Shell from "@/app/shell";
@@ -104,7 +104,8 @@ export default async function Page({
       </div>
       <p>
         Record permission and where it came from. Instagram conversations never
-        add someone to this list. {!deliveryReady() && "Email delivery is off."}{" "}
+        add someone to this list.{" "}
+        {!campaignReady(id) && "Marketing emails are paused."}{" "}
         <Link className="blue" href="/store">
           Set up double opt-in →
         </Link>

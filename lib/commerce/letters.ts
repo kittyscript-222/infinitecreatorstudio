@@ -56,11 +56,19 @@ export const palette = {
   Editorial: "#753454",
   Forest: "#186456",
 };
+const branch = z
+  .object({
+    tag: tag.default(""),
+    subject: line.default(""),
+    message: z.string().trim().max(1200).default(""),
+  })
+  .refine((v) => !!v.tag || (!v.subject && !v.message));
 export const journey = z
   .object({
     headline: line.default("Stay in touch"),
     intro: z.string().trim().max(450).default(""),
     signupTag: tag.default(""),
+    branches: z.tuple([branch, branch]).prefault([{}, {}]),
     gift: secureLink.default(""),
     subjects: z
       .array(line)

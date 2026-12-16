@@ -8,7 +8,7 @@ import Shell from "@/app/shell";
 import { context } from "@/lib/context";
 import { store, money } from "@/lib/commerce/store";
 import { stripe, onboarding, canSell } from "@/lib/commerce/payments";
-import { deliveryReady } from "@/lib/commerce/mail";
+import { deliveryReady, campaignReady } from "@/lib/commerce/mail";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import Editor from "./editor";
@@ -65,6 +65,11 @@ export default async function Page({
               intro: f.get("intro"),
               signupTag: f.get("signupTag"),
               headline: f.get("joinTitle"),
+              branches: [1, 2].map((i) => ({
+                tag: f.get("tag" + i),
+                subject: f.get("subject" + i),
+                message: f.get("body" + i),
+              })),
               subjects: f.getAll("stepSubject"),
               days: [0, ...f.getAll("stepDay")],
               gift: f.get("gift"),
@@ -139,8 +144,18 @@ export default async function Page({
       {result === "saved" && <p role="status">Changes saved.</p>}
       {result === "error" && (
         <p role="alert">
-          Could not save. Check your page name, file size, scanner availability
-          or account setup and reload before trying again.
+          Could not save. Check your page name, follow-up days, alternate
+          message tags, file size, scanner availability or account setup and
+          reload before trying again.
+        </p>
+      )}
+      {!campaignReady(id) && (
+        <p role="status" className="inset">
+          Welcome emails are paused. Signup forms with a welcome sequence stay
+          closed until email setup is complete.{" "}
+          <Link className="blue" href="/audience/campaigns">
+            Review email setup →
+          </Link>
         </p>
       )}
       <Editor

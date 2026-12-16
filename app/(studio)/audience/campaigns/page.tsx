@@ -12,7 +12,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { context } from "@/lib/context";
 import { campaigns } from "@/lib/commerce/campaigns";
-import { campaignReady } from "@/lib/commerce/mail";
+import { campaignReady, emailSetup } from "@/lib/commerce/mail";
 
 export default async function Page({
   searchParams,
@@ -36,7 +36,7 @@ export default async function Page({
   const selected = rows.find((r) => r.id === (edit || copyId));
   const editing =
     !!edit && selected && !selected.cancelled && !selected.scheduled;
-  const sendable = campaignReady() && page?.published && page.optin;
+  const sendable = campaignReady(id) && page?.published && page.optin;
   const source =
     from && z.uuid().safeParse(from).success
       ? await content(c.userId, id).item(from)
@@ -46,7 +46,7 @@ export default async function Page({
     source && (!account || source.data.brandId === account)
       ? source.data
       : null;
-  const ready = campaignReady();
+  const ready = campaignReady(id);
   async function act(f: FormData) {
     "use server";
     return track("action.audience.campaigns.act", async () => {
@@ -88,10 +88,20 @@ export default async function Page({
         who unsubscribes before delivery will be skipped.
       </p>
       {!ready && (
-        <p role="status" className="inset">
-          Drafts are available. Sending requires a verified email domain, a
-          mailing address and a configured feedback webhook.
-        </p>
+        <section role="status" className="inset fields">
+          <strong>Drafts are available. Sending is paused.</strong>
+          <p>
+            Complete these settings before publishing your signup form or
+            sending newsletters.
+          </p>
+          <ul>
+            {emailSetup(id)
+              .filter((step) => !step.ok)
+              .map((step) => (
+                <li key={step.label}>○ {step.label}</li>
+              ))}
+          </ul>
+        </section>
       )}
       {result === "error" && (
         <p role="alert">

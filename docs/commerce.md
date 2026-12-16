@@ -69,3 +69,21 @@ Run `npm run stripe:catalog` in a private environment. Without a key it previews
 4. For a subject test, add a store button and a second subject. Each eligible subscriber in the snapshot receives one version at most. The signed store link attributes purchases to that version. Forwarding a link can affect attribution. External buttons have no store attribution. Compare orders and revenue alongside delivery counts. Small differences in small lists are inconclusive.
 
 Follow the [delivery checklist](release.md#scheduled-newsletters) before enabling campaigns. Use controlled test addresses for signup, confirmation, unsubscribe, bounce and complaint checks. Never use a customer list for smoke tests.
+
+### Client senders and conditional welcome messages
+
+Operators can set `WORKSPACE_EMAIL_SENDERS` to a JSON object keyed by workspace UUID. Verify each domain in Resend and confirm that the client controls the sender and reply inbox before deployment. Provision only identities authorized for that client. The application validates syntax and relies on the operator and provider for domain ownership.
+
+```json
+{
+  "80000000-0000-4000-8000-000000000001": {
+    "from": "news@example.com",
+    "replyTo": "team@example.com",
+    "address": "Client postal address"
+  }
+}
+```
+
+An unlisted workspace uses the platform sender and address. A malformed map blocks subscriber delivery. Receipts always use the platform identity. With campaigns disabled, confirmation remains available for simple lists without a welcome sequence or gift. Already issued confirmation links can still record consent. No welcome backlog is created while marketing is off.
+
+For either follow-up, expand **Customize this follow-up by tag**. A matching subscriber gets the alternate message or skips that step if it is empty. Other subscribers get the default. Tag membership is checked again before delivery. Timing is set at signup confirmation and content is read at delivery. Check the sequence with a controlled signup before promoting it.

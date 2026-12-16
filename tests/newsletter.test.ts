@@ -1,3 +1,4 @@
+import { senderFor } from "../lib/commerce/senders";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -85,5 +86,37 @@ test("newsletter writing uses only supplied notes and voice and validates return
     writeLetter(input, async () =>
       Response.json({ content: [{ text: "{}" }] }),
     ),
+  );
+});
+
+test("workspace sender overrides are strict and isolated", () => {
+  const id = "80000000-0000-4000-8000-000000000001";
+  const client = { from: "team@example.test", address: "Test address" };
+  const env = {
+    EMAIL_FROM: "platform@example.test",
+    WORKSPACE_EMAIL_SENDERS: JSON.stringify({ [id]: client }),
+  };
+  assert.deepEqual(senderFor(id, env), client);
+  assert.equal(senderFor(id.replace(/1$/, "2"), env)?.from, env.EMAIL_FROM);
+  assert.equal(senderFor(id, { ...env, WORKSPACE_EMAIL_SENDERS: "{" }), null);
+  assert.equal(
+    senderFor(id, {
+      ...env,
+      WORKSPACE_EMAIL_SENDERS: JSON.stringify({
+        [id]: { ...client, replyTo: "a@example.test\r\nBcc: x@example.test" },
+      }),
+    }),
+    null,
+  );
+});
+test("legacy welcome journeys and alternate follow-up rules", () => {
+  assert.equal(journey.parse({}).branches.length, 2);
+  assert.equal(
+    journey.safeParse({ branches: [{}, { message: "No tag" }] }).success,
+    false,
+  );
+  assert.equal(
+    journey.parse({ branches: [{ tag: " Readers " }, {}] }).branches[0].tag,
+    "readers",
   );
 });

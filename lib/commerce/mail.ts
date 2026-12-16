@@ -1,3 +1,4 @@
+import { senderFor } from "./senders";
 import { journey, options, personalize, renderLetter } from "./letters";
 import { eligible } from "./segments";
 import { mailWebhookReady } from "../mail-events";
@@ -18,11 +19,33 @@ export function deliveryReady() {
     (process.env.DELIVERY_SECRET?.length ?? 0) >= 32
   );
 }
-export const campaignReady = () =>
-  deliveryReady() &&
-  process.env.CAMPAIGNS_ENABLED === "true" &&
-  mailWebhookReady() &&
-  !!process.env.MAILING_ADDRESS?.trim();
+export function emailSetup(workspace = "") {
+  const sender = senderFor(workspace);
+  return [
+    { label: "Verified delivery service", ok: deliveryReady() },
+    { label: "Sender configuration", ok: !!sender?.from },
+    { label: "Mailing address", ok: !!sender?.address },
+    { label: "Bounce and complaint signing key", ok: mailWebhookReady() },
+    {
+      label: "Marketing enabled",
+      ok: process.env.CAMPAIGNS_ENABLED === "true",
+    },
+  ];
+}
+export const campaignReady = (workspace = "") =>
+  emailSetup(workspace).every((item) => item.ok);
+export function signupReady(id: string, welcome: string[], settings: unknown) {
+  if (!deliveryReady() || !senderFor(id)) return false;
+  const flow = journey.parse(settings);
+  return (
+    campaignReady(id) ||
+    !(
+      welcome.some(Boolean) ||
+      flow.gift ||
+      flow.branches.some((b) => b.message)
+    )
+  );
+}
 export function proof(action: string, id: string, target: string) {
   const secret = process.env.DELIVERY_SECRET;
   if (!secret || secret.length < 32) throw Error("Missing delivery secret");
@@ -37,6 +60,12 @@ export async function signup(handle: string, input: unknown) {
   if (!s) return;
   await s.run(async (tx) => {
     const w = s.id;
+    const [shop] = (
+      await tx.execute<{ welcome: string[]; journey: unknown }>(
+        sql`select welcome,journey from shops where workspace_id=${w} and handle=${handle} and published and optin for share`,
+      )
+    ).rows;
+    if (!shop || !signupReady(w, shop.welcome, shop.journey)) return;
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${w},42))`,
     );
@@ -89,6 +118,7 @@ export async function respond(
  on conflict do nothing returning id,email`)
     ).rows;
     if (!person) return false;
+    if (!campaignReady(id)) return true;
     const [shop] = (
       await tx.execute<{ journey: unknown }>(
         sql`select journey from shops where workspace_id=${id}`,
@@ -143,6 +173,17 @@ export async function dispatch(
         sql`update mail_jobs set state='skipped' where id=${job}`,
       );
     };
+    const sender =
+      m.kind === "receipt"
+        ? { from: process.env.EMAIL_FROM, replyTo: undefined, address: "" }
+        : senderFor(id);
+    if (
+      !sender ||
+      (m.kind !== "receipt" && m.kind !== "confirm" && !campaignReady(id))
+    )
+      return skip();
+    let branchTag = "",
+      matched = false;
     const base = process.env.APP_URL;
     const link = (action: string) =>
       base +
@@ -205,7 +246,7 @@ export async function dispatch(
         m.name +
         ". If you did not request this, ignore this email.";
     } else if (m.campaign) {
-      if (!campaignReady() || !m.published || !m.optin) return skip();
+      if (!m.published || !m.optin) return skip();
       const [letter] = (
         await tx.execute<{
           subject: string;
@@ -238,14 +279,14 @@ export async function dispatch(
         text,
         href,
         link("unsubscribe"),
-        process.env.MAILING_ADDRESS!,
+        sender.address!,
       );
       plain = [
         m.name,
         subject,
         text,
         style.button ? style.button + " " + href : "",
-        process.env.MAILING_ADDRESS,
+        sender.address,
         "Unsubscribe " + link("unsubscribe"),
       ]
         .filter(Boolean)
@@ -255,41 +296,44 @@ export async function dispatch(
       url = link("unsubscribe");
     } else {
       const index = ["welcome0", "welcome2", "welcome5"].indexOf(m.kind);
-      if (
-        !m.optin ||
-        !m.published ||
-        !m.welcome[index] ||
-        !(
-          await tx.execute(
-            sql`select from subscribers where id=${m.target} and status='Subscribed' and email=${m.email} and not exists(select from purchases where workspace_id=${id} and email=${m.email} and paid_at is not null)`,
-          )
-        ).rowCount
-      )
-        return skip();
-      marketing = true;
+      if (!m.optin || !m.published || index < 0) return skip();
+      const [subscriber] = (
+        await tx.execute<{ labels: string[]; name: string }>(
+          sql`select labels,name from subscribers where workspace_id=${id} and id=${m.target} and status='Subscribed' and consent is not null and email=${m.email} and not exists(select from purchases where workspace_id=${id} and email=${m.email} and paid_at is not null)`,
+        )
+      ).rows;
+      if (!subscriber) return skip();
       const flow = journey.parse(m.journey);
+      const branch = index ? flow.branches[index - 1] : undefined;
+      branchTag = branch?.tag || "";
+      matched = !!branchTag && subscriber.labels.includes(branchTag);
+      const message = matched ? branch?.message : m.welcome[index];
+      if (!message) return skip();
+      marketing = true;
       subject =
+        (matched && branch?.subject) ||
         flow.subjects[index] ||
         ["Welcome", "A note for you", "Next steps"][index];
-      if (index === 0 && flow.gift) {
-        html = renderLetter(
-          options.parse({ button: "Get your resource" }),
-          m.name,
-          subject,
-          m.welcome[index],
-          flow.gift,
-          link("unsubscribe"),
-          process.env.MAILING_ADDRESS || "",
-        );
-        plain = [
-          subject,
-          m.welcome[index],
-          flow.gift,
-          process.env.MAILING_ADDRESS,
-          "Unsubscribe " + link("unsubscribe"),
-        ].join("\n\n");
-      }
-      text = m.welcome[index];
+      text = personalize(message, subscriber.name);
+      const gift = index === 0 ? flow.gift : "";
+      html = renderLetter(
+        options.parse({ button: gift ? "Get your resource" : "" }),
+        m.name,
+        subject,
+        text,
+        gift,
+        link("unsubscribe"),
+        sender.address!,
+      );
+      plain = [
+        subject,
+        text,
+        gift,
+        sender.address,
+        "Unsubscribe " + link("unsubscribe"),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       label = "Unsubscribe";
       url = link("unsubscribe");
     }
@@ -298,9 +342,12 @@ export async function dispatch(
     );
     return {
       attempts: m.attempts + 1,
+      branchTag,
+      matched,
       person: marketing ? m.target : null,
       body: {
-        from: process.env.EMAIL_FROM,
+        from: sender.from,
+        ...(sender.replyTo ? { reply_to: sender.replyTo } : {}),
         to: [m.email],
         subject: subject + " · " + m.name.replace(/[\r\n]/g, " "),
         ...(plain ? { text: plain } : {}),
@@ -317,8 +364,8 @@ export async function dispatch(
             '">' +
             label +
             "</a>" +
-            (marketing && process.env.MAILING_ADDRESS
-              ? "<p>" + escape(process.env.MAILING_ADDRESS) + "</p>"
+            (marketing && sender.address
+              ? "<p>" + escape(sender.address) + "</p>"
               : "") +
             "</div>",
         ...(marketing
@@ -361,6 +408,7 @@ export async function dispatch(
               await tx.execute(sql`select 1 from subscribers s join mail_jobs m on m.target=s.id and m.workspace_id=s.workspace_id
  join shops p on p.workspace_id=s.workspace_id left join campaigns c on c.id=m.campaign
  where s.workspace_id=${id} and s.id=${payload.person} and s.status='Subscribed' and s.email=m.email and s.consent is not null and m.id=${job} and m.state='queued' and m.attempts=${payload.attempts} and p.published and p.optin and c.cancelled is null and ${eligible}
+ and (${payload.branchTag}::text='' or (${payload.branchTag}=any(s.labels))=${payload.matched})
  and (m.campaign is not null or not exists(select from purchases o where o.workspace_id=s.workspace_id and o.email=s.email and o.paid_at is not null))`)
             ).rowCount,
         ));

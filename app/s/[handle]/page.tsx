@@ -1,7 +1,7 @@
 import { track } from "@/lib/trace";
 import { resolve, store } from "@/lib/commerce/store";
 import { canSell } from "@/lib/commerce/payments";
-import { deliveryReady, signup } from "@/lib/commerce/mail";
+import { signupReady, signup } from "@/lib/commerce/mail";
 import { ShopView } from "@/app/shop-view";
 import { notFound, redirect } from "next/navigation";
 import { themes } from "@/lib/themes";
@@ -23,7 +23,7 @@ export default async function Page({
   async function join(f: FormData) {
     "use server";
     return track("action.s.handle.join", async () => {
-      if (deliveryReady() && f.has("permission") && !f.get("website"))
+      if (f.has("permission") && !f.get("website"))
         await signup(handle, f.get("email"));
       redirect(
         "/s/" +
@@ -59,7 +59,7 @@ export default async function Page({
             <p role="status">
               If eligible, check your email for a confirmation link.
             </p>
-          ) : deliveryReady() ? (
+          ) : signupReady(s.id, page.welcome, page.journey) ? (
             <form className="fields" action={join}>
               <label>
                 Email address

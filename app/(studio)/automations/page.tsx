@@ -3,7 +3,7 @@ import { voiceNotes } from "@/lib/db/voice-notes";
 import { z } from "zod";
 import { workerStatus, jobs } from "@/lib/db/worker";
 import { enabled } from "@/lib/publication";
-import { deliveryReady } from "@/lib/commerce/mail";
+import { campaignReady } from "@/lib/commerce/mail";
 import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import Shell from "@/app/shell";
@@ -63,10 +63,10 @@ export default async function Page() {
     },
     {
       key: "mail",
-      name: "Receipts and subscriber email",
-      ready: deliveryReady(),
-      href: "/audience",
-      action: "View audience",
+      name: "Newsletters and welcome emails",
+      ready: campaignReady(id),
+      href: "/audience/campaigns",
+      action: "Review email setup",
     },
   ];
   const count = rows.filter((a) => a.expires.getTime() > Date.now()).length;

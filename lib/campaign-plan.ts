@@ -152,3 +152,59 @@ export function shortlist(clips: Segment[]) {
   }
   return keep;
 }
+
+// Compare finished copy within each format. Reusing a clip across formats is intentional.
+export function campaignReview(items: Adaptation[]) {
+  const normalized = items.map(
+    (i) =>
+      i.body
+        .normalize("NFKC")
+        .toLowerCase()
+        .match(/[\p{L}\p{N}]+/gu)
+        ?.join(" ") ?? "",
+  );
+  const notes = items.map((item) => {
+    const warnings: string[] = [];
+    if (!item.body.trim()) warnings.push("Add copy before approving.");
+    if (!day.safeParse(item.date).success)
+      warnings.push("Choose a valid date.");
+    if (item.body.trim().length > 1800)
+      warnings.push(
+        "Over the Studio brief limit. Shorten to 1,800 characters or export in full.",
+      );
+    return warnings;
+  });
+  const coverage = new Map(
+    overlaps(normalized).map((p) => [p.first + ":" + p.second, p.percent]),
+  );
+  const repeats: number[][] = items.map(() => []);
+  items.forEach((item, i) => {
+    for (let j = 0; j < i; j++) {
+      if (item.kind !== items[j].kind) continue;
+      const exact = normalized[i] && normalized[i] === normalized[j];
+      const shared = coverage.get(j + ":" + i);
+      if (exact || shared) {
+        for (const [a, b] of [
+          [i, j],
+          [j, i],
+        ]) {
+          repeats[a].push(b);
+          notes[a].push(
+            (exact ? "Same wording as draft " : "Similar wording to draft ") +
+              (b + 1) +
+              (exact
+                ? "."
+                : " · " +
+                  shared +
+                  "% of the shorter set of word pairs overlaps."),
+          );
+        }
+      }
+      if (item.date === items[j].date && day.safeParse(item.date).success) {
+        notes[i].push("Same format and date as draft " + (j + 1) + ".");
+        notes[j].push("Same format and date as draft " + (i + 1) + ".");
+      }
+    }
+  });
+  return { notes, repeats };
+}

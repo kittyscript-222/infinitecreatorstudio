@@ -102,6 +102,44 @@ export async function agencyFlow(
   await lab.getByRole("textbox").last().fill("I moved the lamp three feet.");
   await lab.getByText(/Replace the stock promise/).waitFor();
   assert.ok(await lab.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await lab.getByRole("button", { name: "Use B in a carousel" }).click();
+  await page.waitForURL(/carousels[?]opening=/);
+  assert.ok(!page.url().includes("lamp"));
+  const fixed = page.getByLabel("Hook Lab · Fixed opening");
+  assert.equal(await fixed.inputValue(), "I moved the lamp three feet.");
+  await page
+    .getByText(/Incomplete draft · Version/)
+    .first()
+    .waitFor();
+  await page
+    .locator('form.composer textarea[name="topic"]')
+    .fill("Why our camera needed a different angle");
+  const paid = page.locator("form.composer").getByLabel(/Use AI ·/);
+  if (await paid.isVisible()) await paid.uncheck();
+  await page
+    .locator("form.composer")
+    .getByRole("button", { name: "Build carousel", exact: true })
+    .click();
+  await page.waitForURL(/carousels\/[0-9a-f-]+$/);
+  const saved = await root.query(
+    "select data from content_pieces where id=$1 and workspace_id=$2",
+    [new URL(page.url()).pathname.split("/").at(-1), workspace],
+  );
+  assert.equal(saved.rows[0].data.lines[0], "I moved the lamp three feet.");
+  await page.goto(origin + "/director", { waitUntil: "networkidle" });
+  await lab
+    .getByRole("textbox")
+    .first()
+    .fill("What changed after the first take?");
+  await lab.getByRole("button", { name: "Use A in a reel" }).click();
+  await page.waitForURL(/reels[?]opening=/);
+  assert.equal(await fixed.inputValue(), "What changed after the first take?");
+  assert.ok(
+    await fixed.evaluate((el) => el.getBoundingClientRect().top < innerHeight),
+  );
+  await page.getByRole("button", { name: "Release opening" }).click();
+  assert.equal(await fixed.count(), 0);
+  await page.goto(origin + "/director", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Assistant", exact: true }).click();
   const assistant = page.getByRole("dialog", { name: "Studio assistant" });
   await assistant.getByRole("button", { name: "Plan my day" }).click();
@@ -326,6 +364,9 @@ export async function agencyFlow(
     .getByRole("textbox", { name: "Draft 1", exact: true })
     .fill("An edited opening. Try this.");
   assert.equal(await approval.isChecked(), false);
+  await gallery.getByLabel("Find a draft").fill("edited opening");
+  await gallery.getByText(/1 match · Jump/).waitFor();
+  await gallery.getByLabel("Find a draft").fill("");
   await gallery.getByRole("button", { name: "Save device copy" }).click();
   await gallery.getByText(/Device copy saved/).waitFor();
   await gallery

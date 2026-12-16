@@ -1,4 +1,7 @@
 "use client";
+import { openingIssue, sendOpening } from "@/lib/creative-transfer";
+import { useRouter } from "next/navigation";
+import { reportFailure } from "@/lib/failures";
 import Link from "next/link";
 import { useState, useMemo } from "react";
 import { download } from "@/lib/render";
@@ -14,6 +17,9 @@ import type { Brain, Outcomes, Watch } from "@/lib/intelligence";
 
 type Goal = Brain["goal"];
 export default function Lab({
+  workspace,
+  user,
+  brand,
   posts,
   initial,
   now,
@@ -25,6 +31,9 @@ export default function Lab({
   outcomes,
   sales,
 }: {
+  workspace: string;
+  user: string;
+  brand?: string;
   posts: Post[];
   initial: Goal;
   now: Date;
@@ -36,6 +45,23 @@ export default function Lab({
   outcomes: Outcomes | null;
   sales: { id: string; amount: number; currency: string; count: number }[];
 }) {
+  const router = useRouter();
+  const [failure, notify] = useState("");
+  function transfer(kind: "carousel" | "reel", line: string) {
+    try {
+      const nonce = sendOpening(
+        sessionStorage,
+        { workspace, user, brand, kind, post: pick?.id },
+        line,
+      );
+      router.push(
+        "/" + kind + "s?opening=" + nonce + (pick ? "&expand=" + pick.id : ""),
+      );
+    } catch (error) {
+      reportFailure("shelf.read", error);
+      notify("This tab couldn’t transfer the opening. Copy it before leaving.");
+    }
+  }
   const [goal, setGoal] = useState(initial);
   const [network, setNetwork] = useState("");
   const [source, setSource] = useState("");
@@ -244,8 +270,10 @@ export default function Lab({
       <p className="hint">
         Test two openings for the same piece. Keep a detail the reader can
         picture. Scores are an editing checklist, not expected engagement. These
-        notes reset when you leave.
+        notes reset when you leave. Choose an opening to take it into a draft in
+        this tab.
       </p>
+      {failure && <p role="alert">{failure}</p>}
       <div className="pair">
         {hooks.map((hook, i) => {
           const review = reviews[i];
@@ -283,6 +311,22 @@ export default function Lab({
                   {i ? "Pull an objection" : "Pull a scene"} from Brand Brain
                 </button>
               )}
+              {hook.trim() &&
+                (openingIssue(hook) ? (
+                  <p className="hint">{openingIssue(hook)}</p>
+                ) : (
+                  <div className="actions-inline">
+                    {(["carousel", "reel"] as const).map((kind) => (
+                      <button
+                        className="secondary small"
+                        key={kind}
+                        onClick={() => transfer(kind, hook)}
+                      >
+                        Use {i ? "B" : "A"} in a {kind} →
+                      </button>
+                    ))}
+                  </div>
+                ))}
               {actual && (
                 <p className="hint">
                   Exact title match · {actual.count} eligible posts ·{" "}

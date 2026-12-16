@@ -1,4 +1,5 @@
 "use client";
+import { openingIssue, takeOpening } from "@/lib/creative-transfer";
 import { reportFailure } from "@/lib/failures";
 import CustomerPicker from "@/app/customer-picker";
 import type { Choice } from "@/lib/customers";
@@ -29,6 +30,13 @@ const names = {
   carousel: "Build carousel",
   reel: "Write reel script",
 };
+// Bring the transferred brief into view below the video editor without opening a mobile keyboard.
+function revealBrief(node: HTMLElement | null) {
+  if (!node) return;
+  node.focus({ preventScroll: true });
+  node.scrollIntoView({ block: "center" });
+}
+
 export default function Shelf({
   design,
   winners,
@@ -36,6 +44,8 @@ export default function Shelf({
   account,
   brief,
   userId,
+  openingKey,
+  post,
   winner,
   id,
   kind,
@@ -54,6 +64,8 @@ export default function Shelf({
   saved: string[];
   account?: string;
   userId: string;
+  openingKey?: string;
+  post?: string;
   brief?: {
     formatId?: string;
     topic: string;
@@ -104,6 +116,29 @@ export default function Shelf({
     "ics:request:" + id + ":" + kind + (account ? ":" + account : "");
   const [pending, setPending] = useState<string | null>();
   const [recovered, found] = useState("");
+  const [opening, editOpening] = useState<string>();
+  const [expired, setExpired] = useState(false);
+  const taken = useRef(false);
+  useEffect(() => {
+    if (!openingKey || taken.current) return;
+    taken.current = true;
+    try {
+      const line = takeOpening(
+        sessionStorage,
+        { workspace: id, user: userId, brand: account, kind, post },
+        openingKey,
+      );
+      if (line) {
+        editOpening(line);
+        if (!post) write((old) => old || line);
+        return;
+      }
+    } catch (error) {
+      reportFailure("shelf.read", error);
+    }
+    setExpired(true);
+  }, [openingKey, id, userId, account, kind, post]);
+  const problem = opening === undefined ? "" : openingIssue(opening);
   const inFlight = useRef(false);
   useEffect(() => {
     try {
@@ -192,6 +227,7 @@ export default function Shelf({
                 key,
                 account,
                 sourceId,
+                opening,
                 formatId: spoken ? undefined : brief?.formatId,
                 spoken,
                 kind,
@@ -254,6 +290,39 @@ export default function Shelf({
             />
           ) : (
             <>
+              {expired && (
+                <p role="status" ref={revealBrief} tabIndex={-1}>
+                  This opening is no longer available.{" "}
+                  <Link href="/director#lab">Return to Hook Lab</Link> or start
+                  a fresh draft.
+                </p>
+              )}
+              {opening !== undefined && (
+                <div ref={revealBrief} tabIndex={-1} className="inset fields">
+                  <label>
+                    Hook Lab · Fixed opening
+                    <input
+                      disabled={busy || pending !== null}
+                      required
+                      maxLength={240}
+                      value={opening}
+                      onChange={(e) => editOpening(e.target.value)}
+                    />
+                  </label>
+                  <small>
+                    {problem ||
+                      "Your draft will start with these exact words. Add the story or evidence below."}
+                  </small>
+                  <button
+                    type="button"
+                    className="secondary small"
+                    disabled={busy || pending !== null}
+                    onClick={() => editOpening(undefined)}
+                  >
+                    Release opening
+                  </button>
+                </div>
+              )}
               {brief && <div className="inset">{brief.description}</div>}
               <div className="row">
                 <div className="eyebrow blue">
@@ -269,7 +338,7 @@ export default function Shelf({
                   {reader ? reader.slice(0, 65) : "Define your reader →"}
                 </Link>
               </div>
-              {kind === "carousel" && (
+              {kind === "carousel" && opening === undefined && (
                 <div id="voice" className="actions-inline">
                   <VoiceNote
                     value={topic}
@@ -429,7 +498,7 @@ export default function Shelf({
                     "Guided template · Free · AI is off"
                   )}
                 </div>
-                <button disabled={busy || pending !== null}>
+                <button disabled={!!problem || busy || pending !== null}>
                   <Sparkles size={19} />
                   {busy ? "Working…" : names[kind]}
                 </button>
@@ -499,7 +568,8 @@ export default function Shelf({
               <div>
                 <i style={{ background: design.palette[2] }} />
                 <b>
-                  {topic.trim().split(/\s+/).slice(0, 11).join(" ") ||
+                  {opening ||
+                    topic.trim().split(/\s+/).slice(0, 11).join(" ") ||
                     "Your opening line goes here."}
                 </b>
               </div>
@@ -590,6 +660,25 @@ export default function Shelf({
           <div className="columns">
             {rows.map((row) => {
               const d = row.data;
+              if (
+                !Array.isArray(d?.lines) ||
+                !d.lines.length ||
+                !d.lines.every((line) => typeof line === "string") ||
+                (short &&
+                  (!Array.isArray(d.variants) || !Array.isArray(d.links)))
+              )
+                return (
+                  <article className="panel result" key={row.id}>
+                    <span className="eyebrow">
+                      Incomplete draft · Version {row.version}
+                    </span>
+                    <h2>{row.title}</h2>
+                    <p>
+                      Some content is missing. Report this draft through Help
+                      with reference {row.id}. Your other drafts are available.
+                    </p>
+                  </article>
+                );
               return (
                 <article className="panel result" key={row.id}>
                   <div className="row">

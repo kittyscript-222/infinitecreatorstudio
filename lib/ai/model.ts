@@ -7,6 +7,7 @@ export const kinds = ["trend", "idea", "carousel", "reel"] as const;
 export const platform = ["Instagram", "TikTok", "YouTube"] as const;
 export const requestSchema = z.object({
   key: z.uuid(),
+  opening: z.string().trim().max(240).optional(),
   account: z.string().max(64).optional(),
   rewrite: z
     .object({

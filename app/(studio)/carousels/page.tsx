@@ -6,6 +6,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{
     expand?: string;
+    opening?: string;
     video?: string;
     example?: string;
     hook?: string;
@@ -17,6 +18,7 @@ export default async function Page({
       kind="carousel"
       example={(await searchParams).example}
       hook={(await searchParams).hook}
+      opening={(await searchParams).opening}
       expand={(await searchParams).expand}
 
       from={(await searchParams).from}

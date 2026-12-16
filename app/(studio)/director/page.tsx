@@ -112,6 +112,10 @@ export default async function Director({
           </nav>
         </header>
         <Lab
+          key={JSON.stringify([s.userId, s.id, account])}
+          workspace={s.id}
+          user={s.userId}
+          brand={account}
           posts={posts
             .filter(
               (p) =>

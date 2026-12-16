@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 import {
   campaignPack,
   packFiles,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/campaign-pack";
 import { campaignContext, checkVoice } from "@/app/ask";
 import {
+  campaignReview,
   arrange,
   initial,
   day,
@@ -177,6 +178,8 @@ export default function Pack({
       configure(copy.strategy);
       put(copy.items);
       filter("");
+      search("");
+      selectStatus("");
       record({});
       review({});
       say(
@@ -242,6 +245,27 @@ export default function Pack({
     }
   }
   const approved = items.filter((i) => i.approved).length;
+  const { notes, repeats } = useMemo(() => campaignReview(items), [items]);
+  const panels = useRef(new Map<number, HTMLDetailsElement>());
+  const [query, search] = useState("");
+  const [status, selectStatus] = useState("");
+  const matches = items.flatMap((item, i) =>
+    (!format || item.kind === format) &&
+    (!status ||
+      (status === "flag"
+        ? notes[i].length > 0
+        : item.approved === (status === "approved"))) &&
+    item.body.toLowerCase().includes(query.trim().toLowerCase())
+      ? [i]
+      : [],
+  );
+  function jump(i: number) {
+    const el = panels.current.get(i);
+    if (!el) return;
+    el.open = true;
+    el.querySelector("summary")?.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "center" });
+  }
   function patch(i: number, change: Partial<Adaptation>) {
     if (pending?.index === i) return;
     review((prev) => ({ ...prev, [i]: [] }));
@@ -258,6 +282,15 @@ export default function Pack({
     say("");
   }
   async function save() {
+    if (
+      items.some(
+        (item, i) => item.approved && repeats[i].some((j) => items[j].approved),
+      ) &&
+      !confirm(
+        "Two or more approved drafts in the same format repeat much of their copy. Export them together?",
+      )
+    )
+      return;
     lock(true);
     try {
       const { zipSync } = await import("fflate");
@@ -513,6 +546,8 @@ export default function Pack({
             record({});
             put(list);
             filter("");
+            search("");
+            selectStatus("");
             say(list.length ? "" : "Add more caption text to build drafts.");
           }}
         >
@@ -526,152 +561,229 @@ export default function Pack({
         )}
         {items.length > 0 && (
           <>
-            <label>
-              Review format
-              <select value={format} onChange={(e) => filter(e.target.value)}>
-                <option value="">All drafts ({items.length})</option>
-                {kinds.map((k) => (
-                  <option key={k} value={k}>
-                    {k} ({items.filter((item) => item.kind === k).length})
-                  </option>
-                ))}
-              </select>
-            </label>
-            {items.map((item, i) =>
-              format && format !== item.kind ? null : (
-                <details key={i} className="panel">
-                  <summary>
-                    {item.date} · {item.kind} {item.approved ? "✓" : ""}
-                  </summary>
-                  <small>
-                    Source ·{" "}
-                    {item.source
-                      .map(
-                        (n) =>
-                          timecode(original[n].start) +
-                          "–" +
-                          timecode(original[n].start + original[n].length),
-                      )
-                      .join(", ")}
-                  </small>
-                  <label>
-                    Draft date
-                    <input
-                      type="date"
-                      value={item.date}
-                      onChange={(e) => patch(i, { date: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Draft {i + 1}
-                    <textarea
-                      aria-label={"Draft " + (i + 1)}
-                      rows={6}
-                      value={item.body}
-                      onChange={(e) => patch(i, { body: e.target.value })}
-                    />
-                  </label>
+            <div className="inset fields">
+              <strong>
+                Campaign review · {approved} of {items.length} approved
+              </strong>
+              <progress
+                aria-label="Campaign approvals"
+                value={approved}
+                max={items.length}
+              />
+              <div className="pair">
+                <label>
+                  Review format
+                  <select
+                    value={format}
+                    onChange={(e) => filter(e.target.value)}
+                  >
+                    <option value="">All drafts ({items.length})</option>
+                    {kinds.map((k) => (
+                      <option key={k} value={k}>
+                        {k} ({items.filter((item) => item.kind === k).length})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Review queue
+                  <select
+                    value={status}
+                    onChange={(e) => selectStatus(e.target.value)}
+                  >
+                    <option value="">All statuses</option>
+                    <option value="flag">
+                      Needs attention ({notes.filter((n) => n.length).length})
+                    </option>
+                    <option value="open">
+                      Awaiting approval ({items.length - approved})
+                    </option>
+                    <option value="approved">Approved ({approved})</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                Find a draft
+                <input
+                  type="search"
+                  placeholder="Search the copy"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              <small role="status">
+                {matches.length} {matches.length === 1 ? "match" : "matches"} ·
+                Jump to a draft below. The full campaign stays in order.
+              </small>
+              <div className="actions-inline">
+                {matches.map((i) => (
                   <button
                     type="button"
-                    className="secondary"
-                    disabled={!item.body.trim()}
-                    onClick={() => audit(i)}
+                    className="small secondary"
+                    key={i}
+                    onClick={() => jump(i)}
                   >
-                    Check voice and claims
+                    #{i + 1} {items[i].kind}
+                    {items[i].approved ? " ✓" : ""}
+                    {notes[i].length ? " · Check" : ""}
                   </button>
-                  <small>
-                    Checks this draft against Studio guidance without spending
-                    AI credits. Verify factual claims separately.
-                  </small>
-                  <div role="status">
-                    {feedback[i]?.map((line, j) => (
-                      <p key={j}>{line}</p>
-                    ))}
-                  </div>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      disabled={
-                        !item.body.trim() || !day.safeParse(item.date).success
-                      }
-                      checked={item.approved}
-                      onChange={(e) => patch(i, { approved: e.target.checked })}
-                    />
-                    Approve for export
-                  </label>
-                  {drafts[i] && (
-                    <div className="actions-inline">
+                ))}
+              </div>
+            </div>
+            {items.map((item, i) => (
+              <details
+                ref={(el) => {
+                  if (el) panels.current.set(i, el);
+                  else panels.current.delete(i);
+                }}
+                key={i}
+                className="panel"
+              >
+                <summary>
+                  #{i + 1} · {item.date} · {item.kind}{" "}
+                  {item.approved ? "✓" : ""}
+                  {notes[i].length ? " · Check" : ""}
+                </summary>
+                {notes[i].map((note) => (
+                  <small key={note}>{note}</small>
+                ))}
+                {repeats[i].map((j) => (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    key={j}
+                    onClick={() => jump(j)}
+                  >
+                    Compare with draft {j + 1}
+                  </button>
+                ))}
+                <small>
+                  Source ·{" "}
+                  {item.source
+                    .map(
+                      (n) =>
+                        timecode(original[n].start) +
+                        "–" +
+                        timecode(original[n].start + original[n].length),
+                    )
+                    .join(", ")}
+                </small>
+                <label>
+                  Draft date
+                  <input
+                    type="date"
+                    value={item.date}
+                    onChange={(e) => patch(i, { date: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Draft {i + 1}
+                  <textarea
+                    aria-label={"Draft " + (i + 1)}
+                    rows={6}
+                    value={item.body}
+                    onChange={(e) => patch(i, { body: e.target.value })}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!item.body.trim()}
+                  onClick={() => audit(i)}
+                >
+                  Check voice and claims
+                </button>
+                <small>
+                  Checks this draft against Studio guidance without spending AI
+                  credits. Verify factual claims separately.
+                </small>
+                <div role="status">
+                  {feedback[i]?.map((line, j) => (
+                    <p key={j}>{line}</p>
+                  ))}
+                </div>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    disabled={
+                      !item.body.trim() || !day.safeParse(item.date).success
+                    }
+                    checked={item.approved}
+                    onChange={(e) => patch(i, { approved: e.target.checked })}
+                  />
+                  Approve for export
+                </label>
+                {drafts[i] && (
+                  <div className="actions-inline">
+                    <a
+                      target="_blank"
+                      rel="noopener"
+                      className="blue"
+                      href={"/content/" + drafts[i]}
+                    >
+                      Open saved adaptation ↗
+                    </a>
+                    {(item.kind === "Reel" ||
+                      item.kind === "Carousel" ||
+                      item.kind === "Story") && (
                       <a
+                        className="blue"
                         target="_blank"
                         rel="noopener"
-                        className="blue"
-                        href={"/content/" + drafts[i]}
+                        href={
+                          "/planner?" +
+                          new URLSearchParams({
+                            piece: drafts[i],
+                            date: item.date,
+                          })
+                        }
                       >
-                        Open saved adaptation ↗
+                        Review in Planner · {item.date} ↗
                       </a>
-                      {(item.kind === "Reel" ||
-                        item.kind === "Carousel" ||
-                        item.kind === "Story") && (
-                        <a
-                          className="blue"
-                          target="_blank"
-                          rel="noopener"
-                          href={
-                            "/planner?" +
-                            new URLSearchParams({
-                              piece: drafts[i],
-                              date: item.date,
-                            })
-                          }
-                        >
-                          Review in Planner · {item.date} ↗
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  {item.approved && !drafts[i] && !pending && (
-                    <div className="fields">
+                    )}
+                  </div>
+                )}
+                {item.approved && !drafts[i] && !pending && (
+                  <div className="fields">
+                    <small>
+                      Optional · Send only this text to Studio as a{" "}
+                      {plan.platform} · {plan.intent} brief. Posts and
+                      newsletters create outlines. Scheduling is separate.
+                      Claude also receives brand context.
+                    </small>
+                    {item.body.trim().length > 1800 ? (
                       <small>
-                        Optional · Send only this text to Studio as a{" "}
-                        {plan.platform} · {plan.intent} brief. Posts and
-                        newsletters create outlines. Scheduling is separate.
-                        Claude also receives brand context.
+                        Shorten this brief to 1,800 characters to adapt it, or
+                        export the full text.
                       </small>
-                      {item.body.trim().length > 1800 ? (
-                        <small>
-                          Shorten this brief to 1,800 characters to adapt it, or
-                          export the full text.
-                        </small>
-                      ) : (
-                        <div className="actions-inline">
+                    ) : (
+                      <div className="actions-inline">
+                        <button
+                          type="button"
+                          className="secondary small"
+                          onClick={() => void adapt(i, false)}
+                        >
+                          Adapt as a draft · Free
+                        </button>
+                        {ai && (
                           <button
                             type="button"
-                            className="secondary small"
-                            onClick={() => void adapt(i, false)}
+                            className="small"
+                            onClick={() => void adapt(i, true)}
                           >
-                            Adapt as a draft · Free
+                            Adapt with Claude ·{" "}
+                            {item.kind === "Post" || item.kind === "Newsletter"
+                              ? costs.idea
+                              : costs.carousel}{" "}
+                            credits
                           </button>
-                          {ai && (
-                            <button
-                              type="button"
-                              className="small"
-                              onClick={() => void adapt(i, true)}
-                            >
-                              Adapt with Claude ·{" "}
-                              {item.kind === "Post" ||
-                              item.kind === "Newsletter"
-                                ? costs.idea
-                                : costs.carousel}{" "}
-                              credits
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </details>
-              ),
-            )}
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </details>
+            ))}
             <small>
               Editing clears approval. The ZIP includes approved text and a CSV
               calendar across all formats. Export video separately.

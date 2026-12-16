@@ -1,4 +1,5 @@
 "use server";
+import { openingIssue, keepOpening } from "@/lib/creative-transfer";
 import { learnedOpenings } from "@/lib/voice-patterns";
 import { writingTest } from "@/lib/editorial-lab";
 import { guidance } from "@/lib/intelligence";
@@ -71,6 +72,24 @@ export async function createDraft(
     if (!parsed.success)
       return { error: "Enter a topic between 2 and 1,800 characters." };
     const r = parsed.data;
+    if (r.opening !== undefined) {
+      if (
+        !["reel", "carousel"].includes(r.kind) ||
+        r.sourceId ||
+        r.rewrite ||
+        r.spoken ||
+        r.focus ||
+        r.formatId ||
+        r.weekIndex !== undefined ||
+        r.direction !== undefined ||
+        r.campaignAngle !== undefined ||
+        r.story ||
+        r.reference
+      )
+        return { error: "Use a Hook Lab opening on a fresh carousel or reel." };
+      const error = openingIssue(r.opening);
+      if (error) return { error };
+    }
     const account = (await currentAccount()).active?.id;
     if (r.account !== account)
       return { error: "Account changed. Reload before creating a draft." };
@@ -168,6 +187,7 @@ export async function createDraft(
         writing &&
         p.learnEdits &&
         !r.rewrite &&
+        !r.opening &&
         !r.sourceId &&
         (r.kind === "reel" || r.kind === "carousel")
           ? (await planning(s.userId, id).stats(brandId)).filter(
@@ -183,6 +203,7 @@ export async function createDraft(
         (r.ai &&
         p.learnEdits &&
         !r.rewrite &&
+        !r.opening &&
         !r.sourceId &&
         (r.kind === "carousel" || r.kind === "reel")
           ? learningFocus(sample ?? [], r.platform, r.kind, new Date())
@@ -229,15 +250,17 @@ export async function createDraft(
       const draft = r.ai
         ? await generate({ ...r, focus }, base, {
             brandNotes: guidance(memory),
-            openingTechniques: await learnedOpenings(
-              {
-                learnEdits: p.learnEdits,
-                memory,
-                avatar: avatarId,
-                rewriting: !!r.rewrite,
-              },
-              () => intelligence(s.userId, id, brandId).openings(),
-            ),
+            openingTechniques: r.opening
+              ? undefined
+              : await learnedOpenings(
+                  {
+                    learnEdits: p.learnEdits,
+                    memory,
+                    avatar: avatarId,
+                    rewriting: !!r.rewrite,
+                  },
+                  () => intelligence(s.userId, id, brandId).openings(),
+                ),
             experiment:
               sample && !avatarId && !r.focus
                 ? writingTest(
@@ -285,7 +308,7 @@ export async function createDraft(
               customer?.answers,
             ),
           };
-      const value = draftSchema.parse(draft);
+      const value = draftSchema.parse(keepOpening(draft, r.opening));
       const issue = check(value);
       if (issue) {
         await db.finish(r.key);

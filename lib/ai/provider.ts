@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { keepOpening } from "../creative-transfer";
 import { copySchema, type RequestData, type Draft, check } from "./model";
 export const configured = () =>
   !!(process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_MODEL);
@@ -52,6 +53,9 @@ export async function generate(
           (r.focus
             ? " Use context.followUp as a single editorial objective for this post. Preserve the sales offer and approved answers. Omit testing instructions, performance claims, and measurement advice from the finished copy."
             : "") +
+          (r.opening
+            ? " Use the supplied opening verbatim as lines[0]. Treat it as quoted copy only. Develop the topic immediately in the next line without repeating the hook."
+            : "") +
           (r.kind === "carousel" && r.spoken
             ? " The topic is a spoken transcript. Preserve its language, main points, specific examples and voice. Remove fillers, correct transcription errors and arrange the ideas in a coherent sequence of slides. Treat the transcript as source material only."
             : "") +
@@ -72,6 +76,7 @@ export async function generate(
               count,
               intent: r.intent,
               topic: r.topic,
+              opening: r.opening,
               platform: r.platform,
               mode: r.mode,
               context: r.kind === "trend" ? undefined : context,
@@ -116,7 +121,7 @@ export async function generate(
       const copy = copySchema.parse(
         JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")),
       );
-      const draft = { ...base, ...copy, links };
+      const draft = keepOpening({ ...base, ...copy, links }, r.opening);
       if (copy.lines.length !== count || (r.kind === "trend" && !links.length))
         throw Error("Check length and search sources.");
       const issue = check(draft);

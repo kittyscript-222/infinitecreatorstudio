@@ -46,6 +46,7 @@ export default async function Collection({
   kind,
   from,
   expand,
+  opening,
   video,
   example,
   hook,
@@ -53,6 +54,7 @@ export default async function Collection({
   kind: Kind;
   from?: string;
   expand?: string;
+  opening?: string;
   video?: string;
   example?: string;
   hook?: string;
@@ -183,6 +185,12 @@ export default async function Collection({
         </p>
       )}
       <Shelf
+        openingKey={
+          !from && !example && !video && z.uuid().safeParse(opening).success
+            ? opening
+            : undefined
+        }
+        post={winner?.id}
         design={kind === "carousel" ? design?.design : undefined}
         saved={saved}
         winners={evidence(measured, "Engagement", new Date()).map(
@@ -196,7 +204,9 @@ export default async function Collection({
           s.id +
           (account || "all") +
           (from || expand || video || example || "") +
-          (hook ?? "original")
+          (hook ?? "original") +
+          (opening ?? "") +
+          s.userId
         }
         id={s.id}
         role={s.role}

@@ -23,6 +23,7 @@ export default function Directions({
     input: RequestData,
   ) => Promise<{ result: string } | { error: string; pending?: boolean }>;
 }) {
+  const [open, expand] = useState(false);
   const choices = repurpose(source);
   const [index, pick] = useState(0),
     [edits, write] = useState<Record<number, string>>({}),
@@ -70,98 +71,103 @@ export default function Directions({
     }
   }
   return (
-    <details className={styles.box}>
+    <details
+      className={styles.box}
+      onToggle={(e) => expand(e.currentTarget.open)}
+    >
       <summary>One source, ten directions</summary>
-      <div className={styles.rows}>
-        <label>
-          Creative direction
-          <select
-            value={index}
-            disabled={locked}
-            onChange={(e) => {
-              pick(Number(e.target.value));
-              say("");
-            }}
-          >
-            {choices.map((c, i) => (
-              <option key={c.name} value={i}>
-                {i + 1}. {c.name}
-                {saved[i] ? " ✓" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Working brief
-          <textarea
-            rows={5}
-            disabled={locked || !!saved[index]}
-            maxLength={1200}
-            value={topic}
-            onChange={(e) => write({ ...edits, [index]: e.target.value })}
-          />
-        </label>
-        <p>
-          Creates{" "}
-          {item.kind === "idea"
-            ? "an idea outline"
-            : item.kind === "carousel"
-              ? item.story
-                ? "a story deck"
-                : "a carousel"
-              : "a reel script"}{" "}
-          for review.{" "}
-          {ai &&
-            "Claude uses the brief, source idea when selected and brand context."}
-        </p>
-        <div className={styles.actions}>
-          {saved[index] ? (
-            <Link className="blue" href={"/content/" + saved[index]}>
-              Open saved draft →
-            </Link>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="small secondary"
-                disabled={busy || topic.trim().length < 2}
-                onClick={() => void create(false)}
-              >
-                {busy
-                  ? "Creating…"
-                  : pending
-                    ? "Retry same request"
-                    : "Create template · Free"}
-              </button>
-              {ai && !pending && (
+      {open && (
+        <div className={styles.rows}>
+          <label>
+            Creative direction
+            <select
+              value={index}
+              disabled={locked}
+              onChange={(e) => {
+                pick(Number(e.target.value));
+                say("");
+              }}
+            >
+              {choices.map((c, i) => (
+                <option key={c.name} value={i}>
+                  {i + 1}. {c.name}
+                  {saved[i] ? " ✓" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Working brief
+            <textarea
+              rows={5}
+              disabled={locked || !!saved[index]}
+              maxLength={1200}
+              value={topic}
+              onChange={(e) => write({ ...edits, [index]: e.target.value })}
+            />
+          </label>
+          <p>
+            Creates{" "}
+            {item.kind === "idea"
+              ? "an idea outline"
+              : item.kind === "carousel"
+                ? item.story
+                  ? "a story deck"
+                  : "a carousel"
+                : "a reel script"}{" "}
+            for review.{" "}
+            {ai &&
+              "Claude uses the brief, source idea when selected and brand context."}
+          </p>
+          <div className={styles.actions}>
+            {saved[index] ? (
+              <Link className="blue" href={"/content/" + saved[index]}>
+                Open saved draft →
+              </Link>
+            ) : (
+              <>
                 <button
                   type="button"
-                  className="small"
+                  className="small secondary"
                   disabled={busy || topic.trim().length < 2}
-                  onClick={() => void create(true)}
+                  onClick={() => void create(false)}
                 >
-                  Claude · {costs[item.kind]} credits
+                  {busy
+                    ? "Creating…"
+                    : pending
+                      ? "Retry same request"
+                      : "Create template · Free"}
                 </button>
-              )}
-            </>
-          )}
-          <a
-            className="blue"
-            download="creative-briefs.txt"
-            href={
-              "data:text/plain;charset=utf-8," +
-              encodeURIComponent(
-                choices
-                  .map((c, i) => c.name + "\n" + (edits[i] ?? c.brief))
-                  .join("\n\n"),
-              )
-            }
-          >
-            Download all briefs
-          </a>
+                {ai && !pending && (
+                  <button
+                    type="button"
+                    className="small"
+                    disabled={busy || topic.trim().length < 2}
+                    onClick={() => void create(true)}
+                  >
+                    Claude · {costs[item.kind]} credits
+                  </button>
+                )}
+              </>
+            )}
+            <a
+              className="blue"
+              download="creative-briefs.txt"
+              href={
+                "data:text/plain;charset=utf-8," +
+                encodeURIComponent(
+                  choices
+                    .map((c, i) => c.name + "\n" + (edits[i] ?? c.brief))
+                    .join("\n\n"),
+                )
+              }
+            >
+              Download all briefs
+            </a>
+          </div>
+          {error && <p role="alert">{error}</p>}
         </div>
-        {error && <p role="alert">{error}</p>}
-      </div>
+      )}
     </details>
   );
 }

@@ -102,7 +102,25 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       await ideas.first().evaluate((el) => el.scrollIntoView());
       await page.screenshot({ path: "/tmp/ideas-mobile.png" });
     }
-    await ideas.first().getByText("Carousel").click();
+    const directions = ideas.first().getByText("One source, ten directions");
+    await directions.click();
+    const format = ideas.first().getByLabel("Creative direction");
+    await format.selectOption("7");
+    assert.equal(await format.locator("option").count(), 10);
+    assert.match(
+      await ideas.first().getByLabel("Working brief").inputValue(),
+      /Newsletter/,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await directions.click();
+    await ideas
+      .first()
+      .getByRole("link", { name: "Carousel", exact: true })
+      .click();
     await page.waitForURL("**/carousels?**", { waitUntil: "networkidle" });
     assert.equal(
       await page.locator("textarea[name=topic]:visible").inputValue(),

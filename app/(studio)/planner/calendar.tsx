@@ -379,7 +379,22 @@ export default function Calendar({
           <summary>
             Check monthly targets, repeated openings and Instagram grid
           </summary>
-          {inspect && <MonthCheck groups={groups} length={month.daysInMonth} />}
+          {inspect && (
+            <MonthCheck
+              month={monthKey}
+              today={todayKey}
+              select={(d) => {
+                if (busy) return;
+                setDate(d);
+                say("");
+                document
+                  .getElementById("plan-post")
+                  ?.scrollIntoView({ block: "center" });
+              }}
+              groups={groups}
+              length={month.daysInMonth}
+            />
+          )}
         </details>
       )}
       {schedule.ready && monthly.length > 0 && (

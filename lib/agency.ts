@@ -82,3 +82,26 @@ export function deliveryCsv(
     ].join("\r\n") + "\r\n"
   );
 }
+
+export function forecast(
+  row: Load & { gap: number },
+  minutes: { create: number; revise: number; review: number },
+) {
+  let remaining = Math.max(0, row.gap - row.ready);
+  const approvals = Math.min(remaining, row.review);
+  remaining -= approvals;
+  const revisions = Math.min(remaining, row.changes);
+  remaining -= revisions;
+  const drafts = Math.min(remaining, row.drafts);
+  const fresh = remaining - drafts;
+  return {
+    approvals,
+    revisions,
+    drafts,
+    fresh,
+    minutes:
+      (approvals + revisions + remaining) * minutes.review +
+      (revisions + drafts) * minutes.revise +
+      fresh * minutes.create,
+  };
+}

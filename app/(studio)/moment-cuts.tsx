@@ -1,4 +1,5 @@
 "use client";
+import { clipNotes, shortlist } from "@/lib/campaign-plan";
 import Pack from "./campaign-pack";
 import { overlaps } from "@/lib/creative-review";
 import Link from "next/link";
@@ -28,7 +29,7 @@ import {
   type Moment,
 } from "@/lib/reel-moments";
 import { review, scanLevels } from "@/lib/moment-scan";
-import { localCaptions } from "@/lib/local-captions";
+import { availableCaptionModel, localCaptions } from "@/lib/local-captions";
 import { importSrt } from "@/lib/reel-subtitles";
 import { feedback, UserError } from "@/lib/user-error";
 import { reportFailure } from "@/lib/failures";
@@ -347,17 +348,27 @@ export default function MomentCuts({
   const [completed, advance] = useState(0);
   const [total, size] = useState(0);
   useEffect(() => enableFolders(typeof folderPicker() === "function"), []);
-  const { included, transcripts, pairs } = useMemo(() => {
+  const [previous, undo] = useState<{ selection: Pick[]; before: Pick[] }>();
+  const candidates = useMemo(
+    () =>
+      clips.map((c) => ({
+        start: c.start,
+        length: c.length,
+        text: c.words
+          .filter((w) => !omitWord(w, polishSettings(c, style.current).fillers))
+          .map((w) => w.word)
+          .join(" ")
+          .trim(),
+      })),
+    [clips],
+  );
+  const { included, transcripts, pairs, segments } = useMemo(() => {
     const included = clips.filter((c) => !c.skipped);
-    const transcripts = included.map((c) =>
-      c.words
-        .filter((w) => !omitWord(w, polishSettings(c, style.current).fillers))
-        .map((w) => w.word)
-        .join(" ")
-        .trim(),
-    );
-    return { included, transcripts, pairs: overlaps(transcripts) };
-  }, [clips]);
+    const segments = candidates.filter((_, i) => !clips[i].skipped);
+    const transcripts = segments.map((c) => c.text);
+    return { included, transcripts, pairs: overlaps(transcripts), segments };
+  }, [clips, candidates]);
+  const best = useMemo(() => shortlist(candidates), [candidates]);
   const combined = transcripts.filter(Boolean).join("\n\n");
   async function saveFolder(items: Pick[], resume?: FolderQueue) {
     if (controller.current) return;
@@ -469,7 +480,7 @@ export default function MomentCuts({
           throw new UserError(
             "Too many words in a single clip. Check the subtitle timing.",
           );
-        if (!file && "LanguageModel" in globalThis) {
+        if (!file && (await availableCaptionModel(signal))) {
           const listen = picks.slice(0, pickBatch(picks.length, 0).last);
           for (const [i, c] of listen.entries()) {
             tell("Listening on device · " + (i + 1) + " of " + listen.length);
@@ -664,10 +675,11 @@ export default function MomentCuts({
         signal a shift. Check each opening and ending before posting. Picks stay
         in this tab. Longer recordings can yield up to 20 picks. Import
         subtitles for captions across all batches. Automatic local transcription
-        runs on the first batch. Keep this tab open and visible. On supported
-        devices, the screen stays awake during processing.
+        runs on the first batch when an audio model is installed. Keep this tab
+        open and visible. On supported devices, the screen stays awake during
+        processing.
       </p>
-      {styleScope && clips.length > 0 && (
+      {styleScope && (
         <details className="panel">
           <summary>
             Repurpose Studio · {included.length} picks ·{" "}
@@ -679,6 +691,44 @@ export default function MomentCuts({
             captioned clips go into the plan. Import subtitles for picks without
             captions.
           </p>
+          {best.size > 0 && best.size < clips.length && (
+            <div className="fields">
+              <small>
+                Shortlist prefers complete captioned passages and skips near
+                duplicates and clips without captions. This replaces your
+                selection across batches.
+              </small>
+              {previous?.selection === clips ? (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={disabled || running}
+                  onClick={() => {
+                    set(previous.before);
+                    undo(undefined);
+                  }}
+                >
+                  Undo shortlist
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={disabled || running}
+                  onClick={() => {
+                    const selection = clips.map((c, i) => ({
+                      ...c,
+                      skipped: !best.has(i),
+                    }));
+                    undo({ selection, before: clips });
+                    set(selection);
+                  }}
+                >
+                  Select {best.size} distinct captioned picks
+                </button>
+              )}
+            </div>
+          )}
           {pairs.length > 0 && (
             <>
               <strong>Review repeated passages</strong>
@@ -699,11 +749,7 @@ export default function MomentCuts({
             key={styleScope}
             scope={styleScope}
             ai={!!workspace}
-            clips={included.map((c, i) => ({
-              start: c.start,
-              length: c.length,
-              text: transcripts[i],
-            }))}
+            clips={segments}
           />
           {combined.length > 50000 ? (
             <p>Choose fewer picks to stay under 50,000 characters.</p>
@@ -859,6 +905,10 @@ export default function MomentCuts({
                 <strong>{c.title}</strong>
                 {signedIn && (c.preview || c.hd) && <Rate area="Edited reel" />}
                 <p className="hint">{c.reason}</p>
+                {c.words.length > 0 &&
+                  clipNotes(candidates[first + i]).map((note) => (
+                    <small key={note}>{note}</small>
+                  ))}
                 <label className="check">
                   <input
                     type="checkbox"

@@ -38,6 +38,12 @@ export default function WritingAssistant({
     [message, say] = useState(""),
     [preview, show] = useState<Copy>(),
     [retry, key] = useState("");
+  const [kept, keep] = useState<number[]>([]);
+  function toggle(i: number) {
+    keep((prev) =>
+      prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i],
+    );
+  }
   const hooks = Array.from(
     new Set(
       draft.variants.filter(
@@ -72,6 +78,7 @@ export default function WritingAssistant({
         say(r.error ?? "Could not load the variation.");
         if (!("pending" in r && r.pending)) key("");
       } else {
+        keep([]);
         show(r);
         key("");
       }
@@ -144,22 +151,86 @@ export default function WritingAssistant({
                 <span className="eyebrow blue">
                   {preview ? "Claude’s variation" : "Alternative opening"}
                 </span>
-                <strong>{copy.lines[0]}</strong>
+                {!preview && <strong>{copy.lines[0]}</strong>}
                 {preview && (
                   <>
-                    {copy.lines.slice(1).map((line, i) => (
-                      <div key={i}>
-                        {i + 2}. {line}
-                      </div>
-                    ))}
-                    <p>{copy.caption}</p>
+                    {copy.lines.length === draft.lines.length ? (
+                      <fieldset className="fields" disabled={busy}>
+                        <legend>Choose which edits to keep</legend>
+                        {[...copy.lines, copy.caption].map((line, i) => {
+                          const original =
+                            i === copy.lines.length
+                              ? draft.caption
+                              : draft.lines[i];
+                          const label =
+                            i === copy.lines.length
+                              ? "Caption"
+                              : (draft.kind === "carousel"
+                                  ? "Slide "
+                                  : "Line ") +
+                                (i + 1);
+                          return (
+                            <div className="panel" key={i}>
+                              <strong>{label}</strong>
+                              <p className="whitespace-pre-wrap">
+                                {kept.includes(i) ? original : line}
+                              </p>
+                              {line !== original && (
+                                <>
+                                  <label className="check">
+                                    <input
+                                      type="checkbox"
+                                      checked={kept.includes(i)}
+                                      onChange={() => toggle(i)}
+                                    />
+                                    Keep original {label.toLowerCase()}
+                                  </label>
+                                  <details>
+                                    <summary>
+                                      Compare{" "}
+                                      {kept.includes(i)
+                                        ? "suggestion"
+                                        : "original"}
+                                    </summary>
+                                    <p className="whitespace-pre-wrap">
+                                      {kept.includes(i) ? line : original}
+                                    </p>
+                                  </details>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </fieldset>
+                    ) : (
+                      <>
+                        <p>
+                          Line counts differ. Applying replaces the entire text.
+                        </p>
+                        {copy.lines.map((line, i) => (
+                          <p key={i}>{line}</p>
+                        ))}
+                        <p>{copy.caption}</p>
+                      </>
+                    )}
                   </>
                 )}
                 <div className="actions-inline">
                   <button
                     disabled={busy}
                     onClick={() => {
-                      apply(copy);
+                      apply(
+                        preview && copy.lines.length === draft.lines.length
+                          ? {
+                              lines: copy.lines.map((line, i) =>
+                                kept.includes(i) ? draft.lines[i] : line,
+                              ),
+                              caption: kept.includes(copy.lines.length)
+                                ? draft.caption
+                                : copy.caption,
+                            }
+                          : copy,
+                      );
                       dialog.current?.close();
                       show(undefined);
                       select(0);

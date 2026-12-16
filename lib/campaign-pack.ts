@@ -116,7 +116,11 @@ export function campaignPack(clips: Segment[], start: string) {
   }
   return items;
 }
-export function packFiles(items: Adaptation[], clips: Segment[]) {
+export function packFiles(
+  items: Adaptation[],
+  clips: Segment[],
+  plan?: import("./campaign-plan").Strategy,
+) {
   const encoder = new TextEncoder();
   const files: Record<string, Uint8Array> = {};
   const schedule = items
@@ -142,11 +146,21 @@ export function packFiles(items: Adaptation[], clips: Segment[]) {
           timecode(clips[n].start + clips[n].length),
       );
       files[name] = encoder.encode(item.body);
-      return [item.date, item.kind, name, ranges.join(" / ")].join(",");
+      return [
+        item.date,
+        item.kind,
+        name,
+        ranges.join(" / "),
+        ...(plan ? [plan.intent, plan.platform] : []),
+      ].join(",");
     });
   if (schedule.length)
     files["schedule.csv"] = encoder.encode(
-      ["Date,Format,File,Source timecodes", ...schedule].join("\r\n"),
+      [
+        "Date,Format,File,Source timecodes" +
+          (plan ? ",Objective,Adaptation platform" : ""),
+        ...schedule,
+      ].join("\r\n"),
     );
   return files;
 }

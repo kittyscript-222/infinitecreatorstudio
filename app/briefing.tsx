@@ -137,6 +137,8 @@ export function Briefing({
           "Calendar",
           "Engagement",
           "Best posts",
+          "Hook experiments",
+          "Recording campaign",
           "Objections",
           ...(member ? [] : ["Sales", "Clients"]),
         ].map((p) => (

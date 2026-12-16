@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { scopedDb } from "../lib/db/scoped";
 import { sql } from "drizzle-orm";
 import assert from "node:assert/strict";
@@ -110,6 +111,12 @@ export async function agencyFlow(
     .click();
   await assistant.getByText("Next seven days").waitFor();
   assert.equal(await assistant.locator('a[href^="/planner?date="]').count(), 7);
+  await assistant.getByRole("button", { name: "Hook experiments" }).click();
+  await assistant.getByText("Opening experiments", { exact: true }).waitFor();
+  await assistant.getByRole("button", { name: "Recording campaign" }).click();
+  await assistant
+    .getByText("One recording, several formats", { exact: true })
+    .waitFor();
   await assistant.getByRole("button", { name: "Clients", exact: true }).click();
   await assistant.getByText("Client priorities").waitFor();
   await assistant.getByRole("button", { name: "Close dialog" }).click();
@@ -155,7 +162,9 @@ export async function agencyFlow(
   await page
     .getByLabel("Your angle", { exact: true })
     .fill("What survived our first frost");
-  page.once("dialog", (dialog) => void dialog.accept());
+  const acceptPlan = (dialog: import("playwright-core").Dialog) =>
+    void dialog.accept();
+  page.once("dialog", acceptPlan);
   await page
     .getByRole("button", { name: "Plan seven posts · Free", exact: true })
     .click();
@@ -163,6 +172,7 @@ export async function agencyFlow(
     .getByText(/Seven briefs ready/)
     .first()
     .waitFor();
+  page.off("dialog", acceptPlan);
   await page.goto(url);
   await first.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.waitForURL(origin + "/planner**");
@@ -224,6 +234,105 @@ export async function agencyFlow(
   assert.equal(
     await page.locator('input[name="profile"]').inputValue(),
     profile.id,
+  );
+  await page.goto(origin + "/reels#quick-cut", { waitUntil: "networkidle" });
+  const footage = execFileSync(
+    "ffmpeg",
+    [
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=blue:size=160x90:rate=5",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440",
+      "-t",
+      "62",
+      "-c:v",
+      "libx264",
+      "-c:a",
+      "aac",
+      "-movflags",
+      "frag_keyframe+empty_moov",
+      "-f",
+      "mp4",
+      "pipe:1",
+    ],
+    { maxBuffer: 4 * 1024 * 1024 },
+  );
+  await page.getByLabel("Select footage").setInputFiles({
+    name: "talk.mp4",
+    mimeType: "video/mp4",
+    buffer: footage,
+  });
+  const gallery = page.getByRole("region", { name: "Reel picks" });
+  await gallery.locator("video").nth(1).waitFor({ timeout: 120000 });
+  await gallery.getByText(/Improve picks with captions/).click();
+  const subs = Array.from({ length: 12 }, (_, i) =>
+    [
+      i + 1,
+      "00:00:" +
+        String(i * 5).padStart(2, "0") +
+        ",000 --> 00:00:" +
+        String(i * 5 + 4).padStart(2, "0") +
+        ",500",
+      "Lesson " + (i + 1) + " from our garden. Plant after frost.",
+    ].join("\n"),
+  ).join("\n\n");
+  await gallery.locator('input[accept=".srt,.vtt"]').setInputFiles({
+    name: "talk.srt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(subs),
+  });
+  await gallery.getByText(/Repurpose Studio ·/).click();
+  await gallery.getByText(/Build a campaign from captions/).click();
+  await gallery.getByRole("button", { name: /Load readers/ }).click();
+  await gallery.getByText("Refresh guidance", { exact: true }).waitFor();
+  await gallery.getByLabel("First draft date").fill("2029-01-05");
+  await gallery.getByRole("button", { name: "Create campaign drafts" }).click();
+  await gallery
+    .getByText(/2029-01-05 · Reel/)
+    .first()
+    .click();
+  await gallery
+    .getByRole("button", { name: "Check voice and claims" })
+    .first()
+    .click();
+  await gallery
+    .getByText(
+      /Shorten the opening|No common wording flags|Writing checklist|Consider ending|Repeated line/,
+    )
+    .first()
+    .waitFor();
+  const approval = gallery.getByLabel("Approve for export").first();
+  await approval.check();
+  await gallery
+    .getByRole("textbox", { name: "Draft 1", exact: true })
+    .fill("An edited opening. Try this.");
+  assert.equal(await approval.isChecked(), false);
+  await gallery.getByRole("button", { name: "Save device copy" }).click();
+  await gallery.getByText(/Device copy saved/).waitFor();
+  await gallery
+    .getByRole("textbox", { name: "Draft 1", exact: true })
+    .fill("Replacement");
+  page.once("dialog", (dialog) => dialog.accept());
+  await gallery.getByRole("button", { name: "Resume campaign" }).click();
+  await gallery.getByText(/Restored text and timing/).waitFor();
+  assert.equal(
+    await gallery
+      .getByRole("textbox", { name: "Draft 1", exact: true })
+      .inputValue(),
+    "An edited opening. Try this.",
+  );
+  await approval.check();
+  const archive = page.waitForEvent("download");
+  await gallery.getByRole("button", { name: /Export approved drafts/ }).click();
+  assert.equal((await archive).suggestedFilename(), "campaign-drafts.zip");
+  console.log(
+    "Recording campaign, voice review, recovery and approval export passed",
   );
   console.log(
     "Agency roster, mobile controls, profile handoff, subscription expiry and isolated calendar export passed",

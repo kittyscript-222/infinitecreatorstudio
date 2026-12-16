@@ -1,3 +1,4 @@
+import Capacity from "./capacity";
 import { clientWork } from "@/lib/operations-review";
 import { agencyMargins } from "@/lib/db/intelligence";
 import { margin } from "@/lib/intelligence";
@@ -217,6 +218,29 @@ export default async function Agency({
                   }{" "}
                   profiles need attention
                 </h2>
+                <Capacity
+                  clients={clients.map(
+                    ({
+                      account,
+                      gap,
+                      ready,
+                      drafts,
+                      changes,
+                      review,
+                      pending,
+                      scheduled,
+                    }) => ({
+                      handle: account.handle,
+                      gap,
+                      ready,
+                      drafts,
+                      changes,
+                      review,
+                      pending,
+                      scheduled,
+                    }),
+                  )}
+                />
                 <p>
                   {clients.reduce((sum, c) => sum + c.changes, 0)} revisions ·{" "}
                   {clients.reduce(

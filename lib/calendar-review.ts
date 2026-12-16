@@ -41,3 +41,43 @@ export function calendarReview<T extends Row>(
   }
   return { weeks, review, repeats, mix };
 }
+
+// Suggest empty future dates spread away from visible bookings, respecting partial weeks.
+export function openDates(
+  groups: [string, Row[]][],
+  month: string,
+  today: string,
+  length: number,
+  goal: number,
+) {
+  const { weeks } = calendarReview(groups, length, goal);
+  const used = new Set(
+    groups
+      .filter(([, posts]) => posts.length)
+      .map(([key]) => Number(key.slice(-2))),
+  );
+  const key = (day: number) => month + "-" + String(day).padStart(2, "0");
+  const open: number[] = [];
+  for (const week of weeks) {
+    for (let remaining = week.target - week.count; remaining > 0; remaining--) {
+      let best = 0,
+        score = -1;
+      for (let d = week.first; d <= week.last; d++) {
+        if (used.has(d) || key(d) <= today) continue;
+        const distance = Math.min(
+          d,
+          length + 1 - d,
+          ...Array.from(used, (x) => Math.abs(x - d)),
+        );
+        if (distance > score) {
+          best = d;
+          score = distance;
+        }
+      }
+      if (!best) break;
+      used.add(best);
+      open.push(best);
+    }
+  }
+  return open.sort((a, b) => a - b).map(key);
+}

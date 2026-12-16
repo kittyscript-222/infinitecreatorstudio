@@ -1,4 +1,4 @@
-import { handoff } from "@/lib/client-insights";
+import { handoff, objectionMatches } from "@/lib/client-insights";
 import Practice from "./practice";
 import { customerProfiles } from "@/lib/db/customers";
 import { intelligence } from "@/lib/db/intelligence";
@@ -474,6 +474,18 @@ export default async function Page({
                       ? "A person is handling this thread. Check the latest notes before continuing."
                       : "Review the latest message and confirm the lead’s stage."}
               </p>
+              {!lead.blocked &&
+                objectionMatches(thread ?? [], people).map((m, i) => (
+                  <div key={i} className="fields">
+                    <strong>Possible objection · {m.name}</strong>
+                    <p>{m.concern}</p>
+                    <p>{m.answer}</p>
+                    <small>
+                      {m.score} shared words with a recent message. Check
+                      context before using this saved answer.
+                    </small>
+                  </div>
+                ))}
               <Link className="blue" href="/customers">
                 Review customer objections →
               </Link>

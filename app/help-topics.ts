@@ -4,7 +4,7 @@ export const topics = [
     "/reels",
     "Create",
     "Build a campaign from one recording",
-    "Check captioned clips in Repurpose Studio and open Build a campaign from captions. Choose a start date, review the source timecodes and edit each draft. Editing clears approval. Download approved copy and dates before leaving this tab. Render videos separately. Nothing is scheduled automatically.",
+    "Check captioned clips in Repurpose Studio and open Build a campaign from captions. Load account guidance, choose an objective, reader and weekly cadence, then select a start date. Reflow updates dates without rewriting your drafts. Editing clears approval. Save a private device copy to resume from Repurpose Studio on this browser. Restored drafts need fresh approval. Export approved copy and dates, or adapt individual drafts to review in Planner. Render videos separately. Nothing is scheduled automatically.",
   ],
   [
     "/ideas",

@@ -1,4 +1,5 @@
 "use client";
+import { relatedTerms } from "@/lib/idea-search";
 import { preferences } from "@/lib/radar-order";
 import { reportFailure } from "@/lib/failures";
 import { useState, useEffect } from "react";
@@ -235,7 +236,15 @@ export default function RadarIndex({
     date: new Date(createdAt).toISOString().slice(0, 10),
   }));
   const all: Card[] = [...research, ...formats];
-  const terms = query.trim().toLowerCase().split(/\s+/);
+  const [related, expand] = useState(false);
+  const groups = related ? relatedTerms(query) : [];
+  const terms = groups.length
+    ? groups
+    : query
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .map((t) => [t]);
   const cards = all.filter(
     (c) =>
       hidden.includes(c.id) === dismissed &&
@@ -244,11 +253,13 @@ export default function RadarIndex({
       (!source ||
         source ===
           (c.date ? (c.links?.length ? "web" : "local") : "example")) &&
-      terms.every((t) =>
-        [c.title, c.topic, c.description, c.why, c.note, ...c.hooks]
-          .join(" ")
-          .toLowerCase()
-          .includes(t),
+      terms.every((group) =>
+        group.some((t) =>
+          [c.title, c.topic, c.description, c.why, c.note, ...c.hooks]
+            .join(" ")
+            .toLowerCase()
+            .includes(t),
+        ),
       ),
   );
   if (order === "hook")
@@ -281,6 +292,14 @@ export default function RadarIndex({
             value={query}
             onChange={(e) => search(e.target.value)}
           />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={related}
+              onChange={(e) => expand(e.target.checked)}
+            />
+            Related terms
+          </label>
           <select
             aria-label="Filter platform"
             value={network}
@@ -348,6 +367,7 @@ export default function RadarIndex({
             className="secondary small"
             onClick={() => {
               search("");
+              expand(false);
               filter("");
               sortBy("default");
               setSource("");

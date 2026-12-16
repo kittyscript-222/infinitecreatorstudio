@@ -3,24 +3,32 @@ import { modelReady, type LocalModel } from "./rough-cut";
 import { alignTranscript } from "./reel-subtitles";
 
 // Use only a model already on this device. Never fall back to a cloud API.
-export async function localCaptions(pcm: Int16Array, cancel: AbortSignal) {
+const options = {
+  expectedInputs: [{ type: "text", languages: ["en"] }, { type: "audio" }],
+  expectedOutputs: [{ type: "text", languages: ["en"] }],
+};
+export async function availableCaptionModel(cancel: AbortSignal) {
   const model = (
     globalThis as typeof globalThis & { LanguageModel?: LocalModel }
   ).LanguageModel;
-  const options = {
-    expectedInputs: [{ type: "text", languages: ["en"] }, { type: "audio" }],
-    expectedOutputs: [{ type: "text", languages: ["en"] }],
-  };
+  if (!model) return;
+  try {
+    if (
+      await modelReady(
+        model.availability(options),
+        AbortSignal.any([cancel, AbortSignal.timeout(3000)]),
+      )
+    )
+      return model;
+  } catch {
+    cancel.throwIfAborted();
+  }
+}
+export async function localCaptions(pcm: Int16Array, cancel: AbortSignal) {
+  const model = await availableCaptionModel(cancel);
   const unavailable =
     "This browser needs an installed audio-capable language model. Paste a transcript or import subtitles instead.";
-  if (
-    !model ||
-    !(await modelReady(
-      model.availability(options),
-      AbortSignal.any([cancel, AbortSignal.timeout(3000)]),
-    ).catch(() => false))
-  )
-    throw new UserError(unavailable);
+  if (!model) throw new UserError(unavailable);
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(90000)]);
   const audio = new AudioBuffer({
     length: pcm.length,

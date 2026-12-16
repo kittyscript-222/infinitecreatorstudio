@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { calendarReview } from "@/lib/calendar-review";
+import { calendarReview, openDates } from "@/lib/calendar-review";
 type Post = {
   title: string;
   id: string;
@@ -13,12 +13,19 @@ type Post = {
 export default function MonthCheck({
   groups,
   length,
+  month,
+  today,
+  select,
 }: {
+  month: string;
+  today: string;
+  select: (d: string) => void;
   groups: [string, Post[]][];
   length: number;
 }) {
   const [goal, set] = useState(3);
   const { weeks, mix, repeats, review } = calendarReview(groups, length, goal);
+  const dates = openDates(groups, month, today, length, goal);
   const grid = groups
     .flatMap(([, posts]) => posts)
     .filter((p) => p.platform === "Instagram")
@@ -55,6 +62,27 @@ export default function MonthCheck({
           </strong>
         </div>
       ))}
+      {dates.length > 0 && (
+        <details>
+          <summary>{dates.length} suggested open dates</summary>
+          <p>
+            Choose an empty day to fill the date field. Review your post and
+            time before saving.
+          </p>
+          <div className="actions-inline">
+            {dates.map((d) => (
+              <button
+                key={d}
+                type="button"
+                className="secondary small"
+                onClick={() => select(d)}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       <div className="actions-inline">
         {["Grow", "Brand", "Sell"].map((label) => (
           <span className="chip" key={label}>

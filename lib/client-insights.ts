@@ -49,3 +49,42 @@ export function engagementChange(
     " percentage points this period."
   );
 }
+
+// Only return saved guidance. No message text is copied to a draft or external provider.
+export function objectionMatches(
+  thread: ReadonlyArray<{ state: string; body: string; sent: Date }>,
+  profiles: ReadonlyArray<{
+    name: string;
+    answers: { objections: { concern: string; answer: string }[] };
+  }>,
+) {
+  const messages = thread
+    .filter((m) => m.state === "inbound")
+    .sort((a, b) => +b.sent - +a.sent)
+    .slice(0, 3);
+  const tokens = (text: string) =>
+    new Set(
+      (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(
+        (w) =>
+          w.length >= 4 &&
+          !/^(what|when|have|that|this|with|your|will|from|about|could|would|does|there|want|make|need|they|some|just|like|more|know)$/.test(
+            w,
+          ),
+      ),
+    );
+  const samples = messages.map((m) => tokens(m.body));
+  return profiles
+    .flatMap((p) =>
+      p.answers.objections.map((o) => {
+        const words = [...tokens(o.concern)];
+        const score = Math.max(
+          0,
+          ...samples.map((s) => words.filter((w) => s.has(w)).length),
+        );
+        return { ...o, name: p.name, score };
+      }),
+    )
+    .filter((x) => x.score >= 2)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+}

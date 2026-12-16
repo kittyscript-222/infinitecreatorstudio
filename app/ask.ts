@@ -1,4 +1,6 @@
 "use server";
+import { voicePatterns } from "@/lib/voice-patterns";
+import { comparisons } from "@/lib/creative-review";
 import { z } from "zod";
 import { context } from "@/lib/context";
 import { currentAccount } from "@/lib/account";
@@ -72,6 +74,98 @@ export async function askStudio(input: unknown): Promise<Brief | string> {
         };
       }
       const notes = intelligence(s.userId, s.id, account);
+      if (
+        /recording campaign|repurpose.*(?:recording|podcast|long video)|(?:video|recording|podcast).*campaign/i.test(
+          question,
+        )
+      ) {
+        return {
+          title: "One recording, several formats",
+          note: "Start in Reel Studio. The assistant cannot read your local footage. Nothing publishes automatically.",
+          steps: [
+            {
+              title: "Choose the source",
+              detail:
+                "Open a long video, add captions and review distinct picks.",
+              href: "/reels",
+              minutes: 10,
+            },
+            {
+              title: "Build the brief",
+              detail:
+                "Open Repurpose Studio, choose a reader and goal and review the campaign drafts.",
+              href: "/reels",
+              minutes: 15,
+            },
+            {
+              title: "Check the calendar",
+              detail:
+                "Review open dates and confirm each adaptation in Planner.",
+              href: "/planner",
+              minutes: 5,
+            },
+          ],
+        };
+      }
+      if (
+        /hook experiment|opening pattern|which hooks?|what hooks?|test.*opening/i.test(
+          question,
+        )
+      ) {
+        const goal = manager
+          ? ((await notes.brain.read()).value?.goal ?? "Engagement")
+          : "Engagement";
+        const posts = await db.stats(account);
+        const tests = comparisons(posts, goal, now).filter(
+          (t) => Math.abs(t.a - t.b) >= 0.01,
+        );
+        return {
+          title: "Opening experiments",
+          note:
+            "Median " +
+            goal.toLowerCase() +
+            " per reach, by platform and format. Uses posts 1–90 days old with at least 100 reach. These are associations. Keep topic and format fixed in your next test.",
+          steps: tests.length
+            ? tests.slice(0, 5).map((t) => {
+                const example = posts.find((p) => p.id === t.id)!;
+                return {
+                  title: t.label + " · Test " + t.name,
+                  detail:
+                    "With " +
+                    t.name +
+                    " in the title · " +
+                    t.a.toFixed(2) +
+                    "% (" +
+                    t.withCount +
+                    " posts). Without · " +
+                    t.b.toFixed(2) +
+                    "% (" +
+                    t.withoutCount +
+                    " posts).",
+                  topic:
+                    "Write a fresh opening " +
+                    (t.a > t.b ? "using " : "without ") +
+                    t.name +
+                    " for this topic. Use only supported facts. " +
+                    example.title,
+                  format: t.label.toLowerCase().includes("reel")
+                    ? ("reel" as const)
+                    : ("carousel" as const),
+                  href: "/performance",
+                  minutes: 10,
+                };
+              })
+            : [
+                {
+                  title: "Check your performance sample",
+                  detail:
+                    "Each comparison needs three posts on both sides and a measurable difference.",
+                  href: "/performance",
+                  minutes: 5,
+                },
+              ],
+        };
+      }
       if (
         /agenc|clients? (?:need|require)|^clients$|approval backlog/i.test(
           question,
@@ -431,6 +525,62 @@ export async function checkVoice(input: unknown) {
     } catch (error) {
       reportFailure("studio.ask", error);
       return ["Couldn’t review the draft. Check its length and retry."];
+    }
+  });
+}
+
+export async function campaignContext(input: unknown) {
+  return track("action.studio.campaign", async () => {
+    try {
+      const { workspace, account } = schema
+        .pick({ workspace: true, account: true })
+        .parse(input);
+      const s = await context(workspace);
+      if ((await currentAccount()).active?.id !== account)
+        return { error: "Account changed. Reload to continue." } as const;
+      if (!(await reserve("studioAsk", s.userId)))
+        return { error: "Wait a moment before refreshing." } as const;
+      const db = intelligence(s.userId, s.id, account);
+      const [profile, people, offers, posts, notes] = await Promise.all([
+        s.profile(),
+        customerProfiles(s.userId, s.id).list(),
+        s.offers(),
+        planning(s.userId, s.id).stats(account),
+        s.role === "member" ? null : db.brain.read(),
+      ]);
+      const goal = notes?.value?.goal ?? "Engagement";
+      const patterns =
+        s.role !== "member" && profile.learnEdits
+          ? voicePatterns(await db.openings())
+          : [];
+      return {
+        data: {
+          goal,
+          patterns: patterns.map(({ note, count, total }) => ({
+            note,
+            count,
+            total,
+          })),
+          experiments: comparisons(posts, goal, new Date()),
+          people: people.map(({ id, name, answers }) => ({
+            id,
+            name,
+            phrase: answers.language.split("\n")[0],
+            objection: answers.objections.at(0),
+          })),
+          offers: offers.map(({ id, name, avatarId }) => ({
+            id,
+            name,
+            avatarId,
+          })),
+        },
+      } as const;
+    } catch (error) {
+      reportFailure("studio.ask", error);
+      return {
+        error:
+          "Couldn’t load campaign guidance. Retry or continue with local drafts.",
+      } as const;
     }
   });
 }

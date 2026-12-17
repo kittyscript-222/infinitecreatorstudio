@@ -136,7 +136,7 @@ export const topics = [
     "/trends",
     "Planning",
     "Trend Radar",
-    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. Compare recent posts by measured interactions and reuse a topic in the editor. The optional YouTube chart shows US results across topics. The flame scores the selected hook. Expand Opening check to review writing flags or try a higher-scoring option.",
+    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. Compare recent posts by measured interactions and reuse a topic in the editor. The flame scores the selected hook. Expand Opening check to review writing flags or try a higher-scoring option.",
   ],
   [
     "/ideas",
@@ -202,7 +202,7 @@ export const topics = [
     "/content",
     "Publishing",
     "Find, repurpose and restore drafts",
-    "Search by title or caption, then filter by customer, goal or review status. Needs a date shows unscheduled carousels and reels. Choose a date opens that draft in Planner. Saving a date does not publish it. Upcoming shows the nearest plans first. Open a draft to edit it or use Repurpose for seven channels to download alternative copy. Review & history shows changes. Use Post manually there to copy a caption and download saved slides or script files. Restore archived items before editing.",
+    "Search by title or caption, then filter by customer, goal or review status. Needs a date shows unscheduled carousels and reels. Choose a date opens that draft in Planner. Saving a date does not publish it. Upcoming shows the nearest plans first. Open a draft to edit it or use Repurpose for six channels to download alternative copy. Review & history shows changes. Use Post manually there to copy a caption and download saved slides or script files. Restore archived items before editing.",
   ],
   [
     "/content",

@@ -92,45 +92,37 @@ export default function Director({
           </select>
         </label>
       </div>
-      {target !== "YouTube" ? (
-        <>
-          <div className={styles.stats}>
-            {(
-              [
-                ["Reels", evidence.reels],
-                ["Carousels", evidence.carousels],
-              ] as const
-            ).map(([label, e]) => (
-              <div key={label}>
-                <span>
-                  {label} · {e.count} posts
-                </span>
-                <strong>{e.count ? e.median.toFixed(2) + "%" : "—"}</strong>
-              </div>
-            ))}
+      <div className={styles.stats}>
+        {(
+          [
+            ["Reels", evidence.reels],
+            ["Carousels", evidence.carousels],
+          ] as const
+        ).map(([label, e]) => (
+          <div key={label}>
+            <span>
+              {label} · {e.count} posts
+            </span>
+            <strong>{e.count ? e.median.toFixed(2) + "%" : "—"}</strong>
           </div>
-          <p className="hint">
-            Median {metric.toLowerCase()} per reach · {target} · last 90 days.{" "}
-            {evidence.preferred
-              ? "Try two " +
-                evidence.preferred +
-                "s for each alternate format. Compare results after the campaign."
-              : "Start with a balanced test. A recommendation needs three measured posts per format and a clear difference."}
-          </p>
-          {evidence.preferred && (
-            <label>
-              Format mix
-              <select value={mix} onChange={(e) => setMix(e.target.value)}>
-                <option value="suggest">Favor {evidence.preferred}s</option>
-                <option value="even">Alternate evenly</option>
-              </select>
-            </label>
-          )}
-        </>
-      ) : (
-        <p className="hint">
-          YouTube uses short video briefs throughout the campaign.
-        </p>
+        ))}
+      </div>
+      <p className="hint">
+        Median {metric.toLowerCase()} per reach · {target} · last 90 days.{" "}
+        {evidence.preferred
+          ? "Try two " +
+            evidence.preferred +
+            "s for each alternate format. Compare results after the campaign."
+          : "Start with a balanced test. A recommendation needs three measured posts per format and a clear difference."}
+      </p>
+      {evidence.preferred && (
+        <label>
+          Format mix
+          <select value={mix} onChange={(e) => setMix(e.target.value)}>
+            <option value="suggest">Favor {evidence.preferred}s</option>
+            <option value="even">Alternate evenly</option>
+          </select>
+        </label>
       )}
       <label className={styles.skip}>
         <input

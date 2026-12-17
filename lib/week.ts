@@ -152,7 +152,6 @@ export function packageText(lines: string[], caption: string) {
   return [
     ["Instagram", caption],
     ["TikTok", [hook, rest.at(-1)].join("\n")],
-    ["YouTube Shorts", hook.slice(0, 100) + "\n\n" + caption],
     ["LinkedIn", lines.join("\n\n")],
     [
       "Threads",

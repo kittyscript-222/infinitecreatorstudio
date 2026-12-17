@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { issueReview, readReview } from "../lib/client-review";
-import { leaders, youtubeRows, safePostLink } from "../lib/trend-signals";
+import { leaders, safePostLink } from "../lib/trend-signals";
 import { highlightGroups } from "../lib/reel-finish";
 import { tierFor } from "../lib/pricing";
 import { plans } from "../lib/commerce/plans";
@@ -67,19 +67,13 @@ test("measured posts exclude future, stale and missing reach data", () => {
   );
   assert.equal(safePostLink("https://instagram.com.bad.example/"), undefined);
   assert.equal(safePostLink("javascript:bad"), undefined);
-  const video = {
-    id: "12345678901",
-    snippet: {
-      title: "Example",
-      channelTitle: "Studio",
-      publishedAt: new Date().toISOString(),
-    },
-    statistics: { viewCount: "411" },
-  };
-  const rows = youtubeRows({ items: [video, { ...video, id: "bad" }] });
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].viewCount, 411);
-  assert.equal(rows[0].likeCount, undefined);
+  for (const url of [
+    "https://www.instagram.com/p/example/",
+    "https://www.tiktok.com/@creator/video/123",
+  ]) {
+    assert.equal(safePostLink(url), url);
+  }
+  assert.equal(safePostLink("https://video.example/watch"), undefined);
 });
 test("highlight captions hold over short gaps and break on pauses and punctuation", () => {
   const group = highlightGroups(

@@ -1,23 +1,12 @@
 import Link from "next/link";
 import type { planning } from "@/lib/db/planning";
-import { leaders, safePostLink, trendingVideos } from "@/lib/trend-signals";
+import { leaders, safePostLink } from "@/lib/trend-signals";
 
-export default async function Signals({
+export default function Signals({
   posts,
 }: {
   posts: Awaited<ReturnType<ReturnType<typeof planning>["stats"]>>;
 }) {
-  const videos = await trendingVideos();
-  const now = Date.now();
-  const pace = videos
-    ?.flatMap((v) => {
-      const age = (now - Date.parse(v.publishedAt)) / 86400000;
-      return age >= 1 && age <= 14
-        ? [{ ...v, average: Math.round(v.viewCount / age) }]
-        : [];
-    })
-    .sort((a, b) => b.average - a.average)
-    .slice(0, 3);
   const recent = leaders(posts).slice(0, 12);
   return (
     <div className="fields mb-5">
@@ -71,56 +60,6 @@ export default async function Signals({
           ))}
         </div>
       </details>
-      {videos && (
-        <details className="panel">
-          <summary>YouTube · Popular in the US</summary>
-          <p className="hint">
-            YouTube’s most popular chart. Counts can be cached for an hour.
-            These are public examples across topics.
-          </p>
-          {!videos.length && (
-            <p>
-              Examples are unavailable right now. You can still research below.
-            </p>
-          )}
-          {pace && pace.length > 0 && (
-            <div className="panel fields">
-              <strong>Fast starts · last two weeks</strong>
-              <small>
-                Highest average views per day since publication among chart
-                entries aged 1–14 days. Averages can hide recent slowdowns.
-              </small>
-              {pace.map((v) => (
-                <Link key={v.id} className="blue" href={"/reels?video=" + v.id}>
-                  {v.average.toLocaleString("en-US")} views/day · {v.title} →
-                </Link>
-              ))}
-            </div>
-          )}
-          {videos.map((v) => (
-            <div key={v.id} className="py-3">
-              <a
-                className="blue"
-                href={"https://www.youtube.com/watch?v=" + v.id}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {v.title} ↗
-              </a>
-              <p className="hint">
-                {v.channelTitle} · {v.publishedAt.slice(0, 10)} ·{" "}
-                {v.viewCount.toLocaleString("en-US")} views{" "}
-                {v.likeCount !== undefined && " · " + v.likeCount + " likes"}{" "}
-                {v.commentCount !== undefined &&
-                  " · " + v.commentCount + " comments"}
-              </p>
-              <Link className="blue" href={"/reels?video=" + v.id}>
-                Draft a reel on this topic →
-              </Link>
-            </div>
-          ))}
-        </details>
-      )}
     </div>
   );
 }

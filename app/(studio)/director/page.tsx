@@ -375,26 +375,6 @@ export default async function Director({
                   </Edit>
                 </article>
               ))}
-            {process.env.YOUTUBE_DATA_API_KEY && (
-              <details>
-                <summary>Find a YouTube standout</summary>
-                <p>
-                  Checks up to 12 recent uploads against their median views.
-                  Uses YouTube API quota.
-                </p>
-                <Edit
-                  {...scope}
-                  section="watch"
-                  revision={watch.revision}
-                  label="Check channel"
-                >
-                  <label>
-                    Channel handle
-                    <input name="handle" required maxLength={31} />
-                  </label>
-                </Edit>
-              </details>
-            )}
             <details open={!refs.length}>
               <summary>Track a post · {refs.length}/10</summary>
               <Edit

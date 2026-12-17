@@ -346,8 +346,8 @@ export default async function Performance({
         </section>
       ) : (
         <p className={css.introduction}>
-          Track Instagram, TikTok and YouTube posts here. Automatic Instagram
-          sync is currently off.
+          Track Instagram and TikTok posts here. Automatic Instagram sync is
+          currently off.
         </p>
       )}
       {!!waiting.length && (

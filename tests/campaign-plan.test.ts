@@ -81,14 +81,14 @@ test("device restore validates dates, scope-independent text and source indices 
 test("exports use the selected brief and omit private identifiers", () => {
   const plan = {
     ...initial,
-    platform: "YouTube" as const,
+    platform: "TikTok" as const,
     intent: "Sell" as const,
     avatarId: "private",
     offerId: "secret",
   };
   const result = packFiles([{ ...items[0], approved: true }], original, plan);
   const text = new TextDecoder().decode(result["schedule.csv"]);
-  assert.match(text, /,Sell,YouTube/);
+  assert.match(text, /,Sell,TikTok/);
   assert.doesNotMatch(text, /secret|private/);
   assert.equal(adaptationSettings(plan).avatarId, "private");
   assert.ok(!("cadence" in adaptationSettings(plan)));

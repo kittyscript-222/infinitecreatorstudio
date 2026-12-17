@@ -1,12 +1,12 @@
 import { arc } from "./spoken-evidence";
 import { z } from "zod";
 import { kinds, type Adaptation, type Segment } from "./campaign-pack";
-import type { RequestData } from "./ai/model";
+import { platform, type RequestData } from "./ai/model";
 import { overlaps } from "./creative-review";
 
 export const strategy = z.object({
   intent: z.enum(["Grow", "Brand", "Sell"]),
-  platform: z.enum(["Instagram", "TikTok", "YouTube"]),
+  platform: z.enum(platform),
   offerId: z.uuid().optional(),
   avatarId: z.uuid().optional(),
   cadence: z.union([z.literal(2), z.literal(3), z.literal(5), z.literal(7)]),

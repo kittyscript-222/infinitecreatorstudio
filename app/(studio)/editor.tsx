@@ -663,7 +663,7 @@ export default function Editor({
           </label>
           <Rate area="Caption" />
           <details>
-            <summary>Repurpose for seven channels</summary>
+            <summary>Repurpose for six channels</summary>
             <p className="hint">
               Text layouts from your current edits. Review before posting.
               Download to keep a copy.

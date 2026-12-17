@@ -26,7 +26,7 @@ const concepts = [
   ["reach", "growth", "audience", "grow", "followers", "views"],
   ["retention", "hook", "opening", "attention", "hooks"],
   ["planning", "schedule", "calendar", "planner", "scheduling"],
-  ["video", "videos", "reels", "reel", "shorts", "footage"],
+  ["video", "videos", "reels", "reel", "footage"],
   ["sleep", "insomnia", "rest", "bedtime"],
 ];
 const ignored = new Set(

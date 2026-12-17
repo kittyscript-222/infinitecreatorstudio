@@ -8,7 +8,6 @@ import {
   brain,
   costForm,
 } from "../lib/intelligence";
-import { youtubeBreakout } from "../lib/competitors";
 import { transcriptHighlights } from "../lib/director";
 
 test("Only comparable, mature posts inform the experiment and source copy stays private", () => {
@@ -88,40 +87,4 @@ test("Recording selections preserve sequence and skip repeated lines", () => {
     [first, last],
   );
   assert.deepEqual(transcriptHighlights("", 30), []);
-});
-test("Channel snapshots compute the median of real view counts and reject invalid handles", async () => {
-  const previous = process.env.YOUTUBE_DATA_API_KEY;
-  process.env.YOUTUBE_DATA_API_KEY = "fixture";
-  try {
-    const items = [50, 20, 80, 320, 30].map((n, i) => ({
-      id: "abcdefghij" + i,
-      snippet: {
-        title: "Episode " + i,
-        channelTitle: "Example",
-        publishedAt: "2026-02-01T00:00:00Z",
-      },
-      statistics: { viewCount: String(n) },
-    }));
-    const responses = [
-      {
-        items: [
-          { contentDetails: { relatedPlaylists: { uploads: "UU123456789" } } },
-        ],
-      },
-      { items: items.map((v) => ({ contentDetails: { videoId: v.id } })) },
-      { items },
-    ];
-    const send: typeof fetch = async (url) => {
-      assert.ok(!String(url).includes("fixture"));
-      return Response.json(responses.shift());
-    };
-    assert.equal(await youtubeBreakout("../bad", send), undefined);
-    const row = await youtubeBreakout("@creator", send);
-    assert.equal(row?.baseline, 50);
-    assert.equal(row?.views, 320);
-    assert.equal(row?.title, "Episode 3");
-  } finally {
-    if (previous === undefined) delete process.env.YOUTUBE_DATA_API_KEY;
-    else process.env.YOUTUBE_DATA_API_KEY = previous;
-  }
 });

@@ -1,6 +1,5 @@
 import { evidence } from "@/lib/intelligence";
 import Signals from "./trends/signals";
-import { trendingVideos } from "@/lib/trend-signals";
 import { customerProfiles } from "@/lib/db/customers";
 import { choices } from "@/lib/customers";
 import { kitFor } from "@/lib/kit";
@@ -47,7 +46,6 @@ export default async function Collection({
   from,
   expand,
   opening,
-  video,
   example,
   hook,
 }: {
@@ -55,7 +53,6 @@ export default async function Collection({
   from?: string;
   expand?: string;
   opening?: string;
-  video?: string;
   example?: string;
   hook?: string;
 }) {
@@ -91,57 +88,43 @@ export default async function Collection({
       : undefined;
   const index = hook === "1" ? 1 : hook === "2" ? 2 : 0;
   const trend = source?.data.kind === "trend" ? source.data : undefined;
-  const publicVideo =
-    video && !from && !expand && kind === "reel"
-      ? (await trendingVideos())?.find((v) => v.id === video)
-      : undefined;
-  const brief = publicVideo
+  const brief = winner
     ? {
-        topic: publicVideo.title,
-        intent: "Grow" as const,
-        platform: "YouTube" as const,
+        topic: winner.title,
+        intent: z.enum(intents).catch("Grow").parse(winner.intent),
+        platform: z.enum(platform).catch("Instagram").parse(winner.platform),
         description:
-          "Write an original take on this topic. Use your own examples and wording.",
+          "Build a fresh angle on this post while keeping its audience and goal.",
       }
-    : winner
+    : source?.data.kind === "idea"
       ? {
-          topic: winner.title,
-          intent: z.enum(intents).catch("Grow").parse(winner.intent),
-          platform: z.enum(platform).catch("Instagram").parse(winner.platform),
-          description:
-            "Build a fresh angle on this post while keeping its audience and goal.",
+          topic:
+            hook === "0" || hook === "1" || hook === "2"
+              ? source.data.variants[index]
+              : source.data.lines[0],
+          intent: source.data.intent,
+          platform: source.data.platform,
+          description: source.data.caption,
+          formatId: source.data.parentId
+            ? undefined
+            : source.data.radarKey?.split(":")[0],
         }
-      : source?.data.kind === "idea"
+      : format
         ? {
-            topic:
-              hook === "0" || hook === "1" || hook === "2"
-                ? source.data.variants[index]
-                : source.data.lines[0],
-            intent: source.data.intent,
-            platform: source.data.platform,
-            description: source.data.caption,
-            formatId: source.data.parentId
-              ? undefined
-              : source.data.radarKey?.split(":")[0],
+            formatId: format.id,
+            topic: format.hooks[index],
+            platform: format.platform,
+            intent: format.intent,
+            description: format.description,
           }
-        : format
+        : trend
           ? {
-              formatId: format.id,
-              topic: format.hooks[index],
-              platform: format.platform,
-              intent: format.intent,
-              description: format.description,
+              topic: (trend.links.length ? trend.lines : trend.variants)[index],
+              platform: trend.platform,
+              intent: trend.intent,
+              description: trend.caption,
             }
-          : trend
-            ? {
-                topic: (trend.links.length ? trend.lines : trend.variants)[
-                  index
-                ],
-                platform: trend.platform,
-                intent: trend.intent,
-                description: trend.caption,
-              }
-            : undefined;
+          : undefined;
   const [section, title, description] = intros[kind];
   return (
     <Shell active={paths[kind]}>
@@ -179,14 +162,9 @@ export default async function Collection({
         </Link>
       )}
       {kind === "trend" && <Signals posts={measured} />}
-      {video && !publicVideo && (
-        <p role="status">
-          This example is no longer on the chart. Enter your own topic below.
-        </p>
-      )}
       <Shelf
         openingKey={
-          !from && !example && !video && z.uuid().safeParse(opening).success
+          !from && !example && z.uuid().safeParse(opening).success
             ? opening
             : undefined
         }
@@ -203,7 +181,7 @@ export default async function Collection({
         key={
           s.id +
           (account || "all") +
-          (from || expand || video || example || "") +
+          (from || expand || example || "") +
           (hook ?? "original") +
           (opening ?? "") +
           s.userId

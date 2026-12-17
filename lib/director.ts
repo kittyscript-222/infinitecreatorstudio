@@ -228,18 +228,15 @@ export function campaignCards(
         : i % 3 === 1
           ? "Brand"
           : "Grow";
-    const kind =
-      platform === "YouTube"
-        ? "reel"
+    const kind = preferred
+      ? i % 3 === 1
+        ? preferred === "reel"
+          ? "carousel"
+          : "reel"
         : preferred
-          ? i % 3 === 1
-            ? preferred === "reel"
-              ? "carousel"
-              : "reel"
-            : preferred
-          : i % 2
-            ? "carousel"
-            : "reel";
+      : i % 2
+        ? "carousel"
+        : "reel";
     const prompt =
       angles[position][1] +
       (intent === "Sell"

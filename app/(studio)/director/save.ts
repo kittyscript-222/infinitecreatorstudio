@@ -5,13 +5,11 @@ import { currentAccount } from "@/lib/account";
 import { intelligence } from "@/lib/db/intelligence";
 import { brain, costForm, observation, outcomes } from "@/lib/intelligence";
 import { planning } from "@/lib/db/planning";
-import { youtubeBreakout } from "@/lib/competitors";
 import { workspaceLimits } from "@/lib/db/tier";
 import { safePostLink } from "@/lib/trend-signals";
 import { reportFailure } from "@/lib/failures";
 import { track } from "@/lib/trace";
 import { revalidatePath } from "next/cache";
-import { reserve } from "@/lib/db/limits";
 
 export async function updateDirector(
   workspace: string,
@@ -67,28 +65,18 @@ export async function updateDirector(
           if (input.remove !== undefined) {
             next = items.filter((row) => row.url !== input.remove);
           } else {
-            if (input.handle && !(await reserve("director", s.userId)))
-              return "Try another lookup later.";
-            const item = input.handle
-              ? await youtubeBreakout(String(input.handle).trim())
-              : observation.parse({
-                  ...input,
-                  views: Number(input.views),
-                  baseline: Number(input.baseline),
-                });
-            if (!item)
-              return "Check the handle. At least five public uploads and a positive median are needed.";
+            const item = observation.parse({
+              ...input,
+              views: Number(input.views),
+              baseline: Number(input.baseline),
+            });
             const link = safePostLink(item.url);
-            if (!link) return "Use a public Instagram, TikTok or YouTube link.";
+            if (!link) return "Use a public Instagram or TikTok link.";
             if (items.length >= 10 && !items.some((row) => row.url === link))
               return "Remove a source before adding another.";
             const host = new URL(link).hostname;
-            if (
-              !(item.network === "YouTube"
-                ? /(^|\.)(youtube\.com|youtu\.be)$/.test(host)
-                : host === item.network.toLowerCase() + ".com" ||
-                  host.endsWith("." + item.network.toLowerCase() + ".com"))
-            )
+            const domain = item.network.toLowerCase() + ".com";
+            if (host !== domain && !host.endsWith("." + domain))
               return "Choose the platform that matches this link.";
             next = [
               { ...item, url: link },

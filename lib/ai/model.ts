@@ -4,7 +4,7 @@ import { z } from "zod";
 import { lint } from "./lint";
 export const intents = ["Grow", "Brand", "Sell"] as const;
 export const kinds = ["trend", "idea", "carousel", "reel"] as const;
-export const platform = ["Instagram", "TikTok", "YouTube"] as const;
+export const platform = ["Instagram", "TikTok"] as const;
 export const requestSchema = z.object({
   key: z.uuid(),
   opening: z.string().trim().max(240).optional(),

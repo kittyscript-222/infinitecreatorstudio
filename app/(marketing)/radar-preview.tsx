@@ -38,9 +38,6 @@ export function RadarPreview() {
             <span className="shrink-0 rounded border border-border px-1.5 py-0.5 font-mono text-[6.5px] uppercase tracking-[0.08em] text-muted-foreground">
               TikTok
             </span>
-            <span className="shrink-0 rounded border border-border px-1.5 py-0.5 font-mono text-[6.5px] uppercase tracking-[0.08em] text-muted-foreground">
-              YouTube
-            </span>
             <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 font-mono text-[6.5px] uppercase tracking-[0.08em] text-primary-foreground">
               Research
             </span>

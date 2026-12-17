@@ -37,8 +37,6 @@ const formats: Record<string, string> = {
   story: "Story",
   stories: "Story",
   video: "Video",
-  short: "Video",
-  shorts: "Video",
 };
 function timestamp(value: string, zone: string) {
   const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: +(.+))?$/);
@@ -143,9 +141,7 @@ export function readPosts(text: string, zone: string, account?: string) {
           ? "Instagram"
           : network === "tiktok"
             ? "TikTok"
-            : network === "youtube"
-              ? "YouTube"
-              : null,
+            : null,
       format: Object.hasOwn(formats, format) ? formats[format] : null,
     });
     if (!result.success) {

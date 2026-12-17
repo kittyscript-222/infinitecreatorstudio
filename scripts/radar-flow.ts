@@ -167,7 +167,7 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await open();
     await browse();
     await page.getByLabel("Filter platform").selectOption("Instagram");
-    assert.equal(await cards.count(), 12);
+    assert.equal(await cards.count(), 18);
     await browse();
     if (process.env.RADAR_SCREENSHOTS) {
       await first.evaluate((el) => el.scrollIntoView());
@@ -185,7 +185,7 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       "What actually happens in a hypnosis session?",
     );
     await open();
-    await button("YouTube").click();
+    await button("TikTok").click();
     await page.getByLabel("Research focus").fill("Film lighting");
     await button("Research trends").click();
     await first

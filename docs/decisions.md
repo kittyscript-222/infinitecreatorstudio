@@ -36,7 +36,7 @@ These choices guide the independent build. The implementation boundary is in the
 
 ## Publishing and measurement
 
-21. **Channels.** Instagram professional accounts first. Add TikTok and YouTube Shorts after capability checks and platform approvals. Show unsupported formats before scheduling.
+21. **Channels.** Instagram professional accounts first. Add TikTok after capability checks and platform approvals. Show unsupported formats before scheduling.
 22. **Timing.** Use audience timezone and account insights with confidence and sample size. With sparse data suggest clearly labeled trial windows. Let the user drag or select Move using a keyboard. Show exact local time, confirm daylight-saving ambiguities, and store UTC plus timezone.
 23. **Delivery failures.** Persist publication intent and a unique key per account, piece version and slot. Recheck permissions and pause state. Retry transient errors with backoff and jitter. Reconcile ambiguous timeouts before another write. Surface expired connections and missed windows for rescheduling.
 24. **Winners.** Compare like formats and posting ages using reach-normalized metrics and minimum evidence. Rank by job. Use tracked links and verified events for revenue. Show both similar ideas and expanded angles, with reasons, before drafting.

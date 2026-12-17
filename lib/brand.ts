@@ -17,11 +17,7 @@ export const prompts = [
     "Which topics do you return to?",
     "Separate your content pillars with commas.",
   ],
-  [
-    "platforms",
-    "Where do you post?",
-    "For example, Instagram, TikTok or YouTube.",
-  ],
+  ["platforms", "Where do you post?", "For example, Instagram or TikTok."],
   [
     "audienceSummary",
     "Who are you talking to?",

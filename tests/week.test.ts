@@ -20,7 +20,7 @@ test("week plans cross years, clip transcripts and only sell with an offer", () 
     "2026-12-30",
     "Workshop",
     "a".repeat(50000),
-    "YouTube",
+    "TikTok",
     true,
   );
   assert.equal(cards.at(-1)?.date, "2027-01-05");
@@ -83,7 +83,10 @@ test("comparison requires distinct comparable posts and positive reach", () => {
   ])
     assert.equal(compare(post, { ...post, id: "b", ...patch }), undefined);
   assert.equal(compare(post, { ...post, id: "b", likes: 3 })?.difference, 2);
-  assert.equal(packageText(["a", "b", "c"], "caption").length, 7);
+  assert.deepEqual(
+    packageText(["a", "b", "c"], "caption").map((x) => x.name),
+    ["Instagram", "TikTok", "LinkedIn", "Threads", "Email", "Stories"],
+  );
 });
 test("montage options stay within source bounds without overlapping footage", () => {
   const sources = [4, 7].map((duration) => ({
@@ -226,11 +229,16 @@ test("monthly plans skip occupied days, retain 30 distinct local hooks and round
   assert.equal(cards.filter((c) => c.kind === "carousel").length, 20);
   assert.equal(cards.filter((c) => c.intent === "Sell").length, 6);
   assert.deepEqual(planSchema.parse({ ...emptyWeek, cards }).cards, cards);
-  assert.ok(
-    campaignCards(dates, "Planning a workshop", "", "YouTube", false).every(
-      (c) => c.kind === "reel" && c.intent !== "Sell",
-    ),
+  const clips = campaignCards(
+    dates,
+    "Planning a workshop",
+    "",
+    "TikTok",
+    false,
+    "reel",
   );
+  assert.equal(clips.filter((c) => c.kind === "reel").length, 20);
+  assert.ok(clips.every((c) => c.intent !== "Sell" && c.platform === "TikTok"));
   const hooks = cards.map(
     (card, i) =>
       localDraft(

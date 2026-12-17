@@ -41,7 +41,7 @@ const examples = [
   ],
   [
     "price",
-    "YouTube",
+    "Instagram",
     "Sell",
     "Where the Fee Goes",
     "Walk through the work behind a single deliverable, from the first conversation to the last revision.",
@@ -77,7 +77,7 @@ const examples = [
   ],
   [
     "question",
-    "YouTube",
+    "TikTok",
     "Grow",
     "One Comment, One Tutorial",
     "Answer a recurring audience question with a short screen recording. Start on the finished result and work backwards.",
@@ -113,7 +113,7 @@ const examples = [
   ],
   [
     "breakdown",
-    "YouTube",
+    "Instagram",
     "Brand",
     "The Client Story Breakdown",
     "With permission, reconstruct a client decision using a starting point, two options and the reason for the final choice.",
@@ -149,7 +149,7 @@ const examples = [
   ],
   [
     "experiment",
-    "YouTube",
+    "TikTok",
     "Grow",
     "The Seven-Day Experiment",
     "Choose one variable to change for a week. Compare observations from the first and last days and explain the limits.",
@@ -185,7 +185,7 @@ const examples = [
   ],
   [
     "comparison",
-    "YouTube",
+    "Instagram",
     "Sell",
     "Which Option Fits You?",
     "Compare two service levels using the same sample project. Show where each option stops and what the buyer takes home.",
@@ -221,7 +221,7 @@ const examples = [
   ],
   [
     "review",
-    "YouTube",
+    "TikTok",
     "Brand",
     "The Honest Workflow Audit",
     "Map the tools you use for a routine project. Highlight the step that consumes the most time and test a simpler alternative.",
@@ -257,7 +257,7 @@ const examples = [
   ],
   [
     "office",
-    "YouTube",
+    "TikTok",
     "Sell",
     "Office Hours Replay",
     "Recreate a frequent workshop question in a short lesson. Explain what a live participant could do next.",
@@ -293,7 +293,7 @@ const examples = [
   ],
   [
     "challenge",
-    "YouTube",
+    "TikTok",
     "Grow",
     "Build It With Me",
     "Start with a blank document and work through a complete small project in real time.",
@@ -329,7 +329,7 @@ const examples = [
   ],
   [
     "behind",
-    "YouTube",
+    "Instagram",
     "Brand",
     "From Brief to Final Cut",
     "Walk through a project using three artifacts, such as a brief, a storyboard and the published version.",
@@ -365,7 +365,7 @@ const examples = [
   ],
   [
     "update",
-    "YouTube",
+    "Instagram",
     "Brand",
     "The Monthly Retrospective",
     "Choose a highlight, a disappointment and one change for next month. Show the evidence behind each decision.",
@@ -401,7 +401,7 @@ const examples = [
   ],
   [
     "budget",
-    "YouTube",
+    "TikTok",
     "Sell",
     "Three Budgets, One Brief",
     "Show how a single project could be approached independently, with guidance or with full support.",
@@ -437,7 +437,7 @@ const examples = [
   ],
   [
     "library",
-    "YouTube",
+    "Instagram",
     "Grow",
     "The Resource Shelf",
     "Pick three resources for different experience levels. Demonstrate one practical use for each and explain the limitations.",

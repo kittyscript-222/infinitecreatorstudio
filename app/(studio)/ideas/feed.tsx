@@ -5,19 +5,11 @@ import { reportFailure } from "@/lib/failures";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  Bookmark,
-  Camera,
-  Music2,
-  Play,
-  LayoutGrid,
-  Video,
-  X,
-} from "lucide-react";
+import { Bookmark, Camera, Music2, LayoutGrid, Video, X } from "lucide-react";
 import type { Draft } from "@/lib/ai/model";
 import OpeningCheck from "../opening-check";
 import { openingReview } from "@/lib/radar";
-const icons = { Instagram: Camera, TikTok: Music2, YouTube: Play };
+const icons = { Instagram: Camera, TikTok: Music2 };
 
 export default function Feed({
   share,

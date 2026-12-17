@@ -23,7 +23,7 @@ test("reject nonexistent and ambiguous local times and calculate repeated best h
   }));
   assert.equal(peak(stats, "UTC", "Instagram"), "14:00");
   assert.equal(peak(stats.slice(1), "UTC", "Instagram"), undefined);
-  assert.equal(peak(stats, "UTC", "YouTube"), undefined);
+  assert.equal(peak(stats, "UTC", "TikTok"), undefined);
 });
 test("import deduplicates posts and prices are stored in minor units", () => {
   assert.equal(

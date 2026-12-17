@@ -7,7 +7,6 @@ export default async function Page({
   searchParams: Promise<{
     expand?: string;
     opening?: string;
-    video?: string;
     from?: string;
     hook?: string;
   }>;
@@ -17,7 +16,6 @@ export default async function Page({
       kind="reel"
       opening={(await searchParams).opening}
       expand={(await searchParams).expand}
-      video={(await searchParams).video}
       from={(await searchParams).from}
       hook={(await searchParams).hook}
     />

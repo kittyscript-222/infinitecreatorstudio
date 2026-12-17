@@ -20,7 +20,7 @@ import {
 } from "@/lib/campaign-plan";
 import { createDraft } from "./create";
 import { costs } from "@/lib/credits";
-import type { RequestData } from "@/lib/ai/model";
+import { platform, type RequestData } from "@/lib/ai/model";
 import { download } from "@/lib/render";
 import { reportFailure } from "@/lib/failures";
 
@@ -347,7 +347,7 @@ export default function Pack({
                   revise({ platform: e.target.value as Strategy["platform"] })
                 }
               >
-                {["Instagram", "TikTok", "YouTube"].map((x) => (
+                {platform.map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>

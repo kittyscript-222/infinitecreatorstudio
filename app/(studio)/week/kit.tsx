@@ -64,7 +64,7 @@ export default function Kit({ cards, read }: { cards: Card[]; read: ReadKit }) {
         </button>
       </div>
       <p className="hint">
-        Check saved drafts side by side and download copy for seven channels.
+        Check saved drafts side by side and download copy for six channels.
         Scores estimate editorial quality. Exporting leaves approvals and
         publishing unchanged.
       </p>

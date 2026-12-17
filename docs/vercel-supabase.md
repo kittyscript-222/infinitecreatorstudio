@@ -107,7 +107,6 @@ The same delivery cron checks storefront domain records when `STOREFRONT_CNAME` 
 On the configured admin host, sign in as the platform owner and open **Customers → Public launch checks → Run read-only checks**. The equivalent command on a configured private host is `npm run release:check -- --public`. The checks do not activate integrations, send messages or create charges.
 
 - Configure a separate Meta app for production if staging still needs its webhook. Register `https://www.infinitecreatorstudio.io/api/instagram/callback` and `https://www.infinitecreatorstudio.io/api/webhooks/instagram`. Verify app review and the permissions for each enabled feature in Meta. Test a connected account separately.
-- Set the server-only `YOUTUBE_DATA_API_KEY` with access restricted to YouTube Data API v3. The popular chart uses a public US feed. A fetch can consume quota.
 - Check the three distinct live Stripe monthly price IDs for Studio, Pro and Elite Agency. Verify the platform and Connect signing secrets independently and rehearse checkout and cancellation in test mode. Keep access invite-only until webhook deliveries, media capacity and job health have been verified.
 
 ### Saving multiple reels locally

@@ -2,7 +2,6 @@ import { resendRouting, stripeRouting } from "./provider-routing";
 import { monthlyPlans } from "./pricing";
 import { config } from "./instagram";
 import { callbackStatus } from "./instagram-callback";
-import { trendingVideos } from "./trend-signals";
 import { reportFailure } from "./failures";
 import { accessPolicy } from "./auth/access";
 import { jobs } from "./db/worker";
@@ -115,7 +114,7 @@ export async function catalogReady(api = stripe()) {
 // Run only on explicit operator request. Never return provider payloads.
 export async function providerChecks() {
   const ig = config();
-  const [routing, mail, catalog, callback, videos] = await Promise.all([
+  const [routing, mail, catalog, callback] = await Promise.all([
     stripeRouting(stripe(), process.env.APP_URL),
     resendRouting(),
     catalogReady(),
@@ -127,7 +126,6 @@ export async function providerChecks() {
           ig.secret,
         )
       : "unavailable",
-    trendingVideos(),
   ]);
   return [
     {
@@ -150,10 +148,6 @@ export async function providerChecks() {
     {
       label: "Instagram · Messages and comments webhook · " + callback,
       ok: callback === "active matching both",
-    },
-    {
-      label: "YouTube · Popular videos available (up to one hour cached)",
-      ok: !!videos?.length,
     },
   ];
 }

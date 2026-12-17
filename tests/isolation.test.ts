@@ -229,7 +229,7 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         ...example,
         radarKey: undefined,
         topic: "Budget 100% ready",
-        platform: "YouTube" as const,
+        platform: "Instagram" as const,
       };
       await scopedDb(w.person.id, w.id).run((tx) =>
         tx.insert(pieces).values({
@@ -249,7 +249,7 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         (
           await bank.feed("Grow", 1, {
             origin: "studio",
-            channel: "YouTube",
+            channel: "Instagram",
             q: "BUDGET 100%",
           })
         ).total,

@@ -56,7 +56,7 @@ export async function weekFlow(context: BrowserContext, origin: string) {
       await import("node:fs/promises")
     ).readFile(await file.path(), "utf8");
     assert.equal(text.match(/Subject: /g)?.length, 7);
-    assert.ok(!text.includes("YouTube Shorts"));
+    assert.ok(!text.includes("LinkedIn"));
     assert.match(
       (await p
         .getByRole("link", { name: "Plan this draft →" })
@@ -98,12 +98,12 @@ export async function weekFlow(context: BrowserContext, origin: string) {
       .getByRole("link", { name: /Review draft/ })
       .first()
       .click();
-    await p.getByText("Repurpose for seven channels").click();
+    await p.getByText("Repurpose for six channels").click();
     const layouts = p
       .locator("details[open]")
-      .filter({ hasText: "Repurpose for seven channels" });
+      .filter({ hasText: "Repurpose for six channels" });
     await layouts.locator("textarea").first().waitFor({ timeout: 3000 });
-    assert.equal(await layouts.locator("textarea").count(), 7);
+    assert.equal(await layouts.locator("textarea").count(), 6);
     assert.ok(
       await layouts
         .locator("label")

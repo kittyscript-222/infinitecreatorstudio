@@ -9,7 +9,6 @@ import {
   Bookmark,
   Camera,
   Music2,
-  Play,
   Flame,
   Sparkles,
   LayoutGrid,
@@ -23,7 +22,7 @@ import { costs } from "@/lib/credits";
 import "./radar.css";
 
 type Channel = Draft["platform"];
-const icons = { Instagram: Camera, TikTok: Music2, YouTube: Play };
+const icons = { Instagram: Camera, TikTok: Music2 };
 export function Research({
   topic,
   write,

@@ -20,7 +20,7 @@ globalThis.fetch = async (input, init) => {
   if (
     data.kind === "trend" &&
     data.topic === "Film lighting" &&
-    data.platform === "YouTube" &&
+    data.platform === "TikTok" &&
     !data.context
   ) {
     return Response.json({

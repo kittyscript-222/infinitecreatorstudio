@@ -851,6 +851,7 @@ async function main() {
       return { email: person.email, token, id };
     }
     const included = await fixture(),
+      credentials = await fixture(),
       excluded = await fixture();
     const server = spawn(
       process.execPath,
@@ -881,7 +882,7 @@ async function main() {
           DATABASE_URL: db,
           AUTH_SECRET: randomBytes(32).toString("hex"),
           STUDIO_ACCESS: "invite",
-          STUDIO_INVITE_EMAILS: included.email,
+          STUDIO_INVITE_EMAILS: [included.email, credentials.email].join(","),
           VERCEL: "1",
           STORED_UPLOADS: "canvas",
           NODE_ENV: "production",
@@ -908,7 +909,7 @@ async function main() {
         dir,
         included.token,
         excluded.token,
-        (browser) => emailFlow(browser, origin, dir, included.email, root),
+        (browser) => emailFlow(browser, origin, dir, credentials.email, root),
         async () => {
           await root.query(
             "update instagram_accounts set unranked=$1::jsonb where workspace_id=$2 and handle='first_fixture'",

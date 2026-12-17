@@ -2,7 +2,7 @@ import { reportFailure } from "../failures";
 import { loginOptions } from "./access";
 import { cache } from "react";
 import NextAuth from "next-auth";
-import { emailProvider } from "./email";
+import { sessionSeconds } from "./password";
 import Google from "next-auth/providers/google";
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -19,18 +19,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
   const url = new URL(process.env.APP_URL!);
   const admin = host === process.env.ADMIN_HOST;
   if (!host || (!admin && host !== url.host)) throw Error("Unknown host");
-  const { local, email, google } = loginOptions();
-  const sender = emailProvider(url.protocol + "//" + host, local);
+  const { google } = loginOptions();
   return {
     trustHost: true,
     adapter: adapter(host),
-    session: { strategy: "database", maxAge: admin ? 3600 : 2592000 },
-    providers: [...(email ? [sender] : []), ...(google ? [Google] : [])],
-    pages: {
-      signIn: "/login",
-      verifyRequest: "/login?sent=1",
-      error: "/login",
+    session: {
+      strategy: "database",
+      maxAge: sessionSeconds(admin),
+      // Only verified Google OAuth goes through this session factory.
+      generateSessionToken: () => "google." + crypto.randomUUID(),
     },
+    providers: google ? [Google] : [],
+    pages: { signIn: "/login", error: "/login" },
     events: {
       async signIn({ user, account, profile }) {
         if (account?.provider === "google" && user.id)
@@ -42,26 +42,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
       },
     },
     callbacks: {
-      async signIn({ user, email, account, profile }) {
+      async signIn({ user, account, profile }) {
         if (
-          account?.provider === "resend" &&
-          !local &&
-          (!process.env.RESEND_API_KEY ||
-            !process.env.EMAIL_FROM ||
-            process.env.EMAIL_DOMAIN_VERIFIED !== "true")
-        )
-          return false;
-        if (
+          account?.provider !== "google" ||
           !z.email().max(254).safeParse(user.email).success ||
-          (account?.provider === "google" &&
-            !verifiedGoogleIdentity(
-              user.email,
-              account.providerAccountId,
-              profile,
-            ))
+          !verifiedGoogleIdentity(
+            user.email,
+            account.providerAccountId,
+            profile,
+          )
         )
           return false;
-        return mayLogin(user.email!, admin, !!email?.verificationRequest);
+        return mayLogin(user.email!, admin, false);
       },
       session({ session, user }) {
         return {

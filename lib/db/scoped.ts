@@ -31,29 +31,35 @@ export function provision(
   name: string | null = null,
   verified: Date | null = null,
 ) {
-  return db.transaction(async (tx) => {
-    const {
-      rows: [person],
-    } = await tx.execute<{
-      id: string;
-      email: string;
-      name: string | null;
-      image: string | null;
-      emailVerified: Date | null;
-    }>(
-      sql`INSERT INTO users(email,name,email_verified) VALUES (${email.toLowerCase()},${name},${verified}) RETURNING id,email,name,avatar_url AS image,email_verified AS "emailVerified"`,
-    );
-    const id = randomUUID();
-    await identify(tx, person.id, id);
-    await tx
-      .insert(workspaces)
-      .values({ id, createdBy: person.id, slug: id, name: "My studio" });
-    await tx
-      .insert(memberships)
-      .values({ workspaceId: id, userId: person.id, role: "owner" });
-    await tx.insert(profiles).values({ workspaceId: id });
-    return { person, id };
-  });
+  return db.transaction((tx) => provisionIn(tx, email, name, verified));
+}
+export async function provisionIn(
+  tx: Tx,
+  email: string,
+  name: string | null,
+  verified: Date | null,
+) {
+  const {
+    rows: [person],
+  } = await tx.execute<{
+    id: string;
+    email: string;
+    name: string | null;
+    image: string | null;
+    emailVerified: Date | null;
+  }>(
+    sql`INSERT INTO users(email,name,email_verified) VALUES (${email.toLowerCase()},${name},${verified}) RETURNING id,email,name,avatar_url AS image,email_verified AS "emailVerified"`,
+  );
+  const id = randomUUID();
+  await identify(tx, person.id, id);
+  await tx
+    .insert(workspaces)
+    .values({ id, createdBy: person.id, slug: id, name: "My studio" });
+  await tx
+    .insert(memberships)
+    .values({ workspaceId: id, userId: person.id, role: "owner" });
+  await tx.insert(profiles).values({ workspaceId: id });
+  return { person, id };
 }
 export function studios(userId: string) {
   return db.transaction(async (tx) => {

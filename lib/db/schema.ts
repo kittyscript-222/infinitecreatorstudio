@@ -39,6 +39,12 @@ const user = () =>
   uuid("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" });
+export const loginCredentials = pgTable("login_credentials", {
+  userId: user().primaryKey(),
+  username: text().notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  changedAt: time("changed_at").defaultNow().notNull(),
+});
 export const accounts = pgTable(
   "accounts",
   {

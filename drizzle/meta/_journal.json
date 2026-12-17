@@ -288,6 +288,13 @@
       "when": 1797436800000,
       "tag": "0040_email_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797523200000,
+      "tag": "0041_password_login",
+      "breakpoints": true
     }
   ]
 }

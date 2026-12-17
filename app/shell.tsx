@@ -136,6 +136,7 @@ export default async function Shell({
           <Settings />
           Settings
         </summary>
+        <Link href="/login?request=1">Set or reset password</Link>
         {extra.map((t) => (
           <Link
             key={t.href}

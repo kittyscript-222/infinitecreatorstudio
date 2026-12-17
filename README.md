@@ -27,11 +27,11 @@ npm run db:migrate
 npm run dev
 ```
 
-Use localhost port 3000 for the studio and admin.localhost port 3000 for the owner portal. The database helper creates a private ignored .env and .local directory, starts loopback-only PostgreSQL on port 55432, and provisions studio_app. Rerun db:local on restart. The generated development configuration writes only the latest magic link to the private .local/mail file. Treat it like a password. Open it locally on the same machine. Never expose that mailbox or use this mode on a shared deployment. The link expires after 15 minutes. Production builds do not use this mailbox.
+Use localhost port 3000 for the studio and admin.localhost port 3000 for the owner portal. The database helper creates a private ignored .env and .local directory, starts loopback-only PostgreSQL on port 55432, and provisions studio_app. Rerun db:local on restart. The generated development configuration writes only the latest password setup link to the private .local/mail file. Treat it like a password. Open it locally on the same machine. Never expose that mailbox or use this mode on a shared deployment. The link expires after 15 minutes. Production builds do not use this mailbox.
 
 For external PostgreSQL, supply a private .env with DATABASE_URL for a restricted studio_app login, DIRECT_DATABASE_URL for the schema owner, AUTH_SECRET, APP_URL, ADMIN_HOST (host only), EMAIL_FROM and RESEND_API_KEY. Precreate studio_app without ownership or BYPASSRLS and run db:migrate. For optional Google sign-in set both AUTH_GOOGLE variables and register the callback at /api/auth/callback/google on each enabled origin. Leave AUTH_URL unset so the two hosts remain distinct. The example includes reserved fields for later phases.
 
-Sign in by email on the creator host before granting ownership. In a private provisioning job run `npm run owner -- verified-email-address` with the actual verified address. The command refuses a different second owner and revokes old sessions. Sign in separately at the admin host. Never grant owner on the basis of being the first registration. See the required production gates in the architecture document.
+Set up a password with a verified email or sign in with Google on the creator host before granting ownership. In a private provisioning job run `npm run owner -- verified-email-address` with the actual verified address. The command refuses a different second owner and revokes old sessions. Sign in separately at the admin host. Never grant owner on the basis of being the first registration. See the required production gates in the architecture document.
 
 ## Validation
 

@@ -1,3 +1,8 @@
+import {
+  issuePasswordLink,
+  passwordSession,
+  setPassword,
+} from "../lib/auth/password";
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -548,4 +553,91 @@ test("Analytics keeps pending metrics and duplicate CSV posts out of the benchma
     "recorded:" + accountId + ":csv:ig:13",
   ]);
   assert.ok(data.rows.every((p) => p.position === 1));
+});
+
+test("Password setup is host-bound, single-use, and respects owner access and suspension", async () => {
+  const { person } = await account();
+  const email = person.email,
+    username = "studio-" + randomUUID().slice(0, 10),
+    password = randomUUID();
+  const token = await issuePasswordLink(host, email);
+  const setup = (domain: string) =>
+    setPassword(domain, email, username, password, { token });
+  assert.equal(await setup(process.env.ADMIN_HOST!), false);
+  assert.deepEqual((await Promise.all([setup(host), setup(host)])).sort(), [
+    false,
+    true,
+  ]);
+  assert.equal(
+    await passwordSession(process.env.ADMIN_HOST!, username, password),
+    null,
+  );
+  const session = await passwordSession(host, username, password);
+  assert.ok(session);
+  assert.equal(
+    (await auth.getSessionAndUser!(session.token))?.user.id,
+    person.id,
+  );
+  assert.equal(await ops.getSessionAndUser!(session.token), null);
+  await root.query("update users set disabled=true where id=$1", [person.id]);
+  assert.equal(await passwordSession(host, email, password), null);
+});
+
+test("Setup provisions only after verification and username collisions preserve the link", async () => {
+  const email = randomUUID() + "@example.test",
+    password = randomUUID(),
+    username = "unique-" + randomUUID().slice(0, 10);
+  const proof = { token: await issuePasswordLink(host, email) };
+  assert.equal(await auth.getUserByEmail!(email), null);
+  assert.ok(await setPassword(host, email, username, password, proof));
+  const user = await auth.getUserByEmail!(email);
+  assert.ok(user?.emailVerified);
+  ids.push(user.id);
+  assert.equal((await studios(user.id)).length, 1);
+  const { person } = await account();
+  const other = { token: await issuePasswordLink(host, person.email) };
+  await assert.rejects(
+    setPassword(host, person.email, username, password, other),
+  );
+  assert.ok(
+    await setPassword(host, person.email, username + "2", password, other),
+  );
+  const { rows } = await root.query(
+    "select password_hash from login_credentials where user_id=any($1::uuid[])",
+    [[user.id, person.id]],
+  );
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((row) => !row.password_hash.includes(password)));
+  assert.notEqual(rows[0].password_hash, rows[1].password_hash);
+});
+
+test("Staging setup needs a recent Google session belonging to the same user", async () => {
+  const { person } = await account();
+  const username = "stage-" + randomUUID().slice(0, 10),
+    password = randomUUID();
+  const proof = { googleSession: "google." + randomUUID() };
+  const setup = () =>
+    setPassword(host, person.email, username, password, proof);
+  assert.equal(await setup(), false);
+  await auth.createSession!({
+    sessionToken: proof.googleSession,
+    userId: person.id,
+    expires: expires(),
+  });
+  assert.equal(
+    await setPassword(host, person.email, username, password, {
+      googleSession: "unverified",
+    }),
+    false,
+  );
+  await root.query(
+    "update sessions set created_at=now()-interval '11 minutes' where user_id=$1",
+    [person.id],
+  );
+  assert.equal(await setup(), false);
+  await root.query("update sessions set created_at=now() where user_id=$1", [
+    person.id,
+  ]);
+  assert.ok(await setup());
+  assert.equal(await auth.getSessionAndUser!(proof.googleSession), null);
 });

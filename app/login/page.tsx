@@ -7,14 +7,16 @@ import { headers } from "next/headers";
 import { Brand, Radar } from "../brand";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { ConfirmEmail } from "./confirm";
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ sent?: string; error?: string }>;
+  searchParams: Promise<{ sent?: string; error?: string; confirm?: string }>;
 }) {
   const options = loginOptions();
-  const { sent: requested, error } = await searchParams;
-  const sent = options.email && requested;
+  const { sent: requested, error, confirm } = await searchParams;
+  const fromLink = options.email && confirm === "1";
+  const sent = options.email && !!requested;
   const invite = accessPolicy().mode === "invite";
   const admin = (await headers()).get("host") === process.env.ADMIN_HOST;
   return (
@@ -29,20 +31,25 @@ export default async function Login({
             {admin ? "Owner portal" : "Creator workspace"}
           </div>
           <h1>
-            {sent
-              ? "Check your email"
-              : admin
-                ? "Owner sign in"
-                : "Open your studio"}
+            {fromLink
+              ? "Confirm sign-in"
+              : sent
+                ? "Check your email"
+                : admin
+                  ? "Owner sign in"
+                  : "Open your studio"}
           </h1>
-          {sent ? (
+          {sent || fromLink ? (
             <>
-              <p>
-                Use the one-time sign-in link within 15 minutes. You can close
-                this tab.
-              </p>
+              {!fromLink && (
+                <p>
+                  Open the link in your email or paste the code below. Both
+                  expire in 15 minutes and work once.
+                </p>
+              )}
+              <ConfirmEmail admin={admin} fromLink={fromLink} />
               <Link href="/login" className="blue">
-                Use a different email
+                Request a new link or change email
               </Link>
             </>
           ) : (
@@ -60,7 +67,13 @@ export default async function Login({
               </p>
               {error && (
                 <p role="alert">
-                  Sign-in failed. Check your account and try again.
+                  {error === "Verification"
+                    ? "This sign-in link is invalid, expired or already used. Request a new email."
+                    : error === "delivery"
+                      ? "We couldn’t send the sign-in email. Please try again in a moment."
+                      : error === "AccessDenied"
+                        ? "We couldn’t confirm access for this account. Check the address you used."
+                        : "We couldn’t complete sign-in. Please try again."}
                 </p>
               )}
               {options.email && (
@@ -71,6 +84,7 @@ export default async function Login({
                       try {
                         await signIn("resend", {
                           email: data.get("email"),
+                          redirect: false,
                           redirectTo: admin ? "/ops" : "/overview",
                         });
                       } catch (err) {
@@ -81,6 +95,7 @@ export default async function Login({
                         }
                         throw err;
                       }
+                      redirect("/login?sent=1");
                     });
                   }}
                 >

@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 // Installed only in the disposable editor rehearsal. No real API calls.
 if (
   !["http://127.0.0.1:3192", "http://127.0.0.1:3193"].includes(
@@ -11,6 +12,13 @@ let calls = 0;
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   if (new URL(req.url).origin === process.env.APP_URL) return native(req);
+  if (
+    req.url === "https://api.resend.com/emails" &&
+    req.headers.get("authorization") === "Bearer browser-test-only"
+  ) {
+    await writeFile("mail.json", await req.text(), { mode: 0o600 });
+    return Response.json({ id: "fixture" });
+  }
   if (
     req.url !== "https://api.anthropic.com/v1/messages" ||
     req.headers.get("x-api-key") !== "browser-test-only"

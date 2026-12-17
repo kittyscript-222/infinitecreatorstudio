@@ -1,3 +1,4 @@
+import { emailFlow } from "./email-flow";
 import { agencyFlow } from "./agency-flow";
 import { plannerFlow } from "./planner-flow";
 import { homeFlow } from "./home-flow";
@@ -87,6 +88,7 @@ async function edit(
   dir: string,
   token: string,
   denied: string,
+  checkEmail: (browser: import("playwright-core").Browser) => Promise<void>,
   partial: () => Promise<void>,
   largeCalendar: (page: import("playwright-core").Page) => Promise<void>,
 ) {
@@ -148,6 +150,9 @@ async function edit(
     executablePath: process.env.CHROME_BIN || "/usr/bin/chromium",
   });
   try {
+    if (process.argv.includes("--email-only")) return await checkEmail(browser);
+    if (!stress && !process.argv.some((arg) => arg.endsWith("-only")))
+      await checkEmail(browser);
     const context = await browser.newContext();
     const page = await context.newPage();
     const errors: string[] = [];
@@ -865,6 +870,9 @@ async function main() {
         env: {
           PATH: process.env.PATH,
           APP_URL: origin,
+          RESEND_API_KEY: "browser-test-only",
+          EMAIL_DOMAIN_VERIFIED: "true",
+          EMAIL_FROM: "test@example.test",
           ANTHROPIC_API_KEY: "browser-test-only",
           ANTHROPIC_MODEL: "fixture",
           STUDIO_TRIAL_CREDITS: "10",
@@ -900,6 +908,7 @@ async function main() {
         dir,
         included.token,
         excluded.token,
+        (browser) => emailFlow(browser, origin, dir, included.email, root),
         async () => {
           await root.query(
             "update instagram_accounts set unranked=$1::jsonb where workspace_id=$2 and handle='first_fixture'",

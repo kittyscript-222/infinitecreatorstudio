@@ -76,6 +76,28 @@ test("A sign-in link is bound to the address and host and consumed exactly once"
   assert.equal(await auth.useVerificationToken!(link), null);
 });
 
+test("Code-only sign-in derives the address from the host-bound database record", async (t) => {
+  const link = {
+    identifier: randomUUID() + "@example.test",
+    token: randomUUID(),
+    expires: expires(),
+  };
+  t.after(async () => {
+    await root.query("delete from verification_tokens where identifier=$1", [
+      link.identifier,
+    ]);
+  });
+  await auth.createVerificationToken!(link);
+  // Auth.js passes undefined when the callback deliberately omits the email.
+  const lookup = { token: link.token } as { token: string; identifier: string };
+  assert.equal(await ops.useVerificationToken!(lookup), null);
+  const winners = await Promise.all(
+    Array.from({ length: 6 }, () => auth.useVerificationToken!(lookup)),
+  );
+  assert.deepEqual(winners.filter(Boolean), [link]);
+  assert.equal(await auth.useVerificationToken!(lookup), null);
+});
+
 test("Sessions are hashed, individually revocable and unavailable to disabled users", async () => {
   const { person } = await account();
   const session = {

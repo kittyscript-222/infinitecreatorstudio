@@ -87,6 +87,7 @@ export const operations = [
   "action.week.simulate",
   "api.aac-worker.GET",
   "api.audience.unsubscribe.POST",
+  "api.auth.confirm.POST",
   "api.auth.nextauth.GET",
   "api.auth.nextauth.POST",
   "api.cron.delivery.GET",

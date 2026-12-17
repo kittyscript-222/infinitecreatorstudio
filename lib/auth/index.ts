@@ -2,11 +2,10 @@ import { reportFailure } from "../failures";
 import { loginOptions } from "./access";
 import { cache } from "react";
 import NextAuth from "next-auth";
-import Resend from "next-auth/providers/resend";
+import { emailProvider } from "./email";
 import Google from "next-auth/providers/google";
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { writeFile } from "node:fs/promises";
 import {
   adapter,
   mayLogin,
@@ -21,18 +20,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
   const admin = host === process.env.ADMIN_HOST;
   if (!host || (!admin && host !== url.host)) throw Error("Unknown host");
   const { local, email, google } = loginOptions();
-  const sender = Resend({
-    apiKey: process.env.RESEND_API_KEY,
-    from: process.env.EMAIL_FROM,
-    maxAge: 900,
-    ...(local
-      ? {
-          async sendVerificationRequest({ url }: { url: string }) {
-            await writeFile(".local/mail", url, { mode: 0o600 });
-          },
-        }
-      : {}),
-  });
+  const sender = emailProvider(url.protocol + "//" + host, local);
   return {
     trustHost: true,
     adapter: adapter(host),
@@ -94,7 +82,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async (req) => {
     },
     logger: {
       error(e) {
-        reportFailure("auth.login", e);
+        const type = "type" in e ? e.type : e.name;
+        reportFailure(
+          type === "Verification"
+            ? "auth.link"
+            : type === "AccessDenied"
+              ? "auth.denied"
+              : type === "AdapterError"
+                ? "auth.database"
+                : "auth.login",
+          e,
+        );
       },
     },
   };

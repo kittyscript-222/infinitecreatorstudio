@@ -127,12 +127,18 @@ export function adapter(host: string): Adapter {
         .delete(verification)
         .where(
           and(
-            eq(verification.identifier, v.identifier),
+            // New links carry only the unique host-bound token. Preserve
+            // the address check for links already sent with an identifier.
+            v.identifier === undefined
+              ? undefined
+              : eq(verification.identifier, v.identifier),
             eq(verification.token, hash(v.token)),
           ),
         )
         .returning();
-      return r ? { ...v, expires: r.expires } : null;
+      return r
+        ? { identifier: r.identifier, token: v.token, expires: r.expires }
+        : null;
     },
   };
 }

@@ -172,7 +172,11 @@ export function instructions(text: string): Partial<Settings> {
 }
 
 // Only remove sustained quiet, leaving a margin on each side of speech.
-export function silenceRanges(pcm: Float32Array, editorial = false) {
+export function silenceRanges(
+  pcm: Float32Array,
+  editorial = false,
+  speech: Word[] = [],
+) {
   const out: Range[] = [];
   let from = 0,
     active = false;
@@ -187,11 +191,16 @@ export function silenceRanges(pcm: Float32Array, editorial = false) {
       });
     from = i + block;
   }
+  let wordIndex = 0;
   for (let i = 0; i < pcm.length; i += block) {
+    while (wordIndex < speech.length && speech[wordIndex].end * rate <= i)
+      wordIndex++;
+    const word = speech[wordIndex];
+    const spoken = word && word.start * rate < i + block;
     let energy = 0;
     for (let j = i; j < Math.min(i + block, pcm.length); j++)
       energy += pcm[j] ** 2;
-    if (energy / block > 0.0001) {
+    if (spoken || energy / block > 0.0001) {
       endGap(i);
       active = true;
     }
@@ -219,7 +228,16 @@ export function keepRanges(duration: number, remove: Range[]) {
 }
 export function timeline(job: Job, pcm: Float32Array) {
   const { settings: s, words } = job;
-  const remove = s.silence ? silenceRanges(pcm, s.editorial) : [];
+  const remove = s.silence
+    ? silenceRanges(
+        pcm,
+        s.editorial,
+        words.filter(
+          (w) =>
+            w.decision === "keep" || (s.editorial && !omitWord(w, s.fillers)),
+        ),
+      )
+    : [];
   remove.push(...words.filter((w) => omitWord(w, s.fillers)));
   const ranges = keepRanges(pcm.length / rate, remove);
   const clips: (Shot & { at: number; until: number; originalStart: number })[] =
@@ -300,15 +318,40 @@ export function attacks(samples: Float32Array) {
 export function syncCuts(
   clips: ReturnType<typeof timeline>["clips"],
   peaks: number[],
+  speech: Word[] = [],
+  broll = false,
 ) {
   for (let i = 1; i < clips.length; i++) {
     const prev = clips[i - 1],
       next = clips[i];
+    // A timing change stretches both pictures but leaves the dialogue
+    // track untouched. Keep speaking shots and the narration take locked.
+    if (
+      (broll &&
+        Math.abs(prev.originalStart + prev.length - next.originalStart) >
+          0.001) ||
+      (!broll && speech.some((w) => w.start < next.until && w.end > prev.at)) ||
+      (prev.source === next.source &&
+        Math.abs(prev.start + prev.length - next.start) < 0.001)
+    )
+      continue;
     const nearest = peaks
       .filter((t) => t > prev.at + 0.2 && t < next.until - 0.2)
       .sort((a, b) => Math.abs(a - next.at) - Math.abs(b - next.at))[0];
-    if (nearest !== undefined && Math.abs(next.at - nearest) < 0.15)
+    if (nearest !== undefined && Math.abs(next.at - nearest) < 0.15) {
+      // In B-roll mode the first source runs continuously under inserts.
+      // Slip its in/out point with the cut, keeping its playback speed.
+      if (broll && prev.source === 0)
+        prev.length *= (nearest - prev.at) / (prev.until - prev.at);
+      if (broll && next.source === 0) {
+        const slip =
+          ((nearest - next.at) * next.length) / (next.until - next.at);
+        next.start += slip;
+        next.originalStart += slip;
+        next.length -= slip;
+      }
       prev.until = next.at = nearest;
+    }
   }
 }
 export function srt(words: Word[]) {

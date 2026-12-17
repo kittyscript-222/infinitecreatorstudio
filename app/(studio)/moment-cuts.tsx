@@ -24,6 +24,7 @@ import type { Draft } from "@/lib/ai/model";
 import {
   pickBatch,
   trimMoment,
+  assembledTranscript,
   moments,
   momentShots,
   type Moment,
@@ -497,6 +498,16 @@ export default function MomentCuts({
               reportFailure("video.moments", e);
               break;
             }
+          }
+          const spoken = assembledTranscript(listen, source.duration);
+          if (spoken.length) {
+            const refined = moments(
+              source.duration,
+              levels.current,
+              source.samples,
+              spoken,
+            );
+            if (refined.every((c) => c.words.length <= 1000)) picks = refined;
           }
         }
         signal.throwIfAborted();

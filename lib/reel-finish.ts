@@ -14,64 +14,87 @@ export function phraseCues(
   measure: (text: string) => number,
   width: number,
 ): Cue[] {
-  const cues: Cue[] = [];
-  for (let first = 0; first < words.length;) {
+  // Plan the entire sentence before committing to a break. Greedily
+  // filling two lines can leave the final word visible for only one frame.
+  const plan: { last: number; cost: number; lines: string[] }[] = [];
+  const widths = new Map<string, number>();
+  function size(text: string) {
+    const known = widths.get(text);
+    if (known !== undefined) return known;
+    const value = measure(text);
+    widths.set(text, value);
+    return value;
+  }
+  for (let first = words.length - 1; first >= 0; first--) {
     const start = words[first].start;
-    let best = first,
-      score = -Infinity,
-      lines = [words[first].word];
-    for (let last = first; last < Math.min(first + 9, words.length); last++) {
+    let best = { last: first, cost: Infinity, lines: [words[first].word] };
+    const phrase: string[] = [];
+    for (let last = first; last < Math.min(words.length, first + 9); last++) {
       const word = words[last],
         next = words[last + 1];
       if (last > first && word.end - start > 3.4) break;
-      const phrase = words.slice(first, last + 1).map((w) => w.word);
+      phrase.push(word.word);
       const text = phrase.join(" ");
-      let rows = [text];
-      if (phrase.length > 1 && measure(text) > width) {
-        let penalty = Infinity;
-        for (let i = 1; i < phrase.length; i++) {
-          const a = phrase.slice(0, i).join(" "),
-            b = phrase.slice(i).join(" ");
-          const x = measure(a),
-            y = measure(b);
+      let lines = [text],
+        layoutCost = 0;
+      if (phrase.length > 1 && size(text) > width) {
+        layoutCost = Infinity;
+        for (let split = 1; split < phrase.length; split++) {
+          const a = phrase.slice(0, split).join(" "),
+            b = phrase.slice(split).join(" ");
+          const x = size(a),
+            y = size(b);
           if (Math.max(x, y) > width) continue;
           const cost =
-            Math.abs(x - y) +
-            (connector.test(phrase[i - 1]) ? width * 0.32 : 0) -
-            (clause.test(phrase[i - 1]) ? width * 0.2 : 0);
-          if (cost < penalty) {
-            rows = [a, b];
-            penalty = cost;
+            (2 * Math.abs(x - y)) / Math.max(1, width) +
+            (connector.test(phrase[split - 1]) ? 1.5 : 0) -
+            (clause.test(phrase[split - 1]) ? 0.5 : 0);
+          if (cost < layoutCost) {
+            lines = [a, b];
+            layoutCost = cost;
           }
         }
-        if (!Number.isFinite(penalty)) break;
+        if (!Number.isFinite(layoutCost)) break;
       }
       const stop =
         !next || endOfThought.test(word.word) || next.start - word.end >= 0.38;
-      const orphan = next && (!words[last + 2] || endOfThought.test(next.word));
-      const value =
-        (stop ? 12 : 0) +
-        (clause.test(word.word) ? 3 : 0) +
-        (connector.test(word.word) ? -3 : 0) -
-        (orphan ? 3 : 0) -
-        Math.abs(phrase.length - 6) * 0.6;
-      if (value > score) {
-        score = value;
-        best = last;
-        lines = rows;
-      }
+      const seconds = next
+        ? Math.min(next.start, word.end + 0.2) - start
+        : word.end + 0.2 - start;
+      const cost =
+        (plan[last + 1]?.cost ?? 0) +
+        2.5 +
+        layoutCost +
+        (phrase.length === 1 ? 6 : 0) +
+        Math.max(0, 0.8 - seconds) * 8 +
+        Math.max(0, text.length - 19 * seconds) * 0.12 +
+        Math.abs(phrase.length - 5) * 0.36 +
+        (!stop && connector.test(word.word) ? 4 : 0) -
+        (!stop && clause.test(word.word) ? 1.6 : 0);
+      if (cost < best.cost) best = { last, cost, lines };
       if (stop) break;
     }
-    const end = words[best].end;
+    plan[first] = best;
+  }
+  const cues: Cue[] = [];
+  for (let first = 0; first < words.length;) {
+    const { last, lines } = plan[first];
+    const start = words[first].start,
+      end = words[last].end,
+      next = words[last + 1]?.start;
+    const hold = Math.max(start + 0.7, end + 0.18);
+    // No one-frame flash of bare video between neighbouring phrases.
     cues.push({
       start,
-      end: Math.min(
-        words[best + 1]?.start ?? Infinity,
-        Math.max(start + 0.65, end + 0.16),
-      ),
+      end:
+        next === undefined
+          ? hold
+          : next - end < 0.38
+            ? next
+            : Math.min(hold, next),
       lines,
     });
-    first = best + 1;
+    first = last + 1;
   }
   return cues;
 }
@@ -135,14 +158,24 @@ export function mixUnderVoice(
   level: number,
   rate: number,
 ) {
-  const block = Math.round(rate * 0.02);
+  const block = Math.max(1, Math.round(rate * 0.02));
+  const speech = new Uint8Array(Math.ceil(sound.length / block));
+  for (let f = 0; f < speech.length; f++) {
+    const start = f * block,
+      last = Math.min(start + block, sound.length);
+    let sum = 0;
+    for (let j = start; j < last; j++) sum += sound[j] ** 2;
+    if (sum / (last - start) > 0.0004) {
+      // Begin lowering the bed 80 ms ahead of the first consonant.
+      // Hold through breaths so it doesn't surge between syllables.
+      speech.fill(1, Math.max(0, f - 4), f + 10);
+    }
+  }
   let gain = 1;
   for (let i = 0; i < sound.length; i += block) {
     const last = Math.min(sound.length, i + block);
-    let sum = 0;
-    for (let j = i; j < last; j++) sum += sound[j] ** 2;
-    const target = sum / (last - i) > 0.0004 ? 0.35 : 1;
-    const step = ((target - gain) * (target < gain ? 0.6 : 0.04)) / (last - i);
+    const target = speech[i / block] ? 0.35 : 1;
+    const step = ((target - gain) * (target < gain ? 0.55 : 0.07)) / (last - i);
     for (let j = i; j < last; j++) {
       gain += step;
       const music =

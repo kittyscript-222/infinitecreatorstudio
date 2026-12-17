@@ -915,8 +915,8 @@ export default function FinishReel({
         )}
         {settings.editorial && !settings.highlight && (
           <p className="hint">
-            Timed captions appear in short phrases. Turn on word highlights for
-            animated captions.
+            Captions follow the rhythm of your sentences. Natural edit keeps
+            quiet words with timestamps when trimming pauses.
           </p>
         )}
         {settings.broll && (
@@ -1224,6 +1224,12 @@ export default function FinishReel({
                 />
                 Align nearby cuts to music
               </label>
+              {settings.musicSync && (
+                <p className="hint">
+                  Timed speech stays in sync. Music can move cutaways and cuts
+                  between shots without timed speech.
+                </p>
+              )}
               <button
                 className="secondary"
                 onClick={() => {

@@ -1,3 +1,4 @@
+import { storyCuts } from "./story-cuts";
 import { arc } from "./spoken-evidence";
 import { emphasis } from "./reel-finish";
 import type { Word } from "./edit";
@@ -51,6 +52,24 @@ export type Moment = {
   reason: string;
   words: Word[];
 };
+// The first batch is ranked, not chronological. Only re-cut when every
+// second was transcribed, so a partial scan never drops an unseen clip.
+export function assembledTranscript(picks: Moment[], duration: number): Word[] {
+  const words: Word[] = [];
+  let cursor = 0;
+  for (const pick of [...picks].sort((a, b) => a.start - b.start)) {
+    if (!pick.words.length || Math.abs(pick.start - cursor) > 0.001) return [];
+    cursor = pick.start + pick.length;
+    for (const w of pick.words) {
+      const start = pick.start + Math.max(0, w.start);
+      const end = Math.min(cursor, pick.start + w.end);
+      if (!(end > start) || start < (words.at(-1)?.start ?? 0)) return [];
+      words.push({ ...w, start, end });
+    }
+  }
+  return Math.abs(cursor - duration) <= 0.001 ? words : [];
+}
+
 export function moments(
   duration: number,
   levels: Float32Array,
@@ -126,8 +145,9 @@ export function moments(
   }
   cuts.push(duration);
   let cursor = 0;
-  const candidates = cuts.slice(0, -1).map((start, i) => {
-    const end = cuts[i + 1],
+  const boundaries = storyCuts(cuts, words);
+  const candidates = boundaries.slice(0, -1).map((start, i) => {
+    const end = boundaries[i + 1],
       length = end - start;
     let active = 0,
       variation = 0;

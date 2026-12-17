@@ -1,6 +1,6 @@
 import { faceMeter } from "./face-frame";
-import { pan, pushIn, filmGrade } from "./camera";
-import { quietRoom, balanceVoice, limitPeaks } from "./reel-audio";
+import { pan, cameraMoves, pushIn, filmGrade } from "./camera";
+import { quietRoom, balanceVoice, limitPeaks, softenJoin } from "./reel-audio";
 import {
   highlightGroups,
   phraseCues,
@@ -82,10 +82,17 @@ async function soundtrack(job: Job, inputs: Input[]) {
   if (job.settings.broll) return audio(inputs[0], 0, duration);
   const pcm = new Float32Array(Math.round(rate * duration));
   let offset = 0;
-  for (const shot of job.shots) {
+  for (const [i, shot] of job.shots.entries()) {
     const part = await audio(inputs[shot.source], shot.start, shot.length);
     const first = Math.round(offset * rate);
     pcm.set(part.subarray(0, pcm.length - first), first);
+    const prior = job.shots[i - 1];
+    if (
+      prior &&
+      (prior.source !== shot.source ||
+        Math.abs(prior.start + prior.length - shot.start) > 1 / rate)
+    )
+      softenJoin(pcm, first);
     offset += shot.length;
   }
   return pcm;
@@ -278,7 +285,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       const bed = await audio(music, 0, duration);
       if (!bed.some((v) => Math.abs(v) > 0.001))
         throw new UserError("Music track is empty or unsupported.");
-      if (settings.musicSync) syncCuts(clips, attacks(bed));
+      if (settings.musicSync)
+        syncCuts(clips, attacks(bed), words, settings.broll);
       if (settings.voiceBalance || (settings.editorial && words.length))
         mixUnderVoice(sound, bed, settings.volume / 100, rate);
       else
@@ -372,6 +380,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const canvas = new OffscreenCanvas(width, height),
     c = canvas.getContext("2d")!;
   c.scale(resolution, resolution);
+  c.imageSmoothingQuality = "high";
   const video = new CanvasSource(canvas, { codec, bitrate });
   const audioOut = new AudioSampleSource({ codec: audioCodec, bitrate: 96000 });
   output.addVideoTrack(video, { frameRate: fps });
@@ -395,7 +404,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   let targetX = focus,
     targetY = vertical;
   const frameCount = Math.round(duration * fps);
-  for (const clip of clips) {
+  const moves = cameraMoves(clips);
+  for (const [clipIndex, clip] of clips.entries()) {
     const track = await inputs[clip.source].getPrimaryVideoTrack();
     if (!track) throw new UserError("Video track missing.");
     const sink = new CanvasSink(track, { poolSize: 2 });
@@ -445,15 +455,18 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         t = frame / fps;
       const close =
         job.punch && !settings.fit && (clip.beat === 1 || clip.beat === 3);
-      const progress = Math.min(
-        1,
-        Math.max(0, (t - clip.at) / (clip.until - clip.at)),
-      );
+      const move = moves[clipIndex],
+        span = move.to - move.from;
       const zoom = !close
         ? 1
         : !settings.editorial
           ? 1.09
-          : pushIn(progress, clip.until - clip.at, grade === "cinematic");
+          : pushIn(
+              (t - move.from) / span,
+              span,
+              grade === "cinematic",
+              move.returnWide,
+            );
       const { w, h } = framing(frameSize, image, !!settings.fit, zoom);
       const interval = useFaces
         ? Math.round(fps / 3)
@@ -478,11 +491,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         if (settings.track && x !== null && w > fw + 1) {
           const aim = Math.max(0, Math.min(1, (x * w - fw / 2) / (w - fw)));
           targetX = aim;
-          if (!useFaces || (first && !carry))
-            focus =
-              settings.editorial && (!first || carry)
-                ? steadyPosition(focus, aim, interval / fps)
-                : focus + (aim - focus) * (first ? 1 : 0.22);
+          if ((!useFaces && !settings.editorial) || (first && !carry))
+            focus = first ? aim : focus + (aim - focus) * 0.22;
         }
         if (settings.track && y !== null && h > fh + 1) {
           const aim = Math.max(
@@ -490,11 +500,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
             Math.min(1, (y * h - fh * (face ? 0.42 : 0.5)) / (h - fh)),
           );
           targetY = aim;
-          if (!useFaces || (first && !carry))
-            vertical =
-              settings.editorial && (!first || carry)
-                ? steadyPosition(vertical, aim, interval / fps)
-                : vertical + (aim - vertical) * (first ? 1 : 0.22);
+          if ((!useFaces && !settings.editorial) || (first && !carry))
+            vertical = first ? aim : vertical + (aim - vertical) * 0.22;
         }
         const exposure = settings.editorial
           ? 1 + (info.brightness - 1) * 0.33
@@ -503,9 +510,10 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           (exposure - light) *
           (first && !carry ? 1 : settings.editorial ? 0.065 : 0.15);
       }
-      if (useFaces) {
-        focus = pan(focus, targetX, 1 / fps);
-        vertical = pan(vertical, targetY, 1 / fps);
+      if (useFaces || settings.editorial) {
+        const follow = useFaces ? pan : steadyPosition;
+        focus = follow(focus, targetX, 1 / fps);
+        vertical = follow(vertical, targetY, 1 / fps);
       }
       first = false;
       if (settings.fit) {

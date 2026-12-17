@@ -78,11 +78,51 @@ export function balanceVoice(sound: Float32Array) {
   limitPeaks(sound);
 }
 export function limitPeaks(sound: Float32Array) {
-  let peak = 0;
-  for (let i = 0; i < sound.length; i++)
-    peak = Math.max(peak, Math.abs(sound[i]));
-  if (peak > 0.89)
-    for (let i = 0; i < sound.length; i++) sound[i] *= 0.89 / peak;
+  // Keep isolated plosives local. Ramp down before a transient, then
+  // recover gradually. Both ends of every block respect its peak ceiling.
+  const block = 48; // one millisecond at the project sample rate
+  const envelope = new Float32Array(Math.ceil(sound.length / block));
+  let active = false;
+  for (let b = 0; b < envelope.length; b++) {
+    let peak = 0;
+    const end = Math.min(sound.length, (b + 1) * block);
+    for (let i = b * block; i < end; i++)
+      peak = Math.max(peak, Math.abs(sound[i]));
+    envelope[b] = peak > 0.89 ? 0.89 / peak : 1;
+    if (peak > 0.89) active = true;
+  }
+  if (!active) return;
+  for (let b = envelope.length - 2; b >= 0; b--)
+    envelope[b] = Math.min(envelope[b], envelope[b + 1] + 0.125);
+  const recovery = 1 - Math.exp(-1 / 85);
+  for (let b = 1; b < envelope.length; b++)
+    envelope[b] = Math.min(
+      envelope[b],
+      envelope[b - 1] + (1 - envelope[b - 1]) * recovery,
+    );
+  let gain = envelope[0];
+  for (let b = 0; b < envelope.length; b++) {
+    const next = Math.min(envelope[b], envelope[b + 1] ?? 1);
+    const end = Math.min(sound.length, (b + 1) * block);
+    const delta = (next - gain) / (end - b * block);
+    for (let i = b * block; i < end; i++) {
+      sound[i] *= gain;
+      gain += delta;
+    }
+    gain = next;
+  }
+}
+
+// Fade only discontinuous source edits. Consecutive pieces of the same
+// take (including a digital close-up) must keep uninterrupted audio.
+export function softenJoin(samples: Float32Array, at: number) {
+  const n = Math.min(192, at, samples.length - at);
+  for (let i = 0; i < n; i++) {
+    const t = i / n,
+      gain = t * t * (3 - 2 * t);
+    samples[at - 1 - i] *= gain;
+    samples[at + i] *= gain;
+  }
 }
 
 // Gentle downward expansion in gaps. Measure the quieter tenth of 20ms

@@ -24,13 +24,17 @@ globalThis.fetch = async (input, init) => {
     req.headers.get("x-api-key") !== "browser-test-only"
   )
     throw Error("External request blocked");
-  const data = JSON.parse((await req.json()).messages[0].content);
+  const body = await req.json();
+  const data = JSON.parse(body.messages[0].content);
   if (
     data.kind === "trend" &&
-    data.topic === "Film lighting" &&
+    ["Film lighting", "Window lighting"].includes(data.topic) &&
     data.platform === "TikTok" &&
     !data.context
   ) {
+    const next =
+      data.topic === "Window lighting" &&
+      body.system.includes("This is a repeat search");
     return Response.json({
       content: [
         {
@@ -39,16 +43,29 @@ globalThis.fetch = async (input, init) => {
         },
         {
           type: "text",
-          text: JSON.stringify({
-            lines: [
-              "Try one window",
-              "Turn off the overhead light",
-              "Move the camera closer",
-            ],
-            angle: "A visual comparison.",
-            caption: "Compare these two lighting setups.",
-            variants: ["Window light", "Side light", "Daylight"],
-          }),
+          text: JSON.stringify(
+            next
+              ? {
+                  lines: [
+                    "Try bouncing the light",
+                    "Use a white wall",
+                    "Fill in the shadows",
+                  ],
+                  angle: "Show the difference before and after.",
+                  caption: "Test a reflector against a white wall.",
+                  variants: ["Bouncing light", "White wall", "Fill light"],
+                }
+              : {
+                  lines: [
+                    "Try one window",
+                    "Turn off the overhead light",
+                    "Move the camera closer",
+                  ],
+                  angle: "A visual comparison.",
+                  caption: "Compare these two lighting setups.",
+                  variants: ["Window light", "Side light", "Daylight"],
+                },
+          ),
         },
       ],
     });

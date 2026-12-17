@@ -1,3 +1,4 @@
+import { topicalExamples } from "../lib/radar-topics";
 import { intelligence } from "../lib/db/intelligence";
 import { customerProfiles } from "../lib/db/customers";
 import { fromBrand } from "../lib/customers";
@@ -248,6 +249,20 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
   );
   const A = scopedDb(a.person.id, a.id),
     B = scopedDb(b.person.id, b.id);
+  await t.test(
+    "Radar resolves topical examples against the current profile",
+    async () => {
+      const w = await make();
+      const bank = ideaBank(w.person.id, w.id, "one");
+      const f = topicalExamples()[0];
+      await bank.save(f.id, 1);
+      assert.equal(
+        (await bank.feed(undefined, 1)).rows[0].data.lines[0],
+        f.hooks[1],
+      );
+      await assert.rejects(bank.save(topicalExamples(["New pillar"])[0].id, 0));
+    },
+  );
   await t.test(
     "Radar saves are idempotent and scoped to the account and workspace",
     async () => {

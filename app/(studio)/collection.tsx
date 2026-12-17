@@ -1,3 +1,4 @@
+import FreshFeed from "./fresh-feed";
 import { evidence } from "@/lib/intelligence";
 import Signals from "./trends/signals";
 import { customerProfiles } from "@/lib/db/customers";
@@ -5,7 +6,7 @@ import { choices } from "@/lib/customers";
 import { kitFor } from "@/lib/kit";
 import { ideaBank } from "@/lib/db/idea-bank";
 import Link from "next/link";
-import { formats } from "@/lib/radar";
+import { radarExample, topicalExamples } from "@/lib/radar-topics";
 import { currentAccount } from "@/lib/account";
 import { sceneKey } from "@/lib/scene-config";
 import QuickCut from "./quick-cut";
@@ -83,9 +84,16 @@ export default async function Collection({
   if (from && (!source || (account && source.data.brandId !== account)))
     notFound();
   const format =
-    !from && !expand && example
-      ? formats.find((f) => f.id === example)
-      : undefined;
+    !from && !expand && example ? radarExample(example, p.pillars) : undefined;
+  if (example?.startsWith("angle-") && !format && !from && !expand)
+    return (
+      <Shell active={paths[kind]}>
+        <h1>This topic has changed</h1>
+        <Link className="blue" href="/trends">
+          Choose another angle in Trend Radar →
+        </Link>
+      </Shell>
+    );
   const index = hook === "1" ? 1 : hook === "2" ? 2 : 0;
   const trend = source?.data.kind === "trend" ? source.data : undefined;
   const brief = winner
@@ -128,6 +136,7 @@ export default async function Collection({
   const [section, title, description] = intros[kind];
   return (
     <Shell active={paths[kind]}>
+      {kind === "trend" && <FreshFeed snapshot={crypto.randomUUID()} />}
       <div className="eyebrow">{section}</div>
       <h1>{title}</h1>
       <p>{description}</p>
@@ -171,6 +180,7 @@ export default async function Collection({
         post={winner?.id}
         design={kind === "carousel" ? design?.design : undefined}
         saved={saved}
+        topical={kind === "trend" ? topicalExamples(p.pillars) : []}
         winners={evidence(measured, "Engagement", new Date()).map(
           (w) => w.top.title,
         )}

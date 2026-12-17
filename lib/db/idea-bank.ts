@@ -2,10 +2,10 @@ import { relatedTerms } from "../idea-search";
 import { or, and, desc, eq, sql, count } from "drizzle-orm";
 import { z } from "zod";
 import { platform, draftSchema, type Draft } from "../ai/model";
-import { formats } from "../radar";
+import { radarExample } from "../radar-topics";
 import { themes } from "../themes";
 import { scopedDb } from "./scoped";
-import { pieces, history } from "./schema";
+import { pieces, history, profiles } from "./schema";
 
 const groupName = z
   .string()
@@ -134,7 +134,15 @@ export function ideaBank(user: string, workspace: string, account?: string) {
       }),
     save: (key: string, index: number) =>
       run(async (tx) => {
-        const format = formats.find((f) => f.id === key);
+        const pillars = key.startsWith("angle-")
+          ? (
+              await tx
+                .select({ pillars: profiles.pillars })
+                .from(profiles)
+                .where(eq(profiles.workspaceId, workspace))
+            )[0]?.pillars
+          : null;
+        const format = radarExample(key, pillars);
         const trend =
           !format && z.uuid().safeParse(key).success
             ? (

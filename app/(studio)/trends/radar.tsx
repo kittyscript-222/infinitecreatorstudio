@@ -1,12 +1,15 @@
 "use client";
 import { relatedTerms } from "@/lib/idea-search";
-import { preferences } from "@/lib/radar-order";
+import { discoveryOrder, preferences } from "@/lib/radar-order";
 import { reportFailure } from "@/lib/failures";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { RadarExample } from "@/lib/radar-topics";
 import { saveRadar } from "../ideas/save";
 import Link from "next/link";
 import {
   Bookmark,
+  RefreshCw,
   Camera,
   Music2,
   Flame,
@@ -168,6 +171,8 @@ type Card = {
   topic?: string;
 };
 export default function RadarIndex({
+  ai,
+  topical,
   workspace,
   account,
   winners,
@@ -178,7 +183,9 @@ export default function RadarIndex({
   storage,
   fresh,
 }: {
+  ai: boolean;
   workspace: string;
+  topical: RadarExample[];
   account?: string;
   winners: string[];
   pillars: string[];
@@ -189,9 +196,9 @@ export default function RadarIndex({
   fresh: string;
 }) {
   const [waiting, wait] = useState("");
-  const [added, add] = useState<string[]>([]);
+
   const [error, report] = useState("");
-  const marks = new Set([...saved, ...added]);
+  const marks = new Set(saved);
   const [hidden, hide] = useState<string[]>([]);
   const [query, search] = useState("");
   const [network, choose] = useState("");
@@ -201,15 +208,6 @@ export default function RadarIndex({
   const [dismissed, view] = useState(false);
   const [hook, pick] = useState<Record<string, number>>({});
   const [localOnly, warn] = useState(false);
-  useEffect(() => {
-    try {
-      const ids: unknown = JSON.parse(localStorage.getItem(storage) || "[]");
-      if (Array.isArray(ids)) hide(ids.filter((x) => typeof x === "string"));
-    } catch (failure) {
-      reportFailure("radar.read", failure);
-      warn(true);
-    }
-  }, [storage]);
   function toggle(id: string) {
     const next = hidden.includes(id)
       ? hidden.filter((v) => v !== id)
@@ -235,7 +233,84 @@ export default function RadarIndex({
     links: d.links,
     date: new Date(createdAt).toISOString().slice(0, 10),
   }));
-  const all: Card[] = [...research, ...formats];
+  const all: Card[] = [...research, ...topical, ...formats];
+  const [sequence, setSequence] = useState<string[]>([]);
+  const [version, bump] = useState(0);
+  const visited = useRef(false);
+  const fallback = useRef<string[]>([]);
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  function rotate(excluded: string[], pool = all) {
+    const key = storage + ":shown";
+    let history = fallback.current;
+    try {
+      const prior: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (Array.isArray(prior))
+        history = prior.filter((id) => typeof id === "string").slice(-150);
+    } catch (failure) {
+      reportFailure("radar.read", failure);
+      warn(true);
+    }
+    const next = discoveryOrder(pool, history, marks, excluded, {
+      winners,
+      pillars,
+      offerNames,
+    });
+    const other = history.filter((id) => !pool.some((c) => c.id === id));
+    fallback.current = [...other, ...next.history].slice(-150);
+    const positions = new Map(next.order.map((id, index) => [id, index]));
+    // Retain every item for search, dismissed cards, and later filter changes.
+    setSequence(
+      all
+        .slice()
+        .sort(
+          (a, b) =>
+            (positions.get(a.id) ?? Infinity) -
+            (positions.get(b.id) ?? Infinity),
+        )
+        .map((c) => c.id),
+    );
+    try {
+      localStorage.setItem(key, JSON.stringify(fallback.current));
+    } catch (failure) {
+      reportFailure("radar.write", failure);
+      warn(true);
+    }
+  }
+  const latest = useRef(rotate);
+  useEffect(() => {
+    latest.current = rotate;
+  });
+  useEffect(() => {
+    function visit() {
+      let excluded: string[] = [];
+      try {
+        const ids: unknown = JSON.parse(localStorage.getItem(storage) || "[]");
+        if (Array.isArray(ids))
+          excluded = ids.filter((x) => typeof x === "string");
+      } catch (failure) {
+        reportFailure("radar.read", failure);
+        warn(true);
+      }
+      hide(excluded);
+      latest.current(excluded);
+    }
+    if (!visited.current) {
+      visited.current = true;
+      visit();
+    }
+    function restored(e: PageTransitionEvent) {
+      if (e.persisted) visit();
+    }
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, [storage]);
+  if (order === "default" && sequence.length) {
+    const positions = new Map(sequence.map((id, index) => [id, index]));
+    const position = (id: string) =>
+      id === fresh && version === 0 ? -2 : (positions.get(id) ?? -1);
+    all.sort((a, b) => position(a.id) - position(b.id));
+  }
   const [related, expand] = useState(false);
   const groups = related ? relatedTerms(query) : [];
   const terms = groups.length
@@ -283,6 +358,36 @@ export default function RadarIndex({
     cards.sort((a, b) => (b.links?.length ?? 0) - (a.links?.length ?? 0));
   return (
     <>
+      <div className="radar-refresh">
+        <div>
+          <strong>Discover ideas</strong>
+          <span role="status">
+            {refreshing
+              ? "Refreshing…"
+              : version
+                ? "Showing another selection."
+                : "A different selection on each visit."}{" "}
+            Free refresh ·{" "}
+            {ai
+              ? "Use Research trends for a new web search."
+              : "Examples and saved research."}
+          </span>
+        </div>
+        <button
+          className="secondary small"
+          disabled={!!waiting || refreshing}
+          onClick={() => {
+            rotate(hidden, dismissed ? all : cards);
+            bump((v) => v + 1);
+            sortBy("default");
+            view(false);
+            startRefresh(() => router.refresh());
+          }}
+        >
+          <RefreshCw size={16} aria-hidden />
+          Refresh feed
+        </button>
+      </div>
       <details className="radar-browse">
         <summary>
           Search &amp; filter · {cards.length} {dismissed ? "dismissed" : ""}{" "}
@@ -362,7 +467,10 @@ export default function RadarIndex({
         compares each card’s best opening. Web research includes sources.
       </div>
       {localOnly && (
-        <p>Browser storage unavailable. Dismissals may reset on reload.</p>
+        <p>
+          Browser storage unavailable. Suggestions and dismissals may repeat on
+          reload.
+        </p>
       )}
       {!cards.length && (
         <div className="panel">
@@ -461,7 +569,7 @@ export default function RadarIndex({
               />
               <div className="radar-actions">
                 <span className="radar-state">
-                  {fresh === c.id
+                  {fresh === c.id && version === 0
                     ? "New"
                     : c.date
                       ? c.links?.length
@@ -490,9 +598,9 @@ export default function RadarIndex({
                       report("");
                       wait(mark);
                       try {
-                        if (await saveRadar(workspace, account, c.id, chosen))
-                          add((prev) => [...prev, mark]);
-                        else
+                        if (
+                          !(await saveRadar(workspace, account, c.id, chosen))
+                        )
                           report("Your account changed. Reload before saving.");
                       } catch (failure) {
                         reportFailure("radar.research", failure);
@@ -534,6 +642,7 @@ export default function RadarIndex({
                     {c.date} · Review & history ↗{" "}
                   </Link>
                 )}
+                {c.date && <>Added {c.date} · </>}
                 {c.note}
                 {c.links?.map((link) => (
                   <a

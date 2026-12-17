@@ -14,7 +14,7 @@ import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { experiments } from "@/lib/follow-up";
 import { spokenSlides } from "@/lib/ai/spoken";
-import { formats } from "@/lib/radar";
+import { radarExample } from "@/lib/radar-topics";
 import { currentAccount } from "@/lib/account";
 import { library } from "@/lib/db/images";
 import { customerProfiles } from "@/lib/db/customers";
@@ -202,6 +202,17 @@ export async function createDraft(
         pending: state.pending,
       };
     try {
+      const priorResearch =
+        r.ai && r.kind === "trend"
+          ? (await db.list("trend", 50, account)).filter(
+              ({ data, createdAt }) =>
+                data.brandId === account &&
+                data.platform === r.platform &&
+                data.topic.trim().toLowerCase() === r.topic.toLowerCase() &&
+                data.links.length &&
+                +createdAt >= Date.now() - 30 * 86400000,
+            )
+          : [];
       const writing = r.ai && r.kind !== "trend";
       const memory =
         writing && s.role !== "member"
@@ -274,6 +285,7 @@ export async function createDraft(
       };
       const draft = r.ai
         ? await generate({ ...r, focus }, base, {
+            researchRound: priorResearch.length,
             postIdea:
               r.starterId === "follow-up"
                 ? "Develop the supplied past title into a practical follow-up checklist. Introduce fresh examples."
@@ -307,7 +319,7 @@ export async function createDraft(
             followUp: focus ? experiments[focus] : undefined,
             edit: r.rewrite?.prompt,
             format: r.formatId
-              ? formats.find((f) => f.id === r.formatId)
+              ? radarExample(r.formatId, p.pillars)
               : undefined,
             brand,
             customer: customer ? customerGuidance(customer.answers) : undefined,
@@ -343,6 +355,19 @@ export async function createDraft(
           ...(source?.data.variants ?? []),
           ...value.variants,
         ]);
+      }
+      if (
+        priorResearch.some(
+          ({ data }) =>
+            data.caption.trim() === value.caption.trim() ||
+            data.lines.join("\n") === value.lines.join("\n"),
+        )
+      ) {
+        await db.finish(r.key);
+        return {
+          error:
+            "This search repeated a recent result. No credits used. Try a different focus.",
+        };
       }
       const issue = check(value);
       if (issue) {

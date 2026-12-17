@@ -282,3 +282,36 @@
     grid-column: span 3;
   }
 }
+.radar-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 26px 0 14px;
+}
+.radar-refresh strong {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+.radar-refresh span {
+  display: block;
+  color: hsl(var(--muted-foreground));
+  font-size: 14px;
+  line-height: 1.55;
+  margin-top: 5px;
+}
+.radar-refresh button {
+  min-height: 42px;
+  gap: 8px;
+}
+.radar-repeat {
+  overflow-wrap: anywhere;
+  color: hsl(var(--muted-foreground));
+  font-size: 14px;
+  line-height: 1.5;
+  padding-block: 8px;
+}
+.radar-repeat input {
+  flex: none;
+}

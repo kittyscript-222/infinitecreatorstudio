@@ -1,3 +1,4 @@
+import FreshFeed from "../fresh-feed";
 import { configured } from "@/lib/ai/provider";
 import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
@@ -110,6 +111,7 @@ export default async function Page({
   }
   return (
     <Shell active="/ideas">
+      <FreshFeed snapshot={crypto.randomUUID()} />
       <div className="eyebrow">01 · Research</div>
       <h1>Ready to re-create</h1>
       <div className="bank-intro">

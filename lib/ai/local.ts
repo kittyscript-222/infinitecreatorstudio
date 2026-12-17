@@ -3,7 +3,7 @@ import { directions } from "../repurpose";
 import { angles } from "../director";
 import type { CustomerAnswers } from "../customers";
 import { spokenSlides } from "./spoken";
-import { formats } from "../radar";
+import { radarExample } from "../radar-topics";
 import type { Profile } from "../brand";
 import type { Copy, Draft, RequestData } from "./model";
 const short = (s: string, n: number) =>
@@ -119,7 +119,7 @@ export function localDraft(
     "Write down the difference while you still remember it.",
     "Share the plan with someone who can check in next week.",
   ];
-  const format = r.formatId && formats.find((f) => f.id === r.formatId);
+  const format = r.formatId && radarExample(r.formatId, p.pillars);
   if (format && (r.kind === "idea" || r.kind === "carousel")) {
     body.splice(
       0,

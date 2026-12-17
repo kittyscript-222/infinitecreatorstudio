@@ -136,7 +136,7 @@ export const topics = [
     "/trends",
     "Planning",
     "Trend Radar",
-    "Search the index for a format. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. Compare recent posts by measured interactions and reuse a topic in the editor. The flame scores the selected hook. Expand Opening check to review writing flags or try a higher-scoring option.",
+    "Your first six suggestions rotate each visit. Refresh feed checks for updates and brings forward more examples for free. Examples include angles on your content pillars. Choose Latest research to see newest results first. After a web search you can opt in to repeating it on each visit in this tab, including reloads, for two credits per search. Uncheck it to stop. Select one of its three hooks, then use Save to add it to Idea Bank for free. Carousel and Create ideas open the editors. Dismiss hides a card on this browser. Restore it from Dismissed. Use Research trends for a paid web search or open Options to compare imported captions for free. Verify the dates and sources. Compare recent posts by measured interactions and reuse a topic in the editor. The flame scores the selected hook. Expand Opening check to review writing flags or try a higher-scoring option.",
   ],
   [
     "/ideas",

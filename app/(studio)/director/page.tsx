@@ -1,3 +1,4 @@
+import FreshFeed from "../fresh-feed";
 import { directorPlan } from "@/lib/director-plan";
 
 import PostIdeas from "./post-ideas";
@@ -288,6 +289,7 @@ export default async function Director({
   const record = chosen && results?.value?.[chosen.id];
   return (
     <Shell active="/director">
+      <FreshFeed snapshot={crypto.randomUUID()} />
       <div className={css.board} key={s.id + ":" + account}>
         <header className={css.heading}>
           <div>

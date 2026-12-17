@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { BrowserContext, Dialog } from "playwright-core";
+import type { BrowserContext, Dialog, Locator } from "playwright-core";
 
 export async function radarFlow(context: BrowserContext, origin: string) {
   const page = await context.newPage();
@@ -12,7 +12,23 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     const first = cards.first();
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
-    assert.equal(await cards.count(), 36);
+    const total = await cards.count();
+    assert.ok(total >= 42);
+    const top = async () =>
+      (await cards.locator("h2").allTextContents()).slice(0, 6);
+    const before = await top();
+    const credit = await page.locator(".credit-balance").first().textContent();
+    await page.reload({ waitUntil: "networkidle" });
+    const after = await top();
+    assert.ok(after.every((t) => !before.includes(t)));
+    await button("Refresh feed").click();
+    await page.getByText(/Showing another selection/).waitFor();
+    assert.ok((await top()).every((t) => ![...before, ...after].includes(t)));
+    assert.equal(
+      await page.locator(".credit-balance").first().textContent(),
+      credit,
+    );
+    assert.equal(await cards.count(), total);
     assert.equal(
       (await first.boundingBox())?.y,
       (await cards.nth(1).boundingBox())?.y,
@@ -29,21 +45,26 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await button("Dismissed (1)").click();
     await button("Restore").click();
     await button("Back to index").click();
-    assert.equal(await cards.count(), 36);
-    const save = async (i: number) => {
-      const card = cards.nth(i);
+    assert.equal(await cards.count(), total);
+    const reset = cards.filter({
+      hasText: "The Nervous System Reset Explainer",
+    });
+    const mechanism = cards.filter({ hasText: "The Myth vs. Mechanism Card" });
+    const save = async (card: Locator) => {
       await card.getByRole("button", { name: "Save to Idea Bank" }).click();
       await card
         .getByRole("link", { name: "Open saved ideas" })
         .waitFor({ timeout: 10000 });
     };
-    await first.getByText(/Try this between/).click();
-    const openingScore = await first.locator(".radar-score").innerText();
-    await first.getByText(/^Opening check ·/).click();
-    await first.getByText(/It cannot predict reach/).waitFor();
-    await save(0);
-    await save(1);
-    await first.getByText("Create ideas").click();
+    await reset.getByText(/Try this between/).click();
+    const openingScore = await reset.locator(".radar-score").innerText();
+    await reset.getByText(/^Opening check ·/).click();
+    await reset.getByText(/It cannot predict reach/).waitFor();
+    const atSave = await top();
+    await save(reset);
+    await save(mechanism);
+    assert.deepEqual(await top(), atSave);
+    await reset.getByText("Create ideas").click();
     await page.waitForURL("**/ideas?**", { waitUntil: "networkidle" });
     assert.equal(
       await page.locator("textarea[name=topic]:visible").inputValue(),
@@ -57,7 +78,7 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       .first()
       .waitFor();
     await page.getByLabel("Sort examples").selectOption("default");
-    await cards.nth(1).getByRole("link", { name: "Open saved ideas" }).click();
+    await mechanism.getByRole("link", { name: "Open saved ideas" }).click();
     await page.waitForURL("**/ideas", { waitUntil: "networkidle" });
     const ideas = page.locator(".bank-card");
     await ideas.nth(1).waitFor({ timeout: 10000 });
@@ -167,7 +188,7 @@ export async function radarFlow(context: BrowserContext, origin: string) {
     await open();
     await browse();
     await page.getByLabel("Filter platform").selectOption("Instagram");
-    assert.equal(await cards.count(), 18);
+    assert.equal(await cards.count(), total / 2);
     await browse();
     if (process.env.RADAR_SCREENSHOTS) {
       await first.evaluate((el) => el.scrollIntoView());
@@ -178,7 +199,7 @@ export async function radarFlow(context: BrowserContext, origin: string) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
-    await first.getByText("Carousel", { exact: true }).click();
+    await mechanism.getByText("Carousel", { exact: true }).click();
     await page.waitForURL("**/carousels?**", { waitUntil: "networkidle" });
     assert.equal(
       await page.locator("textarea[name=topic]:visible").inputValue(),
@@ -195,9 +216,26 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       await first.locator("a[target=_blank]").getAttribute("href"),
       "https://example.org/light",
     );
-    await first.getByText(/Move the camera closer/).click();
-    await save(0);
-    await first.getByText("Create ideas").click();
+    const balance = page.locator(".credit-balance").first();
+    const afterSearch = await balance.textContent();
+    const repeat = page.locator(".radar-repeat input");
+    await repeat.check({ timeout: 5000 });
+    await button("Refresh feed").click();
+    await page.getByText(/Showing another selection/).waitFor();
+    assert.ok(await repeat.isChecked());
+    await page.reload({ waitUntil: "networkidle" });
+    // The search fixture always returns the same post. No new charge or retry.
+    await page
+      .getByText(/This search repeated a recent result/)
+      .waitFor({ timeout: 10000 });
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await balance.textContent(), afterSearch);
+    assert.equal(await cards.count(), total + 1);
+    assert.equal(await page.getByText(/This search repeated/).count(), 0);
+    const film = cards.filter({ hasText: "Move the camera closer" });
+    await film.getByText(/Move the camera closer/).click();
+    await save(film);
+    await film.getByText("Create ideas").click();
     await page.waitForURL("**/ideas?**", { waitUntil: "networkidle" });
     assert.equal(
       await page.locator("textarea[name=topic]:visible").inputValue(),
@@ -250,6 +288,28 @@ export async function radarFlow(context: BrowserContext, origin: string) {
       "Studio disappeared during navigation",
     );
     await transition.dispose();
+    // Run the extra two searches with a fresh fixture balance.
+    if (process.argv.includes("--radar-only")) {
+      await open();
+      await button("TikTok").click();
+      await page.getByLabel("Research focus").fill("Window lighting");
+      await button("Research trends").click();
+      await first
+        .getByText("Window lighting", { exact: true })
+        .waitFor({ timeout: 10000 });
+      await repeat.check();
+      await page.reload({ waitUntil: "networkidle" });
+      await first
+        .getByText(/Try bouncing the light/)
+        .waitFor({ timeout: 10000 });
+      assert.ok(await repeat.isChecked());
+      assert.equal(await cards.count(), total + 3);
+      await repeat.uncheck();
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await cards.count(), total + 3);
+      assert.equal(await page.getByText(/This search repeated/).count(), 0);
+      assert.equal(await first.getByText(/Try bouncing the light/).count(), 0);
+    }
     console.log(
       "Trend Radar search, dismissal recovery, simulated web research, Idea Bank saves, filters, recovery, archive and both editor handoffs passed",
     );

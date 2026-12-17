@@ -40,6 +40,7 @@ function revealBrief(node: HTMLElement | null) {
 export default function Shelf({
   design,
   winners,
+  topical,
   saved,
   account,
   brief,
@@ -61,6 +62,7 @@ export default function Shelf({
 }: {
   design?: Design;
   winners: string[];
+  topical: import("@/lib/radar-topics").RadarExample[];
   saved: string[];
   account?: string;
   userId: string;
@@ -202,6 +204,143 @@ export default function Shelf({
       inFlight.current = false;
     }
   }
+  // Per-tab consent applies to one previously researched topic and account.
+  // Consume it before a request and renew only on success. Refreshes of the
+  // server data, tab focus, and restoring pending requests never start a job.
+  const repeatKey = "ics:repeat:" + userId + ":" + storage;
+  const [repeatId, setRepeatId] = useState("");
+  const checkedVisit = useRef(false);
+  function setRepeat(value: string) {
+    try {
+      if (value) sessionStorage.setItem(repeatKey, value);
+      else sessionStorage.removeItem(repeatKey);
+      setRepeatId(value);
+      return true;
+    } catch (failure) {
+      reportFailure("shelf.write", failure);
+      say("Couldn’t save the research setting in this tab.");
+      return false;
+    }
+  }
+  const research = (key: string) =>
+    items.find(
+      (i) =>
+        i.id === key &&
+        i.kind === "trend" &&
+        i.data.brandId === account &&
+        i.data.links.length > 0,
+    )?.data;
+  const latest = kind === "trend" ? research(repeatId || fresh) : undefined;
+  function startRepeat() {
+    let key;
+    try {
+      key = sessionStorage.getItem(repeatKey);
+    } catch (failure) {
+      reportFailure("shelf.read", failure);
+      return;
+    }
+    if (!key || !setRepeat("")) return;
+    const previous = research(key);
+    if (
+      !previous ||
+      !ai ||
+      balance < costs.trend ||
+      pending ||
+      busy ||
+      document.hidden ||
+      !navigator.onLine
+    ) {
+      say("Automatic research paused. Run a new search to enable it again.");
+      return;
+    }
+    write(previous.topic);
+    setChannel(previous.platform);
+    aim(previous.intent);
+    select(previous.offerId ?? "");
+    setPaid(true);
+    void submit(7, previous);
+  }
+  useEffect(() => {
+    if (
+      checkedVisit.current ||
+      kind !== "trend" ||
+      pending === undefined ||
+      sourceId
+    )
+      return;
+    checkedVisit.current = true;
+    startRepeat();
+  });
+  async function submit(count: number, repeated?: Draft) {
+    if (busy || pending !== null || inFlight.current) return;
+    const key = crypto.randomUUID();
+    inFlight.current = true;
+    remember(key);
+    found("");
+    setBusy(true);
+    say("");
+    try {
+      const result = await createDraft(
+        id,
+        repeated
+          ? {
+              key,
+              account,
+              kind: "trend",
+              topic: repeated.topic,
+              platform: repeated.platform,
+              intent: repeated.intent,
+              offerId: repeated.offerId,
+              mode: repeated.mode,
+              count: 7,
+              ai: true,
+            }
+          : {
+              key,
+              account,
+              sourceId,
+              opening,
+              formatId: spoken ? undefined : brief?.formatId,
+              spoken,
+              kind,
+              topic:
+                kind === "trend"
+                  ? topic.trim() || "Creator businesses and personal brands"
+                  : topic,
+              intent,
+              avatarId:
+                avatarId === undefined && intent === "Sell"
+                  ? offers.find((o) => o.id === offer)?.avatarId
+                  : avatarId,
+              offerId: intent === "Sell" ? offer || undefined : undefined,
+              platform: channel,
+              mode,
+              count,
+              ai: paid,
+            },
+      );
+      if ("error" in result) {
+        if (!result.pending) remember(null);
+        say(result.error);
+        return;
+      }
+      remember(null);
+      if (short) {
+        show("All");
+        if (repeated) setRepeat(result.result);
+        mark(result.result);
+        router.refresh();
+      } else router.push(paths[kind] + "/" + result.result);
+    } catch (failure) {
+      reportFailure("shelf.generate", failure);
+      say(
+        "Connection interrupted. Check the original request before creating another draft.",
+      );
+    } finally {
+      setBusy(false);
+      inFlight.current = false;
+    }
+  }
   const rows = items.filter((i) => filter === "All" || i.intent === filter);
   return (
     <>
@@ -212,82 +351,55 @@ export default function Shelf({
               ? "panel fields composer radar-form"
               : "panel fields composer"
           }
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (busy || pending !== null || inFlight.current) return;
-            const data = new FormData(e.currentTarget);
-            const key = crypto.randomUUID();
-            inFlight.current = true;
-            remember(key);
-            found("");
-            setBusy(true);
-            say("");
-            try {
-              const result = await createDraft(id, {
-                key,
-                account,
-                sourceId,
-                opening,
-                formatId: spoken ? undefined : brief?.formatId,
-                spoken,
-                kind,
-                topic:
-                  kind === "trend"
-                    ? topic.trim() || "Creator businesses and personal brands"
-                    : topic,
-                intent,
-                avatarId:
-                  avatarId === undefined && intent === "Sell"
-                    ? offers.find((o) => o.id === offer)?.avatarId
-                    : avatarId,
-                offerId: intent === "Sell" ? offer || undefined : undefined,
-                platform: channel,
-                mode,
-                count: Number(data.get("count") || 7),
-                ai: paid,
-              });
-              if ("error" in result) {
-                if (!result.pending) remember(null);
-                say(result.error);
-                return;
-              }
-              remember(null);
-              if (short) {
-                show("All");
-                mark(result.result);
-                router.refresh();
-              } else router.push(paths[kind] + "/" + result.result);
-            } catch (failure) {
-              reportFailure("shelf.generate", failure);
-              say(
-                "Connection interrupted. Check the original request before creating another draft.",
-              );
-            } finally {
-              setBusy(false);
-              inFlight.current = false;
-            }
+            void submit(
+              Number(new FormData(e.currentTarget).get("count") || 7),
+            );
           }}
         >
           {kind === "trend" ? (
-            <Research
-              topic={topic}
-              write={write}
-              channel={channel}
-              choose={setChannel}
-              paid={paid}
-              setPaid={setPaid}
-              balance={balance}
-              ai={ai}
-              disabled={
-                busy || pending !== null || (intent === "Sell" && !offer)
-              }
-              busy={busy}
-              intent={intent}
-              aim={aim}
-              offers={offers}
-              offer={offer}
-              select={select}
-            />
+            <>
+              <Research
+                topic={topic}
+                write={write}
+                channel={channel}
+                choose={setChannel}
+                paid={paid}
+                setPaid={setPaid}
+                balance={balance}
+                ai={ai}
+                disabled={
+                  busy || pending !== null || (intent === "Sell" && !offer)
+                }
+                busy={busy}
+                intent={intent}
+                aim={aim}
+                offers={offers}
+                offer={offer}
+                select={select}
+              />
+              {ai && latest && !sourceId && (
+                <label className="check radar-repeat">
+                  <input
+                    type="checkbox"
+                    checked={!!repeatId}
+                    disabled={
+                      busy ||
+                      pending !== null ||
+                      (!repeatId && balance < costs.trend)
+                    }
+                    onChange={(e) => setRepeat(e.target.checked ? fresh : "")}
+                  />
+                  <span>
+                    Research “{latest.topic.slice(0, 100)}
+                    {latest.topic.length > 100 ? "…" : ""}” on {latest.platform}{" "}
+                    each time I open Trend Radar in this tab · {costs.trend}{" "}
+                    credits per visit, including reloads
+                  </span>
+                </label>
+              )}
+            </>
           ) : (
             <>
               {expired && (
@@ -592,13 +704,15 @@ export default function Shelf({
       </div>
       {kind === "trend" ? (
         <RadarIndex
+          ai={ai}
+          topical={topical}
           winners={winners}
           pillars={pillars}
           offerNames={offers.map((o) => o.name)}
           workspace={id}
           account={account}
           saved={saved}
-          key={fresh}
+          key={items.some((item) => item.id === fresh) ? fresh : ""}
           items={items}
           storage={"ics:radar:" + userId + ":" + id + ":" + (account || "all")}
           fresh={fresh}

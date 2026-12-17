@@ -22,7 +22,7 @@ Read docs/creator-workflows.md for the creator flow, docs/instagram-operations.m
 
 ## Production checks
 
-Follow [the container and recovery runbook](production.md) for production configuration. Uploads require a private ClamAV socket outside local mailbox development.
+Follow [the container and recovery runbook](production.md) for production configuration. Original file uploads require ClamAV through a private socket or an [authenticated scanner service](scanner.md).
 
 1. Back up the database and test restoration. Apply every migration in the release (currently through 0040) with the schema owner. Give web and worker processes the restricted studio_app connection only. Keep DIRECT_DATABASE_URL in the migration and owner provisioning jobs.
 2. Configure separate HTTPS studio and admin hosts, host-only cookies, private signing keys and verified sign-in email. Disable LOCAL_MAILBOX. Restrict access to the admin origin at the edge. Review tenant boundaries and owner access before accepting customers.

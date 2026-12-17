@@ -1,6 +1,6 @@
 import { track } from "@/lib/trace";
 import { currentAccount } from "@/lib/account";
-import { storedUploadsDisabled } from "@/lib/scanner";
+import { storedUploadsDisabled, reelUploadLimit } from "@/lib/scanner";
 import ReelUpload from "./upload";
 import { context } from "@/lib/context";
 import { queue } from "@/lib/db/releases";
@@ -103,6 +103,7 @@ export default async function Release({
           <p>Reel uploads are disabled. Export the video and post manually.</p>
         ) : reel ? (
           <ReelUpload
+            limit={reelUploadLimit()}
             key={active?.id ?? "all"}
             preferred={active?.id}
             workspace={workspace}

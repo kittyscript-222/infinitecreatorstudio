@@ -36,3 +36,36 @@ async function check(){
 }
 check().catch(error=>{console.error(error);process.exitCode=1})
 NODE
+
+# Check both packaged entry points in the network-isolated, unprivileged image.
+docker exec -i "$name" node <<'NODE'
+const {createServer}=require("node:net")
+const {once}=require("node:events")
+const {spawn}=require("node:child_process")
+const {randomBytes}=require("node:crypto")
+const assert=require("node:assert/strict")
+const env={...process.env,SCANNER_SECRET:randomBytes(32).toString("hex"),STORED_UPLOADS:"socket",CLAMD_SOCKET:"/tmp/mock-clamd.sock"}
+const start=script=>spawn(process.execPath,["--import","tsx","scripts/scan-"+script+".ts"],{env,stdio:"inherit"})
+async function check(){
+ let pinged=false
+ const daemon=createServer(socket=>socket.once("data",chunk=>{
+   pinged=chunk.toString()==="zPING\0"
+   socket.end(pinged?"PONG\0":"ERROR\0")
+ }))
+ daemon.listen(env.CLAMD_SOCKET)
+ await once(daemon,"listening")
+ const bridge=start("server")
+ try{
+   for(let i=0;i<8 && bridge.exitCode===null;i++){
+     const [status]=await once(start("health"),"exit")
+     if(status===0 && pinged)return
+     await new Promise(resolve=>setTimeout(resolve,250))
+   }
+   assert.fail("Packaged scanner health check failed")
+ }finally{
+   bridge.kill()
+   daemon.close()
+ }
+}
+check().catch(error=>{console.error(error);process.exitCode=1})
+NODE

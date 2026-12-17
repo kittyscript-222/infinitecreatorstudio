@@ -325,3 +325,33 @@ test("hosted access requires explicit registration and live paid launch settings
     assert.ok(vercelChecks({ ...live, ...bad }).some((c) => !c.ok));
   }
 });
+
+test("hosted scanner requires a dedicated strong key and an exact HTTPS origin", () => {
+  const hosted = {
+    ...env,
+    STORED_UPLOADS: "remote",
+    SCANNER_SECRET: "0123456789abcdef".repeat(4),
+    SCANNER_ORIGIN: "https://scan.example.test",
+  };
+  const ready = (extra: Partial<Record<string, string>>) =>
+    vercelChecks({ ...hosted, ...extra }).every((c) => c.ok);
+  assert.ok(ready({}));
+  for (const SCANNER_SECRET of ["", "short", "a".repeat(64)])
+    assert.ok(!ready({ SCANNER_SECRET }));
+  assert.ok(!ready({ AUTH_SECRET: hosted.SCANNER_SECRET }));
+  assert.ok(!ready({ ANTHROPIC_API_KEY: hosted.SCANNER_SECRET }));
+  for (const SCANNER_ORIGIN of [
+    "",
+    "invalid",
+    "http://scan.example.test",
+    "https://scan.example.test/",
+    "https://user@scan.example.test",
+    "https://scan.example.test?bad",
+    "https://scan.example.test:8080",
+    "https://127.0.0.1",
+    env.APP_URL,
+    "https://" + env.ADMIN_HOST,
+  ]) {
+    assert.ok(!ready({ SCANNER_ORIGIN }));
+  }
+});

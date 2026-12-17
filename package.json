@@ -31,6 +31,7 @@
     "worker": "tsx --env-file-if-exists=.env scripts/worker.ts",
     "stress": "tsx --env-file-if-exists=.env scripts/stress.ts",
     "test:editor": "tsx --env-file-if-exists=.env scripts/editor-check.ts",
+    "scanner:rehearse": "node --import tsx scripts/scan-rehearsal.ts",
     "test:monitor": "tsx --env-file-if-exists=.env scripts/monitor-rehearsal.ts",
     "test:security": "NODE_ENV=test node --env-file-if-exists=.env --import tsx --import ./tests/setup.ts --test tests/security*.test.ts tests/body.test.ts tests/isolation.test.ts tests/production.test.ts tests/worker.test.ts"
   },

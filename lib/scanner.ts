@@ -1,3 +1,4 @@
+import { remoteLimit, remoteScanner, scanRemote } from "./scan-protocol";
 import { reportFailure } from "./failures";
 import { createConnection } from "node:net";
 import { once } from "node:events";
@@ -9,8 +10,12 @@ export function canvasEnabled(
   return env.STORED_UPLOADS === "canvas" && accessPolicy(env).mode === "invite";
 }
 
-// Vercel functions cannot mount our private scanner socket.
+export function reelUploadLimit() {
+  return process.env.STORED_UPLOADS === "remote" ? remoteLimit : 25_000_000;
+}
 export function storedUploadsDisabled() {
+  if (process.env.STORED_UPLOADS === "remote")
+    return !remoteScanner(process.env);
   return (
     process.env.VERCEL === "1" ||
     process.env.STORED_UPLOADS === "disabled" ||
@@ -19,15 +24,20 @@ export function storedUploadsDisabled() {
 }
 
 export async function uploadPolicyReady() {
-  return storedUploadsDisabled() || scannerHealthy();
+  return (
+    (process.env.STORED_UPLOADS !== "remote" && storedUploadsDisabled()) ||
+    scannerHealthy()
+  );
 }
 
 export function scanConfigured() {
   return (
-    !storedUploadsDisabled() && !!process.env.CLAMD_SOCKET?.startsWith("/")
+    process.env.STORED_UPLOADS !== "remote" &&
+    !storedUploadsDisabled() &&
+    !!process.env.CLAMD_SOCKET?.startsWith("/")
   );
 }
-// Only a private Unix socket is supported. No filenames or tenant metadata are sent.
+// Only this process talks to clamd, over its private Unix socket.
 async function clamd(bytes?: Buffer) {
   const path = process.env.CLAMD_SOCKET;
   if (!path || !scanConfigured()) return false;
@@ -73,15 +83,33 @@ async function clamd(bytes?: Buffer) {
     socket.destroy();
   }
 }
-export const scannerHealthy = () => clamd();
+async function inspect(bytes?: Buffer) {
+  if (process.env.STORED_UPLOADS !== "remote") return clamd(bytes);
+  const config = remoteScanner(process.env);
+  if (!config) return false;
+  try {
+    const clean = await scanRemote(config, bytes);
+    if (!clean) reportFailure("upload.scan", undefined);
+    return clean;
+  } catch (error) {
+    reportFailure("upload.scan", error);
+    return false;
+  }
+}
+export const scannerHealthy = () => inspect();
 export async function cleanUpload(bytes: Buffer) {
-  if (storedUploadsDisabled() || !bytes.length || bytes.length > 25000000)
+  if (
+    storedUploadsDisabled() ||
+    !bytes.length ||
+    bytes.length > reelUploadLimit()
+  )
     return false;
   if (
+    process.env.STORED_UPLOADS !== "remote" &&
     !process.env.CLAMD_SOCKET &&
     process.env.NODE_ENV !== "production" &&
     process.env.LOCAL_MAILBOX === "true"
   )
     return true;
-  return clamd(bytes);
+  return inspect(bytes);
 }

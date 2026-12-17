@@ -1,3 +1,4 @@
+import { remoteScanner } from "./scan-protocol";
 import { sceneKey } from "./scene-config";
 import { matchesDeployment } from "./db/targets";
 export { poolerReady } from "./db/targets";
@@ -32,9 +33,14 @@ export function runtimeChecks(
     env.STRIPE_WEBHOOK_SECRET,
     env.STRIPE_CONNECT_WEBHOOK_SECRET,
     env.RESEND_WEBHOOK_SECRET,
+    env.SCANNER_SECRET,
   ].filter(Boolean);
   const policy = accessPolicy(env);
   return [
+    {
+      label: "Remote scanner origin and dedicated signing key",
+      ok: env.STORED_UPLOADS !== "remote" || !!remoteScanner(env),
+    },
     { label: "Separate HTTPS studio and admin hosts", ok: hosts(env) },
     {
       label: "Session secret and isolated signing keys",
@@ -155,8 +161,9 @@ export function vercelChecks(
     },
     {
       label:
-        "Original file storage disabled and canvas rendering restricted to invited workspaces",
+        "Stored uploads disabled, invitation-only canvas or authenticated HTTPS scanner",
       ok:
+        !!remoteScanner(env) ||
         env.STORED_UPLOADS === "disabled" ||
         (env.STORED_UPLOADS === "canvas" &&
           accessPolicy(env).mode === "invite"),

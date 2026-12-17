@@ -1,0 +1,31 @@
+services:
+  scanner:
+    image: ${STUDIO_IMAGE:-ics:release}
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    restart: unless-stopped
+    pids_limit: 64
+    mem_limit: 256m
+    env_file:
+      - ${SCANNER_ENV_FILE:?Choose a private file containing only SCANNER_SECRET}
+    environment:
+      STORED_UPLOADS: socket
+      CLAMD_SOCKET: /run/clamav/clamd.sock
+      SCANNER_LISTEN: container
+    volumes:
+      - type: bind
+        source: ${CLAMD_DIR:?Choose the dedicated socket directory}
+        target: /run/clamav
+        read_only: true
+        bind:
+          create_host_path: false
+    ports: ["127.0.0.1:8787:8787"]
+    command: ["node", "--import", "tsx", "scripts/scan-server.ts"]
+    healthcheck:
+      test: ["CMD", "node", "--import", "tsx", "scripts/scan-health.ts"]
+      interval: 30s
+      timeout: 8s
+      retries: 3

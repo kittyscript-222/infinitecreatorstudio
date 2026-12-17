@@ -1,5 +1,5 @@
 import { track } from "@/lib/trace";
-import { storedUploadsDisabled } from "@/lib/scanner";
+import { storedUploadsDisabled, reelUploadLimit } from "@/lib/scanner";
 import { readLimited } from "@/lib/body";
 import { enabled } from "@/lib/publication";
 import { queue } from "@/lib/db/releases";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       req.headers.get("x-confirm") !== "publish"
     )
       return new Response(null, { status: 403 });
-    if (!Number.isSafeInteger(size) || size < 32 || size > 25000000)
+    if (!Number.isSafeInteger(size) || size < 32 || size > reelUploadLimit())
       return new Response(null, { status: 413 });
     const data = z
       .object({

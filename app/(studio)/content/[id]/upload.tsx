@@ -3,12 +3,14 @@ import { reportFailure } from "@/lib/failures";
 import { useEffect, useState } from "react";
 export default function ReelUpload({
   accounts,
+  limit,
   preferred,
   workspace,
   piece,
   version,
   due,
 }: {
+  limit: number;
   preferred?: string;
   accounts: { id: string; handle: string }[];
   workspace: string;
@@ -35,7 +37,7 @@ export default function ReelUpload({
       className="fields"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!file || busy) return;
+        if (!file || file.size > limit || busy) return;
         const connection = String(
           new FormData(e.currentTarget).get("connection"),
         );
@@ -84,7 +86,7 @@ export default function ReelUpload({
         </select>
       </label>
       <label>
-        Finished MP4 · up to 25 MB
+        Finished MP4 · up to {limit / 1000000} MB
         <input
           type="file"
           required
@@ -93,7 +95,7 @@ export default function ReelUpload({
           onChange={(e) => {
             const f = e.target.files?.[0];
             choose(f);
-            say(f && f.size > 25000000 ? "Choose a smaller file." : "");
+            say(f && f.size > limit ? "Choose a smaller file." : "");
           }}
         />
       </label>
@@ -104,7 +106,7 @@ export default function ReelUpload({
         {new Date(due).toUTCString()}.
       </label>
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy || !file || file.size > 25000000}>
+      <button disabled={busy || !file || file.size > limit}>
         {busy ? "Uploading…" : "Upload and queue reel"}
       </button>
     </form>

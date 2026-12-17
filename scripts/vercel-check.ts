@@ -1,3 +1,4 @@
+import { cleanUpload, scannerHealthy } from "../lib/scanner";
 import { callbackStatus } from "../lib/instagram-callback";
 import { permissionsQuery } from "../lib/db/permissions.mjs";
 import { matchesGoogleClient } from "../lib/auth/google-deployment";
@@ -42,6 +43,13 @@ async function checkDatabase() {
 
 async function run() {
   const checks = vercelChecks();
+  if (process.env.STORED_UPLOADS === "remote")
+    checks.push({
+      label: "Signed scanner health check",
+      ok:
+        (await scannerHealthy()) &&
+        (await cleanUpload(Buffer.from("Studio scanner preflight"))),
+    });
   if (process.env.VERCEL === "1" && matchesDeployment(process.env)) {
     if (
       process.env.APP_URL ===

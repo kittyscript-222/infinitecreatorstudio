@@ -35,7 +35,24 @@ export function hasElite(
     new Date(info.valid_until).getTime() > now
   );
 }
+export type Deadline = {
+  id: string;
+  title: string;
+  at: string;
+  stage: "draft" | "changes" | "review";
+};
+export function compareDelivery(a: Load, b: Load) {
+  const due = (row: Load) =>
+    row.deadline ? Date.parse(row.deadline.at) : Number.MAX_SAFE_INTEGER;
+  return (
+    due(a) - due(b) ||
+    b.pending - a.pending ||
+    b.changes - a.changes ||
+    b.review - a.review
+  );
+}
 export type Load = {
+  deadline?: Deadline | null;
   drafts: number;
   changes: number;
   review: number;

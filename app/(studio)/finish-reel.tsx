@@ -1,6 +1,9 @@
 "use client";
+import { spokenInserts } from "@/lib/reel-stories";
+import CutReview from "./cut-report";
+import type { CutReport } from "@/lib/cut-check";
 import StyleLab from "./style-lab";
-import { reelStyle } from "@/lib/reel-style";
+import { reelStyle, learnedEdits, styleHistory } from "@/lib/reel-style";
 import { reviewCut } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
 import Link from "next/link";
@@ -70,6 +73,8 @@ type Props = {
   transcription: boolean;
 };
 type Result = {
+  report?: CutReport;
+  still?: Blob;
   progress?: number;
   error?: string;
   file?: Blob;
@@ -194,6 +199,8 @@ export default function FinishReel({
 
   const [result, show] = useState<{
     url: string;
+    report?: CutReport;
+    still?: Blob;
     filename?: string;
     key: string;
     srt?: string;
@@ -333,6 +340,56 @@ export default function FinishReel({
   const styleKey = recordingScope
     ? "ics:finish:v1:" + recordingScope
     : undefined;
+  const memoryKey = styleKey ? styleKey + ":history" : undefined;
+  const [history, setHistory] =
+    useState<ReturnType<typeof styleHistory.parse>>();
+  const lastExport = useRef("");
+  useEffect(() => {
+    setHistory(undefined);
+    lastExport.current = "";
+    if (!memoryKey) return;
+    try {
+      const raw = localStorage.getItem(memoryKey);
+      if (raw) setHistory(styleHistory.parse(JSON.parse(raw)));
+    } catch (error) {
+      reportFailure("video.style", error);
+    }
+  }, [memoryKey]);
+  function toggleLearning(enabled: boolean) {
+    if (!memoryKey) return;
+    try {
+      if (enabled) {
+        localStorage.setItem(memoryKey, "[]");
+        setHistory([]);
+      } else {
+        localStorage.removeItem(memoryKey);
+        setHistory(undefined);
+      }
+      lastExport.current = "";
+    } catch (error) {
+      reportFailure("video.style", error);
+      fail("Check browser storage before changing this preference.");
+    }
+  }
+  function rememberExport() {
+    if (!memoryKey || !history || lastExport.current === key) return;
+    try {
+      const raw = localStorage.getItem(memoryKey);
+      if (!raw) {
+        setHistory(undefined);
+        return;
+      }
+      const rows = styleHistory.parse(JSON.parse(raw));
+      const updated = styleHistory.parse([...rows.slice(-7), settings]);
+      localStorage.setItem(memoryKey, JSON.stringify(updated));
+      setHistory(updated);
+      lastExport.current = key;
+    } catch (error) {
+      reportFailure("video.style", error);
+      tell("Video exported. Couldn’t update local editing preferences.");
+    }
+  }
+  const learned = learnedEdits(history ?? []);
   function styleAction(action: "save" | "load" | "remove" | "picks") {
     if (!styleKey) return;
     fail("");
@@ -341,6 +398,7 @@ export default function FinishReel({
       if (action === "remove") {
         localStorage.removeItem(styleKey);
         localStorage.removeItem(styleKey + ":picks");
+        toggleLearning(false);
         tell("Saved style removed from this browser.");
       } else if (action === "picks") {
         localStorage.setItem(
@@ -454,7 +512,8 @@ export default function FinishReel({
             fit: false,
             track: true,
             highlight: settings.highlight,
-            grade: "auto" as const,
+            grade: settings.grade,
+            voiceBalance: true,
             silence: !settings.preservePauses,
             fillers: true,
           }
@@ -509,8 +568,12 @@ export default function FinishReel({
           action,
           scriptless: quick,
           settings: outputSettings,
+          cover: true,
           music,
-          shots: sequence,
+          shots:
+            settings.broll && quick
+              ? (spokenInserts(sources, shots, outputWords) ?? sequence)
+              : sequence,
           files,
           words: outputWords,
           focus,
@@ -596,12 +659,15 @@ export default function FinishReel({
           action === "preview" ? undefined : mp4 ? "reel.mp4" : "reel.webm";
         show({
           url: URL.createObjectURL(data.file),
+          report: data.report,
+          still: data.still,
           filename,
           key: renderKey(outputSettings, outputWords),
           srt: data.srt,
           duration: data.duration,
         });
         if (filename && !disk) download(data.file, filename);
+        if (filename) rememberExport();
       }
     } catch (e) {
       if (
@@ -679,7 +745,7 @@ export default function FinishReel({
             </button>
           </div>
           <p className="hint">
-            Crop to portrait, follow motion, balance color,{" "}
+            Crop to portrait, follow motion, balance audio,{" "}
             {settings.preservePauses
               ? "keep pauses and trim"
               : "trim pauses and"}
@@ -752,6 +818,36 @@ export default function FinishReel({
                 Forget style
               </button>
             </div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!history}
+                onChange={(e) => toggleLearning(e.target.checked)}
+              />
+              Learn from my exports on this device
+            </label>
+            <p className="hint">
+              Use settings from up to eight recent HD or 4K edits for this
+              profile. Suggestions start after three exports. Turning this off
+              clears the history.
+            </p>
+            {!!history && (
+              <small>
+                {history.length} saved ·{" "}
+                {learned.labels.length
+                  ? learned.labels.join(" · ")
+                  : "No consistent preferences yet"}
+              </small>
+            )}
+            {!!learned.labels.length && (
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => adjust(learned.change)}
+              >
+                Apply usual settings
+              </button>
+            )}
           </details>
         )}
         {past.length > 0 && (
@@ -876,6 +972,7 @@ export default function FinishReel({
               "Balance voice · soften rumble, even out speech and lower music under dialogue",
             ],
             ["roomReduction", "Reduce steady room noise between phrases"],
+            ["accents", "Add soft transition sounds at quiet scene changes"],
             ["track", "Follow movement and detail"],
             ["faces", "Prioritize a face · on this device"],
             ["highlight", "Highlight words as they play"],
@@ -923,7 +1020,7 @@ export default function FinishReel({
           <p className="hint">
             {eligible
               ? quick
-                ? "The first clip supplies continuous narration. Every second shot uses a cutaway."
+                ? "The first clip supplies the voice. With timed captions, name extra clips after spoken details (like coffee-grinder.mp4) to match them to the narration. Otherwise, cutaways alternate by shot."
                 : "The first clip supplies the voice. Setup and Example use cutaways."
               : "Drop a first take at least " +
                 duration +
@@ -1377,6 +1474,23 @@ export default function FinishReel({
               </a>
             )}
           </div>
+          {ready.report && (
+            <CutReview
+              key={ready.url}
+              player={player}
+              report={ready.report}
+              still={ready.still}
+              palette={draft.style.palette}
+              fonts={draft.style.fonts}
+              title={
+                recording
+                  ? recording.split(/\s+/).slice(0, 7).join(" ")
+                  : quick
+                    ? ""
+                    : draft.lines[0]
+              }
+            />
+          )}
         </>
       )}
     </section>

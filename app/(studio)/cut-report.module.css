@@ -1,0 +1,86 @@
+.panel {
+  border: 1px solid #d9e3f5;
+  background: #f7f9ff;
+  border-radius: 16px;
+  display: grid;
+  gap: 12px;
+  padding: clamp(12px, 2vw, 22px);
+  min-width: 0;
+  color: #20283a;
+}
+.panel strong,
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel span,
+.panel small {
+  color: #52617f;
+  font-size: 13px;
+}
+.panel details {
+  border-top: 1px solid #d9e3f5;
+  padding-top: 12px;
+  min-width: 0;
+}
+.panel summary {
+  cursor: pointer;
+  color: #264abc;
+  font-weight: 500;
+}
+.panel button.jump {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  justify-content: flex-start;
+  border: 1px solid #d9e3f5;
+  background: white;
+  color: #20283a;
+  border-radius: 10px;
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 10px 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1;
+}
+.panel button.jump:hover {
+  border-color: #6482ef;
+}
+.jump b {
+  font: 600 13px monospace;
+  color: #2451cc;
+  flex: none;
+}
+.cover {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  margin-top: 16px;
+}
+.cover canvas {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 9px;
+}
+.note,
+.panel label {
+  margin: 10px 0;
+}
+@media (max-width: 700px) {
+  .cover {
+    grid-template-columns: 1fr;
+  }
+  .note {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .panel button.jump {
+    font-size: 14px;
+  }
+}

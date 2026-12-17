@@ -129,3 +129,26 @@
     width: 100%;
   }
 }
+.deadline {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 8px 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  background: #f3f6ff;
+  color: #28457b;
+  border-radius: 10px;
+  padding: 12px 15px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.deadline[data-soon="true"] {
+  background: #fff5e9;
+  color: #873515;
+}
+.deadline time {
+  font-variant-numeric: tabular-nums;
+}
+.deadline span {
+  flex: 1 1 220px;
+}

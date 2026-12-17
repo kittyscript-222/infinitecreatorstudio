@@ -15,7 +15,12 @@ import { context } from "@/lib/context";
 import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import { billing } from "@/lib/commerce/plans";
-import { hasElite, productionTask, destinations } from "@/lib/agency";
+import {
+  compareDelivery,
+  hasElite,
+  productionTask,
+  destinations,
+} from "@/lib/agency";
 import { productionLoad } from "@/lib/db/agency";
 import styles from "./desk.module.css";
 export const metadata = workspacePage("Agency desk");
@@ -33,11 +38,12 @@ export default async function Agency({
   const { active, options } = await currentAccount();
   const elite = hasElite(await billing(userId, id));
   const roster = elite ? options : active ? [active] : options.slice(0, 1);
+  const now = new Date();
   const counts = await productionLoad(
     userId,
     id,
     roster.map((a) => a.id),
-    new Date(),
+    now,
   );
   const month = new Date().toISOString().slice(0, 7);
   const accounts = elite
@@ -61,6 +67,7 @@ export default async function Agency({
   const clients = roster
     .map((account) => {
       const load = byId.get(account.id) ?? {
+        deadline: null,
         drafts: 0,
         changes: 0,
         review: 0,
@@ -77,9 +84,7 @@ export default async function Agency({
     })
     .sort(
       (a, b) =>
-        b.pending - a.pending ||
-        b.changes - a.changes ||
-        b.review - a.review ||
+        compareDelivery(a, b) ||
         b.gap - a.gap ||
         a.account.handle.localeCompare(b.account.handle),
     );
@@ -149,9 +154,22 @@ export default async function Agency({
         s.role === "member" ||
         s.userId !== userId ||
         !profile ||
-        !Object.hasOwn(destinations, key)
+        (key !== "deadline" && !Object.hasOwn(destinations, key))
       )
         redirect("/agency?changed=1");
+      if (key === "deadline") {
+        const [load] = await productionLoad(
+          userId,
+          id,
+          [profile.id],
+          new Date(),
+        );
+        if (!load?.deadline || load.deadline.id !== form.get("piece"))
+          redirect("/agency?changed=1");
+        await remember(userId, id, profile.id);
+        revalidatePath("/", "layout");
+        redirect("/content/" + load.deadline.id);
+      }
       await remember(userId, id, profile.id);
       revalidatePath("/", "layout");
       redirect(destinations[key as keyof typeof destinations]);
@@ -190,8 +208,8 @@ export default async function Agency({
         )}
         {params.changed && (
           <p role="alert">
-            That profile changed. Check the current workspace and select it
-            again.
+            The profile or its next deadline changed. Check the updated queue
+            and select it again.
           </p>
         )}
         {!clients.length ? (
@@ -342,8 +360,8 @@ export default async function Agency({
             <div>
               <h2>Production queue</h2>
               <p>
-                Choose an action to switch to that profile. A planned post still
-                needs to be published.
+                The next approval deadline comes first. Choose an action to
+                switch profiles. A planned post still needs to be published.
               </p>
             </div>
             {!visible.length && (
@@ -384,10 +402,48 @@ export default async function Agency({
                   )}
                 </div>
                 <div className={styles.actions}>
-                  <button name="go" value={c.go}>
-                    {c.label} →
-                  </button>
+                  {c.deadline ? (
+                    <>
+                      <input type="hidden" name="piece" value={c.deadline.id} />
+                      <button name="go" value="deadline">
+                        {c.deadline.stage === "changes"
+                          ? "Revise"
+                          : c.deadline.stage === "draft"
+                            ? "Finish"
+                            : "Review"}{" "}
+                        next post →
+                      </button>
+                    </>
+                  ) : (
+                    <button name="go" value={c.go}>
+                      {c.label} →
+                    </button>
+                  )}
                 </div>
+                {c.deadline && (
+                  <div
+                    className={styles.deadline}
+                    data-soon={
+                      Date.parse(c.deadline.at) - now.getTime() < 86400000
+                    }
+                  >
+                    <time dateTime={c.deadline.at}>
+                      {new Date(c.deadline.at)
+                        .toISOString()
+                        .slice(0, 16)
+                        .replace("T", " ")}{" "}
+                      UTC
+                    </time>
+                    <span>{c.deadline.title}</span>
+                    <strong>
+                      {c.deadline.stage === "changes"
+                        ? "Changes requested"
+                        : c.deadline.stage === "review"
+                          ? "Awaiting approval"
+                          : "Draft"}
+                    </strong>
+                  </div>
+                )}
                 <div className={styles.links}>
                   {elite && (
                     <button className="bare" name="go" value="margin">

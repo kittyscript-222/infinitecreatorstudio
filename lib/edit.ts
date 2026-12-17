@@ -38,6 +38,7 @@ export function framing(
 export type Settings = {
   editorial?: boolean;
   roomReduction?: boolean;
+  accents?: boolean;
   voiceBalance?: boolean;
   preservePauses?: boolean;
   format?: Format;
@@ -71,6 +72,7 @@ export const defaults: Settings = {
   limit: 60,
 };
 export type Job = {
+  cover?: boolean;
   scriptless?: boolean;
   files: File[];
   shots: Shot[];

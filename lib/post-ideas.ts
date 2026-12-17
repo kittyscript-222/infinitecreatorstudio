@@ -250,3 +250,40 @@ export function pillarIdeas(
       };
     });
 }
+
+// Fixed prompts keep message text and customer identifiers out of drafts.
+export function audienceIdeas(
+  counts: { price: number; timing: number; fit: number } | undefined,
+): PostIdea[] {
+  if (!counts) return [];
+  const questions = [
+    [
+      counts.price,
+      "What’s included in the price?",
+      "Break down what a buyer receives, name one extra cost if applicable, and explain how to compare two quotes.",
+    ],
+    [
+      counts.timing,
+      "How long does it take to get started?",
+      "Show the first three steps, who owns each one and what can change the timeline. Use a timeframe you can verify.",
+    ],
+    [
+      counts.fit,
+      "Is this a good fit for a beginner?",
+      "Contrast two starting points. Give one example of who would benefit and one situation where a different option makes sense.",
+    ],
+  ] as const;
+  return questions
+    .filter(([n]) => n >= 3)
+    .sort(([a], [b]) => b - a)
+    .map(([n, title, brief]) => ({
+      title,
+      topic: title + "\n" + brief,
+      platform: "Instagram",
+      mode: "Teach",
+      intent: "Brand",
+      origin: "Inbox questions",
+      detail:
+        n + " conversations mentioned this topic in the last 30 days. " + brief,
+    }));
+}

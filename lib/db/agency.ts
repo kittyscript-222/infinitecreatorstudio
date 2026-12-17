@@ -16,6 +16,9 @@ export async function productionLoad(
     return (
       await tx.execute<Load & { profile: string }>(sql`
       select data->>'brandId' as profile,
+        (array_agg(jsonb_build_object('id',id,'title',title,'at',scheduled_for,'stage',review)
+          order by scheduled_for, id)
+          filter(where review<>'approved' and scheduled_for>=${start} and scheduled_for<${end}))[1] as deadline,
         count(*) filter(where review='draft')::int as drafts,
         count(*) filter(where review='changes')::int as changes,
         count(*) filter(where review='review')::int as review,

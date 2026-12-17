@@ -1,6 +1,13 @@
+import { cutCheck, sceneReview, readableInk } from "./cut-check";
 import { faceMeter } from "./face-frame";
 import { pan, cameraMoves, pushIn, filmGrade } from "./camera";
-import { quietRoom, balanceVoice, limitPeaks, softenJoin } from "./reel-audio";
+import {
+  sceneAccents,
+  quietRoom,
+  balanceVoice,
+  limitPeaks,
+  softenJoin,
+} from "./reel-audio";
 import {
   highlightGroups,
   phraseCues,
@@ -193,7 +200,7 @@ function captions(
     frameHeight * (frameHeight > frameWidth ? 0.84 : 0.91),
   );
   const top = bottom - 36 - rows.length * n * 1.28;
-  c.fillStyle = palette[1] + "e6";
+  c.fillStyle = palette[1];
   c.beginPath();
   c.roundRect(
     (frameWidth - boxWidth) / 2,
@@ -217,7 +224,7 @@ function captions(
         c.roundRect(x - 3, y - n * 0.94, w, n * 1.17, 10);
         c.fill();
       }
-      c.fillStyle = lit ? "#161925" : palette[0];
+      c.fillStyle = lit ? "#161925" : readableInk(palette[1], palette[0]);
       c.fillText(line[i], x + n * 0.08, y, w - n * 0.16);
       x += w;
     }
@@ -236,13 +243,20 @@ function analyzer() {
     let total = 0,
       weighted = 0,
       vertical = 0,
-      light = 0;
+      light = 0,
+      texture = 0,
+      movement = 0,
+      highlights = 0;
     for (let i = 0; i < data.length; i += 4) {
       const x = (i / 4) % 64;
-      light += (data[i] + data[i + 1] * 2 + data[i + 2]) / 4;
+      const luma = (data[i] + data[i + 1] * 2 + data[i + 2]) / 4;
+      light += luma;
+      if (luma > 225) highlights++;
       if (x === 0) continue;
       const detail = Math.abs(data[i + 1] - data[i - 3]);
       const motion = prior ? Math.abs(data[i + 1] - prior[i + 1]) : 0;
+      texture += detail;
+      movement += motion;
       const weight = detail + motion * 3;
       total += weight;
       weighted += x * weight;
@@ -252,8 +266,11 @@ function analyzer() {
     return {
       y: total > 2500 ? vertical / total / 36 : null,
       x: total > 2500 ? weighted / total / 64 : null,
+      exposure: light / 2304,
+      detail: texture / 2304,
+      motion: movement / 2304,
       brightness: Math.min(
-        1.3,
+        highlights > 230 ? 1.015 : highlights > 70 ? 1.08 : 1.3,
         Math.max(0.85, 130 / Math.max(1, light / 2304)),
       ),
     };
@@ -279,6 +296,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const settings = job.settings;
   if (settings.roomReduction) quietRoom(sound, rate);
   if (settings.voiceBalance) balanceVoice(sound);
+  if (settings.accents) sceneAccents(sound, clips, words, rate);
   if (job.music) {
     const music = open(job.music);
     try {
@@ -405,6 +423,12 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     targetY = vertical;
   const frameCount = Math.round(duration * fps);
   const moves = cameraMoves(clips);
+  const report = cutCheck(sound, rate, words, clips);
+  const inspect = sceneReview(report);
+  // Capture the finished crop before text is painted. A missing optional
+  // still must never invalidate an otherwise successful video export.
+  let still: OffscreenCanvas | undefined;
+  let captured = -1;
   for (const [clipIndex, clip] of clips.entries()) {
     const track = await inputs[clip.source].getPrimaryVideoTrack();
     if (!track) throw new UserError("Video track missing.");
@@ -475,6 +499,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           : 3;
       if (first || frame % interval === 0) {
         const info = meter(image);
+        inspect(t, t - clip.at, info.exposure, info.detail, info.motion);
         const subject = clip.direction?.subject;
         const face =
           useFaces && (w > fw + 1 || h > fh + 1)
@@ -549,6 +574,16 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           "rgba(0,0,0," + Math.min(1, 1 - (t - clip.at) / 0.18) + ")";
         c.fillRect(0, 0, fw, fh);
       }
+      if (job.cover && (!frame || (report.cover === t && captured !== t))) {
+        still ??= new OffscreenCanvas(
+          Math.min(width, fw),
+          Math.min(height, fh),
+        );
+        still
+          .getContext("2d")
+          ?.drawImage(canvas, 0, 0, still.width, still.height);
+        captured = t;
+      }
       const b = script[clip.beat];
       const portion = (t - clip.at) / (clip.until - clip.at);
       if (clean) clean(t);
@@ -604,6 +639,12 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           })
         : undefined,
     srt: subtitles,
+    report,
+    still: still
+      ? await still
+          .convertToBlob({ type: "image/jpeg", quality: 0.94 })
+          .catch(() => undefined)
+      : undefined,
     duration,
   });
 }

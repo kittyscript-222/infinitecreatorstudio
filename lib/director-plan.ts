@@ -1,3 +1,4 @@
+import { similarTopic, topicSignal } from "./topic-signals";
 import { createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import { local } from "./calendar";
@@ -32,6 +33,8 @@ type Day = {
     reason: string;
     format: Activity["kind"];
     evidence: string;
+    topicNote?: string;
+    experiment?: string;
   };
 };
 const intent = (s: string) =>
@@ -146,7 +149,7 @@ export function directorPlan(input: {
       const base =
         idea.origin === "Follow-up"
           ? 6
-          : idea.origin === "Idea Bank"
+          : idea.origin === "Idea Bank" || idea.origin === "Inbox questions"
             ? 5
             : idea.origin === "Trend Radar"
               ? 4
@@ -156,12 +159,15 @@ export function directorPlan(input: {
       const repeated = recent.some(
         (p) => p.title.trim().toLowerCase() === idea.title.toLowerCase(),
       );
+      const history = topicSignal(posts, idea, goal, now);
       const rank =
+        history.weight -
+        (idea.origin === "Follow-up" ? 0 : Math.min(6, history.recent * 2)) +
         base +
         (match ? 2 : 0) +
         Math.min(2, Math.max(-2, signal)) -
         (repeated && idea.origin !== "Follow-up" ? 6 : 0);
-      return { idea, key, rank, signal, match };
+      return { idea, key, rank, signal, match, history };
     });
   // Reserve kept suggestions first, so an earlier gap cannot consume a later choice.
   const pins = new Map<string, (typeof candidates)[number]>();
@@ -178,6 +184,10 @@ export function directorPlan(input: {
       planned[item.idea.intent]++;
     }
   }
+  const topics = [
+    ...days.flatMap((d) => (d.title ? [d.title] : [])),
+    ...[...pins.values()].map((c) => c.idea.title),
+  ];
   const formats = new Map<string, ReturnType<typeof formatEvidence>>();
   for (const day of days) {
     if (day.status !== "Open") continue;
@@ -188,13 +198,18 @@ export function directorPlan(input: {
       (target[k] * (1 + count + Math.min(total, 7))) / 7 -
       planned[k] -
       mix[k] * Math.min(1, 7 / Math.max(1, total));
-    const score = (c: (typeof candidates)[number]) =>
-      gap(c.idea.intent) * 4 + c.rank;
+    const ranked = candidates.map((c) => ({
+      c,
+      score:
+        gap(c.idea.intent) * 4 +
+        c.rank -
+        (topics.some((title) => similarTopic(title, c.idea.title)) ? 10 : 0),
+    }));
     const choice =
       pin ??
-      candidates
-        .filter((c) => !used.has(c.key) && !skipped.has(c.key))
-        .sort((a, b) => score(b) - score(a))[0];
+      ranked
+        .filter(({ c }) => !used.has(c.key) && !skipped.has(c.key))
+        .sort((a, b) => b.score - a.score)[0]?.c;
     if (!choice) continue;
     const { key, idea, signal, match } = choice;
     const k = idea.intent;
@@ -230,7 +245,42 @@ export function directorPlan(input: {
           " " +
           k +
           " posts out of seven.";
+    const history = choice.history;
+    const prior = history.evidence;
+    const reminder = history.recent
+      ? "You covered a similar topic " +
+        history.recent +
+        (history.recent === 1 ? " time" : " times") +
+        " in the last 14 days. Try a new example or address a follow-up question."
+      : "";
+    const track = prior
+      ? "On " +
+        idea.platform +
+        ", median " +
+        goal.toLowerCase() +
+        " per reach was " +
+        prior.typical.toFixed(2) +
+        "% for " +
+        prior.n +
+        " related " +
+        prior.format.toLowerCase() +
+        " posts and " +
+        prior.baseline.toFixed(2) +
+        "% for " +
+        prior.m +
+        " others in the same format over 90 days."
+      : "";
     day.pick = {
+      topicNote: [reminder, track].filter(Boolean).join(" ") || undefined,
+      experiment: prior
+        ? "Keep the " +
+          prior.format.toLowerCase() +
+          " format and change only the opening. Compare " +
+          goal.toLowerCase() +
+          " per reach after a week with the " +
+          prior.typical.toFixed(2) +
+          "% topic baseline."
+        : undefined,
       idea,
       key,
       format,
@@ -268,7 +318,10 @@ export function directorPlan(input: {
     day.intent = k;
     day.title = idea.title;
     used.add(key);
-    if (!pin) planned[k]++;
+    if (!pin) {
+      planned[k]++;
+      topics.push(idea.title);
+    }
   }
   return { days, mix, total, zone, target, lastSkip: activeSkips[0] };
 }

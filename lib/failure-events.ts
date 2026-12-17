@@ -140,6 +140,7 @@ export const operations = [
   "video.render",
   "video.moments",
   "director.save",
+  "director.questions",
   "waitlist.join",
   "webhook.instagram",
   "webhook.payment",

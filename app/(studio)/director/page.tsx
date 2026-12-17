@@ -1,9 +1,16 @@
+import { reportFailure } from "@/lib/failures";
+import { inbox } from "@/lib/db/inbox";
 import FreshFeed from "../fresh-feed";
 import { directorPlan } from "@/lib/director-plan";
 
 import PostIdeas from "./post-ideas";
 import { shortlist } from "@/lib/editorial-lab";
-import { pillarIdeas, starterIdeas, type PostIdea } from "@/lib/post-ideas";
+import {
+  audienceIdeas,
+  pillarIdeas,
+  starterIdeas,
+  type PostIdea,
+} from "@/lib/post-ideas";
 import { configured } from "@/lib/ai/provider";
 import { Tools, Pane } from "./tools";
 import { CalendarDays, ArrowRight } from "lucide-react";
@@ -96,6 +103,7 @@ export default async function Director({
     trends,
     activity,
     feedback,
+    counts,
   ] = await Promise.all([
     db.brain.read(),
     planning(s.userId, s.id).stats(account),
@@ -110,6 +118,14 @@ export default async function Director({
     collection.list("trend", 24, account),
     db.activity(),
     db.decisions.read(),
+    active && !active.manual && !active.expired
+      ? inbox(s.userId, s.id, active.id)
+          .questionCounts()
+          .catch((error) => {
+            reportFailure("director.questions", error);
+            return undefined;
+          })
+      : undefined,
   ]);
   const results = access.automatic
     ? await db.outcomesFor(posts.map((p) => p.id))
@@ -252,11 +268,13 @@ export default async function Director({
       intent: "Sell",
     })),
   );
+  const questions = audienceIdeas(counts);
   const topics = pillarIdeas(profile.pillars);
   const stories = pillarIdeas(profile.pillars, true);
   const suggestions = Array.from(
     {
       length: Math.max(
+        questions.length,
         followUps.length,
         saved.length,
         topics.length,
@@ -264,7 +282,14 @@ export default async function Director({
         salesIdeas.length,
       ),
     },
-    (_, i) => [followUps[i], saved[i], radar[i], topics[i], salesIdeas[i]],
+    (_, i) => [
+      followUps[i],
+      saved[i],
+      questions[i],
+      radar[i],
+      topics[i],
+      salesIdeas[i],
+    ],
   )
     .flat()
     .filter(Boolean);

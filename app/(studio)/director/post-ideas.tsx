@@ -376,6 +376,14 @@ export default function PostIdeas({
                           : "Try a carousel"}
                       </strong>
                       <p>{pick.evidence}</p>
+                      {pick.topicNote && (
+                        <details>
+                          <summary>Recent topic history & next test</summary>
+                          <p>{pick.topicNote}</p>
+                          {pick.experiment && <p>{pick.experiment}</p>}
+                          <Link href="/performance">See post results →</Link>
+                        </details>
+                      )}
                     </div>
                     <div className={css.switcher}>
                       <button

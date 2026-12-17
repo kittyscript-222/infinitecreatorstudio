@@ -14,6 +14,7 @@ import {
 import { download } from "@/lib/render";
 import { omitWord } from "@/lib/edit";
 import { reelStyle } from "@/lib/reel-style";
+import { storyOptions } from "@/lib/reel-stories";
 import { openings } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
 import { useState, useEffect, useRef } from "react";
@@ -43,6 +44,7 @@ type Pick = Moment & {
   preview?: string;
   hd?: string;
   problem?: string;
+  checks?: import("@/lib/cut-check").Check[];
 };
 function stamp(n: number) {
   return Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
@@ -80,6 +82,10 @@ function TrimPick({
   const player = useRef<HTMLVideoElement>(null);
   const [error, fail] = useState("");
   const [expanded, expand] = useState(false);
+  const stories = useMemo(
+    () => (expanded ? storyOptions(original.words, original.length) : []),
+    [expanded, original],
+  );
   const choices = expanded ? openings(original.words, to) : [];
   const cut =
     from >= 0 && to <= original.length && to - from >= 1
@@ -124,6 +130,35 @@ function TrimPick({
                 v.pause();
             }}
           />
+          {!!stories.length && (
+            <div className={css.openings}>
+              <strong>Try a different cut</strong>
+              <small>
+                Choose a passage, play the source, then apply to replace this
+                pick.
+              </small>
+              {stories.map((story) => (
+                <button
+                  type="button"
+                  className="secondary"
+                  key={story.name}
+                  aria-pressed={from === story.from && to === story.to}
+                  onClick={() => {
+                    start(story.from);
+                    end(story.to);
+                    seek(story.from);
+                  }}
+                >
+                  <strong>
+                    {story.name} · {(story.to - story.from).toFixed(1)}s
+                  </strong>
+                  <small>{story.why}</small>
+                  <span>{story.opening} …</span>
+                  <small>Ends with “{story.ending}”</small>
+                </button>
+              ))}
+            </div>
+          )}
           {choices.length > 0 && (
             <div className={css.openings}>
               <strong>Try another opening</strong>
@@ -347,6 +382,7 @@ export default function MomentCuts({
   const [folders, enableFolders] = useState(false);
   const [paused, resumable] = useState<FolderQueue | null>(null);
   const [receipt, saved] = useState("");
+  const summaries = useRef<string[]>([]);
   const [completed, advance] = useState(0);
   const [total, size] = useState(0);
   useEffect(() => enableFolders(typeof folderPicker() === "function"), []);
@@ -386,6 +422,7 @@ export default function MomentCuts({
       queue = resume ?? (await createQueue(items, mp4, signal));
       signal.throwIfAborted();
       const q = queue;
+      if (!resume) summaries.current = [];
       size(q.clips.length);
       advance(q.done);
       await exportQueue(
@@ -395,12 +432,40 @@ export default function MomentCuts({
           const message =
             "Saving reel " + (q.done + 1) + " of " + q.clips.length;
           tell(message);
-          return render(
+          const result = await render(
             job(clip, "hd", q.mp4),
             signal,
             (p) => tell(message + " · " + Math.round(p) + "%"),
             writer,
           );
+          const { report } = result;
+          const review = report
+            ? [
+                report.words +
+                  " timed words · " +
+                  report.cuts +
+                  " cuts · " +
+                  (report.peak === null
+                    ? "Silent"
+                    : "Peak " + report.peak + " dBFS"),
+                ...report.issues.map(
+                  (issue) => issue.at.toFixed(1) + "s · " + issue.message,
+                ),
+                ...(report.issues.length
+                  ? []
+                  : ["No automatic flags. Watch before posting."]),
+              ].join("\n")
+            : "Automatic checks unavailable.";
+          summaries.current[q.done] = [
+            "Reel " + String(q.done + 1).padStart(2, "0") + " · " + clip.title,
+            "Source " +
+              stamp(clip.start) +
+              " · Edited length " +
+              result.duration?.toFixed(1) +
+              "s",
+            review,
+          ].join("\n");
+          return result;
         },
         advance,
       );
@@ -622,8 +687,14 @@ export default function MomentCuts({
                     },
                     skipped: c.skipped,
                     preview: url,
+                    checks: result.report?.issues,
                   }
-                : { ...item, [mode]: url, problem: undefined },
+                : {
+                    ...item,
+                    [mode]: url,
+                    checks: result.report?.issues,
+                    problem: undefined,
+                  },
           );
         } catch (e) {
           signal.throwIfAborted();
@@ -945,6 +1016,33 @@ export default function MomentCuts({
                     void run("preview", undefined, c, revision)
                   }
                 />
+                {!!c.checks?.length && (
+                  <details>
+                    <summary>
+                      Check {c.checks.length}{" "}
+                      {c.checks.length === 1 ? "moment" : "moments"}
+                    </summary>
+                    {c.checks.map((check) => (
+                      <button
+                        type="button"
+                        className="secondary small"
+                        key={check.message}
+                        onClick={(e) => {
+                          const video = e.currentTarget
+                            .closest("article")
+                            ?.querySelector("video");
+                          if (video) {
+                            video.pause();
+                            video.currentTime = check.at;
+                            video.scrollIntoView({ block: "nearest" });
+                          }
+                        }}
+                      >
+                        {check.at.toFixed(1)}s · {check.message}
+                      </button>
+                    ))}
+                  </details>
+                )}
                 {c.problem && <p role="alert">{c.problem}</p>}
                 <div className={css.row}>
                   <button
@@ -1104,7 +1202,30 @@ export default function MomentCuts({
                       batches. Unchecked clips are skipped.
                     </small>
                   )}
-                  {receipt && <p role="status">{receipt}</p>}
+                  {receipt && (
+                    <>
+                      <p role="status">{receipt}</p>
+                      <button
+                        type="button"
+                        className="secondary small"
+                        onClick={() => {
+                          download(
+                            new Blob(
+                              [
+                                receipt +
+                                  "\nTimes refer to each edited video.\n\n" +
+                                  summaries.current.join("\n\n"),
+                              ],
+                              { type: "text/plain;charset=utf-8" },
+                            ),
+                            "reel-checks.txt",
+                          );
+                        }}
+                      >
+                        Download batch checks
+                      </button>
+                    </>
+                  )}
                 </>
               )}
             </div>

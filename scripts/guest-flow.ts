@@ -186,6 +186,44 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
   assert.ok(
     streams.some((s: { codec_type: string }) => s.codec_type === "audio"),
   );
+  if (new URL(origin).hostname === "127.0.0.1") {
+    await page.getByText("Edit check", { exact: true }).waitFor();
+    await page.getByText("Design a cover", { exact: true }).click();
+    await page.getByLabel("Cover headline").fill("Behind the camera");
+    await page
+      .getByRole("combobox", { name: "Placement" })
+      .selectOption("bottom");
+    const [cover] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Save PNG", exact: true }).click(),
+    ]);
+    const png = await readFile(await cover.path());
+    assert.equal(cover.suggestedFilename(), "reel-cover.png");
+    assert.deepEqual(
+      [png.readUInt32BE(16), png.readUInt32BE(20)],
+      [1080, 1920],
+    );
+    await page.getByText("Review notes", { exact: true }).click();
+    await page.getByLabel("Note for this frame").fill("Keep the opening shot");
+    await page.getByRole("button", { name: "Add at playhead" }).click();
+    const [notes] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download notes" }).click(),
+    ]);
+    assert.match(
+      await readFile(await notes.path(), "utf8"),
+      /0:00.0  Keep the opening shot/,
+    );
+    await page.setViewportSize({ width: 320, height: 850 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      320,
+    );
+    await page.setViewportSize({ width: 1280, height: 850 });
+    console.log(
+      "Verified local cover, timestamp notes and small-screen review",
+    );
+  }
   page.once("dialog", async (dialog) => {
     assert.match(dialog.message(), /guest copy/);
     await dialog.accept();
@@ -272,6 +310,16 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
     }
     await gallery.getByText("Save this batch (1)").click();
     await gallery.getByText(/Saved 1 HD reel and/).waitFor({ timeout: 120000 });
+    if (multiBatch) {
+      const [sheet] = await Promise.all([
+        galleryPage.waitForEvent("download"),
+        gallery.getByRole("button", { name: "Download batch checks" }).click(),
+      ]);
+      assert.match(
+        await readFile(await sheet.path(), "utf8"),
+        /Reel 01[\s\S]+Edited length 9.0s/,
+      );
+    }
     const dimensions = await galleryPage.evaluate(`(async()=>{
       const parent=await navigator.storage.getDirectory();
       for await(const [name,folder] of parent.entries()){

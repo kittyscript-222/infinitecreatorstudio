@@ -160,3 +160,49 @@ export function quietRoom(sound: Float32Array, sampleRate: number) {
     }
   }
 }
+
+// A short, deterministic filtered-air swell at an occasional picture change.
+// Leave dialogue, short inserts, pauses within one take and silent edits alone.
+export function sceneAccents(
+  sound: Float32Array,
+  clips: { at: number; until: number; source: number }[],
+  speech: { start: number; end: number }[],
+  rate: number,
+) {
+  if (!sound.some((v) => Math.abs(v) > 0.005)) return;
+  let last = -Infinity;
+  let seed = 7;
+  for (let i = 1; i < clips.length; i++) {
+    const c = clips[i],
+      prev = clips[i - 1];
+    if (
+      c.source === prev.source ||
+      c.at - last < 4 ||
+      c.at - prev.at < 1.2 ||
+      c.until - c.at < 1.2
+    )
+      continue;
+    if (speech.some((w) => w.start < c.at + 0.13 && w.end > c.at - 0.18))
+      continue;
+    const start = Math.round((c.at - 0.13) * rate),
+      length = Math.round(0.23 * rate);
+    if (start < 0 || start + length > sound.length) continue;
+    let energy = 0;
+    for (let j = start; j < start + length; j++) energy += sound[j] ** 2;
+    if (energy / length > 0.0004) continue;
+    let slow = 0,
+      fast = 0;
+    for (let j = 0; j < length; j++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      const noise = seed / 2147483648 - 1,
+        t = j / length;
+      slow += (noise - slow) * 0.036;
+      fast += (noise - fast) * (0.09 + 0.19 * t);
+      const window = Math.sin(Math.PI * t) ** 3;
+      const sample = sound[start + j];
+      sound[start + j] +=
+        window * (fast - slow) * 0.047 * Math.max(0, 1 - Math.abs(sample));
+    }
+    last = c.at;
+  }
+}

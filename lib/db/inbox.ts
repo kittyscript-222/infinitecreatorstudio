@@ -59,6 +59,44 @@ export function inbox(user: string, id: string, connection?: string) {
       inArray(messages.state, ["sending", "unknown"]),
     );
   return {
+    questionCounts: () =>
+      run(async (tx, role) => {
+        if (role === "member" || !connection || connection === "practice")
+          return;
+        // Count each conversation once per theme. Text never leaves PostgreSQL.
+        const count = (pattern: string) =>
+          sql<number>`count(distinct ${messages.lead}) filter(where ${messages.body} ~* ${pattern})::int`;
+        const [row] = await tx
+          .select({
+            price: count(
+              String.raw`\m(price|pricing|costs?|budget|afford|expensive|payment|how much)\M`,
+            ),
+            timing: count(
+              String.raw`\m(how long|timeline|start date|when can|availability|how soon)\M`,
+            ),
+            fit: count(
+              String.raw`\m(beginner|new to|right for me|good fit|experience required|eligible|requirements?)\M`,
+            ),
+          })
+          .from(messages)
+          .innerJoin(
+            leads,
+            and(
+              eq(messages.workspaceId, leads.workspaceId),
+              eq(messages.lead, leads.id),
+            ),
+          )
+          .where(
+            and(
+              scope,
+              eq(messages.state, "inbound"),
+              inArray(messages.channel, ["DM", "Comment"]),
+              eq(leads.blocked, false),
+              sql`${messages.sent} between now()-interval '30 days' and now()`,
+            ),
+          );
+        return row;
+      }),
     deliveryActivity: () =>
       run(async (tx, role) => {
         if (role === "member") return [];

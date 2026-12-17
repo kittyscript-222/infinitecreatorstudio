@@ -1,3 +1,6 @@
+import { inbox } from "../lib/db/inbox";
+import { audienceIdeas } from "../lib/post-ideas";
+import { productionLoad } from "../lib/db/agency";
 import {
   issuePasswordLink,
   passwordSession,
@@ -386,6 +389,11 @@ test("Home and calendar include older plans beyond the picker limit and isolate 
  from generate_series(1,510) n`,
     [a.id, brand, other],
   );
+  const [load] = await productionLoad(a.person.id, a.id, [brand], now);
+  assert.equal(load.deadline?.id, first.id);
+  assert.equal(load.deadline?.title, "First");
+  assert.equal(load.pending, 503);
+  assert.deepEqual(await productionLoad(b.person.id, b.id, [brand], now), []);
   const backlog = await db.backlog(brand);
   assert.equal(backlog.length, 500);
   assert.ok(!backlog.some((r) => r.id === first.id));
@@ -640,4 +648,42 @@ test("Staging setup needs a recent Google session belonging to the same user", a
   ]);
   assert.ok(await setup());
   assert.equal(await auth.getSessionAndUser!(proof.googleSession), null);
+});
+
+test("Only repeated inbound themes in the selected client can inspire a draft", async () => {
+  const a = await account(),
+    other = await account(),
+    brand = randomUUID(),
+    second = randomUUID();
+  for (let i = 0; i < 6; i++) {
+    const {
+      rows: [lead],
+    } = await root.query(
+      `insert into inbox_leads(workspace_id,connection,sender,handle,last_inbound,blocked) values ($1,$2,$3,'private',now(),$4) returning id`,
+      [a.id, i === 5 ? second : brand, randomUUID(), i === 4],
+    );
+    for (let j = 0; j < 2; j++)
+      await root.query(
+        `insert into inbox_messages(workspace_id,lead,event,channel,body,remote,sent,state) values($1,$2,$3,'DM',$4,$5,now(),$6)`,
+        [
+          a.id,
+          lead.id,
+          randomUUID(),
+          i === 1 ? "private pricing and timeline" : "private budget question",
+          randomUUID(),
+          i === 3 ? "sent" : "inbound",
+        ],
+      );
+  }
+  const result = await inbox(a.person.id, a.id, brand).questionCounts();
+  assert.deepEqual(result, { price: 3, timing: 1, fit: 0 });
+  assert.equal(audienceIdeas(result).length, 1);
+  assert.ok(!JSON.stringify(audienceIdeas(result)).includes("private"));
+  assert.equal(await inbox(a.person.id, a.id).questionCounts(), undefined);
+  assert.deepEqual(
+    audienceIdeas(
+      await inbox(other.person.id, other.id, brand).questionCounts(),
+    ),
+    [],
+  );
 });

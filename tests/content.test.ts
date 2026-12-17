@@ -75,7 +75,11 @@ test("copy checks, timed subtitles and retry with a mock provider", async () => 
       "Save for later",
     ],
     caption: "First draft",
-    variants: ["a", "b", "c"],
+    variants: [
+      "When do you write?",
+      "Switch off the alerts.",
+      "My writing routine.",
+    ],
     angle: "Learn",
   };
   const d = draftSchema.parse({
@@ -110,6 +114,27 @@ test("copy checks, timed subtitles and retry with a mock provider", async () => 
     }),
   );
   assert.equal(res.caption, copy.caption);
+  assert.deepEqual(res.variants, [copy.lines[0], ...copy.variants.slice(0, 2)]);
+  await assert.rejects(
+    generate(req, d, {}, async () =>
+      Response.json({
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              ...copy,
+              variants: [
+                copy.lines[0],
+                copy.lines[0] + "?",
+                "Just one alternative.",
+              ],
+            }),
+          },
+        ],
+      }),
+    ),
+    /Invalid generated copy/,
+  );
   assert.equal(attempts, 2);
   await assert.rejects(
     generate(

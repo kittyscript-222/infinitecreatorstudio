@@ -26,9 +26,9 @@ export default function OpeningCheck({
       <summary>Opening check · {current.words} words</summary>
       <div className="fields">
         <small>
-          Hook Lab starts at 8/10 and deducts two points per writing flag. This
-          checks the selected line before audience and performance context. It
-          cannot predict reach.
+          The checklist starts at 8/10 and deducts two points per writing flag.
+          This checks the selected line before audience and performance context.
+          It cannot predict reach.
         </small>
         {current.flags.map((flag) => (
           <small key={flag}>{flag}</small>

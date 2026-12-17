@@ -1,4 +1,5 @@
 "use client";
+import HookPicker from "./hook-picker";
 import ForecastPanel from "./forecast-panel";
 import { CompareVersion, Delivery, SlideReview, Replace } from "./draft-polish";
 import ArtDirection from "./art-direction";
@@ -285,6 +286,14 @@ export default function Editor({
         ← {reel ? "Reel Studio" : "Carousels"}
       </Link>
       <h1>{reel ? "Edit your reel" : "Edit your carousel"}</h1>
+      <HookPicker
+        draft={d}
+        locked={locked}
+        apply={(next) => {
+          set(next);
+          go(0);
+        }}
+      />
       <Rate area={reel ? "Reel script" : "Carousel"} />
       <ForecastPanel
         draft={d}

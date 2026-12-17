@@ -83,9 +83,11 @@ export async function evaluateDraft(input: unknown) {
     const alternatives = [candidate, ...d.variants].filter(
       (v) => !openingIssue(v),
     );
-    const openings = [lines[0], ...alternatives]
-      .map((v) => v.trim())
-      .filter(Boolean);
+    const openings = [
+      ...new Set(
+        [lines[0], ...alternatives].map((v) => v.trim()).filter(Boolean),
+      ),
+    ];
     const predictions = compareGoals(history, openings, now);
     const fit = readerFit(
       openings,

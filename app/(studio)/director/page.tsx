@@ -1,4 +1,7 @@
-import Lab from "./lab";
+import PostIdeas from "./post-ideas";
+import { shortlist } from "@/lib/editorial-lab";
+import { pillarIdeas, starterIdeas, type PostIdea } from "@/lib/post-ideas";
+import { configured } from "@/lib/ai/provider";
 import { Tools, Pane } from "./tools";
 import { CalendarDays, ArrowRight } from "lucide-react";
 import { postCohort } from "@/lib/operations-review";
@@ -76,7 +79,18 @@ export default async function Director({
       : now.toISOString().slice(0, 7);
   const db = intelligence(s.userId, s.id, account);
   const access = await workspaceLimits(s.userId, s.id);
-  const [brain, posts, watch, ledger, orders, profile] = await Promise.all([
+  const collection = content(s.userId, s.id);
+  const [
+    brain,
+    posts,
+    watch,
+    ledger,
+    orders,
+    profile,
+    savedIdeas,
+    offers,
+    balance,
+  ] = await Promise.all([
     db.brain.read(),
     planning(s.userId, s.id).stats(account),
     access.automatic ? db.watch.read() : null,
@@ -84,6 +98,9 @@ export default async function Director({
     access.portal && account ? db.costs.read() : null,
     access.automatic ? store(s.userId, s.id).orders() : [],
     s.profile(),
+    collection.list("idea", 24, account),
+    s.offers(),
+    collection.balance(),
   ]);
   const results = access.automatic
     ? await db.outcomesFor(posts.map((p) => p.id))
@@ -113,6 +130,73 @@ export default async function Director({
       })),
     {},
   ).filter((g) => g.post);
+  const followUps = shortlist(
+    posts.filter(
+      (p) =>
+        account ||
+        (!p.sourceConnection &&
+          (!p.external || p.external.startsWith("recorded:workspace:"))),
+    ),
+    goal,
+    now,
+    results?.value ?? null,
+    refs,
+    sales.map((g) => ({
+      id: g.post!.id,
+      amount: g.amount,
+      currency: g.currency,
+      count: g.count,
+    })),
+  )
+    .filter((p) => platform.some((x) => x === p.network))
+    .slice(0, 6)
+    .map((p): PostIdea => ({
+      title: p.title,
+      origin: "Follow-up",
+      topic: p.title,
+      detail:
+        "Turn this topic into a practical checklist. " +
+        goal +
+        " per reach was " +
+        p.value.toFixed(2) +
+        "% versus a typical " +
+        p.baseline.toFixed(2) +
+        "% for your " +
+        p.format.toLowerCase() +
+        " posts.",
+      platform: platform.find((x) => x === p.network)!,
+      post: results ? p.id : undefined,
+      intent: "Grow",
+      mode: "List",
+      starterId: "follow-up",
+    }));
+  const saved = savedIdeas
+    .filter(
+      ({ data: d }) =>
+        d.brandId === account && d.lines?.[0] && platform.includes(d.platform),
+    )
+    .slice(0, 9)
+    .map(({ id, data: d }): PostIdea => ({
+      title: d.lines[0],
+      detail: d.caption.slice(0, 175) + (d.caption.length > 175 ? "…" : ""),
+      origin: "Idea Bank",
+      topic: d.lines[0],
+      sourceId: id,
+      platform: d.platform,
+      mode: d.mode,
+      intent: d.intent,
+      offerId: d.offerId,
+    }));
+  const topics = pillarIdeas(profile.pillars);
+  const suggestions = Array.from(
+    { length: Math.max(followUps.length, saved.length, topics.length) },
+    (_, i) => [followUps[i], saved[i], topics[i]],
+  )
+    .flat()
+    .filter(Boolean);
+  const ideas = [...suggestions, ...starterIdeas].filter(
+    (idea, i, all) => all.findIndex((x) => x.title === idea.title) === i,
+  );
   const cohort = postCohort(posts, month, results?.value ?? null, sales);
   const tracked = posts.filter(
     (p) => results?.value?.[p.id] || sales.some((g) => g.post?.id === p.id),
@@ -128,7 +212,7 @@ export default async function Director({
               {active ? "@" + active.handle : "All accounts"} · Strategy
             </div>
             <h1>Content Director</h1>
-            <p>Test an opening and turn it into a draft.</p>
+            <p>Get a carousel or reel script with a caption and three hooks.</p>
           </div>
           <Link className="button secondary small" href="/week#director">
             <CalendarDays size={17} aria-hidden />
@@ -138,58 +222,15 @@ export default async function Director({
         </header>
         <Tools watch={!!watch} results={!!results} margin={!!ledger}>
           <Pane name="lab">
-            <Lab
+            <PostIdeas
               key={JSON.stringify([s.userId, s.id, account])}
               workspace={s.id}
               user={s.userId}
-              brand={account}
-              posts={posts
-                .filter(
-                  (p) =>
-                    account ||
-                    (!p.sourceConnection &&
-                      (!p.external ||
-                        p.external.startsWith("recorded:workspace:"))),
-                )
-                .map(
-                  ({
-                    id,
-                    title,
-                    platform,
-                    format,
-                    published,
-                    reach,
-                    likes,
-                    shares,
-                    saves,
-                    comments,
-                  }) => ({
-                    id,
-                    title,
-                    platform,
-                    format,
-                    published,
-                    reach,
-                    likes,
-                    shares,
-                    saves,
-                    comments,
-                  }),
-                )}
-              sales={sales.map((g) => ({
-                id: g.post!.id,
-                amount: g.amount,
-                currency: g.currency,
-                count: g.count,
-              }))}
-              initial={goal}
-              now={now}
-              language={brain.value?.language ?? ""}
-              avoid={brain.value?.avoid ?? ""}
-              stories={brain.value?.stories ?? ""}
-              objections={brain.value?.objections ?? ""}
-              watch={refs}
-              outcomes={results?.value ?? null}
+              account={account}
+              ideas={ideas}
+              ai={configured()}
+              balance={balance}
+              offers={offers.map(({ id, name }) => ({ id, name }))}
             />
           </Pane>
           <Pane name="experiments">
@@ -280,8 +321,9 @@ export default async function Director({
             <section id="brain">
               <h2>Brand Brain</h2>
               <p>
-                Start with a customer phrase and a real story. Hook Lab can use
-                them right away after you save. All fields are optional.
+                Start with a customer phrase and a real story. Choose below
+                whether Claude can use them in your drafts. All fields are
+                optional.
               </p>
               <p className="hint">
                 Shared by managers for{" "}
@@ -298,7 +340,7 @@ export default async function Director({
                 label="Save Brand Brain"
               >
                 <label>
-                  Default goal for briefs and title tests
+                  Goal for post suggestions and title tests
                   <select name="goal" defaultValue={goal}>
                     {["Engagement", "Saves", "Shares"].map((x) => (
                       <option key={x}>{x}</option>

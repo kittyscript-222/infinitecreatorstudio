@@ -416,7 +416,7 @@ export default function RadarIndex({
                 <span className={"radar-goal " + c.intent}>{c.intent}</span>
                 <span
                   className="radar-score"
-                  title="Selected opening · Hook Lab writing checklist"
+                  title="Selected opening · writing checklist"
                   aria-label={"Hook score " + score + " out of 10"}
                 >
                   <Flame size={15} />

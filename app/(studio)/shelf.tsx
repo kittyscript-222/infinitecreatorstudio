@@ -293,14 +293,14 @@ export default function Shelf({
               {expired && (
                 <p role="status" ref={revealBrief} tabIndex={-1}>
                   This opening is no longer available.{" "}
-                  <Link href="/director#lab">Return to Hook Lab</Link> or start
-                  a fresh draft.
+                  <Link href="/director#lab">Browse post ideas</Link> or start a
+                  fresh draft.
                 </p>
               )}
               {opening !== undefined && (
                 <div ref={revealBrief} tabIndex={-1} className="inset fields">
                   <label>
-                    Hook Lab · Fixed opening
+                    Fixed opening
                     <input
                       disabled={busy || pending !== null}
                       required

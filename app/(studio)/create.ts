@@ -1,4 +1,6 @@
 "use server";
+import { starters } from "@/lib/post-ideas";
+import { draftHooks } from "@/lib/draft-hooks";
 import { openingIssue, keepOpening } from "@/lib/creative-transfer";
 import { learnedOpenings } from "@/lib/voice-patterns";
 import { writingTest } from "@/lib/editorial-lab";
@@ -72,6 +74,26 @@ export async function createDraft(
     if (!parsed.success)
       return { error: "Enter a topic between 2 and 1,800 characters." };
     const r = parsed.data;
+    if (
+      r.starterId &&
+      ((!starters.some((s) => s.id === r.starterId) &&
+        r.starterId !== "follow-up") ||
+        (r.kind !== "carousel" && r.kind !== "reel") ||
+        r.count !== 6 ||
+        r.intent !== "Grow" ||
+        r.sourceId ||
+        r.opening ||
+        r.spoken ||
+        r.rewrite ||
+        r.weekIndex !== undefined ||
+        r.direction !== undefined ||
+        r.campaignAngle !== undefined ||
+        r.formatId ||
+        r.story ||
+        r.reference ||
+        r.focus)
+    )
+      return { error: "Choose a current post idea and try again." };
     if (r.opening !== undefined) {
       if (
         !["reel", "carousel"].includes(r.kind) ||
@@ -86,7 +108,7 @@ export async function createDraft(
         r.story ||
         r.reference
       )
-        return { error: "Use a Hook Lab opening on a fresh carousel or reel." };
+        return { error: "Use a fixed opening on a fresh carousel or reel." };
       const error = openingIssue(r.opening);
       if (error) return { error };
     }
@@ -249,6 +271,10 @@ export async function createDraft(
       };
       const draft = r.ai
         ? await generate({ ...r, focus }, base, {
+            postIdea:
+              r.starterId === "follow-up"
+                ? "Develop the supplied past title into a practical follow-up checklist. Introduce fresh examples."
+                : undefined,
             brandNotes: guidance(memory),
             openingTechniques: r.opening
               ? undefined
@@ -309,6 +335,12 @@ export async function createDraft(
             ),
           };
       const value = draftSchema.parse(keepOpening(draft, r.opening));
+      if (!r.ai && (r.kind === "carousel" || r.kind === "reel")) {
+        value.variants = draftHooks(value.lines[0], [
+          ...(source?.data.variants ?? []),
+          ...value.variants,
+        ]);
+      }
       const issue = check(value);
       if (issue) {
         await db.finish(r.key);

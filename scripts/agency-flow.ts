@@ -116,72 +116,53 @@ export async function agencyFlow(
         fullPage: true,
       });
   }
-  await lab.getByRole("button", { name: "Try an example" }).click();
-  assert.equal(await lab.getByRole("status").count(), 2);
-  if (process.env.DIRECTOR_SHOTS)
-    await page.screenshot({
-      path: ".local/director-example.png",
-      fullPage: true,
-    });
-  const briefDownload = page.waitForEvent("download");
-  await lab
-    .getByRole("button", { name: "Download brief and openings" })
-    .click();
-  assert.equal((await briefDownload).suggestedFilename(), "creative-brief.txt");
-  const example = await lab.getByRole("textbox").first().inputValue();
-  assert.ok(example);
-  const goal = lab.getByLabel("Optimize for");
-  const initialGoal = await goal.inputValue();
-  await goal.selectOption(initialGoal === "Saves" ? "Shares" : "Saves");
-  assert.notEqual(await lab.getByRole("textbox").first().inputValue(), example);
-  await goal.selectOption(initialGoal);
+  assert.equal(await lab.getByRole("textbox").count(), 0);
+  const firstCard = lab.getByRole("article").first();
+  const original = await firstCard.getByRole("heading").innerText();
+  await lab.getByRole("button", { name: "More ideas" }).click();
+  const nextIdea = await firstCard.getByRole("heading").innerText();
+  assert.notEqual(original, nextIdea);
   await page.getByText("How to use Content Director", { exact: true }).click();
   await page.getByRole("button", { name: /Title tests/ }).click();
   await page.locator("#experiments").waitFor();
   await page.goBack();
   await lab.waitFor();
-  assert.equal(await lab.getByRole("textbox").first().inputValue(), example);
   await openTool("Brand Brain");
-  await openTool("Creative brief");
-  assert.equal(await lab.getByRole("textbox").first().inputValue(), example);
-  await lab.getByRole("button", { name: "Clear example" }).click();
-  assert.equal(await lab.getByRole("textbox").last().inputValue(), "");
-  await lab.getByRole("button", { name: "Try an example" }).click();
-  const opening = lab.getByRole("textbox").first();
-  await opening.fill("My first reel took three Saturdays.");
-  await goal.selectOption(initialGoal === "Saves" ? "Shares" : "Saves");
-  assert.equal(
-    await opening.inputValue(),
-    "My first reel took three Saturdays.",
-  );
-  await lab.getByRole("textbox").last().fill("");
-  await lab.getByLabel("Optimize for").selectOption("Saves");
-  await lab
-    .getByRole("textbox")
-    .first()
-    .fill("Unlock your potential with one change");
-  await lab.getByRole("textbox").last().fill("I moved the lamp three feet.");
-  await lab.getByText(/Replace the stock promise/).waitFor();
-  assert.ok(await lab.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
-  await lab.getByRole("button", { name: "Use B in a carousel" }).click();
-  await page.waitForURL(/carousels[?]opening=/);
-  assert.ok(!page.url().includes("lamp"));
-  const fixed = page.getByLabel("Hook Lab · Fixed opening");
-  assert.equal(await fixed.inputValue(), "I moved the lamp three feet.");
-  await page
-    .getByText(/Incomplete draft · Version/)
-    .first()
-    .waitFor();
-  await page
-    .locator('form.composer textarea[name="topic"]')
-    .fill("Why our camera needed a different angle");
-  const paid = page.locator("form.composer").getByLabel(/Use AI ·/);
+  await openTool("Post ideas");
+  assert.equal(await firstCard.getByRole("heading").innerText(), nextIdea);
+  await lab.getByRole("button", { name: "Back to first ideas" }).click();
+  const paid = lab.getByLabel(/Write with Claude/);
   if (await paid.isVisible()) await paid.uncheck();
-  await page
-    .locator("form.composer")
-    .getByRole("button", { name: "Build carousel", exact: true })
-    .click();
+  await firstCard.getByRole("button", { name: "Create carousel" }).click();
   await page.waitForURL(/carousels\/[0-9a-f-]+$/);
+  const picker = page.getByRole("region", { name: "Choose a hook" });
+  const hooks = picker.getByRole("button");
+  await hooks.first().waitFor();
+  assert.equal(await hooks.count(), 3);
+  if (process.env.DIRECTOR_SHOTS)
+    await page.screenshot({ path: ".local/director-picker.png" });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  const firstSlide = page.locator("#draft-line-0");
+  const body = await page.locator("#draft-line-1").inputValue();
+  const originalLine = await firstSlide.inputValue();
+  await hooks.nth(1).click();
+  const alternative = await firstSlide.inputValue();
+  assert.notEqual(alternative, originalLine);
+  assert.equal(await page.locator("#draft-line-1").inputValue(), body);
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByText(/Saved · v2$/).waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await hooks.nth(1).getAttribute("aria-pressed"), "true");
+  assert.equal(await firstSlide.inputValue(), alternative);
+  await hooks.first().click();
+  assert.equal(await firstSlide.inputValue(), originalLine);
+  await firstSlide.fill("I moved the lamp three feet.");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByText(/Saved · v3$/).waitFor();
   const saved = await root.query(
     "select data from content_pieces where id=$1 and workspace_id=$2",
     [new URL(page.url()).pathname.split("/").at(-1), workspace],
@@ -214,41 +195,24 @@ export async function agencyFlow(
     await director.locator("#results").waitFor();
     await director
       .getByRole("navigation", { name: "Content Director tools" })
-      .getByRole("link", { name: "Creative brief" })
+      .getByRole("link", { name: "Post ideas" })
       .click();
     const editor = director.locator("#lab");
-    await editor.getByText("Selected post", { exact: false }).first().waitFor();
-    if (process.env.DIRECTOR_SHOTS)
-      await director.screenshot({
-        path: ".local/director-post.png",
-        fullPage: true,
-      });
+    await editor.getByText("Follow-up", { exact: true }).first().waitFor();
+    const chosen = fixtures.rows[0].id;
+    assert.equal(await editor.getByText(/I moved the lamp 1[0-9]/).count(), 0);
     await editor
-      .getByRole("button", { name: "Use original title for A" })
+      .getByRole("link", { name: "Review post outcomes" })
+      .first()
       .click();
-    const title = await editor.getByRole("textbox").first().inputValue();
-    assert.ok(title);
-    const source = editor.getByLabel("Source post");
-    const chosen = await source.inputValue();
-    await source.selectOption("start");
-    assert.equal(await editor.getByRole("textbox").first().inputValue(), "");
-    await source.selectOption(chosen);
-    assert.equal(await editor.getByRole("textbox").first().inputValue(), title);
-    await editor.getByRole("link", { name: "Review post outcomes" }).click();
     await director.waitForURL(/director\?post=.*#results$/);
     await director.locator("#results").waitFor();
     assert.equal(
       await director.locator("#results select").inputValue(),
       chosen,
     );
-    await director
-      .getByRole("navigation", { name: "Content Director tools" })
-      .getByRole("link", { name: "Creative brief" })
-      .click();
-    await editor.getByRole("link", { name: "Review post outcomes" }).click();
-    await director.locator("#results").waitFor();
     console.log(
-      "Director example, history, deep links and source-specific openings passed",
+      "Director ideas, three hook choices, saved selections and post outcomes passed",
     );
   } finally {
     await director.close();
@@ -331,23 +295,22 @@ export async function agencyFlow(
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.goto(origin + "/director", { waitUntil: "networkidle" });
-  await lab
-    .getByRole("textbox")
-    .first()
-    .fill("What changed after the first take?");
-  await lab.getByRole("button", { name: "Use A in a reel" }).click();
-  await page.waitForURL(/reels[?]opening=/);
-  assert.equal(await fixed.inputValue(), "What changed after the first take?");
-  assert.ok(
-    await fixed.evaluate((el) => el.getBoundingClientRect().top < innerHeight),
-  );
-  await page.getByRole("button", { name: "Release opening" }).click();
-  assert.equal(await fixed.count(), 0);
-  await page
-    .locator("form.composer")
-    .getByRole("button", { name: "Write reel script", exact: true })
-    .click();
+  await paid.check();
+  await firstCard.getByRole("button", { name: /Write reel script/ }).click();
   await page.waitForURL(/reels\/[0-9a-f-]+$/);
+  await hooks.first().waitFor();
+  assert.equal(await hooks.count(), 3);
+  const reelHook = await firstSlide.inputValue();
+  assert.equal(reelHook, "One window can change the whole shot.");
+  await hooks.last().click();
+  assert.notEqual(await firstSlide.inputValue(), reelHook);
+  assert.ok(
+    (await page.locator('textarea[maxlength="1600"]').inputValue()).startsWith(
+      await firstSlide.inputValue(),
+    ),
+  );
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  assert.equal(await firstSlide.inputValue(), reelHook);
   await page.getByText(/^Delivery ·/).click();
   await page
     .getByRole("button", { name: "Time my delivery", exact: true })

@@ -208,7 +208,7 @@ export default function Feed({
                   <Icon size={16} />
                   {d.platform}
                   <span
-                    title="Selected opening · Hook Lab writing checklist"
+                    title="Selected opening · writing checklist"
                     aria-label="Hook score"
                   >
                     {openingReview(hook).score}/10

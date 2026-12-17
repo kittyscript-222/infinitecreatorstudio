@@ -16,6 +16,7 @@ export const requestSchema = z.object({
     })
     .optional(),
   sourceId: z.uuid().optional(),
+  starterId: z.string().max(40).optional(),
   formatId: z.string().max(40).optional(),
   avatarId: z.uuid().nullable().optional(),
   focus: z.enum(focuses).optional(),
@@ -39,7 +40,7 @@ export const copySchema = z.object({
   lines: z.array(z.string().trim().min(1).max(240)).min(3).max(10),
   caption: z.string().trim().min(1).max(1600),
   angle: z.string().max(450),
-  variants: z.array(z.string().min(1).max(160)).length(3),
+  variants: z.array(z.string().min(1).max(240)).length(3),
 });
 export type Copy = z.infer<typeof copySchema>;
 export const slideLayout = z.object({
@@ -135,7 +136,11 @@ export function score(d: Draft) {
     drop: drop + 1,
     reader: d.reader || "Your intended reader",
     fixes: [
-      { i: 0, reason: "Try a different opening", line: d.variants[0] },
+      {
+        i: 0,
+        reason: "Try a different opening",
+        line: d.variants.find((v) => v !== hook) ?? d.variants[0],
+      },
       {
         i: d.lines.length - 1,
         reason: "Give readers a reason to share",

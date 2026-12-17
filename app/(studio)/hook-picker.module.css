@@ -1,0 +1,77 @@
+.picker {
+  margin: 20px 0;
+  container-type: inline-size;
+}
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.title h2 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.title span {
+  font-size: 14px;
+  color: #596884;
+}
+.options {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.options button:global(.secondary) {
+  background: white;
+  display: grid;
+  align-content: start;
+  text-align: left;
+  justify-content: stretch;
+  padding: 15px;
+  gap: 9px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  line-height: 1.42;
+  font-weight: 500;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: none;
+  color: inherit;
+  min-width: 0;
+}
+.options button:global(.secondary):hover {
+  border-color: #95affc;
+}
+.options button:global(.secondary)[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: #f2f5ff;
+}
+.options button span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #596884;
+  font-weight: 550;
+}
+.options button[aria-pressed="true"] span {
+  color: var(--blue);
+}
+.options svg {
+  margin-left: auto;
+}
+@container (max-width:650px) {
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .options button:global(.secondary) {
+    font-size: 15px;
+    gap: 3px;
+    padding: 11px 14px;
+  }
+}

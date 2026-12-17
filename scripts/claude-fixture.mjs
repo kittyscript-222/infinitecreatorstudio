@@ -53,6 +53,36 @@ globalThis.fetch = async (input, init) => {
       ],
     });
   }
+  if (
+    data.kind === "reel" &&
+    data.count === 5 &&
+    data.topic.startsWith("Better phone videos with one window")
+  ) {
+    const lines = [
+      "One window can change the whole shot.",
+      "Face the window.",
+      "Turn slightly to the side.",
+      "Compare the shadows around your eyes.",
+      "Save this for your next take.",
+    ];
+    return Response.json({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            lines,
+            caption: lines.join("\n\n"),
+            angle: "A quick lighting demonstration.",
+            variants: [
+              lines[0],
+              "Where is the light hitting your face?",
+              "Try turning your chair before moving your camera.",
+            ],
+          }),
+        },
+      ],
+    });
+  }
   if (data.kind === "design" && data.base.name === "Botanical") {
     const palette =
       data.prompt === "Low contrast"

@@ -1,3 +1,4 @@
+import { starters } from "../post-ideas";
 import { directions } from "../repurpose";
 import { angles } from "../director";
 import type { CustomerAnswers } from "../customers";
@@ -31,7 +32,52 @@ export function localDraft(
   source?: Draft,
   customer?: CustomerAnswers,
 ): Copy {
+  const starter = starters.find((x) => x.id === r.starterId);
+  if (starter && (r.kind === "carousel" || r.kind === "reel")) {
+    const [a, b, c, d] = starter.beats;
+    const lines = [starter.hooks[0], a, b, c, d, starter.close];
+    if (r.kind === "reel") lines.splice(3, 2, c + " " + d);
+    else if (p.aboutEnabled && p.aboutHeadline && p.aboutBody)
+      lines.splice(
+        -1,
+        0,
+        short(p.aboutHeadline + " " + p.aboutBody, 30).slice(0, 240),
+      );
+    return {
+      lines,
+      caption: [starter.hooks[0], starter.beats.join(" "), starter.close].join(
+        "\n\n",
+      ),
+      angle: starter.detail,
+      variants: starter.hooks,
+    };
+  }
   const topic = short(r.topic.split(/[.\n]/)[0] || r.topic, 5).slice(0, 65);
+  if (
+    r.starterId === "follow-up" &&
+    (r.kind === "carousel" || r.kind === "reel")
+  ) {
+    const first = "What comes after “" + topic + "”?";
+    const beats = [
+      "Pick one part of the process you can repeat this week.",
+      "Write down where you usually get stuck.",
+      "Make that step smaller. If an hour feels impossible, try ten minutes.",
+      "Afterward, record what helped and what still needs to change.",
+    ];
+    const close = "Save this checklist for your next attempt.";
+    const lines = [first, ...beats, close];
+    if (r.kind === "reel") lines.splice(1, 2, beats.slice(0, 2).join(" "));
+    return {
+      lines,
+      caption: [first, ...beats, close].join("\n\n"),
+      variants: [
+        first,
+        "Your next step with “" + topic + "”",
+        "Where does “" + topic + "” get difficult?",
+      ],
+      angle: "A practical follow-up to your earlier post.",
+    };
+  }
   const reader = short(
     p.audienceName || p.audienceSummary || "your reader",
     12,

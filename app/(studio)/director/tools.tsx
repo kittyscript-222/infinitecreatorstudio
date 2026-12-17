@@ -25,8 +25,8 @@ import css from "./director.module.css";
 const tools = {
   lab: [
     FilePenLine,
-    "Creative brief",
-    "Write two first lines, compare feedback and take one into a carousel or reel.",
+    "Post ideas",
+    "Pick a suggestion and choose a carousel or reel. Your draft opens with three hooks. Select one to use it.",
   ],
   experiments: [
     ChartNoAxesColumn,
@@ -166,7 +166,7 @@ export function Tools({
   );
 }
 
-// Keep unsaved openings and form inputs mounted when switching tools.
+// Keep idea choices and form inputs mounted when switching tools.
 export function Pane({ name, children }: { name: Tool; children: ReactNode }) {
   return (
     <div hidden={useContext(Active) !== name} className={css.pane}>

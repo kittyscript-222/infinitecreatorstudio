@@ -28,7 +28,7 @@ const tools: Record<Key, Entry> = {
   director: [
     "Content Director",
     "/director",
-    "Set Brand Brain guidance, compare competitors and track revenue.",
+    "Test opening lines, set brand guidance and review post results.",
     ["performance", "week", "onboarding"],
     true,
   ],

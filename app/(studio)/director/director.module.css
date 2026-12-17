@@ -1,4 +1,7 @@
 .board {
+  --director-muted: #596884;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 22px;
   max-width: 1100px;
@@ -24,7 +27,7 @@
   margin: 6px 0 12px;
 }
 .board section {
-  scroll-margin: 95px;
+  scroll-margin-top: 165px;
   background: white;
   border: 1px solid #dbe4f5;
   border-radius: 18px;
@@ -71,19 +74,6 @@
   max-width: 100%;
   white-space: normal;
 }
-.board nav {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.board nav a {
-  font-size: 14px;
-  border: 1px solid #dce6fc;
-  color: #2348c2;
-  padding: 9px 14px;
-  border-radius: 24px;
-  background: white;
-}
 .board article {
   border-top: 1px solid #e0e7f6;
   padding: 16px 0;
@@ -92,4 +82,463 @@
 .board select {
   max-width: 100%;
   min-width: 0;
+}
+.heading,
+.hookHeader,
+.footer,
+.step,
+.count,
+.hookLabel,
+.actions,
+.load,
+.filters,
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.heading,
+.hookHeader,
+.footer,
+.count {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.heading h1 {
+  margin: 10px 0 6px;
+}
+.heading p,
+.step h2,
+.board .feedback p {
+  margin: 0;
+}
+.heading a {
+  gap: 8px;
+}
+.pane:not([hidden]) {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pane section,
+.filters > *,
+.load > *,
+.hook,
+.hook label,
+.board form,
+.board fieldset,
+.board label {
+  min-width: 0;
+}
+.pane section:not(.lead) a,
+.board .guide strong {
+  color: var(--blue);
+}
+.pane section:not(.lead) p,
+.footer,
+.count {
+  color: var(--director-muted);
+}
+.board label,
+.board .guide button,
+.board small {
+  font-size: 14px;
+}
+.board select,
+.board textarea,
+.board input {
+  font-size: 16px;
+}
+.board :is(textarea, input)::placeholder {
+  color: #74809b;
+}
+.board label:has(textarea) {
+  align-content: space-between;
+}
+.board .load {
+  align-items: end;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.load label {
+  flex: 1 1 220px;
+}
+.board .load button {
+  min-height: 48px;
+}
+.board .month {
+  background: #f6f8fd;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  column-gap: 24px;
+  scroll-margin-top: 76px;
+}
+.tools a,
+.guide summary,
+.guide strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tools a {
+  padding: 12px 1px;
+  min-height: 46px;
+  color: var(--director-muted);
+  font-size: 14px;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.board .tools a:hover,
+.tools a[aria-current] {
+  color: var(--blue);
+  text-decoration: none;
+  border-color: currentColor;
+}
+.board .guide {
+  border: 0;
+  padding: 0;
+  margin: 6px 0 -11px;
+}
+.guide summary {
+  color: var(--director-muted);
+  min-height: 42px;
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 500;
+}
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+.guide[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.guide > div,
+.hooks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.guide > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 10px;
+  margin: 8px 0 15px;
+}
+.board .guide button {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  justify-content: stretch;
+  color: var(--director-muted);
+  width: 100%;
+  text-align: left;
+  background: white;
+  border: 1px solid var(--line);
+  font-weight: 400;
+  box-shadow: none;
+  padding: 14px 16px;
+  line-height: 1.5;
+}
+.guide button:hover {
+  border-color: var(--blue);
+}
+.guide strong {
+  font-weight: 600;
+  justify-content: space-between;
+}
+.board .step h2 {
+  font-size: 23px;
+  letter-spacing: -0.037em;
+}
+.step span,
+.hookLabel b {
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: white;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  flex: none;
+  font: 500 15px var(--font-mono);
+}
+.filters {
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 16px 0 10px;
+}
+.filters label {
+  flex: 1 1 165px;
+}
+.filters .source {
+  flex: 2 1 310px;
+}
+.filters .tip {
+  color: #384f8c;
+  flex: 3 1 370px;
+  align-self: end;
+  min-height: 49px;
+  padding: 10px 14px;
+  background: #f1f5ff;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.tip svg,
+.actions svg,
+.tools svg,
+.board button svg {
+  flex: none;
+}
+.sourceCard {
+  padding: 18px;
+  border-radius: 12px;
+  background: #f7f9ff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 14px 0;
+}
+.sourceCard > strong:first-of-type {
+  font-size: 19px;
+}
+.lab details.explainer {
+  border: 0;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.explainer summary {
+  width: fit-content;
+  color: var(--blue);
+  font-weight: 500;
+}
+.hookHeader {
+  margin: 14px 0 10px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.hooks {
+  margin: 18px 0 12px;
+}
+.hook {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: #f8faff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.hook:focus-within {
+  border-color: #a3b7f8;
+}
+.hookLabel b {
+  background: #e3ebff;
+  color: #2448c1;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.hookLabel {
+  gap: 10px;
+  font-size: 16px;
+}
+.hook label {
+  gap: 14px;
+}
+.hook textarea {
+  line-height: 1.55;
+  min-height: 110px;
+}
+.count {
+  font-size: 12px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.feedback {
+  font-size: 14px;
+  display: grid;
+  gap: 5px;
+}
+.feedback strong {
+  color: var(--blue);
+}
+.board .lab p.issue {
+  color: #a23813;
+  margin: 0;
+  font-size: 14px;
+}
+.actions {
+  margin-top: auto;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.actions button {
+  gap: 7px;
+  padding: 9px 11px;
+  min-height: 44px;
+}
+.footer {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 18px;
+  font-size: 14px;
+}
+.footer span {
+  flex: 1 1 270px;
+}
+.scale {
+  display: flex;
+  gap: 4px;
+  margin: 3px 0;
+}
+.scale span {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+  flex: 1;
+}
+.scale [data-filled="true"] {
+  background: var(--blue);
+}
+.board .lead :global(.eyebrow) {
+  color: #c7d6ff;
+  margin-bottom: 10px;
+}
+.board .guide button:hover {
+  border-color: var(--blue);
+}
+@container (max-width:880px) {
+  .tools {
+    column-gap: 14px;
+  }
+  .tools a {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .actions button {
+    flex: 1 1 100%;
+  }
+}
+@container (max-width:745px) {
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    border: 0;
+  }
+  .tools a {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.25;
+    padding: 8px 4px;
+  }
+  .hooks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions button {
+    flex: 1 1 155px;
+  }
+  .heading {
+    align-items: start;
+  }
+  .heading h1 {
+    font-size: 34px;
+  }
+
+  .heading {
+    position: relative;
+    padding-top: 4px;
+  }
+  .heading h1 {
+    margin-top: 20px;
+  }
+  .heading > div {
+    width: 100%;
+  }
+  .heading :global(.eyebrow) {
+    max-width: calc(100% - 125px);
+    font-size: 11px;
+    letter-spacing: 0.075em;
+  }
+  .heading a {
+    position: absolute;
+    right: 0;
+    top: -8px;
+    font-size: 13px;
+    min-height: 40px;
+    background: transparent;
+    color: var(--blue);
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    gap: 5px;
+  }
+  .heading a svg:last-child {
+    display: none;
+  }
+  .heading p {
+    font-size: 14px;
+  }
+  .tools a[aria-current] {
+    background: var(--blue);
+    color: white;
+  }
+  .tools a[aria-current]:hover {
+    color: white;
+  }
+  .board .hookHeader {
+    gap: 6px;
+    min-height: 56px;
+    padding-top: 14px;
+    margin-top: 6px;
+  }
+  .board .hookHeader button {
+    width: fit-content;
+    gap: 6px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .board .hookHeader button svg {
+    display: none;
+  }
+}
+@container (max-width:480px) {
+  .tools a {
+    flex-direction: column;
+    font-size: 12px;
+  }
+  .board .step h2 {
+    font-size: 20px;
+  }
+  .step {
+    gap: 8px;
+  }
+  .hook {
+    padding: 12px;
+  }
+  .hookLabel {
+    font-size: 14px;
+  }
+  .board .lab p {
+    font-size: 14px;
+  }
+  .board .guide {
+    margin-bottom: -16px;
+  }
+  .filters {
+    gap: 10px;
+  }
+  .board .load button,
+  .footer button {
+    width: 100%;
+  }
 }

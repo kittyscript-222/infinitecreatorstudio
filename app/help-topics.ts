@@ -46,7 +46,7 @@ export const topics = [
     "/director",
     "Home",
     "Plan with Content Director",
-    "Choose a profile before saving Brand Brain notes. Managers can opt in to use them in Claude writing. In Creative brief, pick a platform and goal to compare posts with similar work. Try two openings in Hook lab. Download your brief to keep both. Choose Use A or Use B to start a carousel or reel with that exact line. Add details below it or release the opening before generating. Open the source in Create my week, Carousel Studio or Reel Studio. In a draft, choose Check current copy to compare available openings against your reader and past titles. Pro and Elite include competitor comparisons and manual outcomes alongside attributed Studio orders. Elite managers can select a client and enter a fee and delivery costs for each month.",
+    "Open Creative brief and pick a goal. Try an example or write up to 11 words in Hook Lab. Add a second opening to compare editing scores. Download the brief before leaving to keep both. Use A or B to start a carousel or reel with that exact line. With enough published posts, choose a source post or select Start from scratch. Open Title tests to compare past results. In Brand Brain, save your reader’s words, stories and objections for the selected profile. You choose whether Claude can use them. Pro and Elite include Watchlist for competitor comparisons and Revenue for recording leads, bookings and outside sales. Elite managers can select a client profile and use Client margin to compare monthly fees and delivery costs.",
   ],
   [
     "/overview",

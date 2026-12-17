@@ -1,4 +1,6 @@
 import Lab from "./lab";
+import { Tools, Pane } from "./tools";
+import { CalendarDays, ArrowRight } from "lucide-react";
 import { postCohort } from "@/lib/operations-review";
 import { comparisons } from "@/lib/creative-review";
 import Memory from "./memory";
@@ -22,12 +24,36 @@ import { Edit } from "./form";
 import css from "./director.module.css";
 export const metadata = workspacePage("Content Director");
 const prompts = [
-  ["audience", "Who should recognize themselves in this post?"],
-  ["language", "Which phrases do they use?"],
-  ["stories", "What stories can we tell firsthand?"],
-  ["beliefs", "What do you believe about your work?"],
-  ["avoid", "What should your copy leave out?"],
-  ["objections", "What objections come up? How do you answer them?"],
+  [
+    "audience",
+    "Who should recognize themselves in this post?",
+    "Freelancers sending their first project quote.",
+  ],
+  [
+    "language",
+    "Which phrases do they use?",
+    "“What if they say it costs too much?”",
+  ],
+  [
+    "stories",
+    "What stories can we tell firsthand?",
+    "I sent my first quote with three prices and no recommendation.",
+  ],
+  [
+    "beliefs",
+    "What do you believe about your work?",
+    "A clear scope makes it easier to say yes.",
+  ],
+  [
+    "avoid",
+    "What should your copy leave out?",
+    "Guaranteed results, jargon, artificial urgency",
+  ],
+  [
+    "objections",
+    "What objections come up? How do you answer them?",
+    "“I can’t afford it.” Offer a smaller first project.",
+  ],
 ] as const;
 const money = (amount: number, currency = "USD") =>
   new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
@@ -96,532 +122,626 @@ export default async function Director({
   return (
     <Shell active="/director">
       <div className={css.board} key={s.id + ":" + account}>
-        <header>
-          <div className="eyebrow">
-            {active ? "@" + active.handle : "All accounts"} · Strategy
-          </div>
-          <h1>Content Director</h1>
-          <nav>
-            <a href="#lab">Creative brief</a>
-            <a href="#experiments">Title comparisons</a>
-            <a href="#brain">Brand Brain</a>
-            {watch && <a href="#watch">Competitors</a>}
-            {results && <a href="#results">Revenue</a>}
-            {ledger && <a href="#margin">Client margin</a>}
-            <Link href="/week#director">30-day planner →</Link>
-          </nav>
-        </header>
-        <Lab
-          key={JSON.stringify([s.userId, s.id, account])}
-          workspace={s.id}
-          user={s.userId}
-          brand={account}
-          posts={posts
-            .filter(
-              (p) =>
-                account ||
-                (!p.sourceConnection &&
-                  (!p.external ||
-                    p.external.startsWith("recorded:workspace:"))),
-            )
-            .map(
-              ({
-                id,
-                title,
-                platform,
-                format,
-                published,
-                reach,
-                likes,
-                shares,
-                saves,
-                comments,
-              }) => ({
-                id,
-                title,
-                platform,
-                format,
-                published,
-                reach,
-                likes,
-                shares,
-                saves,
-                comments,
-              }),
-            )}
-          sales={sales.map((g) => ({
-            id: g.post!.id,
-            amount: g.amount,
-            currency: g.currency,
-            count: g.count,
-          }))}
-          initial={goal}
-          now={now}
-          language={brain.value?.language ?? ""}
-          avoid={brain.value?.avoid ?? ""}
-          stories={brain.value?.stories ?? ""}
-          objections={brain.value?.objections ?? ""}
-          watch={refs}
-          outcomes={results?.value ?? null}
-        />
-        <section className={css.lead}>
-          <div className="eyebrow">Your next experiment · {goal}</div>
-          {wins.length ? (
-            wins.map(({ network, top, value, median, count, preferred }) => (
-              <article key={network}>
-                <h2>{top.title}</h2>
-                <p>
-                  {value.toFixed(2)}% {goal.toLowerCase()} per reach against a{" "}
-                  {median.toFixed(2)}% median across {count} {network} posts.
-                  Try a {preferred ?? "different opening"} with a new example
-                  and compare the next result.
-                </p>
-                <Link href={"/week?post=" + top.id}>Plan a follow-up →</Link>
-              </article>
-            ))
-          ) : (
-            <>
-              <h2>Start with a measurable experiment</h2>
-              <p>
-                Publish three posts on one platform. Keep the topic consistent
-                and test different openings.
-              </p>
-              <Link href="/performance">Check your post data →</Link>
-            </>
-          )}
-          <p>
-            Uses posts from the last 90 days with at least 100 reach and 24
-            hours of history. Only above-median results appear.
-          </p>
-        </section>
-        <section id="experiments" className="fields">
-          <h2>What to test next</h2>
-          <p className="hint">
-            Median {goal.toLowerCase()} per 100 accounts reached. Compare titles
-            on the same platform and format, with at least three posts on each
-            side. Posts must be 1–90 days old and reach at least 100 accounts.
-          </p>
-          {tests.length === 0 ? (
-            <Link href="/performance">
-              Gather more comparable posts in Performance →
-            </Link>
-          ) : (
-            <>
-              {tests.map((t) => (
-                <article key={t.label + t.name} className="panel fields">
-                  <div className="eyebrow">{t.label}</div>
-                  <strong>
-                    With {t.name} · {t.a.toFixed(2)}% ({t.withCount} posts)
-                  </strong>
-                  <span>
-                    Without · {t.b.toFixed(2)}% ({t.withoutCount} posts)
-                  </span>
-                  <p>
-                    {t.a.toFixed(2) === t.b.toFixed(2)
-                      ? "No visible difference."
-                      : "Try a title " +
-                        (t.a > t.b ? "with " : "without ") +
-                        t.name +
-                        "."}{" "}
-                    Keep the topic, posting time and format similar for the next
-                    pair.
-                  </p>
-                  <Link href={"/week?post=" + t.id}>
-                    Plan a test from an example →
-                  </Link>
-                </article>
-              ))}
-              <small>
-                These comparisons suggest experiments. Audience, timing and
-                subject can also explain the difference.
-              </small>
-            </>
-          )}
-        </section>
-        <section id="brain">
-          <h2>Brand Brain</h2>
-          <p className="hint">
-            Shared by managers for{" "}
-            {active ? "@" + active.handle : "unassigned drafts"}. These answers
-            supplement <Link href="/onboarding">voice training</Link> and{" "}
-            <Link href="/customers">customer profiles</Link>. Keep personal
-            details out.
-          </p>
-          <Edit
-            {...scope}
-            section="brain"
-            revision={brain.revision}
-            label="Save Brand Brain"
-          >
-            <label>
-              Optimize for
-              <select name="goal" defaultValue={goal}>
-                {["Engagement", "Saves", "Shares"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <div className={css.grid}>
-              {prompts.map(([field, prompt]) => (
-                <label key={field}>
-                  {prompt}
-                  <textarea
-                    name={field}
-                    maxLength={500}
-                    defaultValue={brain.value?.[field] ?? ""}
-                  />
-                </label>
-              ))}
+        <header className={css.heading}>
+          <div>
+            <div className="eyebrow">
+              {active ? "@" + active.handle : "All accounts"} · Strategy
             </div>
-            <Memory initial={brain.value} patterns={patterns} />
-            <label className="check">
-              <input
-                name="useAI"
-                type="checkbox"
-                defaultChecked={brain.value?.useAI}
-              />{" "}
-              Include these notes in future Claude writing requests for this
-              profile
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                name="autoOpenings"
-                defaultChecked={brain.value?.autoOpenings}
-              />
-              Adapt new openings as I edit
-            </label>
-            <p className="hint">
-              Requires Claude notes above and edit learning in voice training.
-              For new drafts without a selected reader, Studio checks the last
-              40 eligible pieces in this profile. A technique must appear in at
-              least three edits and more than half of changed openings. Up to
-              two techniques guide Claude. Your written preferences take
-              priority.
-            </p>
-            {profile.learnEdits &&
-              brain.value?.useAI &&
-              brain.value?.autoOpenings && (
-                <p className="inset">
-                  Current guidance ·{" "}
-                  {patterns
-                    .filter((p) => p.count * 2 > p.total)
-                    .slice(0, 2)
-                    .map((p) => p.note)
-                    .join(" ") || "Waiting for a consistent editing pattern."}
-                </p>
-              )}
-          </Edit>
-          <details>
-            <summary>Writing examples · {examples.length}</summary>
-            <p>
-              Recent eligible edits for drafts without a specific customer.
-              Manage learning in <Link href="/onboarding">voice training</Link>.
-            </p>
-            {examples.map((e, i) => (
-              <p key={i}>{e.copy.lines[0]}</p>
-            ))}
-          </details>
-        </section>
-        {watch && (
-          <section id="watch">
-            <h2>Competitor watchlist</h2>
-            <p>
-              Compare public post views to the creator’s usual views. Look for
-              an angle you can demonstrate with your own experience. Counts are
-              snapshots and can depend on post age.
-            </p>
-            {refs
-              .map((row, i) => ({ row, i }))
-              .sort(
-                (a, b) =>
-                  b.row.views / b.row.baseline - a.row.views / a.row.baseline,
-              )
-              .map(({ row: r, i }) => (
-                <article key={r.url}>
-                  <div className="eyebrow">
-                    {r.creator} · {r.network} ·{" "}
-                    {(r.views / r.baseline).toFixed(2)}× baseline
-                  </div>
-                  <h3>
-                    <a href={r.url} target="_blank" rel="noreferrer">
-                      {r.title} ↗
-                    </a>
-                  </h3>
+            <h1>Content Director</h1>
+            <p>Test an opening and turn it into a draft.</p>
+          </div>
+          <Link className="button secondary small" href="/week#director">
+            <CalendarDays size={17} aria-hidden />
+            30-day planner
+            <ArrowRight size={16} aria-hidden />
+          </Link>
+        </header>
+        <Tools watch={!!watch} results={!!results} margin={!!ledger}>
+          <Pane name="lab">
+            <Lab
+              key={JSON.stringify([s.userId, s.id, account])}
+              workspace={s.id}
+              user={s.userId}
+              brand={account}
+              posts={posts
+                .filter(
+                  (p) =>
+                    account ||
+                    (!p.sourceConnection &&
+                      (!p.external ||
+                        p.external.startsWith("recorded:workspace:"))),
+                )
+                .map(
+                  ({
+                    id,
+                    title,
+                    platform,
+                    format,
+                    published,
+                    reach,
+                    likes,
+                    shares,
+                    saves,
+                    comments,
+                  }) => ({
+                    id,
+                    title,
+                    platform,
+                    format,
+                    published,
+                    reach,
+                    likes,
+                    shares,
+                    saves,
+                    comments,
+                  }),
+                )}
+              sales={sales.map((g) => ({
+                id: g.post!.id,
+                amount: g.amount,
+                currency: g.currency,
+                count: g.count,
+              }))}
+              initial={goal}
+              now={now}
+              language={brain.value?.language ?? ""}
+              avoid={brain.value?.avoid ?? ""}
+              stories={brain.value?.stories ?? ""}
+              objections={brain.value?.objections ?? ""}
+              watch={refs}
+              outcomes={results?.value ?? null}
+            />
+          </Pane>
+          <Pane name="experiments">
+            <section className={css.lead}>
+              <div className="eyebrow">Your next experiment · {goal}</div>
+              {wins.length ? (
+                wins.map(
+                  ({ network, top, value, median, count, preferred }) => (
+                    <article key={network}>
+                      <h2>{top.title}</h2>
+                      <p>
+                        {value.toFixed(2)}% {goal.toLowerCase()} per reach
+                        against a {median.toFixed(2)}% median across {count}{" "}
+                        {network} posts. Try a{" "}
+                        {preferred ?? "different opening"} with a new example
+                        and compare the next result.
+                      </p>
+                      <Link href={"/week?post=" + top.id}>
+                        Plan a follow-up →
+                      </Link>
+                    </article>
+                  ),
+                )
+              ) : (
+                <>
+                  <h2>Start with a measurable experiment</h2>
                   <p>
-                    {r.views.toLocaleString("en-US")} views ·{" "}
-                    {r.baseline.toLocaleString("en-US")} typical
+                    Publish three posts about the same topic on one platform.
+                    Try a different opening each time. We’ll highlight the
+                    strongest result here if it beats the median.
                   </p>
-                  <Link
-                    href={
-                      "/week?watch=" +
-                      i +
-                      "&version=" +
-                      digest(
-                        JSON.stringify([s.id, account, watch.revision, r.url]),
-                      )
-                    }
-                  >
-                    Develop an original angle →
-                  </Link>
-                  <Edit {...scope} section="watch" revision={watch.revision}>
-                    <button
-                      className="secondary small"
-                      name="remove"
-                      value={r.url}
-                    >
-                      Remove source
-                    </button>
-                  </Edit>
-                </article>
-              ))}
-            <details open={!refs.length}>
-              <summary>Track a post · {refs.length}/10</summary>
+                  <Link href="/performance">Check your post data →</Link>
+                </>
+              )}
+              <p>
+                Uses posts from the last 90 days with at least 100 reach and 24
+                hours of history. Only above-median results appear.
+              </p>
+            </section>
+            <section id="experiments" className="fields">
+              <h2>Compare title styles</h2>
+              <p className="hint">
+                Median {goal.toLowerCase()} per 100 accounts reached. Compare
+                titles on the same platform and format. For example, try three
+                titles with a question and three without. Each post must be 1–90
+                days old and reach at least 100 accounts. Change the goal in{" "}
+                <a href="#brain">Brand Brain</a>.
+              </p>
+              {tests.length === 0 ? (
+                <Link href="/performance">
+                  Gather more comparable posts in Performance →
+                </Link>
+              ) : (
+                <>
+                  {tests.map((t) => (
+                    <article key={t.label + t.name} className="panel fields">
+                      <div className="eyebrow">{t.label}</div>
+                      <strong>
+                        With {t.name} · {t.a.toFixed(2)}% ({t.withCount} posts)
+                      </strong>
+                      <span>
+                        Without · {t.b.toFixed(2)}% ({t.withoutCount} posts)
+                      </span>
+                      <p>
+                        {t.a.toFixed(2) === t.b.toFixed(2)
+                          ? "No visible difference."
+                          : "Try a title " +
+                            (t.a > t.b ? "with " : "without ") +
+                            t.name +
+                            "."}{" "}
+                        Keep the topic, posting time and format similar for the
+                        next pair.
+                      </p>
+                      <Link href={"/week?post=" + t.id}>
+                        Plan a test from an example →
+                      </Link>
+                    </article>
+                  ))}
+                  <small>
+                    These comparisons suggest experiments. Audience, timing and
+                    subject can also explain the difference.
+                  </small>
+                </>
+              )}
+            </section>
+          </Pane>
+          <Pane name="brain">
+            <section id="brain">
+              <h2>Brand Brain</h2>
+              <p>
+                Start with a customer phrase and a real story. Hook Lab can use
+                them right away after you save. All fields are optional.
+              </p>
+              <p className="hint">
+                Shared by managers for{" "}
+                {active ? "@" + active.handle : "unassigned drafts"}. These
+                answers supplement{" "}
+                <Link href="/onboarding">voice training</Link> and{" "}
+                <Link href="/customers">customer profiles</Link>. Keep personal
+                details out.
+              </p>
               <Edit
                 {...scope}
-                section="watch"
-                revision={watch.revision}
-                label="Save comparison"
+                section="brain"
+                revision={brain.revision}
+                label="Save Brand Brain"
               >
-                <div className={css.grid}>
-                  <label>
-                    Creator
-                    <input required name="creator" maxLength={64} />
-                  </label>
-                  <label>
-                    Platform
-                    <select name="network">
-                      {platform.map((n) => (
-                        <option key={n}>{n}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Public post link
-                    <input required type="url" name="url" maxLength={400} />
-                  </label>
-                  <label>
-                    Topic in your words
-                    <input
-                      name="title"
-                      required
-                      minLength={2}
-                      maxLength={140}
-                    />
-                  </label>
-                  <label>
-                    Views
-                    <input type="number" name="views" min="0" required />
-                  </label>
-                  <label>
-                    Typical views
-                    <input type="number" name="baseline" min="1" required />
-                  </label>
-                </div>
-              </Edit>
-            </details>
-          </section>
-        )}
-        {results && (
-          <section id="results">
-            <h2>Post revenue</h2>
-            <p>
-              Matches up to 50 recent Studio orders to the latest 200 posts by
-              source ID. Enter cumulative leads, bookings and outside sales
-              separately. Exclude Studio payments from outside sales.
-            </p>
-            <details className="panel">
-              <summary>Results by posting month · {month}</summary>
-              <form action="/director#results" className="actions-inline">
                 <label>
-                  Published in UTC
-                  <input
-                    type="month"
-                    name="month"
-                    defaultValue={month}
-                    key={month}
-                    required
-                  />
+                  Default goal for briefs and title tests
+                  <select name="goal" defaultValue={goal}>
+                    {["Engagement", "Saves", "Shares"].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
                 </label>
-                <button className="secondary small">Show results</button>
-              </form>
-              <p>
-                {cohort.total} posts · {cohort.logged} with manual outcomes
-              </p>
-              {cohort.logged > 0 && (
-                <p>
-                  {cohort.leads} leads · {cohort.bookings} bookings ·{" "}
-                  {money(cohort.external)} outside sales
+                <div className={css.grid}>
+                  {prompts.map(([field, prompt, example]) => (
+                    <label key={field}>
+                      {prompt}
+                      <textarea
+                        name={field}
+                        placeholder={example}
+                        maxLength={500}
+                        defaultValue={brain.value?.[field] ?? ""}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <h3>Your writing style</h3>
+                <Memory initial={brain.value} patterns={patterns} />
+                <h3>How Claude uses these notes</h3>
+                <label className="check">
+                  <input
+                    name="useAI"
+                    type="checkbox"
+                    defaultChecked={brain.value?.useAI}
+                  />{" "}
+                  Include these notes in future Claude writing requests for this
+                  profile
+                </label>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    name="autoOpenings"
+                    defaultChecked={brain.value?.autoOpenings}
+                  />
+                  Adapt new openings as I edit
+                </label>
+                <p className="hint">
+                  Enable both options above and edit learning in{" "}
+                  <Link href="/onboarding">voice training</Link> to adapt
+                  openings.
                 </p>
-              )}
-              {cohort.amounts.map(([currency, total]) => (
-                <p key={currency}>
-                  {money(total, currency)} {currency} in linked Studio orders
-                </p>
-              ))}
-              <small>
-                Groups the loaded posts by publication month. Outcomes are
-                cumulative, including orders paid later. Each currency is
-                separate.
-              </small>
-            </details>
-            {tracked.map((p) => {
-              const data = results.value?.[p.id];
-              return (
-                <article key={p.id}>
-                  <h3>
-                    <Link href={"/director?post=" + p.id + "#results"}>
-                      {p.title}
-                    </Link>
-                  </h3>
-                  {data && (
-                    <p>
-                      {data.leads} leads · {data.bookings} bookings ·{" "}
-                      {money(data.external * 100)} outside sales
+                <details>
+                  <summary>How opening suggestions work</summary>
+                  <p>
+                    For new drafts without a selected reader, Studio checks the
+                    last 40 eligible pieces in this profile. A technique must
+                    appear in at least three edits and more than half of changed
+                    openings. Up to two techniques guide Claude. Your written
+                    preferences take priority.
+                  </p>
+                </details>
+                {profile.learnEdits &&
+                  brain.value?.useAI &&
+                  brain.value?.autoOpenings && (
+                    <p className="inset">
+                      Current guidance ·{" "}
+                      {patterns
+                        .filter((p) => p.count * 2 > p.total)
+                        .slice(0, 2)
+                        .map((p) => p.note)
+                        .join(" ") ||
+                        "Waiting for a consistent editing pattern."}
                     </p>
                   )}
-                  {sales
-                    .filter((g) => g.post?.id === p.id)
-                    .map((g) => (
-                      <p key={g.currency}>
-                        {money(g.amount, g.currency)} · {g.count} Studio orders
+              </Edit>
+              <details>
+                <summary>Writing examples · {examples.length}</summary>
+                <p>
+                  Recent eligible edits for drafts without a specific customer.
+                  Manage learning in{" "}
+                  <Link href="/onboarding">voice training</Link>.
+                </p>
+                {examples.map((e, i) => (
+                  <p key={i}>{e.copy.lines[0]}</p>
+                ))}
+              </details>
+            </section>
+          </Pane>
+          {watch && (
+            <Pane name="watch">
+              <section id="watch">
+                <h2>Competitor watchlist</h2>
+                <p>
+                  Paste a public Instagram or TikTok link and enter its views.
+                  For typical views, use the creator’s recent posts of a similar
+                  age. A result of 2× means twice their usual views.
+                </p>
+                {refs
+                  .map((row, i) => ({ row, i }))
+                  .sort(
+                    (a, b) =>
+                      b.row.views / b.row.baseline -
+                      a.row.views / a.row.baseline,
+                  )
+                  .map(({ row: r, i }) => (
+                    <article key={r.url}>
+                      <div className="eyebrow">
+                        {r.creator} · {r.network} ·{" "}
+                        {(r.views / r.baseline).toFixed(2)}× baseline
+                      </div>
+                      <h3>
+                        <a href={r.url} target="_blank" rel="noreferrer">
+                          {r.title} ↗
+                        </a>
+                      </h3>
+                      <p>
+                        {r.views.toLocaleString("en-US")} views ·{" "}
+                        {r.baseline.toLocaleString("en-US")} typical
                       </p>
-                    ))}
-                </article>
-              );
-            })}
-            {chosen ? (
-              <>
-                <form action="/director#results">
-                  <label>
-                    Choose a post
-                    <select
-                      name="post"
-                      key={chosen.id}
-                      defaultValue={chosen.id}
-                    >
-                      {posts.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.title} · {p.published.toISOString().slice(0, 10)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button className="secondary small">Load post</button>
-                </form>
-                <Edit
-                  key={chosen.id}
-                  {...scope}
-                  section="outcomes"
-                  revision={results.revisions.get(chosen.id) ?? 0}
-                  label="Save outcomes"
-                >
-                  <input type="hidden" name="post" value={chosen.id} />
-                  <strong>{chosen.title}</strong>
-                  <div className={css.grid}>
-                    {(["leads", "bookings", "external"] as const).map((k) => (
-                      <label key={k}>
-                        {k === "external"
-                          ? "Outside sales (USD)"
-                          : k === "leads"
-                            ? "Leads"
-                            : "Bookings"}
+                      <Link
+                        href={
+                          "/week?watch=" +
+                          i +
+                          "&version=" +
+                          digest(
+                            JSON.stringify([
+                              s.id,
+                              account,
+                              watch.revision,
+                              r.url,
+                            ]),
+                          )
+                        }
+                      >
+                        Develop an original angle →
+                      </Link>
+                      <Edit
+                        {...scope}
+                        section="watch"
+                        revision={watch.revision}
+                      >
+                        <button
+                          className="secondary small"
+                          name="remove"
+                          value={r.url}
+                        >
+                          Remove source
+                        </button>
+                      </Edit>
+                    </article>
+                  ))}
+                <details open={!refs.length}>
+                  <summary>Add or update a post · {refs.length}/10</summary>
+                  <Edit
+                    {...scope}
+                    section="watch"
+                    revision={watch.revision}
+                    label="Save comparison"
+                  >
+                    <div className={css.grid}>
+                      <label>
+                        Creator
                         <input
-                          type="number"
+                          placeholder="@creator"
                           required
-                          name={k}
-                          min={0}
-                          step={k === "external" ? 0.01 : 1}
-                          defaultValue={record?.[k] ?? 0}
+                          name="creator"
+                          maxLength={64}
                         />
                       </label>
-                    ))}
+                      <label>
+                        Platform
+                        <select name="network">
+                          {platform.map((n) => (
+                            <option key={n}>{n}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Public post link
+                        <input
+                          placeholder="https://www.instagram.com/p/…"
+                          required
+                          type="url"
+                          name="url"
+                          maxLength={400}
+                        />
+                      </label>
+                      <label>
+                        Topic in your words
+                        <input
+                          name="title"
+                          required
+                          minLength={2}
+                          maxLength={140}
+                        />
+                      </label>
+                      <label>
+                        Views
+                        <input type="number" name="views" min="0" required />
+                      </label>
+                      <label>
+                        Typical views
+                        <input type="number" name="baseline" min="1" required />
+                      </label>
+                    </div>
+                  </Edit>
+                </details>
+              </section>
+            </Pane>
+          )}
+          {results && (
+            <Pane name="results">
+              <section id="results">
+                <h2>Post revenue</h2>
+                <p>
+                  Choose a published post and enter its total leads, bookings
+                  and outside sales to date. Studio orders are counted
+                  automatically.
+                </p>
+                <details open={!!params.month} className={css.month}>
+                  <summary>Results by posting month · {month}</summary>
+                  <form action="/director#results" className="actions-inline">
+                    {chosen && (
+                      <input type="hidden" name="post" value={chosen.id} />
+                    )}
+                    <label>
+                      Publication month (UTC)
+                      <input
+                        type="month"
+                        name="month"
+                        defaultValue={month}
+                        key={month}
+                        required
+                      />
+                    </label>
+                    <button className="secondary small">Show results</button>
+                  </form>
+                  <p>
+                    {cohort.total} posts · {cohort.logged} with manual outcomes
+                  </p>
+                  {cohort.logged > 0 && (
+                    <p>
+                      {cohort.leads} leads · {cohort.bookings} bookings ·{" "}
+                      {money(cohort.external)} outside sales
+                    </p>
+                  )}
+                  {cohort.amounts.map(([currency, total]) => (
+                    <p key={currency}>
+                      {money(total, currency)} {currency} in linked Studio
+                      orders
+                    </p>
+                  ))}
+                  <small>
+                    Matches up to 50 recent Studio orders to the latest 200
+                    posts by source ID. Outcomes are cumulative, including
+                    orders paid later. Each currency is separate.
+                  </small>
+                </details>
+                {chosen ? (
+                  <>
+                    <form action="/director#results" className={css.load}>
+                      <input type="hidden" name="month" value={month} />
+                      <label>
+                        Choose a post
+                        <select
+                          name="post"
+                          key={chosen.id}
+                          defaultValue={chosen.id}
+                        >
+                          {posts.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.title} ·{" "}
+                              {p.published.toISOString().slice(0, 10)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button className="secondary small">Load post</button>
+                    </form>
+                    <Edit
+                      key={chosen.id}
+                      {...scope}
+                      section="outcomes"
+                      revision={results.revisions.get(chosen.id) ?? 0}
+                      label="Save outcomes"
+                    >
+                      <input type="hidden" name="post" value={chosen.id} />
+                      <strong>{chosen.title}</strong>
+                      <div className={css.grid}>
+                        {(["leads", "bookings", "external"] as const).map(
+                          (k) => (
+                            <label key={k}>
+                              {k === "external"
+                                ? "Outside sales (USD)"
+                                : k === "leads"
+                                  ? "Leads"
+                                  : "Bookings"}
+                              <input
+                                type="number"
+                                required
+                                name={k}
+                                min={0}
+                                step={k === "external" ? 0.01 : 1}
+                                defaultValue={record?.[k] ?? 0}
+                              />
+                            </label>
+                          ),
+                        )}
+                      </div>
+                      {record && (
+                        <button
+                          className="secondary small"
+                          name="remove"
+                          value="1"
+                        >
+                          Remove manual outcomes
+                        </button>
+                      )}
+                    </Edit>
+                  </>
+                ) : (
+                  <Link href="/performance">
+                    Import or add a published post →
+                  </Link>
+                )}
+                {tracked.length > 0 && (
+                  <details>
+                    <summary>
+                      Posts with recorded results · {tracked.length}
+                    </summary>{" "}
+                    {tracked.map((p) => {
+                      const data = results.value?.[p.id];
+                      return (
+                        <article key={p.id}>
+                          <h3>
+                            <Link
+                              href={
+                                "/director?post=" +
+                                p.id +
+                                "&month=" +
+                                month +
+                                "#results"
+                              }
+                            >
+                              {p.title}
+                            </Link>
+                          </h3>
+                          {data && (
+                            <p>
+                              {data.leads} leads · {data.bookings} bookings ·{" "}
+                              {money(data.external * 100)} outside sales
+                            </p>
+                          )}
+                          {sales
+                            .filter((g) => g.post?.id === p.id)
+                            .map((g) => (
+                              <p key={g.currency}>
+                                {money(g.amount, g.currency)} · {g.count} Studio
+                                orders
+                              </p>
+                            ))}
+                        </article>
+                      );
+                    })}
+                  </details>
+                )}
+              </section>
+            </Pane>
+          )}
+          {ledger && (
+            <Pane name="margin">
+              <section id="margin">
+                <h2>Client profitability</h2>
+                <p>
+                  Choose a month and load it before editing. Enter the client
+                  fee, hours, hourly cost and expenses in USD. Save to see
+                  estimated profit before taxes and overhead.
+                </p>
+                <form action="/director#margin" className={css.load}>
+                  <label>
+                    Reporting month
+                    <input
+                      name="month"
+                      type="month"
+                      required
+                      defaultValue={month}
+                    />
+                  </label>
+                  <button className="secondary small">Load month</button>
+                </form>
+                {profit && (
+                  <h3>
+                    {money(profit.profit)} profit ·{" "}
+                    {profit.percent === null
+                      ? "No fee"
+                      : profit.percent.toFixed(1) + "% margin"}{" "}
+                    · {money(profit.cost)} cost
+                  </h3>
+                )}
+                <Edit
+                  key={month}
+                  {...scope}
+                  section="costs"
+                  revision={ledger.revision}
+                  label="Save monthly costs"
+                >
+                  <strong>{month}</strong>
+                  <input type="hidden" name="month" value={month} />
+                  <label>
+                    Delivery lead
+                    <input
+                      name="lead"
+                      maxLength={70}
+                      defaultValue={report?.lead}
+                    />
+                  </label>
+                  <div className={css.grid}>
+                    {(["fee", "hours", "hourly", "expenses"] as const).map(
+                      (k, i) => (
+                        <label key={k}>
+                          {
+                            [
+                              "Client fee",
+                              "Hours worked",
+                              "Hourly cost",
+                              "Other costs",
+                            ][i]
+                          }
+                          <input
+                            type="number"
+                            required
+                            name={k}
+                            min={0}
+                            step={0.01}
+                            defaultValue={report?.[k] ?? 0}
+                          />
+                        </label>
+                      ),
+                    )}
                   </div>
-                  {record && (
+                  {report && (
                     <button className="secondary small" name="remove" value="1">
-                      Remove manual outcomes
+                      Remove month
                     </button>
                   )}
                 </Edit>
-              </>
-            ) : (
-              <Link href="/performance">Import or add a published post →</Link>
-            )}
-          </section>
-        )}
-        {ledger && (
-          <section id="margin">
-            <h2>Client profitability</h2>
-            <p>
-              Record fees and direct delivery costs in USD. This estimate
-              excludes taxes and overhead.
-            </p>
-            <form action="/director#margin">
-              <label>
-                Reporting month
-                <input
-                  name="month"
-                  type="month"
-                  required
-                  defaultValue={month}
-                />
-              </label>
-              <button className="secondary small">Load month</button>
-            </form>
-            {profit && (
-              <h3>
-                {money(profit.profit)} profit ·{" "}
-                {profit.percent === null
-                  ? "No fee"
-                  : profit.percent.toFixed(1) + "% margin"}{" "}
-                · {money(profit.cost)} cost
-              </h3>
-            )}
-            <Edit
-              key={month}
-              {...scope}
-              section="costs"
-              revision={ledger.revision}
-              label="Save monthly costs"
-            >
-              <strong>{month}</strong>
-              <input type="hidden" name="month" value={month} />
-              <label>
-                Delivery lead
-                <input name="lead" maxLength={70} defaultValue={report?.lead} />
-              </label>
-              <div className={css.grid}>
-                {(["fee", "hours", "hourly", "expenses"] as const).map(
-                  (k, i) => (
-                    <label key={k}>
-                      {
-                        [
-                          "Client fee",
-                          "Hours worked",
-                          "Hourly cost",
-                          "Other costs",
-                        ][i]
-                      }
-                      <input
-                        type="number"
-                        required
-                        name={k}
-                        min={0}
-                        step={0.01}
-                        defaultValue={report?.[k] ?? 0}
-                      />
-                    </label>
-                  ),
-                )}
-              </div>
-              {report && (
-                <button className="secondary small" name="remove" value="1">
-                  Remove month
-                </button>
-              )}
-            </Edit>
-          </section>
-        )}
+              </section>
+            </Pane>
+          )}
+        </Tools>
       </div>
     </Shell>
   );

@@ -94,6 +94,67 @@ export async function agencyFlow(
     .getByRole("heading", { name: "Content Director", exact: true })
     .waitFor();
   const lab = page.locator("#lab");
+  const tools = page.getByRole("navigation", {
+    name: "Content Director tools",
+  });
+  const openTool = async (name: string) => {
+    const link = tools.getByRole("link", { name, exact: true });
+    await link.click();
+    await page.locator((await link.getAttribute("href"))!).waitFor();
+    assert.equal(await link.getAttribute("aria-current"), "location");
+  };
+  for (const width of [1440, 1024, 320, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.DIRECTOR_SHOTS)
+      await page.screenshot({
+        path: ".local/director-" + width + ".png",
+        fullPage: true,
+      });
+  }
+  await lab.getByRole("button", { name: "Try an example" }).click();
+  assert.equal(await lab.getByRole("status").count(), 2);
+  if (process.env.DIRECTOR_SHOTS)
+    await page.screenshot({
+      path: ".local/director-example.png",
+      fullPage: true,
+    });
+  const briefDownload = page.waitForEvent("download");
+  await lab
+    .getByRole("button", { name: "Download brief and openings" })
+    .click();
+  assert.equal((await briefDownload).suggestedFilename(), "creative-brief.txt");
+  const example = await lab.getByRole("textbox").first().inputValue();
+  assert.ok(example);
+  const goal = lab.getByLabel("Optimize for");
+  const initialGoal = await goal.inputValue();
+  await goal.selectOption(initialGoal === "Saves" ? "Shares" : "Saves");
+  assert.notEqual(await lab.getByRole("textbox").first().inputValue(), example);
+  await goal.selectOption(initialGoal);
+  await page.getByText("How to use Content Director", { exact: true }).click();
+  await page.getByRole("button", { name: /Title tests/ }).click();
+  await page.locator("#experiments").waitFor();
+  await page.goBack();
+  await lab.waitFor();
+  assert.equal(await lab.getByRole("textbox").first().inputValue(), example);
+  await openTool("Brand Brain");
+  await openTool("Creative brief");
+  assert.equal(await lab.getByRole("textbox").first().inputValue(), example);
+  await lab.getByRole("button", { name: "Clear example" }).click();
+  assert.equal(await lab.getByRole("textbox").last().inputValue(), "");
+  await lab.getByRole("button", { name: "Try an example" }).click();
+  const opening = lab.getByRole("textbox").first();
+  await opening.fill("My first reel took three Saturdays.");
+  await goal.selectOption(initialGoal === "Saves" ? "Shares" : "Saves");
+  assert.equal(
+    await opening.inputValue(),
+    "My first reel took three Saturdays.",
+  );
+  await lab.getByRole("textbox").last().fill("");
   await lab.getByLabel("Optimize for").selectOption("Saves");
   await lab
     .getByRole("textbox")
@@ -142,6 +203,59 @@ export async function agencyFlow(
  'recorded:'||(case when n<=9 then $2::text else 'another-profile' end)||':forecast:'||n from generate_series(1,21)n returning id`,
     [workspace, saved.rows[0].data.brandId ?? "workspace"],
   );
+  await root.query("update post_results set shares=150 where id=$1", [
+    fixtures.rows[0].id,
+  ]);
+  const director = await page.context().newPage();
+  try {
+    await director.goto(origin + "/director#results", {
+      waitUntil: "networkidle",
+    });
+    await director.locator("#results").waitFor();
+    await director
+      .getByRole("navigation", { name: "Content Director tools" })
+      .getByRole("link", { name: "Creative brief" })
+      .click();
+    const editor = director.locator("#lab");
+    await editor.getByText("Selected post", { exact: false }).first().waitFor();
+    if (process.env.DIRECTOR_SHOTS)
+      await director.screenshot({
+        path: ".local/director-post.png",
+        fullPage: true,
+      });
+    await editor
+      .getByRole("button", { name: "Use original title for A" })
+      .click();
+    const title = await editor.getByRole("textbox").first().inputValue();
+    assert.ok(title);
+    const source = editor.getByLabel("Source post");
+    const chosen = await source.inputValue();
+    await source.selectOption("start");
+    assert.equal(await editor.getByRole("textbox").first().inputValue(), "");
+    await source.selectOption(chosen);
+    assert.equal(await editor.getByRole("textbox").first().inputValue(), title);
+    await editor.getByRole("link", { name: "Review post outcomes" }).click();
+    await director.waitForURL(/director\?post=.*#results$/);
+    await director.locator("#results").waitFor();
+    assert.equal(
+      await director.locator("#results select").inputValue(),
+      chosen,
+    );
+    await director
+      .getByRole("navigation", { name: "Content Director tools" })
+      .getByRole("link", { name: "Creative brief" })
+      .click();
+    await editor.getByRole("link", { name: "Review post outcomes" }).click();
+    await director.locator("#results").waitFor();
+    console.log(
+      "Director example, history, deep links and source-specific openings passed",
+    );
+  } finally {
+    await director.close();
+  }
+  await root.query("update post_results set shares=2 where id=$1", [
+    fixtures.rows[0].id,
+  ]);
   await page.getByLabel("Forecast goal").selectOption("Saves");
   await page.getByRole("button", { name: "Refresh forecast" }).click();
   await page.getByText(/Middle half of 9 posts/).waitFor();
@@ -296,6 +410,7 @@ export async function agencyFlow(
   await assistant.getByRole("button", { name: "Clients", exact: true }).click();
   await assistant.getByText("Client priorities").waitFor();
   await assistant.getByRole("button", { name: "Close dialog" }).click();
+  await openTool("Brand Brain");
   const stories = page.locator('textarea[name="stories"]');
   const preference = page.locator('textarea[name="styleNotes"]');
   const auto = page.locator('input[name="autoOpenings"]');
@@ -309,6 +424,7 @@ export async function agencyFlow(
   assert.ok(await auto.isChecked());
   assert.equal(await preference.inputValue(), "Lead with a concrete example.");
   assert.equal(await stories.inputValue(), "Growing my first garden");
+  await openTool("Client margin");
   for (const [field, value] of Object.entries({
     fee: "1000",
     hours: "5",
@@ -318,6 +434,7 @@ export async function agencyFlow(
     await page.locator('#margin input[name="' + field + '"]').fill(value);
   await page.getByRole("button", { name: "Save monthly costs" }).click();
   await page.getByText(/600.00 profit/).waitFor();
+  await openTool("Watchlist");
   for (const [field, value] of Object.entries({
     creator: "Example",
     title: "Plan a vegetable garden",

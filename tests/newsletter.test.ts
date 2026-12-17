@@ -120,3 +120,29 @@ test("legacy welcome journeys and alternate follow-up rules", () => {
     "readers",
   );
 });
+
+import { reviewSchedule, dayMs } from "../lib/commerce/send-window";
+test("send review shows local elapsed days and catches ambiguous hours, late steps and conflicts", () => {
+  const start = Date.parse("2027-03-13T15:00Z"),
+    now = start - dayMs;
+  const preview = reviewSchedule(
+    "2027-03-13T10:00",
+    "America/New_York",
+    [0, 2],
+    [start + 3 * dayMs],
+    now,
+  );
+  assert.equal(preview.slots[0].problem, "");
+  assert.equal(preview.slots[1].at, "2027-03-15 11:00");
+  assert.match(preview.slots[1].problem, /24 hours/);
+  assert.ok(
+    reviewSchedule("2027-11-07T01:30", "America/New_York", [0], [], now).error,
+  );
+  assert.ok(
+    reviewSchedule("2027-03-14T02:30", "America/New_York", [0], [], now).error,
+  );
+  assert.ok(
+    reviewSchedule("2027-03-13T15:00", "UTC", [0, 89], [], now - 1).slots[1]
+      .problem,
+  );
+});

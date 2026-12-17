@@ -1,3 +1,5 @@
+import { inWindow } from "./send-window";
+import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { scopedDb, type Tx } from "../db/scoped";
@@ -5,7 +7,7 @@ import { instant } from "../calendar";
 
 import { campaignReady } from "./mail";
 import { draft, options, type Options } from "./letters";
-import { eligible } from "./segments";
+import { eligible, reviewAudience } from "./segments";
 type Campaign = {
   id: string;
   subject: string;
@@ -16,6 +18,7 @@ type Campaign = {
   revision: number;
   settings: Options;
   eligible: number;
+  fingerprint: string;
   accepted_a: number;
   accepted_b: number;
   orders: {
@@ -32,14 +35,25 @@ type Campaign = {
 export function campaigns(user: string, w: string) {
   const { run } = scopedDb(user, w);
   return {
+    booked: () =>
+      run(async (tx, role) =>
+        role === "member"
+          ? []
+          : (
+              await tx.execute<{ scheduled: Date }>(
+                sql`select scheduled from campaigns where workspace_id=${w} and cancelled is null and scheduled>=now()-interval '24 hours' order by scheduled`,
+              )
+            ).rows.map((r) => +r.scheduled),
+      ),
     list: () =>
       run(async (tx) =>
         (
           await tx.execute<Campaign>(sql`
  select c.*,r.*,
- case when c.scheduled is null and c.cancelled is null then (select count(*)::int from subscribers s where s.workspace_id=c.workspace_id and ${eligible}) else 0 end eligible,
+ audience.*,
  coalesce((select json_agg(t) from (select edition as variant,currency,sum(amount) total,count(*) orders from purchases where workspace_id=c.workspace_id and newsletter=c.id and paid_at is not null and revoked_at is null group by edition,currency) t),'[]') orders
  from (select * from campaigns where workspace_id=${w} order by created_at desc limit 50) c
+ cross join lateral (${reviewAudience} and c.scheduled is null and c.cancelled is null) audience
  cross join lateral (select count(*) filter(where state='sent')::int sent,
  count(*) filter(where state='sent' and variant='A')::int accepted_a,count(*) filter(where state='sent' and variant='B')::int accepted_b,count(*) filter(where state='queued')::int pending,
  count(*) filter(where state in ('failed','bounced','complained'))::int failed,count(*) filter(where state='skipped')::int skipped
@@ -99,8 +113,9 @@ export function campaigns(user: string, w: string) {
       id: string,
       date: string,
       zone: string,
-      revision = 1,
-      expected?: number,
+      revision: number,
+      expected: number,
+      fingerprint: string,
     ) =>
       run(async (tx, role) => {
         if (
@@ -116,6 +131,7 @@ export function campaigns(user: string, w: string) {
           instant(date, zone),
           revision,
           expected,
+          fingerprint,
         ));
       }),
   };
@@ -127,11 +143,11 @@ export async function queueCampaign(
   id: string,
   at: Date,
   revision: number,
-  expected?: number,
+  expected: number,
+  fingerprint: string,
   cohort?: { id: string; email: string }[],
 ) {
-  if (+at < Date.now() + 60000 || +at > Date.now() + 90 * 86400000)
-    return false;
+  if (!inWindow(+at, Date.now())) return false;
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${w},91))`,
   );
@@ -153,7 +169,10 @@ export async function queueCampaign(
   if (
     recipients.length < (campaign.split ? 2 : 1) ||
     recipients.length > 5000 ||
-    (expected !== undefined && expected !== recipients.length)
+    expected !== recipients.length ||
+    createHash("sha256")
+      .update(recipients.map((r) => r.id + ":" + r.email).join("\n"))
+      .digest("hex") !== fingerprint
   )
     return false;
   const jobs =

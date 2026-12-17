@@ -3,7 +3,7 @@ import { z } from "zod";
 import { scopedDb } from "../db/scoped";
 import { instant } from "../calendar";
 import { options, line } from "./letters";
-import { eligible } from "./segments";
+import { reviewAudience } from "./segments";
 import { campaignReady } from "./mail";
 import { queueCampaign } from "./campaigns";
 
@@ -36,6 +36,7 @@ export type Plan = z.infer<typeof emailPlan> & {
   revision: number;
   scheduled: Date | null;
   eligible: number;
+  fingerprint: string;
   sent: number;
   pending: number;
 };
@@ -48,8 +49,8 @@ export function emailPlans(user: string, w: string) {
         if (role === "member") return [];
         return (
           await tx.execute<Plan>(sql`select c.*,
- (select count(*)::int from subscribers s where s.workspace_id=c.workspace_id and ${eligible}) eligible,
- results.* from email_plans c cross join lateral (
+ audience.*,
+ results.* from email_plans c cross join lateral (${reviewAudience}) audience cross join lateral (
  select count(*) filter(where m.state='sent')::int sent,count(*) filter(where m.state='queued')::int pending
  from campaigns a join mail_jobs m on m.campaign=a.id and m.workspace_id=a.workspace_id
  where a.workspace_id=c.workspace_id and a.flow_id=c.id) results
@@ -113,6 +114,7 @@ export function emailPlans(user: string, w: string) {
       date: string,
       zone: string,
       expected: number,
+      fingerprint: string,
     ) => {
       if (
         !campaignReady(w) ||
@@ -153,6 +155,7 @@ export function emailPlans(user: string, w: string) {
             new Date(+start + step.day * 86400000),
             1,
             expected,
+            fingerprint,
             cohort,
           );
           if (!recipients) throw new ScheduleConflict();

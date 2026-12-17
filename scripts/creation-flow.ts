@@ -190,6 +190,15 @@ export async function creationFlow(
     await p
       .getByRole("heading", { name: "Workshop sequence", exact: true })
       .waitFor();
+    const sequence = p
+      .getByRole("heading", { name: "Workshop sequence", exact: true })
+      .locator("..");
+    await sequence.getByText("Review send times", { exact: true }).click();
+    await sequence
+      .getByLabel("First send")
+      .fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16));
+    await sequence.getByText("Email 2", { exact: true }).waitFor();
+    await sequence.getByText(/Preview only/).waitFor();
     assert.ok(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

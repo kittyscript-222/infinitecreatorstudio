@@ -1,3 +1,4 @@
+import { deliverBatch } from "../lib/commerce/mail";
 import { emailPlans } from "../lib/commerce/plans-email";
 import { contacts } from "../lib/commerce/contacts";
 import { readNewsletter } from "../lib/commerce/origin";
@@ -1036,22 +1037,44 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       assert.ok(draft);
       assert.equal((await campaigns(b.person.id, b.id).list()).length, 0);
       const at = new Date(Date.now() + 3600000).toISOString().slice(0, 16);
+      const review = (await api.list()).find((row) => row.id === draft)!;
       process.env.CAMPAIGNS_ENABLED = "false";
-      assert.equal(await api.schedule(draft, at, "UTC"), false);
+      assert.equal(
+        await api.schedule(
+          draft,
+          at,
+          "UTC",
+          1,
+          review.eligible,
+          review.fingerprint,
+        ),
+        false,
+      );
       const secret = Buffer.alloc(32, 2);
       Object.assign(process.env, {
         CAMPAIGNS_ENABLED: "true",
         RESEND_WEBHOOK_SECRET: "whsec_" + secret.toString("base64"),
         MAILING_ADDRESS: "Studio test",
       });
-      const schedule = () => api.schedule(draft, at, "UTC");
+      const schedule = () =>
+        api.schedule(draft, at, "UTC", 1, review.eligible, review.fingerprint);
       assert.deepEqual((await Promise.all([schedule(), schedule()])).sort(), [
         false,
         true,
       ]);
       const second = await api.save({ subject: "Two", body: "More" });
       assert.ok(second);
-      assert.equal(await api.schedule(second, at, "UTC"), false);
+      assert.equal(
+        await api.schedule(
+          second,
+          at,
+          "UTC",
+          1,
+          review.eligible,
+          review.fingerprint,
+        ),
+        false,
+      );
       assert.ok(await api.cancel(second));
       await list.unsubscribe((await list.list("skip@"))[0].id);
       await root.query("update campaigns set scheduled=now() where id=$1", [
@@ -1160,9 +1183,21 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       const later = new Date(Date.now() + 3 * 86400000)
         .toISOString()
         .slice(0, 16);
-      assert.equal(await api.schedule(news, later, "UTC", 1, 3), false);
-      assert.equal(await api.schedule(news, later, "UTC", 2, 4), false);
-      assert.equal(await api.schedule(news, later, "UTC", 2, 3), true);
+      const { fingerprint } = (await api.list()).find(
+        (row) => row.id === news,
+      )!;
+      assert.equal(
+        await api.schedule(news, later, "UTC", 1, 3, fingerprint),
+        false,
+      );
+      assert.equal(
+        await api.schedule(news, later, "UTC", 2, 4, fingerprint),
+        false,
+      );
+      assert.equal(
+        await api.schedule(news, later, "UTC", 2, 3, fingerprint),
+        true,
+      );
       assert.equal(
         await api.save(letter, { id: news, revision: 2 }),
         undefined,
@@ -1240,12 +1275,45 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
         subject: "Other",
         body: "Already booked",
       });
-      assert.ok(existing && (await single.schedule(existing, at(4), "UTC")));
-      assert.equal(await api.schedule(key, 1, at(2), "UTC", 1), false);
+      const existingReview = (await single.list())[0];
+      const review = (await api.list()).find((p) => p.id === key)!;
+      assert.ok(
+        existing &&
+          (await single.schedule(
+            existing,
+            at(4),
+            "UTC",
+            1,
+            existingReview.eligible,
+            existingReview.fingerprint,
+          )),
+      );
+      assert.equal(
+        await api.schedule(key, 1, at(2), "UTC", 1, review.fingerprint),
+        false,
+      );
       assert.equal((await single.list()).length, 1);
       assert.ok(await single.cancel(existing));
-      assert.equal(await api.schedule(key, 1, at(2), "UTC", 2), false);
-      const enroll = () => api.schedule(key, 1, at(2), "UTC", 1);
+      assert.equal(
+        await api.schedule(key, 1, at(2), "UTC", 2, review.fingerprint),
+        false,
+      );
+      await root.query(
+        "update subscribers set email='changed@example.test' where workspace_id=$1 and email='one@example.test'",
+        [id],
+      );
+      assert.equal((await api.list()).find((p) => p.id === key)?.eligible, 1);
+      assert.equal(
+        await api.schedule(key, 1, at(2), "UTC", 1, review.fingerprint),
+        false,
+      );
+      assert.equal((await single.list()).length, 1);
+      await root.query(
+        "update subscribers set email='one@example.test' where workspace_id=$1 and email='changed@example.test'",
+        [id],
+      );
+      const enroll = () =>
+        api.schedule(key, 1, at(2), "UTC", 1, review.fingerprint);
       assert.equal(
         (await Promise.all([enroll(), enroll()])).filter(Boolean).length,
         1,
@@ -1272,6 +1340,78 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       });
       assert.equal(sent, false);
       assert.equal((await api.list()).find((p) => p.id === key)?.pending, 1);
+      await root.query(
+        "update subscribers set labels=array['launch'] where workspace_id=$1",
+        [id],
+      );
+      await root.query(
+        "update campaigns set scheduled=now() where flow_id=$1 and subject='Day 2'",
+        [key],
+      );
+      await root.query(
+        "update mail_jobs set due=now() where workspace_id=$1 and state='queued'",
+        [id],
+      );
+      const waiting = (await dueMail()).find((j) => j.workspace === id)!;
+      let requests = 0;
+      assert.equal(
+        await deliverBatch([waiting, waiting], Infinity, async (job) => {
+          requests++;
+          return dispatch(
+            job,
+            async () =>
+              new Response(null, {
+                status: 429,
+                headers: { "Retry-After": "900" },
+              }),
+          );
+        }),
+        false,
+      );
+      assert.equal(requests, 1);
+      assert.equal(
+        (
+          await root.query(
+            "select state='queued' and attempts=1 and due>now()+interval '14 minutes' as deferred from mail_jobs where id=$1",
+            [waiting.job],
+          )
+        ).rows[0].deferred,
+        true,
+      );
+      const expired = (
+        await root.query(
+          "update mail_jobs set due=now(),attempts=4 where workspace_id=$1 and state='queued' returning id",
+          [id],
+        )
+      ).rows[0].id;
+      const exhausted = { workspace: id, actor, job: expired };
+      assert.equal(
+        await dispatch(exhausted, async () => {
+          sent = true;
+          return Response.json({ id: randomUUID() });
+        }),
+        false,
+      );
+      assert.equal(sent, false);
+      assert.equal(
+        (await root.query("select state from mail_jobs where id=$1", [expired]))
+          .rows[0].state,
+        "failed",
+      );
+      let seen = 0;
+      assert.equal(
+        await deliverBatch([exhausted, exhausted], Infinity, async () => {
+          if (++seen === 1) throw Error("simulated outage");
+          return true;
+        }),
+        false,
+      );
+      assert.equal(seen, 2);
+      await deliverBatch([exhausted], 0, async () => {
+        seen++;
+        return true;
+      });
+      assert.equal(seen, 2);
       assert.equal(await api.stop(key, 1), false);
       assert.ok(await api.stop(key, 2));
       assert.ok(

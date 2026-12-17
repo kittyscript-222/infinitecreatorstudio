@@ -16,6 +16,8 @@ export const operations = [
   "draft.recovery",
   "database.idle",
   "mail.rejected",
+  "mail.exhausted",
+  "mail.job",
   "auth.login",
   "instagram.diagnostics",
   "video.cleanup",

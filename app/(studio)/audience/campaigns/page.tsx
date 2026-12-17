@@ -1,3 +1,4 @@
+import SendReview from "../send-review";
 import { emailPlans } from "@/lib/commerce/plans-email";
 import { options } from "@/lib/commerce/letters";
 import Composer from "./composer";
@@ -32,10 +33,11 @@ export default async function Page({
   if (c.role === "member") redirect("/overview");
   const rows = await campaigns(c.userId, id).list(),
     { result, from, edit, copyId, segment } = await searchParams;
-  const [{ page }, stats, plans] = await Promise.all([
+  const [{ page }, stats, plans, booked] = await Promise.all([
     store(c.userId, id).read(),
     contacts(c.userId, id).stats(),
     emailPlans(c.userId, id).list(),
+    campaigns(c.userId, id).booked(),
   ]);
   const segments = plans
     .filter((p) => !p.steps.length)
@@ -77,6 +79,7 @@ export default async function Page({
             String(f.get("zone")),
             Number(f.get("revision")),
             Number(f.get("expected")),
+            String(f.get("fingerprint") || ""),
           ))
         )
           result = "scheduled";
@@ -121,8 +124,8 @@ export default async function Page({
       )}
       {result === "error" && (
         <p role="alert">
-          Could not apply this change. Check your time, subscriber count and
-          storefront settings, then refresh.
+          Could not apply this change. Refresh the audience and check your time
+          and storefront settings, then refresh.
         </p>
       )}
       {["saved", "scheduled", "cancelled"].includes(result || "") && (
@@ -279,37 +282,23 @@ export default async function Page({
               )}
               {!r.cancelled && (!r.scheduled || r.pending > 0) && (
                 <>
-                  {!r.scheduled && sendable && (
+                  {!r.scheduled && (
                     <form action={act} className="fields">
                       <input type="hidden" name="campaign" value={r.id} />
                       <input type="hidden" name="revision" value={r.revision} />
                       <input type="hidden" name="expected" value={r.eligible} />
-                      <label>
-                        Send on
-                        <input name="date" type="datetime-local" required />
-                      </label>
-                      <label>
-                        Time zone
-                        <input
-                          name="zone"
-                          defaultValue="UTC"
-                          maxLength={80}
-                          required
-                        />
-                      </label>
-                      <label className="check">
-                        <input name="approve" type="checkbox" required />I
-                        reviewed this message and approve sending to my selected
-                        audience of {r.eligible} subscribers.
-                      </label>
-                      <button
-                        disabled={
-                          r.eligible < (r.settings.alternate ? 2 : 1) ||
-                          r.eligible > 5000
-                        }
-                      >
-                        Schedule campaign
-                      </button>
+                      <input
+                        type="hidden"
+                        name="fingerprint"
+                        value={r.fingerprint}
+                      />
+                      <SendReview
+                        days={[0]}
+                        count={r.eligible}
+                        booked={booked}
+                        split={!!r.settings.alternate}
+                        enabled={!!sendable}
+                      />
                     </form>
                   )}
                   <details>

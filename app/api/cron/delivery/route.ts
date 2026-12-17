@@ -3,7 +3,7 @@ import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { authorizedCron, empty } from "@/lib/cron";
 import { runDue, selected } from "@/lib/db/worker";
-import { deliveryReady, dueMail, dispatch } from "@/lib/commerce/mail";
+import { deliveryReady, dueMail, deliverBatch } from "@/lib/commerce/mail";
 import { claim, runJob } from "@/lib/db/automation";
 import { live } from "@/lib/db/inbox";
 import { enabled } from "@/lib/publication";
@@ -20,12 +20,8 @@ export async function GET(req: Request) {
     if (deliveryReady())
       tasks.push(
         runDue(selected("mail")[0], async () => {
-          let failed = false;
-          for (const item of await dueMail()) {
-            if (Date.now() >= stop) break;
-            if ((await dispatch(item)) === false) failed = true;
-          }
-          if (failed) throw Error("Mail deferred");
+          if (!(await deliverBatch(await dueMail(), stop)))
+            throw Error("Mail deferred");
         }),
       );
     if (enabled())

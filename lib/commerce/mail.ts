@@ -131,6 +131,7 @@ export async function respond(
     return true;
   });
 }
+const maxAttempts = 4;
 type Job = { workspace: string; actor: string; job: string };
 export async function dueMail() {
   return (await db.execute<Job>(sql`select * from mail_due_work()`)).rows;
@@ -168,6 +169,13 @@ export async function dispatch(
       )
     ).rows;
     if (!m) return;
+    // A crashed worker may have reserved its final attempt without recording a response.
+    if (m.attempts >= maxAttempts) {
+      await tx.execute(
+        sql`update mail_jobs set state='failed' where id=${job} and workspace_id=${id} and state='queued'`,
+      );
+      return false;
+    }
     const skip = async () => {
       await tx.execute(
         sql`update mail_jobs set state='skipped' where id=${job}`,
@@ -395,8 +403,14 @@ export async function dispatch(
       },
     };
   });
+  if (payload === false) {
+    reportFailure("mail.exhausted", undefined);
+    return false;
+  }
   if (!payload) return;
   let provider: string | null = null;
+  let throttled = false,
+    retrySeconds = 300;
   try {
     if (payload.person) {
       const active = await checkKitConsent(actor, id, payload.person, send);
@@ -415,7 +429,7 @@ export async function dispatch(
       if (!allowed) {
         await run((tx) =>
           tx.execute(
-            sql`update mail_jobs set state='skipped' where id=${job} and attempts=${payload.attempts}`,
+            sql`update mail_jobs set state='skipped' where id=${job} and workspace_id=${id} and state='queued' and attempts=${payload.attempts}`,
           ),
         );
         return;
@@ -432,6 +446,15 @@ export async function dispatch(
       },
       body: JSON.stringify(payload.body),
     });
+    if (res.status === 429) {
+      throttled = true;
+      const retry = res.headers.get("retry-after")?.trim() || "";
+      const seconds = /^\d+$/.test(retry)
+        ? Number(retry)
+        : Math.ceil((Date.parse(retry) - Date.now()) / 1000);
+      if (Number.isFinite(seconds))
+        retrySeconds = Math.max(300, Math.min(seconds, 86400));
+    }
     if (!res.ok) reportFailure("mail.rejected", undefined);
     if (res.ok)
       provider = z
@@ -445,8 +468,35 @@ export async function dispatch(
   const ok = !!provider;
   await run((tx) =>
     tx.execute(
-      sql`update mail_jobs set provider_id=${provider},state=${ok ? "sent" : payload.attempts >= 4 ? "failed" : "queued"} where id=${job} and attempts=${payload.attempts}`,
+      sql`update mail_jobs set provider_id=${provider},due=case when ${throttled} then now()+${retrySeconds}*interval '1 second' else due end,state=${ok ? "sent" : payload.attempts >= maxAttempts ? "failed" : "queued"} where id=${job} and workspace_id=${id} and state='queued' and attempts=${payload.attempts}`,
     ),
   );
-  return ok;
+  return throttled ? ("throttled" as const) : ok;
+}
+
+// One unavailable workspace must not prevent unrelated deliveries in this batch.
+export async function deliverBatch(
+  jobs: Job[],
+  stop = Infinity,
+  deliver: (job: Job) => Promise<boolean | "throttled" | undefined> = dispatch,
+) {
+  let failed = false,
+    next = 0;
+  for (const job of jobs) {
+    if (next >= stop || Date.now() >= stop) break;
+    if (next > Date.now())
+      await new Promise((resolve) => setTimeout(resolve, next - Date.now()));
+    if (Date.now() >= stop) break;
+    try {
+      const result = await deliver(job);
+      // A provider-wide throttle should leave the rest of the queue unclaimed.
+      if (result === "throttled") return false;
+      if (result !== undefined) next = Date.now() + 500;
+      if (result === false) failed = true;
+    } catch (error) {
+      reportFailure("mail.job", error);
+      failed = true;
+    }
+  }
+  return !failed;
 }

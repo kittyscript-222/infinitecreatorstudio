@@ -26,7 +26,7 @@ Use the built-in scheduler described in docs/release.md or schedule each command
 
 | Command                   | Suggested cadence            | Purpose                                                                                                                                                                                           |
 | ------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| npm run mail:due          | Every minute                 | Up to 100 confirmation, receipt or welcome jobs. Four attempts with a five-minute delay.                                                                                                          |
+| npm run mail:due          | Every minute                 | Up to 100 mail jobs. Four attempts with at least five minutes between retries.                                                                                                                    |
 | npm run audience:sync     | Every five minutes           | Send new consent and subsequent local unsubscribes to Kit when KIT_SYNC=true. Configure the encrypted v4 key in Audience and TOKEN_ENCRYPTION_KEY on the server. Six attempts, ten minutes apart. |
 | npm run agents:due        | Every 15 seconds             | Claim up to ten new eligible inbound events. Requires separate workspace and server authorization.                                                                                                |
 | npm run agents:followup   | Hourly                       | Move quiet automatic conversations to Handoff at 12 to 24 hours. No unsolicited follow-up is sent.                                                                                                |
@@ -94,4 +94,10 @@ In Email marketing, open **Segments & flows**. Select everyone, customers or pro
 
 Write two to six messages and review the saved copy before approving. The start time uses the entered IANA time zone. Later steps use elapsed 24-hour days, so local time can shift with daylight saving. Leave at least two days between steps. Every send must fit the campaign limits, including the 90-day horizon and spacing from other scheduled emails. A conflict rolls back the entire schedule.
 
-Scheduling fixes the group at up to 5,000 subscribers. Later signups never enter that group. Each delivery checks the rules again. For an ongoing signup trigger use the Store welcome sequence. Archive a scheduled flow to cancel remaining sends. Messages already in transit may arrive. Individual steps appear under Recent campaigns for review.
+Use **Review send times** to check dates in your time zone, even while sending is disabled. The server verifies subscriber IDs and addresses again at approval. Refresh and review if the group changes, even if the total stays the same. Scheduling fixes the group at up to 5,000 subscribers. Later signups never enter that group. Each delivery checks the rules again. For an ongoing signup trigger use the Store welcome sequence. Archive a scheduled flow to cancel remaining sends. Messages already in transit may arrive. Individual steps appear under Recent campaigns for review.
+
+### Mail worker recovery
+
+Each batch waits at least half a second after a provider attempt before starting another job. An HTTP 429 response ends the batch and defers the affected job by five minutes to one day according to Retry-After. Unclaimed jobs remain available for the next worker run. Inspect the provider account if throttling persists. A failed job in one workspace does not prevent the worker from trying unrelated jobs.
+
+If a worker stops during its fourth attempt, the next worker marks the job failed. Check provider records for acceptance before considering a replacement. Use the job ID as the idempotency key when correlating attempts. Keep subscriber addresses and message bodies out of logs.

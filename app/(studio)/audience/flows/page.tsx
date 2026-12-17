@@ -1,3 +1,5 @@
+import { campaigns } from "@/lib/commerce/campaigns";
+import SendReview from "../send-review";
 import Shell from "@/app/shell";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -18,11 +20,12 @@ export default async function Page({
   const c = await context(),
     w = c.id;
   if (c.role === "member") redirect("/overview");
-  const [rows, stats, { page }, q] = await Promise.all([
+  const [rows, stats, { page }, q, booked] = await Promise.all([
     emailPlans(c.userId, w).list(),
     contacts(c.userId, w).stats(),
     store(c.userId, w).read(),
     searchParams,
+    campaigns(c.userId, w).booked(),
   ]);
   const segments = rows.filter((r) => !r.steps.length);
   const editing = rows.find((r) => r.id === q.edit && !r.scheduled);
@@ -58,6 +61,7 @@ export default async function Page({
               String(form.get("date")),
               String(form.get("zone")),
               Number(form.get("expected")),
+              String(form.get("fingerprint") || ""),
             )
           )
             result = "scheduled";
@@ -98,9 +102,9 @@ export default async function Page({
       </div>
       {q.result === "error" && (
         <p role="alert">
-          No changes made. Check the audience count, time zone and dates. Every
-          send must be within 90 days and more than 24 hours from other
-          campaigns.
+          No changes made. Refresh the audience and check the time zone and
+          dates. Every send must be within 90 days and more than 24 hours from
+          other campaigns.
         </p>
       )}
       {["scheduled", "archived"].includes(q.result) && (
@@ -222,35 +226,33 @@ export default async function Page({
                 {!!r.steps.length &&
                   !r.scheduled &&
                   (!ready ? (
-                    <Link className="blue" href="/audience/campaigns">
-                      Review delivery setup before scheduling →
-                    </Link>
+                    <>
+                      <SendReview
+                        days={r.steps.map((s) => s.day)}
+                        count={r.eligible}
+                        booked={booked}
+                        enabled={false}
+                      />{" "}
+                      <Link className="blue" href="/audience/campaigns">
+                        Review delivery setup before scheduling →
+                      </Link>
+                    </>
                   ) : (
                     <form className="fields" action={act}>
                       <input type="hidden" name="id" value={r.id} />
                       <input type="hidden" name="revision" value={r.revision} />
                       <input type="hidden" name="expected" value={r.eligible} />
-                      <label>
-                        Start time
-                        <input type="datetime-local" required name="date" />
-                      </label>
-                      <label>
-                        Time zone
-                        <input name="zone" required defaultValue="UTC" />
-                      </label>
-                      <p className="hint">
-                        Each day is 24 hours. All steps must fall within 90
-                        days. New subscribers won’t enter this flow. We recheck
-                        eligibility before each send.
-                      </p>
-                      <label className="check">
-                        <input type="checkbox" required name="approve" />
-                        Approve {r.steps.length} emails for up to {r.eligible}{" "}
-                        people
-                      </label>
-                      <button disabled={!r.eligible || r.eligible > 5000}>
-                        Schedule flow
-                      </button>
+                      <input
+                        type="hidden"
+                        name="fingerprint"
+                        value={r.fingerprint}
+                      />
+                      <SendReview
+                        days={r.steps.map((s) => s.day)}
+                        count={r.eligible}
+                        booked={booked}
+                        enabled={true}
+                      />
                     </form>
                   ))}
                 <details>

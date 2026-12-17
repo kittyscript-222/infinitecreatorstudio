@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { scopedDb } from "../db/scoped";
+import { scopedDb, type Tx } from "../db/scoped";
 import { instant } from "../calendar";
 
 import { campaignReady } from "./mail";
@@ -109,40 +109,59 @@ export function campaigns(user: string, w: string) {
           !z.uuid().safeParse(id).success
         )
           return false;
-        const at = instant(date, zone);
-        if (+at < Date.now() + 60000 || +at > Date.now() + 90 * 86400000)
-          return false;
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${w},91))`,
-        );
-        const [campaign] = (
-          await tx.execute<{
-            split: boolean;
-          }>(sql`select coalesce(settings->>'alternate','')<>'' as split from campaigns where id=${id} and workspace_id=${w} and revision=${revision} and scheduled is null and cancelled is null
- and exists(select from shops where workspace_id=${w} and published and optin)
- and not exists(select from campaigns where workspace_id=${w} and cancelled is null and scheduled between ${at.toISOString()}::timestamptz-interval '24 hours' and ${at.toISOString()}::timestamptz+interval '24 hours') for update`)
-        ).rows;
-        if (!campaign) return false;
-        const recipients = (
-          await tx.execute<{ id: string; email: string }>(
-            sql`select s.id,s.email from subscribers s join campaigns c using(workspace_id) where s.workspace_id=${w} and c.id=${id} and ${eligible} order by s.id limit 5001`,
-          )
-        ).rows;
-        if (
-          recipients.length < (campaign.split ? 2 : 1) ||
-          recipients.length > 5000 ||
-          (expected !== undefined && expected !== recipients.length)
-        )
-          return false;
-        const jobs =
-          await tx.execute(sql`insert into mail_jobs(workspace_id,campaign,kind,target,email,due,variant)
- select ${w},${id},${"campaign-" + id},id,email,${at.toISOString()},case when ${campaign.split} and row_number() over(order by md5(id::text || ${id}::text))%2=0 then 'B' else 'A' end from jsonb_to_recordset(${JSON.stringify(recipients)}::jsonb) as r(id uuid,email text)`);
-        if (!jobs.rowCount || jobs.rowCount > 5000)
-          throw Error("Audience changed");
-        await tx.execute(
-          sql`update campaigns set scheduled=${at.toISOString()},recipients=${jobs.rowCount} where workspace_id=${w} and id=${id}`,
-        );
-        return true;
+        return !!(await queueCampaign(
+          tx,
+          w,
+          id,
+          instant(date, zone),
+          revision,
+          expected,
+        ));
       }),
   };
+}
+
+export async function queueCampaign(
+  tx: Tx,
+  w: string,
+  id: string,
+  at: Date,
+  revision: number,
+  expected?: number,
+  cohort?: { id: string; email: string }[],
+) {
+  if (+at < Date.now() + 60000 || +at > Date.now() + 90 * 86400000)
+    return false;
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${w},91))`,
+  );
+  const [campaign] = (
+    await tx.execute<{
+      split: boolean;
+    }>(sql`select coalesce(settings->>'alternate','')<>'' as split from campaigns where id=${id} and workspace_id=${w} and revision=${revision} and scheduled is null and cancelled is null
+ and exists(select from shops where workspace_id=${w} and published and optin)
+ and not exists(select from campaigns where workspace_id=${w} and cancelled is null and scheduled between ${at.toISOString()}::timestamptz-interval '24 hours' and ${at.toISOString()}::timestamptz+interval '24 hours') for update`)
+  ).rows;
+  if (!campaign) return false;
+  const recipients =
+    cohort ??
+    (
+      await tx.execute<{ id: string; email: string }>(
+        sql`select s.id,s.email from subscribers s join campaigns c using(workspace_id) where s.workspace_id=${w} and c.id=${id} and ${eligible} order by s.id limit 5001`,
+      )
+    ).rows;
+  if (
+    recipients.length < (campaign.split ? 2 : 1) ||
+    recipients.length > 5000 ||
+    (expected !== undefined && expected !== recipients.length)
+  )
+    return false;
+  const jobs =
+    await tx.execute(sql`insert into mail_jobs(workspace_id,campaign,kind,target,email,due,variant)
+ select ${w},${id},${"campaign-" + id},id,email,${at.toISOString()},case when ${campaign.split} and row_number() over(order by md5(id::text || ${id}::text))%2=0 then 'B' else 'A' end from jsonb_to_recordset(${JSON.stringify(recipients)}::jsonb) as r(id uuid,email text)`);
+  if (!jobs.rowCount || jobs.rowCount > 5000) throw Error("Audience changed");
+  await tx.execute(
+    sql`update campaigns set scheduled=${at.toISOString()},recipients=${jobs.rowCount} where workspace_id=${w} and id=${id}`,
+  );
+  return recipients;
 }

@@ -1,3 +1,5 @@
+import { emailPlans } from "@/lib/commerce/plans-email";
+import { options } from "@/lib/commerce/letters";
 import Composer from "./composer";
 import { configured } from "@/lib/ai/provider";
 import { contacts } from "@/lib/commerce/contacts";
@@ -19,6 +21,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{
     result?: string;
+    segment?: string;
     from?: string;
     edit?: string;
     copyId?: string;
@@ -28,11 +31,21 @@ export default async function Page({
     id = c.id;
   if (c.role === "member") redirect("/overview");
   const rows = await campaigns(c.userId, id).list(),
-    { result, from, edit, copyId } = await searchParams;
-  const [{ page }, stats] = await Promise.all([
+    { result, from, edit, copyId, segment } = await searchParams;
+  const [{ page }, stats, plans] = await Promise.all([
     store(c.userId, id).read(),
     contacts(c.userId, id).stats(),
+    emailPlans(c.userId, id).list(),
   ]);
+  const segments = plans
+    .filter((p) => !p.steps.length)
+    .map(({ id, name, eligible, settings }) => ({
+      id,
+      name,
+      eligible,
+      settings,
+    }));
+  const preset = segments.find((s) => s.id === segment);
   const selected = rows.find((r) => r.id === (edit || copyId));
   const editing =
     !!edit && selected && !selected.cancelled && !selected.scheduled;
@@ -79,6 +92,9 @@ export default async function Page({
       <div className="eyebrow">04 · Convert</div>
       <div className="row">
         <h1>Email campaigns</h1>
+        <Link href="/audience/flows" className="button secondary">
+          Segments &amp; flows
+        </Link>
         <Link className="blue" href="/audience">
           Subscriber list →
         </Link>
@@ -139,30 +155,47 @@ export default async function Page({
             : "Source unavailable for this account."}
         </p>
       )}
-      <Composer
-        key={[id, account, edit, copyId, selected?.revision, from].join(":")}
-        workspace={id}
-        account={account}
-        ai={configured()}
-        tags={stats.tags}
-        brand={page?.name || "Your store"}
-        initial={
-          selected
-            ? {
-                subject: selected.subject,
-                body: selected.body,
-                settings: selected.settings,
-                ...(editing
-                  ? { id: selected.id, revision: selected.revision }
-                  : {}),
-              }
-            : {
-                subject:
-                  copy?.lines[0].replace(/[\r\n]+/g, " ").slice(0, 140) ?? "",
-                body: copy?.lines.slice(1).join("\n\n") ?? "",
-              }
-        }
-      />
+      {segment && !preset ? (
+        <p role="alert">
+          This segment is no longer available.{" "}
+          <Link href="/audience/flows">Choose another segment</Link>
+        </p>
+      ) : (
+        <Composer
+          segments={segments}
+          key={[
+            id,
+            account,
+            edit,
+            copyId,
+            selected?.revision,
+            from,
+            segment,
+          ].join(":")}
+          workspace={id}
+          account={account}
+          ai={configured()}
+          tags={stats.tags}
+          brand={page?.name || "Your store"}
+          initial={
+            selected
+              ? {
+                  subject: selected.subject,
+                  body: selected.body,
+                  settings: selected.settings,
+                  ...(editing
+                    ? { id: selected.id, revision: selected.revision }
+                    : {}),
+                }
+              : {
+                  settings: options.parse(preset?.settings ?? {}),
+                  subject:
+                    copy?.lines[0].replace(/[\r\n]+/g, " ").slice(0, 140) ?? "",
+                  body: copy?.lines.slice(1).join("\n\n") ?? "",
+                }
+          }
+        />
+      )}
       <div>
         <section className="panel fields">
           <h2>Recent campaigns</h2>
@@ -202,6 +235,7 @@ export default async function Page({
               )}
               <p className="hint">
                 {r.settings.segment}
+                {r.settings.exclude && " · Excluding " + r.settings.exclude}
                 {r.settings.tag ? " · " + r.settings.tag : ""} ·{" "}
                 {r.scheduled ? r.recipients : r.eligible}{" "}
                 {r.scheduled ? "recipients" : "currently eligible"} ·{" "}

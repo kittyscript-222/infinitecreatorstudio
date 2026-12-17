@@ -14,7 +14,7 @@ Follow [Private staging on your own server](docs/staging.md) to run the web serv
 
 For a browser-based editing deployment, see [Vercel and Supabase setup](docs/vercel-supabase.md).
 
-Use [Production deployment and recovery](docs/production.md) for the non-root Docker image, worker service, scanner and restoration checks. Apply all release migrations through 0039. See the [launch checklist](docs/release.md#before-opening-registration) for the full commercial check. The historical entries below describe earlier builds.
+Use [Production deployment and recovery](docs/production.md) for the non-root Docker image, worker service, scanner and restoration checks. Apply all release migrations through 0040. See the [launch checklist](docs/release.md#before-opening-registration) for the full commercial check. The historical entries below describe earlier builds.
 
 ## Local development
 

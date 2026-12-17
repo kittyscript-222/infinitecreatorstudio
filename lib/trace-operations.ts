@@ -23,6 +23,8 @@ export const operations = [
   "action.audience.import",
   "action.audience.labels",
   "action.audience.campaigns.act",
+  "action.audience.flows.save",
+  "action.audience.flows.manage",
   "action.audience.sync",
   "action.audience.unsubscribe",
   "action.automations.save",

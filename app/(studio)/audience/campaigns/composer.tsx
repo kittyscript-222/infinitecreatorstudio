@@ -1,4 +1,5 @@
 "use client";
+import Filters from "../rules";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { GripVertical, ArrowUp, ArrowDown, Trash2, Mail } from "lucide-react";
@@ -25,6 +26,7 @@ export default function Composer({
   initial,
   ai,
   tags,
+  segments,
   brand,
 }: {
   workspace: string;
@@ -32,6 +34,7 @@ export default function Composer({
   initial: Initial;
   ai: boolean;
   tags: string[];
+  segments: React.ComponentProps<typeof Filters>["segments"];
   brand: string;
 }) {
   const router = useRouter();
@@ -103,36 +106,12 @@ export default function Composer({
             {words} words · {Math.max(1, Math.ceil(words / 200))} min read
           </small>
         </div>
-        <div className="pair">
-          <label>
-            Audience
-            <select
-              value={o.segment}
-              onChange={(e) =>
-                update({ ...o, segment: e.target.value as Options["segment"] })
-              }
-            >
-              {["Everyone", "Customers", "Prospects"].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            With tag
-            <input
-              list="mail-tags"
-              value={o.tag}
-              placeholder="All tags"
-              maxLength={40}
-              onChange={(e) => update({ ...o, tag: e.target.value })}
-            />
-            <datalist id="mail-tags">
-              {tags.map((tag) => (
-                <option key={tag}>{tag}</option>
-              ))}
-            </datalist>
-          </label>
-        </div>
+        <Filters
+          value={o}
+          change={(next) => update({ ...o, ...next })}
+          tags={tags}
+          segments={segments}
+        />
         <small>
           Customers have a paid, unrevoked order. Prospects have never
           purchased. Lists belong to the workspace.

@@ -250,7 +250,7 @@ export const topics = [
     "/audience/campaigns",
     "Growth",
     "Email campaigns",
-    "Start from a saved post or write a letter. Drag sections or use the arrows. Choose a tag and customer segment, preview and save. To test subjects, include a store button and a second subject. Review eligible recipients before scheduling. Paid orders are counted by link, excluding revoked purchases. Sending requires a verified sender, webhook, mailing address and enabled campaigns.",
+    "Use Segments & flows to save audience rules, exclude tags and schedule a series for a fixed group. For one email, start from a saved post or write a letter. Drag sections or use the arrows. Choose a tag and customer segment, preview and save. To test subjects, include a store button and a second subject. Review eligible recipients before scheduling. Paid orders are counted by link, excluding revoked purchases. Sending requires a verified sender, webhook, mailing address and enabled campaigns.",
   ],
   [
     "/offers",

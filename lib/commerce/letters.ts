@@ -32,6 +32,7 @@ export const options = z.object({
   theme: z.enum(["Studio", "Editorial", "Forest"]).default("Studio"),
   segment: z.enum(["Everyone", "Customers", "Prospects"]).default("Everyone"),
   tag: tag.default(""),
+  exclude: tag.default(""),
   alternate: line.default(""),
   preheader: line.default(""),
   button: line.default(""),

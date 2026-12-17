@@ -167,6 +167,46 @@ export async function creationFlow(
         level: 3,
       })
       .waitFor();
+    await p
+      .getByRole("link", { name: "Segments & flows", exact: true })
+      .click();
+    await p.getByLabel("Segment name").fill("Workshop leads");
+    await p.getByLabel("With tag", { exact: true }).fill("workshop");
+    await p.getByLabel("Exclude tag").fill("vip");
+    await button("Save segment").click();
+    await p
+      .getByRole("link", { name: "Create flow", exact: true })
+      .first()
+      .click();
+    await p.getByLabel("Flow name").fill("Workshop sequence");
+    assert.equal(await p.getByLabel("Exclude tag").inputValue(), "vip");
+    for (const i of [1, 2]) {
+      await p.getByLabel("Subject " + i, { exact: true }).fill("Subject " + i);
+      await p
+        .getByLabel("Message " + i, { exact: true })
+        .fill("Workshop message " + i);
+    }
+    await button("Save flow for review").click();
+    await p
+      .getByRole("heading", { name: "Workshop sequence", exact: true })
+      .waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await p
+      .getByRole("link", { name: "Create campaign", exact: true })
+      .first()
+      .click();
+    await p
+      .getByRole("heading", { name: "New newsletter", exact: true })
+      .waitFor();
+    assert.equal(
+      await p.getByLabel("With tag", { exact: true }).inputValue(),
+      "workshop",
+    );
+    assert.equal(await p.getByLabel("Exclude tag").inputValue(), "vip");
     await p.setViewportSize({ width: 1360, height: 920 });
     await p.goto(origin + "/content/" + storyId, { waitUntil: "networkidle" });
     await p.locator('canvas.artboard[height="1920"]').waitFor();

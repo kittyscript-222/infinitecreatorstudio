@@ -1,6 +1,6 @@
 # Commerce and automation operator guide
 
-This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0039 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
+This build uses the studio's PostgreSQL database, Next.js server actions and explicit worker commands. Apply migrations through 0040 in order. The default environment keeps payment sessions, email delivery, Kit and Instagram sending disabled. Automated checks use local data and simulated provider responses. No real payout, delivery or provider certification is implied.
 
 ## Review without credentials
 
@@ -87,3 +87,11 @@ Operators can set `WORKSPACE_EMAIL_SENDERS` to a JSON object keyed by workspace 
 An unlisted workspace uses the platform sender and address. A malformed map blocks subscriber delivery. Receipts always use the platform identity. With campaigns disabled, confirmation remains available for simple lists without a welcome sequence or gift. Already issued confirmation links can still record consent. No welcome backlog is created while marketing is off.
 
 For either follow-up, expand **Customize this follow-up by tag**. A matching subscriber gets the alternate message or skips that step if it is empty. Other subscribers get the default. Tag membership is checked again before delivery. Timing is set at signup confirmation and content is read at delivery. Check the sequence with a controlled signup before promoting it.
+
+### Saved segments and scheduled flows
+
+In Email marketing, open **Segments & flows**. Select everyone, customers or prospects, then optionally require a tag and exclude another. Only subscribers with consent count. Use a saved segment to prefill a campaign or start a flow. Each copy keeps its own rules.
+
+Write two to six messages and review the saved copy before approving. The start time uses the entered IANA time zone. Later steps use elapsed 24-hour days, so local time can shift with daylight saving. Leave at least two days between steps. Every send must fit the campaign limits, including the 90-day horizon and spacing from other scheduled emails. A conflict rolls back the entire schedule.
+
+Scheduling fixes the group at up to 5,000 subscribers. Later signups never enter that group. Each delivery checks the rules again. For an ongoing signup trigger use the Store welcome sequence. Archive a scheduled flow to cancel remaining sends. Messages already in transit may arrive. Individual steps appear under Recent campaigns for review.

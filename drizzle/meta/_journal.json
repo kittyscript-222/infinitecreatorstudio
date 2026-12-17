@@ -281,6 +281,13 @@
       "when": 1797350400000,
       "tag": "0039_email_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797436800000,
+      "tag": "0040_email_plans",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { emailPlans } from "../lib/commerce/plans-email";
 import { contacts } from "../lib/commerce/contacts";
 import { readNewsletter } from "../lib/commerce/origin";
 import { voiceNotes } from "../lib/db/voice-notes";
@@ -1199,6 +1200,83 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
           },
         );
       assert.deepEqual(variants, ["A", "B"]);
+    },
+  );
+  await t.test(
+    "segments, flow rollback, concurrency, exclusion at dispatch and cancellation",
+    async () => {
+      const client = await make(),
+        id = client.id,
+        actor = client.person.id;
+      assert.ok(
+        await store(actor, id).save(
+          { ...page, handle: "flow-" + randomUUID().slice(0, 8) },
+          0,
+        ),
+      );
+      const people = contacts(actor, id);
+      await people.importCsv(
+        "email,tags\none@example.test,launch\ntwo@example.test,launch|vip\nthree@example.test,other",
+        "Workshop form",
+        true,
+      );
+      const api = emailPlans(actor, id),
+        settings = { segment: "Prospects", tag: "launch", exclude: "vip" };
+      const segment = await api.save({ name: "Workshop", settings, steps: [] });
+      assert.ok(segment);
+      assert.equal((await api.list())[0].eligible, 1);
+      assert.equal((await emailPlans(b.person.id, b.id).list()).length, 0);
+      const steps = [0, 2].map((day) => ({
+        day,
+        subject: "Day " + day,
+        body: "Your message",
+      }));
+      const key = await api.save({ name: "Series", settings, steps });
+      assert.ok(key);
+      const at = (days: number) =>
+        new Date(Date.now() + days * 86400000).toISOString().slice(0, 16);
+      const single = campaigns(actor, id);
+      const existing = await single.save({
+        subject: "Other",
+        body: "Already booked",
+      });
+      assert.ok(existing && (await single.schedule(existing, at(4), "UTC")));
+      assert.equal(await api.schedule(key, 1, at(2), "UTC", 1), false);
+      assert.equal((await single.list()).length, 1);
+      assert.ok(await single.cancel(existing));
+      assert.equal(await api.schedule(key, 1, at(2), "UTC", 2), false);
+      const enroll = () => api.schedule(key, 1, at(2), "UTC", 1);
+      assert.equal(
+        (await Promise.all([enroll(), enroll()])).filter(Boolean).length,
+        1,
+      );
+      assert.equal((await api.list()).find((p) => p.id === key)?.pending, 2);
+      await root.query(
+        "update subscribers set labels=array['launch','vip'] where workspace_id=$1",
+        [id],
+      );
+      await root.query(
+        "update campaigns set scheduled=now() where flow_id=$1 and subject='Day 0'",
+        [key],
+      );
+      await root.query(
+        "update mail_jobs set due=now() where campaign in (select id from campaigns where flow_id=$1 and subject='Day 0')",
+        [key],
+      );
+      const jobs = (await dueMail()).filter((j) => j.workspace === id);
+      assert.equal(jobs.length, 1);
+      let sent = false;
+      await dispatch(jobs[0], async () => {
+        sent = true;
+        return Response.json({ id: randomUUID() });
+      });
+      assert.equal(sent, false);
+      assert.equal((await api.list()).find((p) => p.id === key)?.pending, 1);
+      assert.equal(await api.stop(key, 1), false);
+      assert.ok(await api.stop(key, 2));
+      assert.ok(
+        (await single.list()).every((r) => r.pending === 0 && r.cancelled),
+      );
     },
   );
 });

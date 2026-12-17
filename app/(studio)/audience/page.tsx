@@ -98,6 +98,9 @@ export default async function Page({
       <div className="eyebrow">04 · Convert</div>
       <div className="row">
         <h1>Audience</h1>
+        <Link href="/audience/flows" className="button secondary">
+          Segments &amp; flows
+        </Link>
         <Link className="button" href="/audience/campaigns">
           Email campaigns →
         </Link>

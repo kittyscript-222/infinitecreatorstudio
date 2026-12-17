@@ -8,12 +8,17 @@ import { costs } from "@/lib/credits";
 import { reportFailure } from "@/lib/failures";
 import { paths } from "@/lib/ai/model";
 import type { PostIdea } from "@/lib/post-ideas";
+import type { DirectorPlan } from "@/lib/director-plan";
+import type { Decision } from "@/lib/intelligence";
+import { updateDirector } from "./save";
 import css from "./director.module.css";
 
 type Format = "carousel" | "reel";
 type Job = { kind: Format; key: string };
 export default function PostIdeas({
   ideas,
+  plan,
+  revision,
   workspace,
   user,
   account,
@@ -22,6 +27,8 @@ export default function PostIdeas({
   offers,
 }: {
   ideas: PostIdea[];
+  plan: DirectorPlan;
+  revision: number;
   workspace: string;
   user: string;
   account?: string;
@@ -31,7 +38,37 @@ export default function PostIdeas({
 }) {
   const router = useRouter();
   const query = useSearchParams();
-  const [position, shift] = useState(0);
+  const [position, shift] = useState(-1);
+  const browsing = position >= 0;
+  const [date, selectDate] = useState("");
+  const day =
+    plan.days.find((d) => d.date === date) ??
+    plan.days.find((d) => d.pick) ??
+    plan.days[0];
+  const pick = browsing ? undefined : day.pick;
+  const { mix, total, target, lastSkip } = plan;
+  async function decide(entry: Decision, remove = false) {
+    if (working.current) return;
+    working.current = true;
+    selectDate(day.date);
+    wait("choice");
+    say("");
+    try {
+      const data = new FormData();
+      for (const [name, value] of Object.entries(entry)) data.set(name, value);
+      data.set("section", "decisions");
+      data.set("revision", String(revision));
+      if (remove) data.set("remove", "1");
+      const result = await updateDirector(workspace, account ?? "", data);
+      if (result !== "Saved") say(result);
+    } catch (error) {
+      reportFailure("director.save", error);
+      say("Couldn’t confirm your choice. Refresh before trying again.");
+    } finally {
+      working.current = false;
+      wait("");
+    }
+  }
   const offset = position < ideas.length ? position : 0;
   const [preferAI, setPaid] = useState(true);
   const paid = preferAI && ai && balance >= costs.carousel;
@@ -121,6 +158,7 @@ export default function PostIdeas({
       const reply = await createDraft(workspace, {
         ...job,
         account,
+        director: pick ? { date: day.date, key: pick.key } : undefined,
         topic: idea.topic,
         sourceId: idea.sourceId,
         starterId: idea.starterId,
@@ -146,44 +184,135 @@ export default function PostIdeas({
     }
   }
   const disabled = !!busy || pending !== null || !!opening;
-  const visible = ideas.slice(offset, offset + 3);
+  const visible = browsing
+    ? ideas.slice(offset, offset + 3)
+    : pick
+      ? [pick.idea]
+      : [];
+  const costControl = (
+    <div className={css.cost}>
+      {ai && balance >= costs.carousel ? (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={paid}
+            disabled={disabled}
+            onChange={(e) => setPaid(e.target.checked)}
+          />{" "}
+          Write with Claude · {costs.carousel} credits per draft
+        </label>
+      ) : null}
+      <span>
+        {paid
+          ? "Uncheck for a free template."
+          : "Free template · No credits used."}{" "}
+        {ai && balance < costs.carousel
+          ? "Claude needs " + costs.carousel + " credits."
+          : ""}
+      </span>
+    </div>
+  );
   return (
     <div id="lab" className={css.ideas}>
       <div className={css.toolbar}>
-        <h2>Pick a post idea</h2>
-        <button
-          className="secondary small"
-          disabled={disabled}
-          onClick={() => {
-            shift(offset + 3 >= ideas.length ? 0 : offset + 3);
-            say("");
-          }}
-        >
-          <RotateCw size={15} aria-hidden />{" "}
-          {offset + 3 >= ideas.length ? "Back to first ideas" : "More ideas"}
-        </button>
-      </div>
-      <div className={css.cost}>
-        {ai && balance >= costs.carousel ? (
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={paid}
+        <h2>{browsing ? "More post ideas" : "Your next 7 days"}</h2>
+        <div className={css.switcher}>
+          {browsing && (
+            <button
               disabled={disabled}
-              onChange={(e) => setPaid(e.target.checked)}
-            />{" "}
-            Write with Claude · {costs.carousel} credits per draft
-          </label>
-        ) : null}
-        <span>
-          {paid
-            ? "Includes all three hooks."
-            : "Free template · No credits used."}{" "}
-          {ai && balance < costs.carousel
-            ? "Claude needs " + costs.carousel + " credits."
-            : ""}
-        </span>
+              className="small secondary"
+              onClick={() => shift(-1)}
+            >
+              Back to plan
+            </button>
+          )}
+          <button
+            className="secondary small"
+            disabled={disabled}
+            onClick={() => {
+              shift(!browsing || offset + 3 >= ideas.length ? 0 : offset + 3);
+              say("");
+            }}
+          >
+            <RotateCw size={15} aria-hidden />{" "}
+            {browsing && offset + 3 >= ideas.length
+              ? "Back to first ideas"
+              : "More ideas"}
+          </button>
+        </div>
       </div>
+      {!browsing && (
+        <>
+          <div className={css.days} role="group" aria-label="Seven-day plan">
+            {plan.days.map((d, i) => (
+              <button
+                key={d.date}
+                disabled={disabled}
+                aria-pressed={day.date === d.date}
+                aria-label={
+                  (i === 0 ? "Today, " : "") +
+                  d.label +
+                  ", " +
+                  d.status +
+                  (d.intent ? ", " + d.intent : "") +
+                  (d.title ? ", " + d.title : "")
+                }
+                onClick={() => {
+                  selectDate(d.date);
+                  say("");
+                }}
+              >
+                <span>
+                  {i === 0 ? "Today" : d.label.slice(0, 3)}{" "}
+                  <b>{d.date.slice(-2)}</b>
+                </span>
+                <small>{d.status === "Suggested" ? d.intent : d.status}</small>
+              </button>
+            ))}
+          </div>
+          <div className={css.summary}>
+            <strong>
+              {day.label} · {plan.zone}
+            </strong>
+            <span>
+              {total
+                ? "Last 30 days · " +
+                  mix.Grow +
+                  " Grow · " +
+                  mix.Brand +
+                  " Brand · " +
+                  mix.Sell +
+                  " Sell"
+                : "No tagged posts in the last 30 days"}
+            </span>
+          </div>
+          {!pick && (
+            <div className={css.idea}>
+              <div className="eyebrow">
+                {day.status === "Open" ? "Open day" : day.status}
+              </div>
+              <h3>{day.title ?? "No new suggestions for this day"}</h3>
+              {day.href && <Link href={day.href}>Open draft →</Link>}
+              {day.status === "Open" ? (
+                <Link href="/trends">Find ideas in Trend Radar →</Link>
+              ) : day.status === "Posted" ? (
+                <Link href="/performance">Review performance →</Link>
+              ) : (
+                <Link
+                  href={
+                    "/planner?date=" +
+                    day.date +
+                    (day.href ? "&piece=" + day.href.split("/").pop() : "")
+                  }
+                >
+                  {day.href ? "Plan this draft" : "View in calendar"} →
+                </Link>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {browsing && costControl}
       {pending && !busy && (
         <div className={css.recovery}>
           A draft may already be in progress.
@@ -208,30 +337,80 @@ export default function PostIdeas({
         </p>
       )}
       {message && <p role="alert">{message}</p>}
-      <div className={css.cards} aria-live="polite">
+      <div className={pick ? css.featured : css.cards} aria-live="polite">
         {visible.map((idea) => {
-          const key =
-            idea.sourceId ?? idea.post ?? idea.starterId ?? idea.topic;
+          const key = idea.sourceId ?? idea.post ?? idea.topic;
           const offerId =
             offer[key] ?? offers.find((x) => x.id === idea.offerId)?.id;
           const sell = idea.intent === "Sell";
           return (
             <article className={css.idea} key={key}>
-              <div className={css.origin}>
-                <span>{idea.origin}</span>
-                {idea.platform}
+              <div className={css.copy}>
+                <div className={css.origin}>
+                  <span>{idea.origin}</span>
+                  {idea.platform} · {idea.intent}
+                </div>
+                <h3>{idea.title}</h3>
+                <p>{idea.detail}</p>
+                {idea.link && (
+                  <a href={idea.link} target="_blank" rel="noreferrer">
+                    View trend source ↗
+                  </a>
+                )}
+                {idea.post &&
+                  (query.get("post") === idea.post ? (
+                    <a href="#results">Review post outcomes →</a>
+                  ) : (
+                    <Link href={"/director?post=" + idea.post + "#results"}>
+                      Review post outcomes →
+                    </Link>
+                  ))}
+                {pick && (
+                  <>
+                    <div className={css.why}>
+                      <strong>Why this post</strong>
+                      <p>{pick.reason}</p>
+                      <strong>
+                        {pick.format === "reel"
+                          ? "Try a reel"
+                          : "Try a carousel"}
+                      </strong>
+                      <p>{pick.evidence}</p>
+                    </div>
+                    <div className={css.switcher}>
+                      <button
+                        className="small secondary"
+                        disabled={disabled}
+                        onClick={() =>
+                          decide(
+                            { key: pick.key, date: day.date, action: "keep" },
+                            day.status === "Kept",
+                          )
+                        }
+                      >
+                        {day.status === "Kept"
+                          ? "Unpin idea"
+                          : "Keep for this day"}
+                      </button>
+                      <button
+                        className="small secondary"
+                        disabled={disabled}
+                        onClick={() =>
+                          decide({
+                            key: pick.key,
+                            date: plan.days[0].date,
+                            action: "skip",
+                          })
+                        }
+                      >
+                        Skip idea
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
-              <h3>{idea.title}</h3>
-              <p>{idea.detail}</p>
-              {idea.post &&
-                (query.get("post") === idea.post ? (
-                  <a href="#results">Review post outcomes →</a>
-                ) : (
-                  <Link href={"/director?post=" + idea.post + "#results"}>
-                    Review post outcomes →
-                  </Link>
-                ))}
               <div className={css.create}>
+                {pick && costControl}
                 {sell &&
                   (offers.length ? (
                     <label>
@@ -256,14 +435,19 @@ export default function PostIdeas({
                       Add an offer for this sales post →
                     </Link>
                   ))}
-                {(["carousel", "reel"] as const).map((kind) => {
+                {(pick?.format === "reel"
+                  ? (["reel", "carousel"] as const)
+                  : (["carousel", "reel"] as const)
+                ).map((kind) => {
                   const Icon = kind === "carousel" ? LayoutGrid : Clapperboard;
                   const tag = key + kind;
                   return (
                     <button
                       key={kind}
                       className={
-                        kind === "carousel" ? "small" : "secondary small"
+                        kind === (pick?.format ?? "carousel")
+                          ? "small"
+                          : "secondary small"
                       }
                       disabled={disabled || (sell && !offerId)}
                       onClick={() => build(idea, kind, tag, offerId)}
@@ -283,6 +467,51 @@ export default function PostIdeas({
           );
         })}
       </div>
+      {!browsing && (
+        <div className={css.note}>
+          <span>
+            {busy === "choice"
+              ? "Saving choice…"
+              : "Keeping an idea saves it here. Schedule it separately in Calendar."}
+          </span>
+          {lastSkip && (
+            <button
+              className="small secondary"
+              disabled={disabled}
+              onClick={() => decide(lastSkip, true)}
+            >
+              Undo last skip
+            </button>
+          )}
+        </div>
+      )}
+      {!browsing && (
+        <details className={css.explainer}>
+          <summary>How this plan works</summary>
+          <p>
+            We aim for {target.Grow} Grow posts to reach new people,{" "}
+            {target.Brand} Brand posts to show your perspective
+            {target.Sell ? " and 2 Sell posts to introduce an offer" : ""} per
+            seven suggestions.{" "}
+            {target.Sell ? (
+              ""
+            ) : (
+              <Link href="/offers">Add an offer to include sales posts.</Link>
+            )}
+          </p>
+          <p>
+            Recent tagged posts and your calendar show what’s missing. We
+            compare past results, look for related topics your team approved or
+            sent back, and pull in recent research and saved ideas. Studio picks
+            fill gaps. Skip hides a suggestion for 30 days.
+          </p>
+          <p>
+            We compare formats after at least three posts of each type on the
+            same platform, each at least a day old with reach of 100 or more.
+            Otherwise we suggest a format based on the idea.
+          </p>
+        </details>
+      )}
       <div className={css.more}>
         <Sparkles size={17} aria-hidden />{" "}
         <span>

@@ -1,5 +1,5 @@
 "use server";
-import { starters } from "@/lib/post-ideas";
+import { starterIdeas } from "@/lib/post-ideas";
 import { draftHooks } from "@/lib/draft-hooks";
 import { openingIssue, keepOpening } from "@/lib/creative-transfer";
 import { learnedOpenings } from "@/lib/voice-patterns";
@@ -76,11 +76,13 @@ export async function createDraft(
     const r = parsed.data;
     if (
       r.starterId &&
-      ((!starters.some((s) => s.id === r.starterId) &&
+      ((!starterIdeas.some((s) => s.starterId === r.starterId) &&
         r.starterId !== "follow-up") ||
         (r.kind !== "carousel" && r.kind !== "reel") ||
         r.count !== 6 ||
-        r.intent !== "Grow" ||
+        r.intent !==
+          (starterIdeas.find((s) => s.starterId === r.starterId)?.intent ??
+            "Grow") ||
         r.sourceId ||
         r.opening ||
         r.spoken ||
@@ -237,6 +239,7 @@ export async function createDraft(
           }))
         : [];
       const base = {
+        director: r.director ?? (r.rewrite ? source?.data.director : undefined),
         story: (r.kind === "carousel" && r.story) || undefined,
         focus: r.focus,
         reference: r.reference ?? source?.data.reference,
@@ -356,6 +359,7 @@ export async function createDraft(
         }),
       );
       revalidatePath("/overview");
+      if (r.director) revalidatePath("/director");
       return { result };
     } catch (error) {
       reportFailure("draft.create", error);

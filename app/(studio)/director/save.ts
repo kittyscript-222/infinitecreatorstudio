@@ -3,7 +3,13 @@ import { z } from "zod";
 import { context } from "@/lib/context";
 import { currentAccount } from "@/lib/account";
 import { intelligence } from "@/lib/db/intelligence";
-import { brain, costForm, observation, outcomes } from "@/lib/intelligence";
+import {
+  decision,
+  brain,
+  costForm,
+  observation,
+  outcomes,
+} from "@/lib/intelligence";
 import { planning } from "@/lib/db/planning";
 import { workspaceLimits } from "@/lib/db/tier";
 import { safePostLink } from "@/lib/trend-signals";
@@ -54,6 +60,21 @@ export async function updateDirector(
           }),
           revision,
         );
+      } else if (input.section === "decisions") {
+        const current = await db.decisions.read();
+        if (current.revision !== revision) return conflict;
+        const entry = decision.parse(input);
+        const next = (current.value ?? []).filter(
+          (d) =>
+            d.key !== entry.key &&
+            !(
+              entry.action === "keep" &&
+              d.action === "keep" &&
+              d.date === entry.date
+            ),
+        );
+        if (!input.remove) next.unshift(entry);
+        saved = await db.decisions.save(next.slice(0, 100), revision);
       } else {
         const access = await workspaceLimits(s.userId, s.id);
         if (!access.automatic) return conflict;

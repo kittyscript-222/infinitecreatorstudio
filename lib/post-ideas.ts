@@ -8,6 +8,7 @@ export type PostIdea = {
   platform: Draft["platform"];
   mode: Draft["mode"];
   intent: Draft["intent"];
+  link?: string;
   sourceId?: string;
   post?: string;
   starterId?: string;
@@ -124,6 +125,58 @@ export const starters = [
     ],
     close: "Bring these questions to your next planning call.",
   },
+  {
+    id: "process",
+    title: "What I check before I share a draft",
+    detail: "Take someone behind the scenes of your final review.",
+    hooks: [
+      "What do you check before you hit publish?",
+      "Try reading your draft with the sound off.",
+      "A last look can save a second edit.",
+    ],
+    beats: [
+      "Read just the opening. Is the subject clear?",
+      "Cover the caption and look at the first frame.",
+      "Find one sentence you could replace with an example.",
+      "Finish by checking what you ask the reader to do.",
+    ],
+    close: "Which check would you add?",
+  },
+  {
+    id: "example",
+    title: "Turn a vague promise into a useful example",
+    detail: "Rewrite one line so a reader can picture exactly what they get.",
+    hooks: [
+      "Can you picture what ‘save time’ looks like?",
+      "Show me the five minutes I get back.",
+      "A small example beats a big promise.",
+    ],
+    beats: [
+      "Start with a phrase like ‘save time’.",
+      "Pick a task someone repeats every morning.",
+      "Show the step they can skip with your approach.",
+      "For example, one saved reply replaces typing directions from scratch.",
+    ],
+    close: "Try it on the first sentence of your bio.",
+  },
+  {
+    id: "boundary",
+    title: "A boundary that makes projects run smoothly",
+    detail:
+      "Explain the reasoning behind a policy that clients see in your process.",
+    hooks: [
+      "Who gets the final say on a draft?",
+      "Five reviewers can give five different answers.",
+      "Agree on this before the first review.",
+    ],
+    beats: [
+      "Name one person to collect feedback.",
+      "Give everyone the same version to review.",
+      "Ask the group to resolve conflicting requests together.",
+      "Use the final list to plan the next revision.",
+    ],
+    close: "How does your team handle conflicting notes?",
+  },
 ];
 
 export const starterIdeas: PostIdea[] = starters.map(
@@ -134,20 +187,44 @@ export const starterIdeas: PostIdea[] = starters.map(
     topic: [title, ...beats].join("\n"),
     starterId: id,
     platform: "Instagram",
-    intent: "Grow",
+    intent: ["voice", "proof", "process", "boundary"].includes(id)
+      ? "Brand"
+      : "Grow",
     mode: "Teach",
   }),
 );
 
 // Use only topics explicitly saved as content pillars. Never turn private
 // Brand Brain notes or customer interviews into proposed public copy.
-export function pillarIdeas(pillars: string[] | null): PostIdea[] {
+export function pillarIdeas(
+  pillars: string[] | null,
+  story = false,
+): PostIdea[] {
   const topics = (pillars ?? [])
     .map((t) => t.trim())
     .filter((t) => t.length >= 2 && t.length <= 80);
   return Array.from(new Set(topics))
     .slice(0, 6)
     .map((topic, i) => {
+      if (story) {
+        const title =
+          [
+            "A decision to make about ",
+            "Two ways to approach ",
+            "Behind the scenes of ",
+          ][i % 3] + topic;
+        const detail =
+          "Show two paths you considered, the tradeoff that mattered and the choice you made.";
+        return {
+          title,
+          detail,
+          topic: title + "\n" + detail,
+          mode: "Story",
+          intent: "Brand",
+          platform: "Instagram",
+          origin: "Your topics",
+        };
+      }
       const [title, detail] = [
         [
           "A first step toward " + topic,

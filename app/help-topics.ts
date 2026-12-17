@@ -46,7 +46,7 @@ export const topics = [
     "/director",
     "Home",
     "Plan with Content Director",
-    "Open Post ideas to see ideas from your content pillars, saved ideas, follow-ups from your own posts and Studio picks. Choose Create carousel or Write reel script. A full draft opens with three hooks. Choose one to change the first slide or spoken line. You can switch hooks without using credits. Open Title tests to compare past results. In Brand Brain, save your reader’s words, stories and objections for the selected profile. You choose whether Claude can use them. Pro and Elite include Watchlist for competitor comparisons and Revenue for recording leads, bookings and outside sales. Elite managers can select a client profile and use Client margin to compare monthly fees and delivery costs.",
+    "Open Post ideas and pick a date. The next seven days reflect your calendar, recent results, Trend Radar research and saved ideas. Keep for this day pins a suggestion. Skip idea hides it for 30 days. Undo last skip restores eligibility. More ideas opens the full list for separate drafts. Confirm a date and time in Calendar to schedule. Choose Create carousel or Write reel script. A full draft opens with three hooks. Choose one to change the first slide or spoken line. You can switch hooks without using credits. Open Title tests to compare past results. In Brand Brain, save your reader’s words, stories and objections for the selected profile. You choose whether Claude can use them. Pro and Elite include Watchlist for competitor comparisons and Revenue for recording leads, bookings and outside sales. Elite managers can select a client profile and use Client margin to compare monthly fees and delivery costs.",
   ],
   [
     "/overview",

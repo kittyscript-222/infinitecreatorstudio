@@ -63,7 +63,14 @@ export const outcomes = z.record(
     external: z.number().min(0).max(1e7),
   }),
 );
+export const decision = z.object({
+  key: z.string().regex(/^[a-f0-9]{64}$/),
+  date: z.iso.date(),
+  action: z.enum(["keep", "skip"]),
+});
+export type Decision = z.infer<typeof decision>;
 export const records = {
+  decisions: z.array(decision).max(100),
   brain,
   watch,
   outcomes,

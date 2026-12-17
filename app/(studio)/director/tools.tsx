@@ -26,7 +26,7 @@ const tools = {
   lab: [
     FilePenLine,
     "Post ideas",
-    "Pick a suggestion and choose a carousel or reel. Your draft opens with three hooks. Select one to use it.",
+    "Select a day to see the recommended post. Keep it, skip it, or draft a carousel or reel with three hooks.",
   ],
   experiments: [
     ChartNoAxesColumn,

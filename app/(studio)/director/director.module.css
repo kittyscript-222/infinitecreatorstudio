@@ -449,3 +449,129 @@
     align-items: flex-start;
   }
 }
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+}
+.board .days button {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 12px 2px;
+  box-shadow: none;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--director-muted);
+  font-size: 13px;
+  border-radius: 13px;
+}
+.days button b {
+  font-size: 16px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.days button small {
+  color: inherit;
+  font-size: 12px;
+}
+.board .days button:hover {
+  border-color: var(--blue);
+}
+.board .days button[aria-pressed="true"] {
+  background: #eef3ff;
+  border-color: var(--blue);
+  color: #234bc6;
+}
+.days button[aria-pressed="true"] b {
+  color: inherit;
+}
+.summary,
+.note,
+.switcher {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.summary,
+.note,
+.board .explainer {
+  font-size: 14px;
+  color: var(--director-muted);
+  line-height: 1.5;
+}
+.summary,
+.note {
+  justify-content: space-between;
+}
+.summary {
+  margin-bottom: 14px;
+}
+.summary strong {
+  color: var(--ink);
+}
+.note {
+  margin: 12px 0 18px;
+}
+.copy {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.featured .idea {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(235px, 29%);
+  align-items: start;
+  gap: clamp(18px, 3cqw, 36px);
+}
+.featured .cost {
+  grid-column: 1/-1;
+  margin: 0 0 8px;
+  gap: 4px;
+}
+.featured .create {
+  margin: 0;
+}
+.featured h3 {
+  font-size: clamp(21px, 2.75cqw, 30px);
+}
+.why {
+  border-left: 3px solid #b4c7ff;
+  padding: 2px 0 2px 14px;
+  font-size: 14px;
+}
+.board .why p {
+  margin: 4px 0 10px;
+  font-size: 14px;
+}
+.board .why p:last-child {
+  margin-bottom: 0;
+}
+@container (max-width:800px) {
+  .featured .idea {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width:550px) {
+  .days {
+    gap: 4px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .board .days button {
+    font-size: 12px;
+    padding: 6px 1px;
+    gap: 2px;
+  }
+  .days button b {
+    font-size: 13px;
+  }
+  .days button small {
+    font-size: 11px;
+  }
+  .summary {
+    gap: 4px;
+  }
+}

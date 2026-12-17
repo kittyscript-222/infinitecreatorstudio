@@ -109,6 +109,62 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
     },
   );
   await t.test(
+    "Director uses real calendar timestamps and only the active account's plans",
+    async () => {
+      const w = await make();
+      const when = new Date(Date.now() + 86400000);
+      await root.query(
+        `insert into content_pieces(workspace_id,kind,intent,title,data,scheduled_for)
+       values ($1,'carousel','Grow','Garden tips','{"brandId":"manual:first"}',$2),
+              ($1,'reel','Brand','Second account','{"brandId":"manual:other"}',$2)`,
+        [w.id, when],
+      );
+      const { items } = await intelligence(
+        w.person.id,
+        w.id,
+        "manual:first",
+      ).activity();
+      assert.equal(items.length, 1);
+      assert.equal(items[0].title, "Garden tips");
+      assert.deepEqual(items[0].scheduled, when);
+      assert.deepEqual(
+        (await intelligence(w.person.id, w.id).activity()).items,
+        [],
+      );
+    },
+  );
+  await t.test(
+    "Director choices stay in one profile and reject concurrent updates",
+    async () => {
+      const db = intelligence(a.person.id, a.id, "manual:first");
+      const value = [
+        { key: "a".repeat(64), date: "2026-04-14", action: "keep" as const },
+      ];
+      assert.ok(await db.decisions.save(value, 0));
+      assert.equal(await db.decisions.save([], 0), false);
+      assert.deepEqual((await db.decisions.read()).value, value);
+      assert.equal(
+        (
+          await intelligence(
+            a.person.id,
+            a.id,
+            "manual:second",
+          ).decisions.read()
+        ).value,
+        null,
+      );
+      assert.equal(
+        (await intelligence(b.person.id, b.id, "manual:first").decisions.read())
+          .value,
+        null,
+      );
+      await assert.rejects(
+        intelligence(b.person.id, a.id, "manual:first").activity(),
+      );
+      assert.deepEqual((await db.activity()).items, []);
+    },
+  );
+  await t.test(
     "Brand Brain isolates profiles, protects workspace access and rejects stale revisions",
     async () => {
       assert.deepEqual(

@@ -118,6 +118,27 @@ export async function agencyFlow(
   }
   assert.equal(await lab.getByRole("textbox").count(), 0);
   const firstCard = lab.getByRole("article").first();
+  const days = lab
+    .getByRole("group", { name: "Seven-day plan" })
+    .getByRole("button");
+  assert.equal(await days.count(), 7);
+  const keep = lab.getByRole("button", { name: "Keep for this day" });
+  const unpin = lab.getByRole("button", { name: "Unpin idea" });
+  const initial = await firstCard.getByRole("heading").innerText();
+  await keep.click();
+  await unpin.waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  await unpin.waitFor();
+  assert.equal(await firstCard.getByRole("heading").innerText(), initial);
+  await unpin.click();
+  await keep.waitFor();
+  await lab.getByRole("button", { name: "Skip idea" }).click();
+  const restore = lab.getByRole("button", { name: "Undo last skip" });
+  await restore.waitFor();
+  assert.notEqual(await firstCard.getByRole("heading").innerText(), initial);
+  await restore.click();
+  await restore.waitFor({ state: "hidden" });
+  await lab.getByRole("button", { name: "More ideas" }).click();
   const original = await firstCard.getByRole("heading").innerText();
   await lab.getByRole("button", { name: "More ideas" }).click();
   const nextIdea = await firstCard.getByRole("heading").innerText();
@@ -130,7 +151,7 @@ export async function agencyFlow(
   await openTool("Brand Brain");
   await openTool("Post ideas");
   assert.equal(await firstCard.getByRole("heading").innerText(), nextIdea);
-  await lab.getByRole("button", { name: "Back to first ideas" }).click();
+  await lab.getByRole("button", { name: "Back to plan" }).click();
   const paid = lab.getByLabel(/Write with Claude/);
   if (await paid.isVisible()) await paid.uncheck();
   await firstCard.getByRole("button", { name: "Create carousel" }).click();
@@ -167,6 +188,15 @@ export async function agencyFlow(
     "select data from content_pieces where id=$1 and workspace_id=$2",
     [new URL(page.url()).pathname.split("/").at(-1), workspace],
   );
+  assert.match(saved.rows[0].data.director.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(
+    (
+      await page
+        .locator('a[href^="/planner?piece="]')
+        .first()
+        .getAttribute("href")
+    )?.includes("date=" + saved.rows[0].data.director.date),
+  );
   assert.equal(saved.rows[0].data.lines[0], "I moved the lamp three feet.");
   await page.getByText("Before you post · Forecast").click();
   await page
@@ -198,6 +228,12 @@ export async function agencyFlow(
       .getByRole("link", { name: "Post ideas" })
       .click();
     const editor = director.locator("#lab");
+    await editor
+      .getByRole("button", { name: /, Draft,/ })
+      .first()
+      .click();
+    await editor.getByRole("link", { name: "Open draft" }).waitFor();
+    await editor.getByRole("button", { name: "More ideas" }).click();
     await editor.getByText("Follow-up", { exact: true }).first().waitFor();
     const chosen = fixtures.rows[0].id;
     assert.equal(await editor.getByText(/I moved the lamp 1[0-9]/).count(), 0);
@@ -295,8 +331,16 @@ export async function agencyFlow(
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.goto(origin + "/director", { waitUntil: "networkidle" });
+  await lab.getByRole("button", { name: "More ideas" }).click();
   await paid.check();
-  await firstCard.getByRole("button", { name: /Write reel script/ }).click();
+  // Account offers and saved ideas can rank before the Claude fixture.
+  const example = lab
+    .getByRole("article")
+    .filter({ hasText: "Better phone videos with one window" });
+  const more = lab.getByRole("button", { name: "More ideas", exact: true });
+  while (!(await example.count()) && (await more.count())) await more.click();
+  assert.equal(await example.count(), 1);
+  await example.getByRole("button", { name: /Write reel script/ }).click();
   await page.waitForURL(/reels\/[0-9a-f-]+$/);
   await hooks.first().waitFor();
   assert.equal(await hooks.count(), 3);

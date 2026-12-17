@@ -5,7 +5,11 @@ import { lint } from "./lint";
 export const intents = ["Grow", "Brand", "Sell"] as const;
 export const kinds = ["trend", "idea", "carousel", "reel"] as const;
 export const platform = ["Instagram", "TikTok"] as const;
+const directorSlot = z
+  .object({ date: z.iso.date(), key: z.string().regex(/^[a-f0-9]{64}$/) })
+  .optional();
 export const requestSchema = z.object({
+  director: directorSlot,
   key: z.uuid(),
   opening: z.string().trim().max(240).optional(),
   account: z.string().max(64).optional(),
@@ -61,6 +65,7 @@ export const styleSchema = z.object({
   size: z.number().int().min(48).max(114),
 });
 export const draftSchema = copySchema.extend({
+  director: directorSlot,
   avatarId: z.uuid().nullable().optional(),
   focus: z.enum(focuses).optional(),
   reference: referenceSchema.optional(),

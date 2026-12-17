@@ -1,3 +1,5 @@
+import { directorPlan } from "@/lib/director-plan";
+
 import PostIdeas from "./post-ideas";
 import { shortlist } from "@/lib/editorial-lab";
 import { pillarIdeas, starterIdeas, type PostIdea } from "@/lib/post-ideas";
@@ -90,6 +92,9 @@ export default async function Director({
     savedIdeas,
     offers,
     balance,
+    trends,
+    activity,
+    feedback,
   ] = await Promise.all([
     db.brain.read(),
     planning(s.userId, s.id).stats(account),
@@ -101,6 +106,9 @@ export default async function Director({
     collection.list("idea", 24, account),
     s.offers(),
     collection.balance(),
+    collection.list("trend", 24, account),
+    db.activity(),
+    db.decisions.read(),
   ]);
   const results = access.automatic
     ? await db.outcomesFor(posts.map((p) => p.id))
@@ -130,13 +138,14 @@ export default async function Director({
       })),
     {},
   ).filter((g) => g.post);
+  const scopedPosts = posts.filter(
+    (p) =>
+      account ||
+      (!p.sourceConnection &&
+        (!p.external || p.external.startsWith("recorded:workspace:"))),
+  );
   const followUps = shortlist(
-    posts.filter(
-      (p) =>
-        account ||
-        (!p.sourceConnection &&
-          (!p.external || p.external.startsWith("recorded:workspace:"))),
-    ),
+    scopedPosts,
     goal,
     now,
     results?.value ?? null,
@@ -148,7 +157,7 @@ export default async function Director({
       count: g.count,
     })),
   )
-    .filter((p) => platform.some((x) => x === p.network))
+    .filter((p) => !p.repeated && platform.some((x) => x === p.network))
     .slice(0, 6)
     .map((p): PostIdea => ({
       title: p.title,
@@ -156,6 +165,13 @@ export default async function Director({
       topic: p.title,
       detail:
         "Turn this topic into a practical checklist. " +
+        (p.orders.length
+          ? "This post led to a tracked order. "
+          : p.outcome?.bookings
+            ? "You recorded bookings for this post. "
+            : p.outcome?.leads
+              ? "You recorded leads for this post. "
+              : "") +
         goal +
         " per reach was " +
         p.value.toFixed(2) +
@@ -187,16 +203,83 @@ export default async function Director({
       intent: d.intent,
       offerId: d.offerId,
     }));
+  const radar = trends
+    .flatMap(({ id, data: d, createdAt }): PostIdea[] => {
+      if (
+        d.brandId !== account ||
+        !d.lines?.[0] ||
+        !platform.includes(d.platform) ||
+        +now - +createdAt > 30 * 86400000
+      )
+        return [];
+      const link = d.links?.find((url) => url.startsWith("https://"));
+      if (!link) return [];
+      return [
+        {
+          title: d.topic.slice(0, 110),
+          topic: d.topic,
+          detail: d.caption.slice(0, 175) + (d.caption.length > 175 ? "…" : ""),
+          origin: "Trend Radar",
+          platform: d.platform,
+          mode: d.mode,
+          intent: d.intent,
+          sourceId: id,
+          offerId: d.offerId,
+          link,
+        },
+      ];
+    })
+    .slice(0, 6);
+  const salesIdeas = offers.slice(0, 3).flatMap((o) =>
+    [
+      [
+        "Who is " + o.name + " for?",
+        "Describe a specific situation where your offer helps. Give someone a way to decide if it fits.",
+      ],
+      [
+        "What happens after you choose " + o.name + "?",
+        "Walk a buyer through the first step and answer one common question before inviting them to reach out.",
+      ],
+    ].map(([title, detail]): PostIdea => ({
+      title,
+      topic: title + "\n" + detail,
+      detail,
+      origin: "Your offer",
+      offerId: o.id,
+      platform: "Instagram",
+      mode: "Teach",
+      intent: "Sell",
+    })),
+  );
   const topics = pillarIdeas(profile.pillars);
+  const stories = pillarIdeas(profile.pillars, true);
   const suggestions = Array.from(
-    { length: Math.max(followUps.length, saved.length, topics.length) },
-    (_, i) => [followUps[i], saved[i], topics[i]],
+    {
+      length: Math.max(
+        followUps.length,
+        saved.length,
+        topics.length,
+        radar.length,
+        salesIdeas.length,
+      ),
+    },
+    (_, i) => [followUps[i], saved[i], radar[i], topics[i], salesIdeas[i]],
   )
     .flat()
     .filter(Boolean);
-  const ideas = [...suggestions, ...starterIdeas].filter(
+  const ideas = [...suggestions, ...stories, ...starterIdeas].filter(
     (idea, i, all) => all.findIndex((x) => x.title === idea.title) === i,
   );
+  const plan = directorPlan({
+    posts: scopedPosts,
+    ideas,
+    activity: activity.items,
+    decisions: feedback.value ?? [],
+    zone: activity.zone,
+    now,
+    goal,
+    canSell: offers.length > 0,
+  });
   const cohort = postCohort(posts, month, results?.value ?? null, sales);
   const tracked = posts.filter(
     (p) => results?.value?.[p.id] || sales.some((g) => g.post?.id === p.id),
@@ -212,7 +295,10 @@ export default async function Director({
               {active ? "@" + active.handle : "All accounts"} · Strategy
             </div>
             <h1>Content Director</h1>
-            <p>Get a carousel or reel script with a caption and three hooks.</p>
+            <p>
+              Choose a day, see why a post fits, then draft a carousel or reel
+              with three hooks.
+            </p>
           </div>
           <Link className="button secondary small" href="/week#director">
             <CalendarDays size={17} aria-hidden />
@@ -228,6 +314,8 @@ export default async function Director({
               user={s.userId}
               account={account}
               ideas={ideas}
+              plan={plan}
+              revision={feedback.revision}
               ai={configured()}
               balance={balance}
               offers={offers.map(({ id, name }) => ({ id, name }))}

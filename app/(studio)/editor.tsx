@@ -421,7 +421,14 @@ export default function Editor({
             >
               Repurpose
             </CreateButton>
-            <Link className="blue" href={"/planner?piece=" + item.id}>
+            <Link
+              className="blue"
+              href={
+                "/planner?piece=" +
+                item.id +
+                (d.director ? "&date=" + d.director.date : "")
+              }
+            >
               Plan post →
             </Link>
             {manager && (

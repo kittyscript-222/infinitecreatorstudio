@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import type { Activity } from "../director-plan";
 import { records } from "../intelligence";
 import { scopedDb } from "./scoped";
 import { limits } from "./tier";
@@ -34,7 +35,7 @@ export function intelligence(user: string, id: string, account?: string) {
           if (
             kind === "costs"
               ? !access.portal
-              : kind !== "brain" && !access.automatic
+              : kind !== "brain" && kind !== "decisions" && !access.automatic
           )
             return false;
           z.number().int().nonnegative().parse(revision);
@@ -64,6 +65,36 @@ where c.workspace_id=${id} and not c.archived and v.learn and h.data->>'avatarId
 (c.data->>'brandId') is not distinct from ${account ?? null}::text
 order by v.created_at desc limit 40`)
         ).rows;
+      }),
+    decisions: table("decisions"),
+    activity: () =>
+      run(async (tx, role) => {
+        if (role === "member") return { zone: "UTC", items: [] };
+        const zone = (
+          await tx.execute<{ timezone: string }>(
+            sql`select timezone from workspaces where id=${id}`,
+          )
+        ).rows[0].timezone;
+        const items = (
+          await tx.execute<
+            Omit<Activity, "scheduled"> & { scheduled: string | null }
+          >(sql`
+        select id,title,kind,intent,review,scheduled_for as scheduled,
+          data->>'topic' as topic,data->'director'->>'key' as key,data->'director'->>'date' as day
+        from content_pieces
+        where workspace_id=${id} and not archived and kind in ('carousel','reel')
+          and (data->>'brandId') is not distinct from ${account ?? null}::text
+          and (scheduled_for between now()-interval '2 days' and now()+interval '8 days'
+            or (created_at >= now()-interval '30 days' and (review in ('approved','changes') or data ? 'director')))
+        order by created_at desc,id`)
+        ).rows;
+        return {
+          zone,
+          items: items.map((a) => ({
+            ...a,
+            scheduled: a.scheduled ? new Date(a.scheduled) : null,
+          })),
+        };
       }),
     brain: table("brain"),
     watch: table("watch"),

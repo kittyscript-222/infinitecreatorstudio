@@ -77,6 +77,11 @@ export function matchOffer<T extends RuleOffer>(text: string, products: T[]) {
       words.includes(" " + cleanKeyword(o.keyword) + " "),
   );
 }
+export function needsHuman(text: string) {
+  return /\b(refunds?|billing dispute|charged twice|chargeback|complaint|lawyer|(?:speak|talk|connect|transfer)(?: me)? (?:with|to) (?:a |an |your )?(?:real )?(?:human|person|manager|agent|representative)|human agent|human please|suicid\w*|self.harm|diagnos\w*|medication)\b/i.test(
+    text,
+  );
+}
 export function replyPlan<T extends RuleOffer>(
   input: Pick<typeof messages.$inferSelect, "channel" | "body" | "sent">,
   lead: Pick<
@@ -100,11 +105,7 @@ export function replyPlan<T extends RuleOffer>(
   if (lead.blocked || isStop(input.body)) reason = "Opted out";
   else if (lead.paused || ["Won", "Closed", "Handoff"].includes(lead.stage))
     reason = "Paused for a person";
-  else if (
-    /\b(refund|chargeback|complaint|lawyer|(?:speak|talk|connect|transfer)(?: me)? (?:with|to) (?:a |an |your )?(?:real )?(?:human|person|agent|representative)|human agent|human please|suicid\w*|self.harm|diagnos\w*|medication)\b/i.test(
-      input.body,
-    )
-  )
+  else if (needsHuman(input.body))
     reason = "Sensitive request. Hand off to a person.";
   else if (!rule.enabled) reason = "Replies are off in Automations";
   else if (lead.turns >= rule.cap) reason = "Reply limit reached";

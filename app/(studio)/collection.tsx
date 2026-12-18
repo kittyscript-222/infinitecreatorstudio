@@ -1,3 +1,4 @@
+import { commercialSignals } from "@/lib/db/commercial";
 import FreshFeed from "./fresh-feed";
 import { evidence } from "@/lib/intelligence";
 import Signals from "./trends/signals";
@@ -72,6 +73,17 @@ export default async function Collection({
       kind === "trend" ? [] : customerProfiles(s.userId, s.id).list(),
       kind === "trend" ? planning(s.userId, s.id).stats(account) : [],
     ]);
+  const now = Date.now();
+  const radarPosts = measured.filter(
+    (post) =>
+      (account ||
+        (!post.sourceConnection &&
+          (!post.external ||
+            post.external.startsWith("recorded:workspace:")))) &&
+      +post.published <= now &&
+      +post.published >= now - 90 * 86400000,
+  );
+  const commercial = await commercialSignals(s, account, radarPosts);
   const winner = expand
     ? (
         await planning(s.userId, s.id).stats(
@@ -181,7 +193,17 @@ export default async function Collection({
         design={kind === "carousel" ? design?.design : undefined}
         saved={saved}
         topical={kind === "trend" ? topicalExamples(p.pillars) : []}
-        winners={evidence(measured, "Engagement", new Date()).map(
+        history={radarPosts.map((post) => {
+          const m = commercial[post.id];
+          return {
+            title: post.title,
+            platform: post.platform,
+            recent: now - +post.published <= 14 * 86400000,
+            converted: !!(m?.orders || m?.external || m?.bookings),
+            lead: !!m?.leads,
+          };
+        })}
+        winners={evidence(radarPosts, "Engagement", new Date()).map(
           (w) => w.top.title,
         )}
         brief={brief}

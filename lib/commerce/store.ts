@@ -161,10 +161,12 @@ export function store(user: string, id: string) {
             currency: string;
             n: number;
           }>(
-            sql`select origin_post as post,sum(amount)::text as amount,currency,count(*)::int as n from purchases where workspace_id=${id} and paid_at is not null and revoked_at is null and origin_post in (${sql.join(
-              ids.map((i) => sql`${i}::uuid`),
-              sql`, `,
-            )}) group by origin_post,currency order by currency`,
+            sql`select origin_post as post,sum(amount)::text as amount,currency,count(*)::int as n from purchases where workspace_id=${id} and paid_at is not null and revoked_at is null
+              and exists (select 1 from post_results p where p.workspace_id=purchases.workspace_id and p.id=purchases.origin_post and p.published<=purchases.paid_at)
+              and origin_post in (${sql.join(
+                ids.map((i) => sql`${i}::uuid`),
+                sql`, `,
+              )}) group by origin_post,currency order by currency`,
           )
         ).rows;
       }),

@@ -40,6 +40,7 @@ function revealBrief(node: HTMLElement | null) {
 export default function Shelf({
   design,
   winners,
+  history,
   topical,
   saved,
   account,
@@ -62,6 +63,7 @@ export default function Shelf({
 }: {
   design?: Design;
   winners: string[];
+  history: import("@/lib/radar-order").RadarHistory;
   topical: import("@/lib/radar-topics").RadarExample[];
   saved: string[];
   account?: string;
@@ -707,6 +709,8 @@ export default function Shelf({
           ai={ai}
           topical={topical}
           winners={winners}
+          past={history}
+          reader={reader}
           pillars={pillars}
           offerNames={offers.map((o) => o.name)}
           workspace={id}

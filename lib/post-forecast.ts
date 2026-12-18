@@ -253,7 +253,17 @@ function backtest(rows: Sample[], compare: typeof similarity) {
     ) < 0;
   const half = Math.floor(tests.length / 2);
   const stable = improved(tests.slice(0, half)) && improved(tests.slice(half));
+  const drifting =
+    tests.length >= 12 &&
+    tests
+      .slice(-6)
+      .reduce(
+        (sum, t) =>
+          sum + Math.abs(t.value - t.y) - 1.1 * Math.abs(t.base - t.y),
+        0,
+      ) > 0;
   const passed =
+    !drifting &&
     stable &&
     tests.length >= 12 &&
     pairs >= 30 &&
@@ -261,6 +271,7 @@ function backtest(rows: Sample[], compare: typeof similarity) {
     mae <= baseline * 0.95 &&
     order >= 0.6;
   return {
+    drifting,
     stable,
     count: tests.length,
     mae,

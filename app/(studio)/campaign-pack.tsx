@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import {
   campaignPack,
   packFiles,
@@ -8,6 +8,7 @@ import {
   type Segment,
   type Adaptation,
 } from "@/lib/campaign-pack";
+import { mixTargets, studioMix } from "@/lib/campaign-studio";
 import { campaignContext, checkVoice } from "@/app/ask";
 import {
   campaignReview,
@@ -38,6 +39,14 @@ export default function Pack({
     [format, filter] = useState(""),
     [note, say] = useState(""),
     [busy, lock] = useState(false);
+  useEffect(() => {
+    const today = new Date();
+    start(
+      new Date(+today - today.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 10),
+    );
+  }, []);
   const [original, remember] = useState<Segment[]>([]);
   const stale = useMemo(
     () =>
@@ -65,7 +74,21 @@ export default function Pack({
   const offer = guide?.offers.find((p) => p.id === plan.offerId);
   function revise(change: Partial<Strategy>) {
     if (pending) return;
-    if (
+    const next = { ...plan, ...change };
+    const changed =
+      next.avatarId !== plan.avatarId || next.offerId !== plan.offerId;
+    const keep = changed
+      ? items.filter((i) => i.kind !== "Conversation" && i.kind !== "Promotion")
+      : items;
+    if (keep.length !== items.length) {
+      if (
+        !confirm(
+          "Changing the audience or offer removes conversation and promotion drafts, including edits, and clears all approvals. Continue?",
+        )
+      )
+        return;
+      filter("");
+    } else if (
       items.some((i) => i.approved) &&
       !confirm(
         "Changing the brief clears export approvals. Keep your text and continue?",
@@ -73,7 +96,7 @@ export default function Pack({
     )
       return;
     configure({ ...plan, ...change });
-    put(items.map((i) => ({ ...i, approved: false })));
+    put(keep.map((i) => ({ ...i, approved: false })));
     record({});
     review({});
     say("");
@@ -198,7 +221,8 @@ export default function Pack({
     if (!item.approved || item.body.trim().length > 1800) return;
     if (
       !pending &&
-      ((plan.intent === "Sell" && !offer) || (plan.avatarId && !reader))
+      (((plan.intent === "Sell" || item.kind === "Promotion") && !offer) ||
+        (plan.avatarId && !reader))
     )
       return say(
         "Load guidance and choose an available offer or reader before adapting.",
@@ -217,12 +241,19 @@ export default function Pack({
             : item.kind === "Story" || item.kind === "Carousel"
               ? "carousel"
               : "idea",
-        direction: { Reel: 1, Carousel: 0, Story: 2, Post: 3, Newsletter: 7 }[
-          item.kind
-        ],
+        direction: {
+          Reel: 1,
+          Carousel: 0,
+          Story: 2,
+          Post: 3,
+          Newsletter: 7,
+          Conversation: 3,
+          Promotion: 3,
+        }[item.kind],
         topic: item.body.trim(),
         count: 7,
         ...adaptationSettings(plan),
+        ...(item.kind === "Promotion" ? { intent: "Sell" as const } : {}),
         ai: paid,
       };
       retry({ index, request });
@@ -559,6 +590,94 @@ export default function Pack({
         >
           {items.length ? "Rebuild drafts" : "Create campaign drafts"}
         </button>
+        <section className="inset fields">
+          <h3>One recording, a full campaign</h3>
+          {guide && (
+            <small>
+              Clip order considers the selected reader, offer and{" "}
+              {guide.leaders.filter((p) => p.platform === plan.platform).length}{" "}
+              strong past posts on {plan.platform}. Your interview notes stay
+              out of the excerpts.
+            </small>
+          )}
+          <p>
+            Build up to 10 reel scripts, 5 carousels, 3 newsletters, 10 stories
+            and 5 conversation starters from distinct clips. Choose Sell and
+            load an offer to include up to 3 promotions. Review every excerpt
+            before export.
+          </p>
+          <button
+            type="button"
+            className="secondary"
+            disabled={
+              !!pending ||
+              !day.safeParse(date).success ||
+              date > "2099-12-31" ||
+              !clips.some((c) => c.text.trim()) ||
+              (plan.intent === "Sell" && !offer) ||
+              !!(plan.avatarId && !reader)
+            }
+            onClick={() => {
+              if (
+                items.length &&
+                !confirm(
+                  "Replace current drafts and approvals with a fresh campaign?",
+                )
+              )
+                return;
+              const mix = studioMix(
+                clips,
+                date,
+                plan,
+                reader,
+                plan.intent === "Sell" ? offer?.name : undefined,
+                guide?.leaders
+                  .filter((p) => p.platform === plan.platform)
+                  .map((p) => p.title),
+              );
+              if (!mix.length) {
+                say("Add captions with at least one complete thought.");
+                return;
+              }
+              review({});
+              remember(clips);
+              record({});
+              put(mix);
+              filter("");
+              search("");
+              selectStatus("");
+              say(
+                "Built " +
+                  mix.length +
+                  " drafts. Short or repeated passages can reduce the mix. Nothing has been sent or scheduled.",
+              );
+            }}
+          >
+            Build full campaign · Free
+          </button>
+          {items.length > 0 && (
+            <div className="actions-inline">
+              {Object.keys(mixTargets).map((k) => {
+                const n = items.filter((i) => i.kind === k).length;
+                return n ? (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    key={k}
+                    aria-pressed={format === k}
+                    onClick={() => {
+                      filter(format === k ? "" : k);
+                      search("");
+                      selectStatus("");
+                    }}
+                  >
+                    {k} · {n}
+                  </button>
+                ) : null;
+              })}
+            </div>
+          )}
+        </section>
         {stale && (
           <p role="alert">
             Your clip selection or captions changed. These drafts still refer to
@@ -778,7 +897,12 @@ export default function Pack({
                             onClick={() => void adapt(i, true)}
                           >
                             Adapt with Claude ·{" "}
-                            {item.kind === "Post" || item.kind === "Newsletter"
+                            {[
+                              "Post",
+                              "Newsletter",
+                              "Conversation",
+                              "Promotion",
+                            ].includes(item.kind)
                               ? costs.idea
                               : costs.carousel}{" "}
                             credits

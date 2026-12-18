@@ -1,5 +1,5 @@
 "use client";
-import { clipNotes, shortlist } from "@/lib/campaign-plan";
+import { clipNotes, clipArc, shortlist } from "@/lib/campaign-plan";
 import Pack from "./campaign-pack";
 import { overlaps } from "@/lib/creative-review";
 import Link from "next/link";
@@ -13,7 +13,12 @@ import {
 } from "@/lib/reel-folder";
 import { download } from "@/lib/render";
 import { omitWord } from "@/lib/edit";
-import { reelStyle } from "@/lib/reel-style";
+import {
+  reelStyle,
+  learnedEdits,
+  styleHistory,
+  ignoredGroups,
+} from "@/lib/reel-style";
 import { storyOptions } from "@/lib/reel-stories";
 import { openings } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
@@ -305,15 +310,31 @@ export default function MomentCuts({
   open: (m: Moment, settings: Job["settings"]) => void;
   onBusy: (b: boolean) => void;
 }) {
+  const [transfers, showTransfers] = useState<string[]>([]);
   const style = useRef<Partial<Job["settings"]> | undefined>(undefined);
   useEffect(() => {
     style.current = undefined;
+    showTransfers([]);
     if (!styleScope) return;
     try {
       const raw = localStorage.getItem(
         "ics:finish:v1:" + styleScope + ":picks",
       );
       if (raw) style.current = reelStyle.parse(JSON.parse(raw));
+      const key = "ics:finish:v1:" + styleScope + ":history";
+      if (!raw && localStorage.getItem(key + ":auto") === "yes") {
+        const rows = styleHistory.parse(
+          JSON.parse(localStorage.getItem(key) ?? "[]"),
+        );
+        const ignored = ignoredGroups.parse(
+          JSON.parse(localStorage.getItem(key + ":ignored") ?? "[]"),
+        );
+        const { change, labels } = learnedEdits(rows, ignored);
+        if (labels.length) {
+          style.current = change;
+          showTransfers(labels);
+        }
+      }
       if (
         localStorage.getItem(
           "ics:finish:v1:" + styleScope + ":history:lockPauses",
@@ -325,6 +346,8 @@ export default function MomentCuts({
           silence: false,
         };
     } catch (error) {
+      style.current = { preservePauses: true, silence: false };
+      showTransfers(["Style unavailable. Keeping pauses"]);
       reportFailure("video.style", error);
     }
   }, [styleScope]);
@@ -760,7 +783,11 @@ export default function MomentCuts({
         </strong>
         <small>
           {stamp(source.duration)} source · {method}
-          {style.current ? " · Profile style" : ""}
+          {transfers.length
+            ? " · " + transfers.join(" · ")
+            : style.current
+              ? " · Profile style"
+              : ""}
         </small>
       </div>
       <p className="hint">
@@ -998,6 +1025,9 @@ export default function MomentCuts({
                 <strong>{c.title}</strong>
                 {signedIn && (c.preview || c.hd) && <Rate area="Edited reel" />}
                 <p className="hint">{c.reason}</p>
+                {c.words.length > 0 && (
+                  <small>{clipArc(candidates[first + i]).note}</small>
+                )}
                 {c.words.length > 0 &&
                   clipNotes(candidates[first + i]).map((note) => (
                     <small key={note}>{note}</small>

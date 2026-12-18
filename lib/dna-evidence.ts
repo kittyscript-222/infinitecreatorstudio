@@ -7,7 +7,7 @@ const day = 86400000;
 // Evaluate one signal on later publications only. Separate platform, medium and age.
 // This is a retrospective test with current engagement totals, not a live forecast.
 export function performanceEvidence(
-  posts: Post[],
+  posts: (Post & { updatedAt?: Date })[],
   goal: Brain["goal"],
   now: Date,
   kind: Format,
@@ -58,6 +58,9 @@ export function performanceEvidence(
       ];
     })
     .sort((a, b) => b.floor - a.floor);
+  // Retrospective comparisons can use current totals. Automated advice needs
+  // evidence that was actually available before each later publication.
+  const checks: boolean[] = [];
   let correct = 0,
     total = 0;
   for (let i = 8; i < rows.length; i++) {
@@ -65,6 +68,39 @@ export function performanceEvidence(
     const earlier = rows
       .slice(0, i)
       .filter((p) => +p.published <= +post.published - day);
+    const known = earlier.filter(
+      (p) =>
+        p.updatedAt &&
+        +p.updatedAt < +post.published &&
+        +p.updatedAt >= +p.published + day,
+    );
+    const pick = tested[0];
+    if (
+      pick &&
+      known.length >= 8 &&
+      post.updatedAt &&
+      +post.updatedAt <= +now &&
+      +post.updatedAt >= +post.published + day
+    ) {
+      const leader = dimensions
+        .flatMap((id) => {
+          const signal = groups(known, features[id].match);
+          return signal?.status === "repeated" ? [{ id, ...signal }] : [];
+        })
+        .sort((a, b) => b.floor - a.floor)[0];
+      if (leader?.id === pick.id && leader.include === pick.include) {
+        const sorted = known.map(metric).sort((a, b) => a - b);
+        const midpoint =
+          (sorted[Math.floor((known.length - 1) / 2)] +
+            sorted[Math.floor(known.length / 2)]) /
+          2;
+        if (metric(post) !== midpoint)
+          checks.push(
+            (features[pick.id].match(post.title) === pick.include) ===
+              metric(post) > midpoint,
+          );
+      }
+    }
     const best = dimensions
       .flatMap((id) => {
         const trend = groups(earlier, features[id].match);
@@ -85,12 +121,37 @@ export function performanceEvidence(
     )
       correct++;
   }
+  const validation = validatePattern(checks);
   return {
+    validation,
+    recommendation: validation.ready ? tested[0] : undefined,
     tested: tested[0],
     total,
     correct,
     size: rows.length,
     tracked: results.length,
     ...totals,
+  };
+}
+
+export function validatePattern(checks: boolean[]) {
+  const window = checks.slice(-24);
+  const hits = window.filter(Boolean).length;
+  const recent = window.slice(-4).filter(Boolean).length;
+  // Lower 95% Wilson bound. Abstain if performance has recently reversed.
+  const n = window.length,
+    z = 1.96,
+    rate = n ? hits / n : 0;
+  const lower = n
+    ? (rate +
+        (z * z) / (2 * n) -
+        z * Math.sqrt((rate * (1 - rate) + (z * z) / (4 * n)) / n)) /
+      (1 + (z * z) / n)
+    : 0;
+  return {
+    hits,
+    count: n,
+    recent,
+    ready: n >= 8 && lower > 0.5 && recent >= 3,
   };
 }

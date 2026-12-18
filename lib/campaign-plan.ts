@@ -78,7 +78,11 @@ export function arrange(items: Adaptation[], first: string, plan: Strategy) {
           n +
           (prior.kind === item.kind ? 5 : 0) * (3 - i) +
           (item.source.some((s) => prior.source.includes(s)) ? 9 : 0) * (3 - i),
-        order.indexOf(item.kind),
+        item.kind === "Conversation"
+          ? 3
+          : item.kind === "Promotion"
+            ? 5
+            : order.indexOf(item.kind),
       );
     let best = 0,
       min = Infinity;
@@ -114,20 +118,23 @@ export function clipNotes(clip: Segment) {
     notes.push("Check the opening for a false start.");
   return notes;
 }
+export function clipArc(c: Segment) {
+  const words = c.text.trim().split(/\s+/);
+  return arc(
+    words.slice(0, 16).join(" "),
+    words.slice(Math.max(1, Math.floor(words.length * 0.55))).join(" "),
+    words.length,
+    c.length,
+  );
+}
 export function shortlist(clips: Segment[]) {
   const matches = overlaps(clips.map((c) => c.text));
   const ranked = clips
     .flatMap((c, i) => {
       const text = c.text.trim();
       if (text.length < 8) return [];
-      const words = text.split(/\s+/);
       const score =
-        arc(
-          words.slice(0, 16).join(" "),
-          words.slice(Math.max(1, Math.floor(words.length * 0.55))).join(" "),
-          words.length,
-          c.length,
-        ).score +
+        clipArc(c).score +
         Number(/[?？0-9]/.test(text.slice(0, 100))) +
         Number(/\b(instead|learned|because|result|changed)\b/i.test(text)) -
         clipNotes(c).length * 3;

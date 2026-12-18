@@ -16,6 +16,7 @@ import { track } from "@/lib/trace";
 import { workspacePage } from "@/lib/site-metadata";
 import { billing } from "@/lib/commerce/plans";
 import {
+  deliveryAlert,
   compareDelivery,
   hasElite,
   productionTask,
@@ -78,6 +79,7 @@ export default async function Agency({
       return {
         account,
         budget: accounts.get(account.id),
+        alert: deliveryAlert(load, !account.manual && !!account.expired, now),
         ...load,
         ...productionTask(load, goal),
       };
@@ -90,11 +92,13 @@ export default async function Agency({
     );
   const filters = {
     all: "All clients",
+    urgent: "Urgent",
     risk: "Needs approval",
     gap: "Below target",
     covered: "On target",
   };
   const focus =
+    params.focus === "urgent" ||
     params.focus === "risk" ||
     params.focus === "gap" ||
     params.focus === "covered"
@@ -103,11 +107,13 @@ export default async function Agency({
   const visible = clients.filter(
     (c) =>
       focus === "all" ||
-      (focus === "risk"
-        ? c.pending > 0
-        : focus === "gap"
-          ? c.gap > 0
-          : c.gap === 0),
+      (focus === "urgent"
+        ? c.alert?.urgent
+        : focus === "risk"
+          ? c.pending > 0
+          : focus === "gap"
+            ? c.gap > 0
+            : c.gap === 0),
   );
   const campaignId = crypto.randomUUID();
   async function create(_: string, form: FormData) {
@@ -359,6 +365,13 @@ export default async function Agency({
             </form>
             <div>
               <h2>Production queue</h2>
+              <Link
+                className="blue"
+                href={"/agency?target=" + goal + "&focus=urgent"}
+              >
+                {clients.filter((c) => c.alert?.urgent).length} urgent ·
+                deadlines within 48 hours, revisions or expired access →
+              </Link>
               <p>
                 The next approval deadline comes first. Choose an action to
                 switch profiles. A planned post still needs to be published.
@@ -374,6 +387,11 @@ export default async function Agency({
                 <input type="hidden" name="profile" value={c.account.id} />
                 <div>
                   <h3>@{c.account.handle}</h3>
+                  {c.alert && (
+                    <p>
+                      <strong>{c.alert.label}</strong>
+                    </p>
+                  )}
                   {c.budget && (
                     <small>
                       {c.budget.lead || "Unassigned"} ·{" "}

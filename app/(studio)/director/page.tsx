@@ -27,6 +27,7 @@ import { copyPatterns, copyMutes, traits } from "@/lib/creative-memory";
 import Memory from "./memory";
 import { formatPatterns } from "@/lib/voice-patterns";
 import { digest } from "@/lib/db/scoped";
+import { commercialRows } from "@/lib/growth-plan";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Shell from "@/app/shell";
@@ -37,8 +38,7 @@ import { intelligence } from "@/lib/db/intelligence";
 import { evidence, margin } from "@/lib/intelligence";
 import { planning } from "@/lib/db/planning";
 import { workspaceLimits } from "@/lib/db/tier";
-import { store } from "@/lib/commerce/store";
-import { attribution } from "@/lib/week";
+import { linkedSales } from "@/lib/db/commercial";
 import { platform } from "@/lib/ai/model";
 import { content } from "@/lib/db/content";
 import { Edit } from "./form";
@@ -106,7 +106,6 @@ export default async function Director({
     posts,
     watch,
     ledger,
-    orders,
     profile,
     savedIdeas,
     offers,
@@ -124,7 +123,6 @@ export default async function Director({
     access.automatic ? db.watch.read() : null,
 
     access.portal && account ? db.costs.read() : null,
-    access.automatic ? store(s.userId, s.id).orders() : [],
     s.profile(),
     collection.list("idea", 24, account),
     s.offers(),
@@ -141,9 +139,10 @@ export default async function Director({
           })
       : undefined,
   ]);
-  const results = access.automatic
-    ? await db.outcomesFor(posts.map((p) => p.id))
-    : null;
+  const [results, sales] = await Promise.all([
+    access.automatic ? db.outcomesFor(posts.map((p) => p.id)) : null,
+    access.automatic ? linkedSales(s.userId, s.id, posts) : [],
+  ]);
   const examples = profile.learnEdits
     ? await content(s.userId, s.id).examples(
         account,
@@ -169,26 +168,26 @@ export default async function Director({
   const refs = watch?.value ?? [];
   const report = ledger?.value?.find((c) => c.month === month);
   const profit = report && margin(report);
-  const sales = attribution(
-    posts,
-    orders
-      .filter((o) => !o.revoked_at)
-      .map((o) => ({
-        id: o.id,
-        label: o.label,
-        origin: o.origin_post,
-        amount: o.amount,
-        currency: o.currency,
-        paid: o.paid_at,
-      })),
-    {},
-  ).filter((g) => g.post);
   const scopedPosts = posts.filter(
     (p) =>
       account ||
       (!p.sourceConnection &&
         (!p.external || p.external.startsWith("recorded:workspace:"))),
   );
+  const leaders = results
+    ? commercialRows(scopedPosts, results.value ?? {}, sales)
+        .filter(
+          ({ metrics: m }) => m.leads || m.bookings || m.orders || m.external,
+        )
+        .sort(
+          ({ metrics: a }, { metrics: b }) =>
+            b.orders - a.orders ||
+            b.bookings - a.bookings ||
+            b.external - a.external ||
+            b.leads - a.leads,
+        )
+        .slice(0, 5)
+    : [];
   const followUps = shortlist(
     scopedPosts,
     goal,
@@ -825,6 +824,58 @@ export default async function Director({
                   and outside sales to date. Studio orders are counted
                   automatically.
                 </p>
+                {leaders.length > 0 && (
+                  <div className="inset fields">
+                    <h3>Which posts brought in business?</h3>
+                    <p className="hint">
+                      Top five by linked orders, then bookings, outside sales
+                      and leads. Totals reflect recorded activity to date. A
+                      linked sale alone can’t prove what caused it.
+                    </p>
+                    {leaders.map(({ post, metrics: m, sales, tracked }) => (
+                      <article key={post.id}>
+                        <strong>{post.title}</strong>
+                        <p>
+                          {post.platform} · {post.reach.toLocaleString("en-US")}{" "}
+                          reached · {m.orders} linked orders
+                          {sales
+                            .map(
+                              (s) =>
+                                " · " +
+                                money(s.amount, s.currency) +
+                                " " +
+                                s.currency,
+                            )
+                            .join("")}
+                        </p>
+                        <p>
+                          {tracked
+                            ? m.leads +
+                              " leads · " +
+                              m.bookings +
+                              " bookings · " +
+                              money(m.external * 100) +
+                              " outside sales"
+                            : "Outside results not recorded"}
+                        </p>
+                        <div className="actions-inline">
+                          <Link
+                            className="blue"
+                            href={"/director?post=" + post.id + "#results"}
+                          >
+                            Review results →
+                          </Link>
+                          <Link
+                            className="blue"
+                            href={"/week?post=" + post.id + "#campaign-topic"}
+                          >
+                            Plan a follow-up →
+                          </Link>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
                 <details open={!!params.month} className={css.month}>
                   <summary>Results by posting month · {month}</summary>
                   <form action="/director#results" className="actions-inline">
@@ -859,9 +910,9 @@ export default async function Director({
                     </p>
                   ))}
                   <small>
-                    Matches up to 50 recent Studio orders to the latest 200
-                    posts by source ID. Outcomes are cumulative, including
-                    orders paid later. Each currency is separate.
+                    Matches paid Studio orders to the latest 200 posts by source
+                    ID. Outcomes are cumulative, including orders paid later.
+                    Each currency is separate.
                   </small>
                 </details>
                 {chosen ? (

@@ -303,3 +303,19 @@ export async function report(
     return { partners, totals, sales, overview };
   });
 }
+
+export function partnerStatement(actor: string) {
+  return db.transaction(async (tx) => {
+    await identify(tx, actor);
+    return (
+      await tx.execute<{
+        period: string;
+        currency: string;
+        sales: string;
+        earned: string;
+        paid: string;
+        first_sales: string;
+      }>(sql`select * from partner_statement() order by period desc,currency`)
+    ).rows;
+  });
+}

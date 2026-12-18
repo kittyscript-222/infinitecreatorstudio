@@ -329,7 +329,7 @@ export async function createDraft(
               new Date(),
               r.kind,
               r.platform,
-            ).tested
+            ).recommendation
           : undefined;
       const signal =
         evidence &&

@@ -1,8 +1,12 @@
 import { AffiliateAvailability } from "@/app/affiliate-availability";
 import { revalidatePath } from "next/cache";
-import { AffiliateForm, CopyLink } from "@/app/affiliate-controls";
+import { AffiliateForm, CopyLink, ShareKit } from "@/app/affiliate-controls";
 import { requireSession } from "@/lib/auth";
-import { applyPartner, myPartner } from "@/lib/commerce/partners";
+import {
+  applyPartner,
+  myPartner,
+  partnerStatement,
+} from "@/lib/commerce/partners";
 import { reportFailure } from "@/lib/failures";
 import { track } from "@/lib/trace";
 import { money } from "@/lib/commerce/store";
@@ -11,6 +15,12 @@ import css from "@/app/affiliate.module.css";
 export default async function Referrals({ userId }: { userId: string }) {
   const rows = await myPartner(userId);
   const partner = rows[0];
+  const statement =
+    partner?.decision === "approved" ? await partnerStatement(userId) : [];
+  const sales = statement.filter((s) => s.period === "30d");
+  const first = sales.reduce((n, s) => n + Number(s.first_sales), 0);
+  const payments = sales.reduce((n, s) => n + Number(s.sales), 0);
+  const history = statement.filter((s) => s.period !== "30d");
   async function apply(form: FormData) {
     "use server";
     return track("action.billing.applyPartner", async () => {
@@ -88,6 +98,7 @@ export default async function Referrals({ userId }: { userId: string }) {
           {partner.active ? (
             <div className="mt-4">
               <CopyLink link={process.env.APP_URL + "/?aff=" + partner.code} />
+              <ShareKit link={process.env.APP_URL + "/?aff=" + partner.code} />
               <p>
                 Include a disclosure when sharing, such as “I earn a commission
                 if you purchase through this link.”
@@ -106,6 +117,35 @@ export default async function Referrals({ userId }: { userId: string }) {
                 {partner.clicks} accepted{" "}
                 {partner.clicks === "1" ? "visit" : "visits"} in 30 days
               </div>
+              <p>
+                {first} first {first === 1 ? "purchase" : "purchases"} ·{" "}
+                {payments} eligible {payments === 1 ? "payment" : "payments"} in
+                30 days. Renewals and earlier visits can contribute to payments.
+              </p>
+              {history.length > 0 && (
+                <details className="inset my-4">
+                  <summary>
+                    Commission and payout history · last 12 months
+                  </summary>
+                  <p>
+                    Months in UTC. Sales reflect refunds and disputes. Payouts
+                    appear in the month the team recorded them.
+                  </p>
+                  {history.map((s) => (
+                    <div key={s.period + s.currency}>
+                      <strong>
+                        {s.period} · {s.currency.toUpperCase()}
+                      </strong>
+                      <p>
+                        {s.sales} eligible{" "}
+                        {s.sales === "1" ? "payment" : "payments"} ·{" "}
+                        {money(Number(s.earned), s.currency)} commission ·{" "}
+                        {money(Number(s.paid), s.currency)} paid
+                      </p>
+                    </div>
+                  ))}
+                </details>
+              )}
               {rows.map((row) =>
                 row.currency ? (
                   <div className={css.stats} key={row.currency}>

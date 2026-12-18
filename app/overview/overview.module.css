@@ -209,3 +209,10 @@
     font-size: 13px;
   }
 }
+.experiment {
+  border-left: 3px solid var(--blue);
+  padding: 8px 14px;
+  margin: 12px 0 20px;
+  font-size: 0.94rem;
+  line-height: 1.6;
+}

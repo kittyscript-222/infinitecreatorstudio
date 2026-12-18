@@ -611,6 +611,12 @@ export async function campaignContext(input: unknown) {
         s.role === "member" ? null : db.brain.read(),
       ]);
       const goal = notes?.value?.goal ?? "Engagement";
+      const measured = posts.filter(
+        (p) =>
+          account ||
+          (!p.sourceConnection &&
+            (!p.external || p.external.startsWith("recorded:workspace:"))),
+      );
       const patterns =
         s.role !== "member" && profile.learnEdits
           ? formatPatterns(
@@ -626,7 +632,11 @@ export async function campaignContext(input: unknown) {
             count,
             total,
           })),
-          experiments: comparisons(posts, goal, new Date()),
+          experiments: comparisons(measured, goal, new Date()),
+          leaders: evidence(measured, goal, new Date()).map((w) => ({
+            platform: w.top.platform,
+            title: w.top.title,
+          })),
           people: people.map(({ id, name, answers }) => ({
             id,
             name,

@@ -122,3 +122,37 @@ export function forecast(
       fresh * minutes.create,
   };
 }
+
+export function deliveryAlert(load: Load, expired: boolean, now: Date) {
+  const hours = load.deadline
+    ? (Date.parse(load.deadline.at) - +now) / 3600000
+    : Infinity;
+  if (hours <= 48) {
+    const task =
+      load.deadline?.stage === "review"
+        ? "Get approval"
+        : load.deadline?.stage === "changes"
+          ? "Resolve revisions"
+          : "Finish the draft";
+    return {
+      urgent: true,
+      label:
+        (hours <= 0 ? "Overdue" : hours <= 24 ? "Due in 24h" : "Due in 48h") +
+        " · " +
+        task +
+        " or move the date.",
+    };
+  }
+  if (expired)
+    return { urgent: true, label: "Reconnect Instagram before publishing." };
+  if (load.changes)
+    return {
+      urgent: true,
+      label: "Revisions requested. Return changes for approval.",
+    };
+  if (load.pending)
+    return {
+      urgent: false,
+      label: "Check approval before the next planned date.",
+    };
+}

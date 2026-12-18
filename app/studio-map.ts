@@ -1,18 +1,33 @@
 // The same destinations power the rail, tool finder and contextual shortcuts.
 export const studioGroups = [
-  ["Home", ["overview", "director", "review"]],
+  ["Today", ["overview", "director"]],
+  ["Discover", ["trends", "ideas"]],
+  ["Create", ["week", "carousels", "reels", "library", "content"]],
+  ["Publish", ["planner", "review"]],
   [
-    "Create",
-    ["week", "trends", "ideas", "carousels", "reels", "library", "content"],
+    "Grow",
+    [
+      "agents",
+      "pipeline",
+      "campaigns",
+      "audience",
+      "automations",
+      "offers",
+      "store",
+    ],
   ],
-  ["Calendar", ["planner"]],
-  ["Inbox", ["agents", "pipeline"]],
-  ["Grow", ["performance"]],
-  ["Email marketing", ["campaigns", "audience"]],
-  ["Business", ["agency", "offers", "store", "automations"]],
+  ["Analytics", ["performance"]],
   [
     "Settings",
-    ["instagram", "onboarding", "design", "customers", "team", "billing"],
+    [
+      "agency",
+      "instagram",
+      "onboarding",
+      "design",
+      "customers",
+      "team",
+      "billing",
+    ],
   ],
 ] as const;
 type Key = (typeof studioGroups)[number][1][number];

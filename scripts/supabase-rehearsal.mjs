@@ -91,8 +91,16 @@ try {
   await assert.rejects(client.query("SELECT * FROM public.my_partner()"), {
     code: "42501",
   });
+  await assert.rejects(
+    client.query("SELECT * FROM public.partner_statement()"),
+    { code: "42501" },
+  );
   // Only exercise grant drift inside this disposable database.
   for (const [change, restore] of [
+    [
+      "grant execute on function public.partner_statement() to authenticated",
+      "revoke execute on function public.partner_statement() from authenticated",
+    ],
     [
       "grant execute on function public.apply_partner(text) to authenticated",
       "revoke execute on function public.apply_partner(text) from authenticated",

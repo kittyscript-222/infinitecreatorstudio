@@ -12,7 +12,7 @@ const dismissed = new Set<string>();
 const guide = [
   [
     "Welcome to your studio",
-    "Start with one post. You can create and export it without connecting Instagram. Use My studio to pick the right workspace and profile before you begin.",
+    "Pick a suggestion on Today or find an example in Discover. You can create and export it without connecting Instagram. Use My studio to pick the right workspace and profile before you begin.",
   ],
   [
     "Make it sound like you",
@@ -24,7 +24,7 @@ const guide = [
   ],
   [
     "Review before you share",
-    "Save your draft and open Review & history for feedback. Use Calendar to plan a date. Export the finished file to post yourself. You can reopen this guide anytime with the question mark.",
+    "Save your draft and open Review & history for feedback. In Publish, plan a date and export your post. Use Grow for conversations and Analytics to see which posts worked. Reopen this guide anytime with the question mark.",
   ],
 ] as const;
 const starts = [

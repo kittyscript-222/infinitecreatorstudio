@@ -12,6 +12,7 @@ import Link from "next/link";
 import { context } from "@/lib/context";
 import { inbox, live } from "@/lib/db/inbox";
 import { content } from "@/lib/db/content";
+import { conversationAdvice } from "@/lib/client-insights";
 import { replyPlan, stages, writeReply } from "@/lib/agent";
 import { configured } from "@/lib/ai/provider";
 import { notFound, redirect } from "next/navigation";
@@ -128,6 +129,7 @@ export default async function Page({
   )
     redirect("/agents");
   const { lead, thread, incoming, attempt } = detail || {};
+  const suggestion = conversationAdvice(thread ?? []);
   const brief = handoff(thread ?? []);
   const plan =
     lead && incoming ? replyPlan(incoming, lead, products, rule) : undefined;
@@ -251,6 +253,7 @@ export default async function Page({
           p.voiceSummary || "",
           fetch,
           notes,
+          conversationAdvice(row.thread),
         );
         if (await ledger.finishReply(job, row.incoming.id)) return { text };
       } catch (failure) {
@@ -451,6 +454,12 @@ export default async function Page({
               )}
               {lead.turns} of {rule.cap} replies
             </div>
+            {suggestion && (
+              <p className="inset">
+                <strong>Review cue · </strong>
+                {suggestion}
+              </p>
+            )}
             <details className="inset">
               <summary>Conversation handoff</summary>
               {brief.latest ? (

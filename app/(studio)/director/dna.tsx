@@ -207,6 +207,26 @@ function Evaluation({
                     r.tested.advice
                   : "No pattern has held up in both earlier and later posts yet."}
               </p>
+              {r.tested && (
+                <div className="inset">
+                  <strong>
+                    {r.validation.ready
+                      ? "Eligible for draft guidance"
+                      : "Observation only"}
+                  </strong>
+                  <p>
+                    {r.validation.hits} of {r.validation.count} dated checks
+                    matched this pattern. Each check only uses results measured
+                    before the next post. Guidance requires at least eight
+                    checks, a conservative success estimate above 50%, and three
+                    matches in the latest four.
+                  </p>
+                  <small>
+                    Creative DNA settings and your explicit preferences take
+                    priority.
+                  </small>
+                </div>
+              )}
               {r.total > 0 && (
                 <p>
                   Earlier patterns correctly placed {r.correct} of {r.total}{" "}

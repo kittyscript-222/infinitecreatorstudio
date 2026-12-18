@@ -6,6 +6,8 @@ export const kinds = [
   "Post",
   "Newsletter",
   "Story",
+  "Conversation",
+  "Promotion",
 ] as const;
 type Kind = (typeof kinds)[number];
 export type Adaptation = {
@@ -28,7 +30,11 @@ function sentences(text: string) {
     .map((s) => s.trim())
     .filter(Boolean);
 }
-export function campaignPack(clips: Segment[], start: string) {
+export function campaignPack(
+  clips: Segment[],
+  start: string,
+  balanced = false,
+) {
   const items: Adaptation[] = [];
   const seen = new Set<string>();
   const usable = clips
@@ -84,8 +90,15 @@ export function campaignPack(clips: Segment[], start: string) {
         group.map((c) => c.i),
       );
   }
-  for (let j = 0; j < chronological.length && j < 18; j += 6) {
-    const group = chronological.slice(j, j + 6);
+  const perLetter = balanced
+    ? Math.min(6, Math.max(2, Math.ceil(chronological.length / 3)))
+    : 6;
+  for (
+    let j = 0;
+    j < chronological.length && j < perLetter * 3;
+    j += perLetter
+  ) {
+    const group = chronological.slice(j, j + perLetter);
     if (group.length < 2) break;
     const subject = storyBeats(group[0].lines).first.text;
     add(
@@ -135,7 +148,9 @@ export function packFiles(
         item.kind,
         name,
         ranges.join(" / "),
-        ...(plan ? [plan.intent, plan.platform] : []),
+        ...(plan
+          ? [item.kind === "Promotion" ? "Sell" : plan.intent, plan.platform]
+          : []),
       ].join(",");
     });
   if (schedule.length)

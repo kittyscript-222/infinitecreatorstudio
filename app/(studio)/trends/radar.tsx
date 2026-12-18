@@ -176,6 +176,8 @@ export default function RadarIndex({
   workspace,
   account,
   winners,
+  past,
+  reader,
   pillars,
   offerNames,
   saved,
@@ -188,6 +190,8 @@ export default function RadarIndex({
   topical: RadarExample[];
   account?: string;
   winners: string[];
+  past: import("@/lib/radar-order").RadarHistory;
+  reader: string;
   pillars: string[];
   offerNames: string[];
   saved: string[];
@@ -255,6 +259,8 @@ export default function RadarIndex({
       winners,
       pillars,
       offerNames,
+      history: past,
+      reader,
     });
     const other = history.filter((id) => !pool.some((c) => c.id === id));
     fallback.current = [...other, ...next.history].slice(-150);
@@ -347,7 +353,13 @@ export default function RadarIndex({
     cards.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   const matches =
     order === "personal"
-      ? preferences(all, marks, hidden, { winners, pillars, offerNames })
+      ? preferences(all, marks, hidden, {
+          winners,
+          pillars,
+          offerNames,
+          history: past,
+          reader,
+        })
       : null;
   if (matches)
     cards.sort(
@@ -498,8 +510,10 @@ export default function RadarIndex({
           hidden.length ||
           winners.length ||
           pillars.length ||
-          offerNames.length
-            ? "Sorted by saved and dismissed examples, content pillars, offers and topics from above-median engagement leaders."
+          offerNames.length ||
+          past.length ||
+          reader
+            ? "Ranked using your saves, dismissals, audience, topics and offers. Past engagement and recorded outcomes can lift a topic. Recent repeats move down."
             : "Save or dismiss examples to personalise this order."}
         </p>
       )}

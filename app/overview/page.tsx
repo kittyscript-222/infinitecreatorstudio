@@ -1,3 +1,5 @@
+import { commercialSignals } from "@/lib/db/commercial";
+import { growthPlan } from "@/lib/growth-plan";
 import { intelligence } from "@/lib/db/intelligence";
 import { evidence } from "@/lib/intelligence";
 import { strategy } from "@/lib/strategy";
@@ -49,6 +51,7 @@ export default async function Overview() {
     memory,
     qualified,
     handoffs,
+    offers,
   ] = await Promise.all([
     s.profile(),
     db.dashboard(now, account),
@@ -65,6 +68,7 @@ export default async function Overview() {
     s.role === "member" || active?.manual
       ? []
       : inbox(s.userId, s.id, connection).list("Handoff", "", 0, 5),
+    s.offers(),
   ]);
   const { drafts, week, planned, total, approved, firstApproved, totals } =
     summary;
@@ -88,18 +92,33 @@ export default async function Overview() {
     };
   });
   const empty = days.slice(1).find((d) => !d.posts);
-  const recommendation = strategy(posts, now);
+  const scoped = posts.filter(
+    (p) =>
+      account ||
+      (!p.sourceConnection &&
+        (!p.external || p.external.startsWith("recorded:workspace:"))),
+  );
+  const recommendation = strategy(scoped, now);
   const strongest = recommendation?.winner;
   const goal = memory?.value?.goal ?? "Engagement";
-  const signal = evidence(posts, goal, now)[0];
+  const signal = evidence(scoped, goal, now)[0];
+  const action = growthPlan(
+    scoped,
+    await commercialSignals(s, account, scoped),
+    goal,
+    now,
+    offers.length === 1 ? offers[0] : undefined,
+  );
+  const reader =
+    memory?.value?.audience || profile.audienceName || profile.audienceSummary;
   const tasks = [
     ...(handoffs.length
       ? [
           {
             icon: MessagesSquare,
-            title: "Conversations need a reply",
+            title: "A conversation needs a human reply",
             action: "Open inbox",
-            url: "/agents?stage=Handoff",
+            url: "/agents?stage=Handoff&lead=" + handoffs[0].id,
           },
         ]
       : []),
@@ -109,11 +128,11 @@ export default async function Overview() {
             icon: MessagesSquare,
             title: "Qualified leads to review",
             action: "Review next steps",
-            url: "/agents?stage=Qualified",
+            url: "/agents?stage=Qualified&lead=" + qualified[0].id,
           },
         ]
       : []),
-    ...(signal
+    ...(signal && signal.top.id !== action?.source
       ? [
           {
             icon: Sparkles,
@@ -185,7 +204,9 @@ export default async function Overview() {
             icon: Radar,
             title: ideas
               ? ideas + (ideas === 1 ? " idea" : " ideas") + " ready to use"
-              : "Find your first idea",
+              : scoped.length
+                ? "Look for a fresh angle"
+                : "Find your first idea",
             action: ideas ? "Idea Bank" : "Trend Radar",
             url: ideas ? "/ideas" : "/trends",
           },
@@ -241,7 +262,12 @@ export default async function Overview() {
       <div className={styles.focus}>
         <section>
           <h2>
-            {!total && !plans.length && !handoffs.length && !queue.total
+            {!total &&
+            !plans.length &&
+            !handoffs.length &&
+            !queue.total &&
+            !qualified.length &&
+            !scoped.length
               ? "Start with an idea"
               : "Today’s priorities"}
           </h2>
@@ -269,11 +295,36 @@ export default async function Overview() {
         </section>
         <section className={styles.suggestion}>
           <div className="eyebrow blue">
-            {strongest
-              ? "Today’s draft · " + recommendation?.format
-              : "Suggested next step"}
+            {action
+              ? "Today’s brief · " + action.seed.format
+              : strongest
+                ? "Today’s draft · " + recommendation?.format
+                : "Suggested next step"}
           </div>
-          {strongest && recommendation ? (
+          {action ? (
+            <>
+              <h2>{action.heading}</h2>
+              <p>{action.why}</p>
+              {reader && (
+                <p>
+                  <strong>For </strong>
+                  {reader}
+                </p>
+              )}
+              <div className={styles.experiment}>{action.test}</div>
+              <CreateButton seed={action.seed}>
+                Open prepared brief <ArrowUpRight size={16} />
+              </CreateButton>
+              {action.source && (
+                <Link
+                  className="blue"
+                  href={"/week?post=" + action.source + "#campaign-topic"}
+                >
+                  Plan a 30-day campaign →
+                </Link>
+              )}
+            </>
+          ) : strongest && recommendation ? (
             <>
               <h2>{strongest.title}</h2>
               <p>

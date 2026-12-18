@@ -1,3 +1,4 @@
+import { isStop, needsHuman } from "./reply-rules";
 const topics = [
   [
     "Price",
@@ -87,4 +88,46 @@ export function objectionMatches(
     .filter((x) => x.score >= 2)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
+}
+
+export function conversationAdvice(thread: Parameters<typeof handoff>[0]) {
+  const ordered = thread.slice().sort((a, b) => +b.sent - +a.sent);
+  const incoming = ordered.filter((m) => m.state === "inbound");
+  const last = incoming[0];
+  if (!last) return;
+  if (isStop(last.body)) return "Opt-out request. Leave replies off.";
+  if (needsHuman(last.body))
+    return "Sensitive request. A person should review this conversation.";
+  if (
+    ordered.some(
+      (m) =>
+        m.sent >= last.sent &&
+        ["sent", "verified", "sending", "unknown"].includes(m.state),
+    )
+  )
+    return "A reply was sent or attempted. Verify it in Instagram before following up.";
+  const topic = topics.find(([, re]) => re.test(last.body));
+  const repeated =
+    topic && incoming.slice(1).some((m) => topic[1].test(m.body));
+  const repeat = repeated
+    ? topic[0] + " came up again. Check what was already answered. "
+    : "";
+  if (topic?.[0] === "Price")
+    return (
+      repeat +
+      "Confirm the current price and what it covers. Only use approved terms."
+    );
+  if (topic?.[0] === "Timing")
+    return repeat + "Check availability before suggesting a date.";
+  if (topic?.[0] === "Fit")
+    return repeat + "Check their goal against the offer requirements.";
+  if (
+    /\b(how (?:can|do) i (?:book|buy|enroll|sign up)|ready to (?:book|buy|join)|send (?:me )?(?:the )?link)\b/i.test(
+      last.body,
+    )
+  )
+    return "They asked about the next step. Confirm the offer and use its approved booking or purchase details.";
+  return last.body.includes("?")
+    ? "Answer the latest question before suggesting a next step."
+    : undefined;
 }

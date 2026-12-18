@@ -10,7 +10,6 @@ import {
   CalendarDays,
   ChartColumn,
   MessageSquare,
-  Mail,
   Compass,
   FolderOpen,
   LogOut,
@@ -39,9 +38,16 @@ const primary = [
     "Grow",
     "/agents",
     MessageSquare,
-    ["/performance", "/pipeline", "/automations", "/offers", "/store"],
+    [
+      "/pipeline",
+      "/audience/campaigns",
+      "/audience",
+      "/automations",
+      "/offers",
+      "/store",
+    ],
   ],
-  ["Email marketing", "/audience/campaigns", Mail, ["/audience"]],
+  ["Analytics", "/performance", ChartColumn, []],
 ] as const;
 const auxiliary = [
   "/agency",
@@ -110,7 +116,7 @@ export default async function Shell({
               <Icon />
               {label}
             </Link>
-            {selected && sub.length > 0 && (
+            {selected && sub.some((href) => href !== url) && (
               <div className="nav-group">
                 {sub
                   .filter(

@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import {
   applyPartner,
   myPartner,
+  partnerStatement,
   managePartner,
   report,
   affiliate,
@@ -94,6 +95,17 @@ test("affiliate applications, consent, isolated reporting and admin-only decisio
   assert.equal(eligible.commission, 1981);
   assert.equal((await myPartner(actor))[0].owed, "1981");
   assert.deepEqual(await myPartner(buyer.person.id), []);
+  assert.deepEqual(await partnerStatement(buyer.person.id), []);
+  const recent = async () =>
+    (await partnerStatement(actor)).find((s) => s.period === "30d");
+  assert.deepEqual(await recent(), {
+    period: "30d",
+    currency: "usd",
+    sales: "1",
+    first_sales: "1",
+    paid: "0",
+    earned: "1981",
+  });
   const buyerDb = scopedDb(buyer.person.id, buyer.id);
   assert.equal(
     (
@@ -138,4 +150,22 @@ test("affiliate applications, consent, isolated reporting and admin-only decisio
     "void",
   );
   assert.equal((await myPartner(actor))[0].owed, "0");
+  assert.equal(await recent(), undefined);
+  const paid = await purchase(buyer.id);
+  await purchase(buyer.id);
+  await root.query(
+    "update sales set status='paid',paid_amount=commission,settled_at=now() where id=$1",
+    [paid.id],
+  );
+  assert.deepEqual(await recent(), {
+    period: "30d",
+    currency: "usd",
+    sales: "2",
+    first_sales: "1",
+    paid: "1981",
+    earned: "3962",
+  });
+  await root.query("update sales set disputed=true where id=$1", [paid.id]);
+  assert.equal((await recent())?.paid, "1981");
+  assert.equal((await recent())?.earned, "1981");
 });

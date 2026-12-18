@@ -758,6 +758,19 @@ export async function agencyFlow(
   const archive = page.waitForEvent("download");
   await gallery.getByRole("button", { name: /Export approved drafts/ }).click();
   assert.equal((await archive).suggestedFilename(), "campaign-drafts.zip");
+  page.once("dialog", (dialog) => dialog.accept());
+  await gallery.getByRole("button", { name: /Build full campaign/ }).click();
+  await gallery
+    .getByText(/Nothing has been sent or scheduled/)
+    .first()
+    .waitFor();
+  await gallery.getByRole("button", { name: /^Reel · [0-9]+$/ }).click();
+  assert.equal(
+    await gallery
+      .getByRole("button", { name: /Export approved drafts/ })
+      .isDisabled(),
+    true,
+  );
   console.log(
     "Recording campaign, voice review, recovery and approval export passed",
   );

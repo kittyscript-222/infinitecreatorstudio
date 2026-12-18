@@ -1,3 +1,17 @@
+export type RadarHistory = {
+  title: string;
+  platform: string;
+  recent: boolean;
+  converted: boolean;
+  lead: boolean;
+}[];
+type RadarProfile = {
+  winners: string[];
+  pillars: string[];
+  offerNames: string[];
+  history?: RadarHistory;
+  reader?: string;
+};
 type Topic = { id: string; platform: string; intent: string; title: string };
 const themes = (c: Topic) =>
   new Set(
@@ -27,7 +41,7 @@ export function preferences(
   all: Topic[],
   marks: Set<string>,
   hidden: string[],
-  profile?: { winners: string[]; pillars: string[]; offerNames: string[] },
+  profile?: RadarProfile,
 ) {
   const saved = new Set([...marks].map((m) => m.slice(0, m.lastIndexOf(":"))));
   const dismissed = new Set(hidden);
@@ -40,6 +54,7 @@ export function preferences(
     }));
   const pools = (
     [
+      ["Audience", profile?.reader ? [profile.reader] : [], 2],
       ["Strong post", profile?.winners, 4],
       ["Content pillar", profile?.pillars, 3],
       ["Offer", profile?.offerNames, 2],
@@ -54,6 +69,10 @@ export function preferences(
       title: entries?.join(" ") ?? "",
     }),
   }));
+  const history = (profile?.history ?? []).map((p) => ({
+    ...p,
+    words: themes({ ...p, id: "", intent: "" }),
+  }));
   return new Map(
     all.map((c) => {
       let score = 0;
@@ -65,6 +84,28 @@ export function preferences(
           fit.push(pool.label + " match · " + term);
           score += pool.weight;
         }
+      }
+      const related = history.filter((p) => {
+        if (c.platform !== p.platform) return false;
+        const shared = [...words].filter((w) => p.words.has(w)).length;
+        return (
+          shared >= 2 &&
+          shared / Math.max(1, Math.min(p.words.size, words.size)) >= 0.5
+        );
+      });
+      const recent = related.filter((p) => p.recent).length;
+      const converted = related.filter((p) => p.converted).length;
+      const leads = related.filter((p) => p.lead).length;
+      if (converted >= 2) {
+        score += c.intent === "Sell" ? 6 : 3;
+        fit.push(converted + " similar posts with bookings or sales");
+      } else if (leads >= 2) {
+        score += 2;
+        fit.push(leads + " similar posts with leads");
+      }
+      if (recent >= 2) {
+        score -= Math.min(8, 2 * recent);
+        fit.push(recent + " similar posts in 14 days · try a new angle");
       }
       const reasons = new Set<string>();
       for (const s of samples) {
@@ -102,7 +143,7 @@ export function discoveryOrder(
   history: string[],
   marks: Set<string>,
   hidden: string[],
-  profile: { winners: string[]; pillars: string[]; offerNames: string[] },
+  profile: RadarProfile,
 ) {
   const scores = preferences(pool, marks, hidden, profile);
   const saved = new Set([...marks].map((m) => m.split(":")[0]));

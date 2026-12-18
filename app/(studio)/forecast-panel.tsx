@@ -255,6 +255,13 @@ export default function ForecastPanel({
                       using openings vs {number(test.baseline)} using the
                       median.
                     </p>
+                    {test.drifting && (
+                      <p>
+                        Opening predictions missed by over 10% more than the
+                        median on the latest six checks. Using the median until
+                        accuracy recovers.
+                      </p>
+                    )}
                     {test.pairs > 0 && (
                       <p>
                         Relative order · {Math.round(test.order * 100)}% across{" "}

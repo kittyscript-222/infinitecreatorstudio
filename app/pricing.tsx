@@ -39,11 +39,13 @@ export default function Pricing({
                   month
                 </li>
                 <li>Brand Brain and Content Director</li>
-                <li>AI video editing</li>
+                <li>AI video editing and multi-format campaigns</li>
                 {plan.automatic && (
-                  <li>Competitor tracking and post revenue</li>
+                  <li>Competitor tracking and post revenue insights</li>
                 )}
-                {key === "ELITE_MONTH" && <li>Client profitability</li>}
+                {key === "ELITE_MONTH" && (
+                  <li>Client profitability and deadline alerts</li>
+                )}
                 {plan.automatic && <li>Advanced Instagram automations</li>}
                 {key === "ELITE_MONTH" && (
                   <>

@@ -249,6 +249,11 @@ export default function DNAStudio({
   const active = useDnaTab();
   const [kind, choose] = useState<Format>("reel");
   const [report, setReport] = useState<Example[] | null>();
+  // A server action may resolve before React commits the refreshed server tree.
+  // Keep the acknowledged revision and content together for an immediate next save.
+  const [acknowledged, confirmSave] = useState(saved);
+  const currentVersion =
+    acknowledged.revision > saved.revision ? acknowledged : saved;
   const [optimistic, pending] = useState<DNA>();
   const [tone, setTone] = useState<keyof typeof toneHints | "">("");
   const [busy, wait] = useState(false);
@@ -281,7 +286,7 @@ export default function DNAStudio({
     };
   }, [active, workspace, account, retry]);
   if (!active) return null;
-  const dna = optimistic ?? saved.value ?? dnaSchema.parse({});
+  const dna = optimistic ?? currentVersion.value ?? dnaSchema.parse({});
   const p = fingerprint(dna, kind, edits);
   const target = commonQuestion(counts);
   const rows = report?.filter((r) => r.latest.kind === kind) ?? [];
@@ -305,7 +310,7 @@ export default function DNAStudio({
       return false;
     }
     const form = new FormData();
-    form.set("revision", String(saved.revision));
+    form.set("revision", String(currentVersion.revision));
     form.set("section", "dna");
     form.set("dna", JSON.stringify(parsed.data));
     pending(parsed.data);
@@ -313,6 +318,11 @@ export default function DNAStudio({
     tell("Saving…");
     try {
       const result = await updateDirector(workspace, account, form);
+      if (result === "Saved")
+        confirmSave({
+          revision: currentVersion.revision + 1,
+          value: parsed.data,
+        });
       tell(result === "Saved" ? confirmation : result);
       return result === "Saved";
     } catch (e) {
@@ -409,8 +419,8 @@ export default function DNAStudio({
           <div className={css.heading}>
             <h2>Personalization</h2>
             <small>
-              {saved.revision
-                ? "Saved version " + saved.revision
+              {currentVersion.revision
+                ? "Saved version " + currentVersion.revision
                 : "Off by default"}
             </small>
           </div>

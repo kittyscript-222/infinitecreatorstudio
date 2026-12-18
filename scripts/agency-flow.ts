@@ -438,15 +438,35 @@ export async function agencyFlow(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
-  if (process.env.DIRECTOR_SHOTS)
-    await page.screenshot({ path: ".local/dna-mobile.png", fullPage: true });
-  await page.getByLabel("Use Creative DNA for new AI posts").check();
-  await page.getByText("Creative DNA enabled.", { exact: true }).waitFor();
+  // No screenshot or artificial pause between successive saves.
+  const personalize = page.getByLabel("Use Creative DNA for new AI posts");
+  const waitForSetting = async (enabled: boolean) => {
+    const message = enabled ? "Creative DNA enabled." : "Creative DNA paused.";
+    const result = page
+      .locator('[role="status"]:visible')
+      .filter({
+        hasText:
+          /Creative DNA (enabled|paused)|Settings or access changed|Check your entries|Account changed|Couldn’t confirm/,
+      });
+    await result.waitFor();
+    assert.equal(await result.textContent(), message);
+    assert.equal(await personalize.isChecked(), enabled);
+  };
+  await personalize.check();
+  await waitForSetting(true);
+  await personalize.uncheck();
+  await waitForSetting(false);
+  await personalize.check();
+  await waitForSetting(true);
   await page.reload({ waitUntil: "networkidle" });
   assert.ok(
     await page.getByLabel("Use Creative DNA for new AI posts").isChecked(),
   );
   await page.getByText(/Reject an opening · 1/).waitFor();
+  await page.getByText("Saved version 5", { exact: true }).waitFor();
+  await page.getByText(/Review your choices · 1/).waitFor();
+  if (process.env.DIRECTOR_SHOTS)
+    await page.screenshot({ path: ".local/dna-mobile.png", fullPage: true });
   await page.locator("#dna").getByRole("button", { name: "Carousels" }).click();
   await page.getByText(/Reject an opening · 0/).waitFor();
   await page.getByLabel("Reference name").fill("A favorite deck");

@@ -218,7 +218,7 @@ const aliases: Record<string, string> = {
   "/settings/design": "brand kit branding templates colors palette fonts",
   "/planner": "calendar schedule date time",
   "/agents": "inbox messages dms comments",
-  "/billing": "credits subscription billing",
+  "/billing": "credits subscription billing affiliate referrals commissions",
   "/performance": "analytics metrics insights",
   "/onboarding": "brand voice training",
 

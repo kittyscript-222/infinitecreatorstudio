@@ -41,6 +41,11 @@ export default async function Ops({
   searchParams: Promise<{
     q?: string;
     p?: string;
+    affiliates?: string;
+    code?: string;
+    status?: string;
+    directory?: string;
+    pending?: string;
     feedback?: string;
     launch?: string;
   }>;
@@ -48,6 +53,16 @@ export default async function Ops({
   const host = await checkHost(),
     user = await requireSession(),
     params = await searchParams;
+  if (params.affiliates !== undefined)
+    return (
+      <main className="ops">
+        <div className="row">
+          <Link href="/ops">← Customers</Link>
+          <Logout />
+        </div>
+        <Partners actor={user.id} host={host} params={params} />
+      </main>
+    );
   if (params.feedback !== undefined) {
     const fp = z.coerce
       .number()
@@ -94,9 +109,14 @@ export default async function Ops({
       <main className="ops">
         <div className="eyebrow blue">Owner portal · Audited access</div>
         <h1>Customers</h1>
-        <Link prefetch={false} href="/ops?feedback=0">
-          Feedback center →
-        </Link>
+        <div className="actions-inline">
+          <Link prefetch={false} href="/ops?affiliates=0">
+            Affiliate program →
+          </Link>
+          <Link prefetch={false} href="/ops?feedback=0">
+            Feedback center →
+          </Link>
+        </div>
         <details open={!!launch} className="panel fields my-5">
           <summary>Public launch checks</summary>
           <p>
@@ -165,7 +185,7 @@ export default async function Ops({
             </div>
           ))}
         </details>
-        <Partners actor={user.id} host={host} />
+
         {!deliveryReady() && (
           <p role="status">
             Store receipts and subscriber emails are disabled. Verify the sender

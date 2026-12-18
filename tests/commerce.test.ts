@@ -19,7 +19,7 @@ import { inbox } from "../lib/db/inbox";
 import { social } from "../lib/db/social";
 import { ingest, parseEvents } from "../lib/inbound";
 import { seal } from "../lib/instagram";
-import { report, affiliate } from "../lib/commerce/partners";
+import { report, affiliate, managePartner } from "../lib/commerce/partners";
 import test from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
@@ -758,7 +758,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   const ref = storeOrigin(w, originId);
   assert.equal(readOrigin(randomUUID(), ref), null);
   assert.equal(readOrigin(w, ref.slice(0, -1) + "!"), null);
-  assert.equal(await checkout(handle, product.file, mock, "", ref), "mock");
+  assert.equal(await checkout(handle, product.file, mock, ref), "mock");
   await shop.file(o.id, new File(["%PDF-1.4\nsecond\n%%EOF"], "new.pdf"));
   const token = proof("download", w, order);
   assert.equal(await download(token), undefined);
@@ -841,7 +841,11 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   await root.query("update users set is_platform_admin=true where id=$1", [
     b.person.id,
   ]);
-  await report(b.person.id, host, { op: "create", value: partner });
+  await managePartner(b.person.id, host, {
+    op: "create",
+    value: partner,
+    email: partner + "@example.test",
+  });
   const click = () =>
     root.query("select track_partner($1,$2) as ticket", [
       partner,
@@ -886,7 +890,7 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
     id: "sub_demo",
     customer: "cus_test",
     status: "trialing",
-    metadata: { workspace_id: w },
+    metadata: { workspace_id: w, affiliate_code: partner },
     items: {
       data: [
         {
@@ -909,6 +913,53 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       } as unknown as Stripe.Event,
       subApi,
     );
+  await t.test(
+    "a consented code reaches the trial subscription as well as the checkout session",
+    async () => {
+      process.env.STRIPE_WEBHOOK_SECRET = "whsec_fixture";
+      const api = {
+        prices: {
+          retrieve: async () => ({
+            id: "price_month",
+            active: true,
+            billing_scheme: "per_unit",
+            type: "recurring",
+            currency: "usd",
+            unit_amount: 9900,
+            recurring: {
+              interval: "month",
+              interval_count: 1,
+              usage_type: "licensed",
+            },
+          }),
+        },
+        checkout: {
+          sessions: {
+            create: async (params: Stripe.Checkout.SessionCreateParams) => {
+              assert.equal(params.metadata?.affiliate_code, partner);
+              assert.equal(
+                params.subscription_data?.metadata?.affiliate_code,
+                partner,
+              );
+              assert.equal(params.subscription_data?.trial_period_days, 7);
+              return { url: "mock-subscription" };
+            },
+          },
+        },
+      } as unknown as Stripe;
+      assert.equal(
+        await purchasePlan(
+          a.person.id,
+          w,
+          "STUDIO_MONTH",
+          api,
+          await affiliate(ticket),
+        ),
+        "mock-subscription",
+      );
+      delete process.env.STRIPE_WEBHOOK_SECRET;
+    },
+  );
   await updated(1);
   await t.test(
     "checkout checks mode, cadence, listed monthly amounts and duplicate price IDs",
@@ -1005,12 +1056,101 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
   sub.status = "canceled";
   await updated(2);
   assert.ok("error" in (await ledger.reserve(randomUUID(), "reply", true)));
-  const summary = await report(b.person.id, host);
-  const sale = summary.sales.find((r) => r.affiliate === partner)!;
-  assert.equal(sale.commission, 200);
-  await report(b.person.id, host, { op: "paid", value: sale.id });
-  const final = await report(b.person.id, host, { op: "paid", value: sale.id });
-  assert.equal(final.totals.find((r) => r.affiliate === partner)?.paid, 200);
+  await t.test(
+    "verified invoices earn 20% once per sale, even across simultaneous settlement attempts",
+    async () => {
+      const summary = await report(b.person.id, host, { code: partner });
+      assert.equal(summary.sales.length, 2);
+      assert.equal(
+        summary.sales.find((r) => r.object_id === "in_month")?.commission,
+        1980,
+      );
+      const sale = summary.sales.find((r) => r.object_id === "in_test")!;
+      assert.equal(sale.commission, 100);
+      assert.equal(
+        summary.totals.find((t) => t.affiliate === partner)?.owed,
+        2080,
+      );
+      const charge = {
+        status: "succeeded",
+        paid: true,
+        captured: true,
+        amount_captured: 500,
+        amount_refunded: 0,
+        disputed: false,
+        currency: "usd",
+      };
+      const api = {
+        invoices: {
+          retrieve: async () => ({
+            id: "in_test",
+            currency: "usd",
+            amount_paid: 500,
+            status: "paid",
+            payments: {
+              data: [
+                {
+                  status: "paid",
+                  amount_paid: 500,
+                  payment: {
+                    type: "payment_intent",
+                    payment_intent: "pi_example",
+                  },
+                },
+              ],
+            },
+          }),
+        },
+        paymentIntents: {
+          retrieve: async () => ({
+            status: "succeeded",
+            latest_charge: charge,
+          }),
+        },
+      } as unknown as Stripe;
+      const pay = (amount: number) =>
+        managePartner(
+          b.person.id,
+          host,
+          { op: "paid", value: sale.id, amount, reference: "transfer-123" },
+          api,
+        );
+      charge.disputed = true;
+      assert.ok("error" in (await pay(100)));
+      assert.equal(
+        (await report(b.person.id, host, { status: "review", code: partner }))
+          .sales[0].id,
+        sale.id,
+      );
+      charge.disputed = false;
+      charge.amount_refunded = 101;
+      assert.ok("error" in (await pay(100)));
+      const results = await Promise.all([pay(80), pay(80)]);
+      assert.equal(results.filter((r) => "notice" in r).length, 1);
+      const final = await report(b.person.id, host, {
+        code: partner,
+        status: "paid",
+      });
+      assert.equal(final.sales[0].settlement_ref, "transfer-123");
+      assert.equal(final.totals.find((r) => r.affiliate === partner)?.paid, 80);
+      charge.amount_refunded = 500;
+      await managePartner(
+        b.person.id,
+        host,
+        { op: "check", value: sale.id },
+        api,
+      );
+      const reviewed = await report(b.person.id, host, {
+        code: partner,
+        status: "review",
+      });
+      assert.equal(
+        reviewed.totals.find((r) => r.affiliate === partner)?.overpaid,
+        80,
+      );
+      assert.equal(reviewed.sales[0].commission, 0);
+    },
+  );
   await t.test(
     "Newsletters require approval, deduplicate and recheck consent before dispatch",
     async () => {

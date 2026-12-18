@@ -88,8 +88,15 @@ try {
     migrated: true,
     owner: false,
   });
+  await assert.rejects(client.query("SELECT * FROM public.my_partner()"), {
+    code: "42501",
+  });
   // Only exercise grant drift inside this disposable database.
   for (const [change, restore] of [
+    [
+      "grant execute on function public.apply_partner(text) to authenticated",
+      "revoke execute on function public.apply_partner(text) from authenticated",
+    ],
     [
       "alter table keyword_voice_notes disable row level security",
       "alter table keyword_voice_notes enable row level security",

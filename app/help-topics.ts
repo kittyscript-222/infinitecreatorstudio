@@ -148,7 +148,7 @@ export const topics = [
     "/billing",
     "Setup",
     "Plan, AI credits and billing",
-    "Check available and reserved credits before generating. A pending request can reserve credits temporarily. Check the original request before retrying. Use the billing controls only when available.",
+    "Check available and reserved credits before generating. A pending request can reserve credits temporarily. Check the original request before retrying. Under Affiliate program, apply for a referral code, copy your approved link and track earnings.",
   ],
   [
     "/week",

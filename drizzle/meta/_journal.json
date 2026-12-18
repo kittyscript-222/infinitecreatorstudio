@@ -302,6 +302,13 @@
       "when": 1797609600000,
       "tag": "0042_quality",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797696000000,
+      "tag": "0043_affiliates",
+      "breakpoints": true
     }
   ]
 }

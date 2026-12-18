@@ -1,3 +1,4 @@
+import Referrals from "./referrals";
 import Pricing from "@/app/pricing";
 import Link from "next/link";
 import { elitePlan } from "@/lib/agency";
@@ -46,6 +47,7 @@ export default async function Page({
     <Shell active="/billing">
       <div className="eyebrow">Setup</div>
       <h1>Credits and preferences</h1>
+      <Link href="#affiliates">Affiliate program · Earn 20% →</Link>
       <Pricing />
       <div className="row mb-6">
         {s.role !== "member" && (
@@ -160,6 +162,7 @@ export default async function Page({
           </div>
         </section>
       </div>
+      <Referrals userId={s.userId} />
     </Shell>
   );
 }

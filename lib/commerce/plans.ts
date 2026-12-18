@@ -266,6 +266,10 @@ export async function billingEvent(event: Stripe.Event, api = stripe()) {
           )
     )
       return;
+    // Compare the payer to the partner inside the insert trigger without storing billing PII.
+    await tx.execute(
+      sql`select set_config('app.invoice_email',${obj.customer_email || ""},true)`,
+    );
     const [sale] = (
       await tx.execute<{ id: string }>(
         sql`insert into sales(workspace_id,object_id,kind,amount,currency,affiliate) values(${id},${obj.id},${grant.key},${obj.amount_paid},${obj.currency},${current?.metadata.affiliate_code || obj.metadata?.affiliate_code || null}) on conflict do nothing returning id`,

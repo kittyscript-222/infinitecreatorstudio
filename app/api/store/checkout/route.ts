@@ -1,8 +1,6 @@
 import { track } from "@/lib/trace";
 import { reportFailure } from "@/lib/failures";
 import { reserve } from "@/lib/db/limits";
-import { cookies } from "next/headers";
-import { affiliate } from "@/lib/commerce/partners";
 import { canSell, checkout } from "@/lib/commerce/payments";
 export async function POST(req: Request) {
   return track("api.store.checkout.POST", async () => {
@@ -26,7 +24,6 @@ export async function POST(req: Request) {
       handle,
       String(form.get("file")),
       undefined,
-      await affiliate((await cookies()).get("partner")?.value),
       form.get("origin"),
     ).catch((failure: unknown) => {
       reportFailure("store.checkout", failure);

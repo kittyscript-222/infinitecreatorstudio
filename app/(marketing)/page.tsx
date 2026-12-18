@@ -27,7 +27,8 @@ export default async function Home({
             <>
               <p>
                 Allow a 30-day referral cookie to credit {ref.data} for your
-                visit and eligible purchases. They may earn a commission.
+                visit and eligible purchases. They may earn 20% on Studio plans,
+                renewals and credit packs.
               </p>
               <button name="aff" value={ref.data}>
                 Allow referral

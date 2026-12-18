@@ -32,7 +32,9 @@ export default function Page() {
         and logs. Some example images load from media.base44.com, which receives
         network requests for those images. We use cookies for sign-in and
         security. If you accept a referral, a cookie can remember that referral
-        for 30 days.
+        for 30 days. If you apply as an affiliate, we use your account email and
+        referral code to review your application, attribute sales and record
+        commissions. Affiliates see aggregate results without buyer details.
       </p>
       <p>
         For the hosted workspace, Google supplies an account identifier,

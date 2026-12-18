@@ -72,7 +72,6 @@ export async function checkout(
   handle: string,
   file: string,
   api = stripe(),
-  partner = "",
   origin?: unknown,
 ) {
   if (!api || !deliveryReady() || !z.uuid().safeParse(file).success) return;
@@ -116,7 +115,6 @@ export async function checkout(
       metadata: {
         order_id: order.id,
         workspace_id: w,
-        affiliate_code: partner,
       },
       payment_intent_data: {
         application_fee_amount: Math.floor((order.amount * bps) / 10000),
@@ -228,7 +226,7 @@ export async function connectEvent(event: Stripe.Event) {
       sql`insert into mail_jobs(workspace_id,target,email,kind) values(${w},${target},${email.data},'receipt')`,
     );
     await tx.execute(
-      sql`insert into sales(workspace_id,object_id,amount,currency,kind,affiliate) values(${w},${data.id},${data.amount_total},${data.currency},'store',${data.metadata.affiliate_code || null})`,
+      sql`insert into sales(workspace_id,object_id,amount,currency,kind) values(${w},${data.id},${data.amount_total},${data.currency},'store')`,
     );
     return true;
   });

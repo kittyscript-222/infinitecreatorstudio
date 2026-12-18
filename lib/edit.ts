@@ -187,9 +187,15 @@ export function silenceRanges(
   function endGap(i: number) {
     const internal = from > 0 && i < pcm.length;
     const hold = editorial && internal;
-    if (i - from >= rate * (hold ? 0.82 : 0.45))
+    const previous = speech[wordIndex - 1];
+    const reflective =
+      hold &&
+      previous &&
+      Math.abs(previous.end - from / rate) < 0.12 &&
+      /[?！!？…]$/.test(previous.word);
+    if (i - from >= rate * (reflective ? 1.3 : hold ? 0.82 : 0.45))
       out.push({
-        start: from / rate + (hold ? 0.22 : 0.09),
+        start: from / rate + (reflective ? 0.55 : hold ? 0.22 : 0.09),
         end: i / rate - (hold ? 0.16 : 0.09),
       });
     from = i + block;

@@ -1,4 +1,7 @@
 "use client";
+import DeckDirection from "./deck-direction";
+import EditorialReview from "./editorial-review";
+import { editorialDesk } from "@/lib/editorial-desk";
 import { violations, type Rules } from "@/lib/writing-rules";
 import { editorialChecks } from "@/lib/editorial-checks";
 import HookPicker from "./hook-picker";
@@ -16,7 +19,7 @@ import { IntentChip } from "@/app/intent-chip";
 import { useEffect, useRef, useState, useTransition } from "react";
 import RoughCut from "./rough-cut";
 import Link from "next/link";
-import { beats, paths, score, editable, check } from "@/lib/ai/model";
+import { beats, paths, editable, check } from "@/lib/ai/model";
 import { draw, picture, download, exportSlides, subtitles } from "@/lib/render";
 import { saveDraft, listPhotos } from "./create";
 import {
@@ -48,6 +51,7 @@ import {
 } from "@/lib/reconcile-draft";
 import { useEditExit } from "./use-edit-exit";
 export default function Editor({
+  previous,
   rules,
   customers,
   id,
@@ -63,6 +67,7 @@ export default function Editor({
 }: {
   id: string;
   userId: string;
+  previous: string[];
   rules: Rules;
   customers: Choice[];
   ai: boolean;
@@ -129,9 +134,14 @@ export default function Editor({
   const reel = d.kind === "reel",
     style = d.style,
     times = beats(d),
-    report = score(d),
+    report = editorialDesk(d, rules, previous),
     version = history[0].version,
     dirty = draftSignature(d) !== draftSignature(history[0].data);
+  const [protectedText, protect] = useState<string[]>([]);
+  const copy = [...d.lines, d.caption];
+  const keep = copy.flatMap((text, index) =>
+    protectedText.includes(text) ? [index] : [],
+  );
   const merge = latest && reconcileDraft(history[0].data, d, latest.data);
   function combine(takeSaved: boolean) {
     if (!latest || !merge) return;
@@ -301,6 +311,29 @@ export default function Editor({
         }}
       />
       <Rate area={reel ? "Reel script" : "Carousel"} />
+      <EditorialReview
+        previous={previous}
+        draft={d}
+        rules={rules}
+        apply={set}
+        locked={locked}
+        dirty={dirty}
+        keep={keep}
+        onKeep={(indexes) => protect([...new Set(indexes.map((i) => copy[i]))])}
+        teachAt={
+          manager && d.brandId === account
+            ? { workspace: id, account, piece: item.id, version }
+            : undefined
+        }
+        focus={(n) => {
+          if (n < d.lines.length) go(n);
+          document
+            .getElementById(
+              n === d.lines.length ? "draft-caption" : "draft-line-" + n,
+            )
+            ?.focus();
+        }}
+      />
       <ForecastPanel
         draft={d}
         account={account}
@@ -368,6 +401,8 @@ export default function Editor({
       </div>
       <div className="actions-inline my-4" id="export-options">
         <WritingAssistant
+          protectedLines={keep}
+          advice={report.weakest.advice}
           userId={userId}
           member={!manager}
           workspace={id}
@@ -460,14 +495,24 @@ export default function Editor({
         )}
       </div>
       {!reel && (
-        <ArtDirection
-          draft={d}
-          story={stories}
-          disabled={busy || !!latest}
-          apply={(v) =>
-            set({ ...d, style: { ...v, layouts: style.layouts } }, "")
-          }
-        />
+        <>
+          <DeckDirection
+            draft={d}
+            keep={keep}
+            story={stories}
+            disabled={locked}
+            apply={set}
+            go={go}
+          />
+          <ArtDirection
+            draft={d}
+            story={stories}
+            disabled={busy || !!latest}
+            apply={(v) =>
+              set({ ...d, style: { ...v, layouts: style.layouts } }, "")
+            }
+          />
+        </>
       )}
       {(customers.length > 0 || d.avatarId) && (
         <section className="panel my-4">
@@ -1433,32 +1478,6 @@ export default function Editor({
               )}
             </div>
           }
-          <div className="panel fields mt-5">
-            <div className="eyebrow">Draft review · Rule based</div>
-            <h2>{report.total} / 10</h2>
-            <p>
-              For {report.reader}. Check the pacing at {reel ? "beat" : "slide"}{" "}
-              {report.drop}, your longest line.
-            </p>
-            {report.dims.map(([name, n]) => (
-              <div key={name} className="row">
-                {name}
-                <progress value={n} max={10} />
-                {n}
-              </div>
-            ))}
-            {report.fixes.map((f) => (
-              <div key={f.i}>
-                <p>{f.line}</p>
-                <button
-                  className="secondary small"
-                  onClick={() => change(f.i, f.line)}
-                >
-                  {f.reason}
-                </button>
-              </div>
-            ))}
-          </div>
         </section>
       </div>
     </>

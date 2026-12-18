@@ -168,3 +168,57 @@ export function commercialRows(
     };
   });
 }
+
+// Compare only posts with a recorded denominator. Keep acquisition separate
+// from engagement and report each currency independently.
+export function formatSignals(posts: Post[], outcomes: Outcomes, now: Date) {
+  const groups = new Map<
+    string,
+    {
+      n: number;
+      reach: number;
+      actions: number;
+      tracked: number;
+      measured: number;
+      qualified: number;
+    }
+  >();
+  for (const p of posts) {
+    const age = +now - +p.published;
+    if (age < day || age > 90 * day || p.reach <= 0) continue;
+    const key = p.platform + " · " + p.format;
+    const row = groups.get(key) ?? {
+      n: 0,
+      reach: 0,
+      actions: 0,
+      tracked: 0,
+      measured: 0,
+      qualified: 0,
+    };
+    row.n++;
+    row.reach += p.reach;
+    row.actions += p.shares + p.saves;
+    const q = outcomes[p.id]?.qualified;
+    if (q !== undefined) {
+      row.tracked++;
+      row.measured += p.reach;
+      row.qualified += q;
+    }
+    groups.set(key, row);
+  }
+  return (["actions", "qualified"] as const).flatMap((k) => {
+    const matches = [...groups.entries()]
+      .flatMap(([label, r]) => {
+        const n = k === "actions" ? r.n : r.tracked,
+          reach = k === "actions" ? r.reach : r.measured;
+        return n >= 3 && reach >= 300
+          ? [{ label, n, rate: (1000 * r[k]) / reach, k }]
+          : [];
+      })
+      .sort((a, b) => b.rate - a.rate);
+    const best = matches[0];
+    return best && best.rate > 0 && best.rate !== matches[1]?.rate
+      ? [best]
+      : [];
+  });
+}

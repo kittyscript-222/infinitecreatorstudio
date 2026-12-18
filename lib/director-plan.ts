@@ -170,6 +170,7 @@ export function directorPlan(input: {
         input.paid ?? new Set(),
       );
       const rank =
+        Math.min(2, idea.reasoning?.hits.length ?? 0) +
         business.weight +
         history.weight -
         (idea.origin === "Follow-up" ? 0 : Math.min(6, history.recent * 2)) +

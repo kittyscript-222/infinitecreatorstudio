@@ -24,15 +24,24 @@ export default async function EditPage({
   if (!z.uuid().safeParse(id).success) notFound();
   const item = await db.item(id);
   if (!item || item.kind !== kind) notFound();
-  const [policy, versions, people, images] = await Promise.all([
+  const [policy, versions, people, images, recent] = await Promise.all([
     quality(s.userId, s.id, item.data.brandId).read(),
     db.versions(id),
     customerProfiles(s.userId, s.id).list(),
     library(s.userId, s.id).list(),
+    db.list(kind, 25, item.data.brandId),
   ]);
   return (
     <Shell active={paths[kind]}>
       <Editor
+        previous={recent
+          .filter(
+            (r) =>
+              r.id !== id &&
+              r.data.brandId === item.data.brandId &&
+              r.data.avatarId === item.data.avatarId,
+          )
+          .map((r) => r.data.lines[0])}
         rules={policy.rules}
         customers={choices(people)}
         ai={configured()}

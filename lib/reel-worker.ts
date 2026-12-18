@@ -1,4 +1,5 @@
 import { cutCheck, sceneReview, readableInk } from "./cut-check";
+import { deliveryBeats, emphasisAt } from "./delivery";
 import { faceMeter } from "./face-frame";
 import { pan, cameraMoves, pushIn, filmGrade } from "./camera";
 import {
@@ -309,6 +310,10 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const { clips, sound, captions: words, duration } = timeline(job, pcm);
   const settings = job.settings;
   if (settings.roomReduction) quietRoom(sound, rate);
+  const emphases =
+    settings.editorial && job.punch && !settings.fit
+      ? deliveryBeats(words, sound, rate)
+      : [];
   if (settings.voiceBalance) balanceVoice(sound);
   if (settings.accents) sceneAccents(sound, clips, words, rate);
   if (job.music) {
@@ -430,7 +435,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     priorEnd = -Infinity,
     focus = job.focus / 100,
     vertical = 0.5,
-    light = 1;
+    light = 1,
+    stillness = 1,
+    calm = 1;
   const useFaces = settings.track && settings.faces && !settings.fit;
   let detect: ReturnType<typeof faceMeter> | undefined;
   let targetX = focus,
@@ -475,6 +482,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       focus = job.focus / 100;
       vertical = 0.5;
       light = 1;
+      stillness = 1;
+      calm = 1;
     }
     if (!carry) {
       detect = undefined;
@@ -495,8 +504,12 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         job.punch && !settings.fit && (clip.beat === 1 || clip.beat === 3);
       const move = moves[clipIndex],
         span = move.to - move.from;
+      stillness += (calm - stillness) * Math.min(1, 6 / fps);
       const zoom = !close
-        ? 1
+        ? 1 +
+          (clip.source === 0
+            ? stillness * emphasisAt(emphases, move.from, move.to, t)
+            : 0)
         : !settings.editorial
           ? 1.09
           : pushIn(
@@ -519,6 +532,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           useFaces && (w > fw + 1 || h > fh + 1)
             ? (detect ??= faceMeter())(image, t, (subject ?? job.focus) / 100)
             : undefined;
+        calm = info.motion > 22 || face?.moving ? 0 : 1;
         const y = face?.y ?? info.y;
         const x =
           face?.x ??
@@ -543,7 +557,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
             vertical = first ? aim : vertical + (aim - vertical) * 0.22;
         }
         const exposure = settings.editorial
-          ? 1 + (info.brightness - 1) * 0.33
+          ? 1 +
+            (info.brightness - 1) *
+              (face && face.light > 175 && info.brightness > 1 ? 0.05 : 0.33)
           : info.brightness;
         light +=
           (exposure - light) *

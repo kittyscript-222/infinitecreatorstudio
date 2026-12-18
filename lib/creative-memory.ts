@@ -1,3 +1,4 @@
+import { shelves } from "./story-vault";
 import { consensus } from "./edit-consensus";
 import { z } from "zod";
 import { affinity } from "./editorial-lab";
@@ -6,6 +7,7 @@ export const categories = [
   "Post",
   "Newsletter",
   "Transcript",
+  "Personal story",
   "Brand guide",
   "Product",
   "FAQ",
@@ -21,6 +23,7 @@ export const sourceNote = z.object({
     .max(90)
     .refine((s) => !s.includes("\0")),
   category: z.enum(categories),
+  shelf: z.enum(shelves).optional(),
   text: z
     .string()
     .trim()

@@ -10,6 +10,8 @@ import { writeVariation } from "./create";
 type Copy = Pick<Draft, "lines" | "caption">;
 export default function WritingAssistant({
   userId,
+  advice,
+  protectedLines,
   member,
   workspace,
   id,
@@ -21,6 +23,8 @@ export default function WritingAssistant({
   locked,
 }: {
   userId: string;
+  advice: string;
+  protectedLines: number[];
   member: boolean;
   workspace: string;
   id: string;
@@ -78,7 +82,7 @@ export default function WritingAssistant({
         say(r.error ?? "Could not load the variation.");
         if (!("pending" in r && r.pending)) key("");
       } else {
-        keep([]);
+        keep(protectedLines);
         show(r);
         key("");
       }
@@ -195,6 +199,7 @@ export default function WritingAssistant({
                                   <label className="check">
                                     <input
                                       type="checkbox"
+                                      disabled={protectedLines.includes(i)}
                                       checked={kept.includes(i)}
                                       onChange={() => toggle(i)}
                                     />
@@ -232,17 +237,29 @@ export default function WritingAssistant({
                 )}
                 <div className="actions-inline">
                   <button
-                    disabled={busy}
+                    disabled={
+                      busy ||
+                      !!(
+                        protectedLines.length &&
+                        copy.lines.length !== draft.lines.length
+                      ) ||
+                      (!preview && protectedLines.includes(0))
+                    }
                     onClick={() => {
                       apply(
-                        preview && copy.lines.length === draft.lines.length
+                        copy.lines.length === draft.lines.length
                           ? {
                               lines: copy.lines.map((line, i) =>
-                                kept.includes(i) ? draft.lines[i] : line,
+                                protectedLines.includes(i) ||
+                                (preview && kept.includes(i))
+                                  ? draft.lines[i]
+                                  : line,
                               ),
-                              caption: kept.includes(copy.lines.length)
-                                ? draft.caption
-                                : copy.caption,
+                              caption:
+                                protectedLines.includes(copy.lines.length) ||
+                                (preview && kept.includes(copy.lines.length))
+                                  ? draft.caption
+                                  : copy.caption,
                             }
                           : copy,
                       );
@@ -274,8 +291,34 @@ export default function WritingAssistant({
               </>
             )}
           </section>
+          {protectedLines.length > 0 && (
+            <small>
+              Protected wording stays in place. Unprotect the opening in
+              Editorial review to swap hooks. A rewrite must have the same
+              number of lines.
+            </small>
+          )}
           {ai && (
             <>
+              <button
+                className="secondary small"
+                type="button"
+                disabled={busy || !!retry}
+                onClick={() =>
+                  write(
+                    [
+                      advice,
+                      "Revise only the weak sections. Keep facts, voice and the same line count.",
+                      protectedLines.length
+                        ? "Preserve these numbered lines verbatim (caption last): " +
+                          protectedLines.map((n) => n + 1).join(", ")
+                        : "",
+                    ].join(" "),
+                  )
+                }
+              >
+                Use editorial recommendation
+              </button>
               <label>
                 What should Claude change?
                 <textarea

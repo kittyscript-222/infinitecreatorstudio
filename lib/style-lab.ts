@@ -57,6 +57,7 @@ export function reference(frames: Uint8Array[]) {
 }
 
 export type ReferenceSample = ReturnType<typeof reference> & {
+  signature?: ReturnType<typeof shotSignature>;
   zone?: Settings["captionZone"];
   quiet?: number;
   opening: number;
@@ -142,4 +143,71 @@ export function consistentBand(bands: ReturnType<typeof textBand>[]) {
     (z) =>
       bands.filter((b) => b === z).length >= Math.max(3, bands.length * 0.6),
   );
+}
+
+// Sampled at 2 Hz. Report evidence of center scaling and text changes only
+// where adjacent frames match. A hard cut should never vote for both.
+export function shotSignature(
+  frames: Uint8Array[],
+  width: number,
+  seconds: number,
+  zone?: Settings["captionZone"],
+) {
+  const h = frames[0].length / width;
+  const band = zone === "upper" ? 0.23 : zone === "middle" ? 0.5 : 0.73;
+  let cuts = 0,
+    zooms = 0,
+    typeChanges = 0,
+    ramps = 0,
+    prior = 0;
+  const tones: number[] = [];
+  for (const [i, f] of frames.entries()) {
+    const a = frames[i - 1];
+    let tone = 0,
+      delta = 0,
+      text = 0,
+      n = 0;
+    const resampled = [0, 0, 0, 0],
+      scales = [0.88, 0.94, 1.06, 1.12];
+    let points = 0;
+    for (let y = 0; y < h; y += 3)
+      for (let x = 0; x < width; x += 3) {
+        const k = y * width + x;
+        tone += f[k];
+        points++;
+        if (!a) continue;
+        const d = Math.abs(a[k] - f[k]);
+        if (zone && Math.abs(y / h - band) < 0.11) {
+          text += d;
+          n++;
+          continue;
+        }
+        delta += d;
+        for (let j = 0; j < 4; j++) {
+          const px = Math.round((x - width / 2) * scales[j] + width / 2),
+            py = Math.round((y - h / 2) * scales[j] + h / 2);
+          resampled[j] +=
+            px >= 0 && py >= 0 && px < width && py < h
+              ? Math.abs(a[py * width + px] - f[k])
+              : d;
+        }
+      }
+    tones.push(tone / points);
+    const change = delta / (points - n);
+    if (change > 45) cuts++;
+    else {
+      if (change > 8 && Math.min(...resampled) < delta * 0.68) zooms++;
+      if (n && text / n > Math.max(12, change * 2)) typeChanges++;
+      if (
+        i > 1 &&
+        change >= 17 &&
+        prior >= 17 &&
+        prior <= 45 &&
+        Math.abs(tones[i] - tones[i - 2]) > 32
+      )
+        ramps++;
+    }
+    prior = change;
+  }
+  return { secondsPerShot: seconds / (cuts + 1), zooms, typeChanges, ramps };
 }

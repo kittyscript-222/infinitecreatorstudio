@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { scanLevels } from "@/lib/moment-scan";
 import { referencePresets } from "@/lib/reel-style";
 import {
+  shotSignature,
   textBand,
   consistentBand,
   finishes,
@@ -92,6 +93,12 @@ async function sample(file: File, signal: AbortSignal) {
     return {
       ...reference(frames),
       zone: consistentBand(zones),
+      signature: shotSignature(
+        frames,
+        canvas.width,
+        seconds,
+        consistentBand(zones),
+      ),
       seconds,
       opening: reference(frames.slice(0, 6)).changes,
       quiet: levels ? quietShare(levels) : undefined,
@@ -310,6 +317,34 @@ export default function StyleLab({
                     ? "No usable audio measurement"
                     : r.quiet + "% quiet intervals"}
                 </small>
+                {r.signature && (
+                  <>
+                    <p>
+                      Estimated {r.signature.secondsPerShot.toFixed(1)}s per
+                      shot · {r.signature.zooms} possible zooms ·{" "}
+                      {r.signature.ramps} gradual light shifts
+                      {r.zone
+                        ? " · " + r.signature.typeChanges + " text area changes"
+                        : ""}
+                    </p>
+                    <small>
+                      Sampled twice per second. Camera movement can look like a
+                      cut.
+                    </small>
+                    {r.zone && r.signature.typeChanges >= 2 && (
+                      <button
+                        type="button"
+                        className="secondary small"
+                        onClick={() => {
+                          setZone(r.zone);
+                          captionMode("highlight");
+                        }}
+                      >
+                        Try moving captions
+                      </button>
+                    )}
+                  </>
+                )}
                 {r.zone && (
                   <button
                     type="button"

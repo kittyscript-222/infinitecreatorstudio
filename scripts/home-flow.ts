@@ -53,6 +53,20 @@ export async function homeFlow(
       );
     }
     await p.setViewportSize({ width: 375, height: 812 });
+    const speak = p.getByRole("button", { name: "Speak an idea" });
+    await speak.click();
+    await p
+      .getByLabel("Notes for this campaign")
+      .fill(
+        "We filmed at noon. Sunlight hit the wall. My tripod broke. I propped the phone on a stack of books.",
+      );
+    await p
+      .getByRole("button", { name: "Create campaign drafts", exact: true })
+      .click();
+    await p
+      .getByRole("button", { name: "Rebuild drafts", exact: true })
+      .waitFor();
+    await speak.click();
     const modal = p.getByRole("dialog", { name: "Create content" });
     for (const [label, format] of [
       [/Write a reel/, "Reel"],
@@ -82,6 +96,16 @@ export async function homeFlow(
       .getByRole("button", { name: "Create draft · Free", exact: true })
       .click();
     await p.waitForURL("**/carousels/*");
+    await p.getByText("Art direct the whole deck", { exact: true }).click();
+    await p
+      .getByText(/px at 360px|Small on mobile|Try fewer words/)
+      .first()
+      .waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     const path = new URL(p.url()).pathname;
     await home();
     assert.equal(

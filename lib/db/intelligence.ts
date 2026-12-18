@@ -37,7 +37,8 @@ export function intelligence(user: string, id: string, account?: string) {
           if (
             kind === "costs"
               ? !access.portal
-              : kind !== "files" &&
+              : kind !== "taste" &&
+                kind !== "files" &&
                 kind !== "brain" &&
                 kind !== "dna" &&
                 kind !== "decisions" &&
@@ -58,6 +59,7 @@ export function intelligence(user: string, id: string, account?: string) {
     };
   }
   return {
+    taste: table("taste"),
     dna: table("dna"),
     files: table("files"),
     openings: (since?: string, withSteps = false) =>

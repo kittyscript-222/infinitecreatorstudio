@@ -181,6 +181,11 @@ export async function updateDirector(
             [post]: {
               leads: Number(input.leads),
               bookings: Number(input.bookings),
+              visits: input.visits ? Number(input.visits) : undefined,
+              qualified: input.qualified ? Number(input.qualified) : undefined,
+              subscribers: input.subscribers
+                ? Number(input.subscribers)
+                : undefined,
               external: Number(input.external),
             },
           };

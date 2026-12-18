@@ -444,4 +444,40 @@ export const topics = [
     "Set the layout for a slide",
     "Open Slide readability to check contrast and split long slides. Find and replace previews wording changes across slides and the caption. Previous versions lets you restore individual lines. Choose a numbered slide below the preview, then open its layout controls. Change text position, alignment, scale and photo shading. Reset removes only that slide’s overrides. Duplicating or reordering keeps its layout.",
   ],
+  [
+    "/overview",
+    "Home",
+    "Make a campaign from one voice note",
+    "Choose Speak an idea. Dictate up to five minutes or paste a transcript. Remove private details, choose a start date and select Create campaign drafts. Longer recordings with distinct moments support more formats. For a promotion, load guidance and select Sell and an offer. Expand a draft to read the source passages. Edit, check and approve each piece before export. Save a device copy before leaving. Dates in the pack are suggestions. Schedule posts separately.",
+  ],
+  [
+    "/director",
+    "Home",
+    "Record a story and reuse it",
+    "Open Brand Brain, Brand library, then Add an excerpt. Select Record or write a story. Give the moment a name, dictate or type it, and check the suggested collection. Other managers on this profile can read it. Approve the source and enable Brand Brain sharing only when the details are safe to use in new post ideas and Claude drafts.",
+  ],
+  [
+    "/carousels",
+    "Create",
+    "Review copy and teach the studio",
+    "Open Editorial review on a carousel or reel. The eight checks measure the writing. The separate forecast uses performance history. Protect lines you want to keep, then select Make it stronger to compare the proposed changes. Save before rating a draft in Teach this profile. Three consistent ratings on different drafts can guide the same format when sharing and edit learning are on. Use Never use this phrase for a firm rule.",
+  ],
+  [
+    "/carousels",
+    "Design",
+    "Art direct a whole carousel",
+    "In a saved carousel, open Art direct the whole deck. Try editorial, larger type and more negative space. Select a thumbnail to work on its wording. Check the estimated phone text size and any copy changes. Apply deck design updates all slide layouts together. Use Undo to restore the previous version.",
+  ],
+  [
+    "/reels",
+    "Create",
+    "Plan supporting shots from dialogue",
+    "Add timed captions, then open Suggested B-roll shots. Times refer to the original cut. Review the shot list before adding footage. Under Editing presets and reference video, choose a reference to estimate shot duration, possible zooms and text placement. These estimates use two samples per second. Preview the result before exporting.",
+  ],
+  [
+    "/director",
+    "Home",
+    "Compare what leads to sales",
+    "Open Revenue and choose a post. Enter cumulative totals including any qualified leads in your lead count. Leave optional results blank if unknown. Exclude Studio sales from outside sales. Compare linked orders per currency and check the rates per 1,000 reached. Use What to try next to plan a format test when enough results are available.",
+  ],
 ] as const;

@@ -1,6 +1,8 @@
 import DNAStudio from "./dna";
 import { performanceEvidence } from "@/lib/dna-evidence";
 import { formats } from "@/lib/creative-dna";
+import { storyIdeas, explainIdea } from "@/lib/story-vault";
+import { tasteGuidance } from "@/lib/creator-taste";
 import Quality from "./quality";
 import { quality } from "@/lib/db/quality";
 import { cuts } from "@/lib/writing-rules";
@@ -27,7 +29,7 @@ import { copyPatterns, copyMutes, traits } from "@/lib/creative-memory";
 import Memory from "./memory";
 import { formatPatterns } from "@/lib/voice-patterns";
 import { digest } from "@/lib/db/scoped";
-import { commercialRows } from "@/lib/growth-plan";
+import { formatSignals, commercialRows } from "@/lib/growth-plan";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Shell from "@/app/shell";
@@ -153,6 +155,7 @@ export default async function Director({
   const edits = profile.learnEdits
     ? await db.openings(brain.value?.since, true)
     : [];
+  const ratings = (await db.taste.read()).value ?? [];
   const patterns = formatPatterns(edits, brain.value?.ignoredOpenings);
   const muted = copyMutes(brain.value?.muted);
   const habits = ["reel", "carousel"].flatMap((kind) =>
@@ -174,6 +177,9 @@ export default async function Director({
       (!p.sourceConnection &&
         (!p.external || p.external.startsWith("recorded:workspace:"))),
   );
+  const signals = results
+    ? formatSignals(scopedPosts, results.value ?? {}, now)
+    : [];
   const leaders = results
     ? commercialRows(scopedPosts, results.value ?? {}, sales)
         .filter(
@@ -295,12 +301,36 @@ export default async function Director({
       intent: "Sell",
     })),
   );
+  const objections = brain.value?.useAI
+    ? brain.value.objections
+        .split(/\n+/)
+        .map((x) => x.trim())
+        .filter((x) => x.length >= 8)
+        .slice(0, 3)
+    : [];
+  const responses = objections.map((objection): PostIdea => {
+    const title = objection.slice(0, 100);
+    const detail =
+      "Answer this concern in the reader’s own language. Show one practical example and a limitation.";
+    return {
+      title,
+      detail,
+      topic: objection.slice(0, 1450) + "\n" + detail,
+      origin: "Reader objection",
+      platform: "Instagram",
+      mode: "Teach",
+      intent: "Brand",
+    };
+  });
   const questions = audienceIdeas(counts);
   const topics = pillarIdeas(profile.pillars);
   const stories = pillarIdeas(profile.pillars, true);
+  const vault = storyIdeas(files.value ?? [], !!brain.value?.useAI);
   const suggestions = Array.from(
     {
       length: Math.max(
+        vault.length,
+        responses.length,
         questions.length,
         followUps.length,
         saved.length,
@@ -314,15 +344,48 @@ export default async function Director({
       saved[i],
       questions[i],
       radar[i],
+      vault[i],
+      responses[i],
       topics[i],
       salesIdeas[i],
     ],
   )
     .flat()
     .filter(Boolean);
-  const ideas = [...suggestions, ...stories, ...starterIdeas].filter(
-    (idea, i, all) => all.findIndex((x) => x.title === idea.title) === i,
-  );
+  const ideas = [...suggestions, ...stories, ...starterIdeas]
+    .map((i) => ({ ...i }))
+    .filter(
+      (idea, i, all) => all.findIndex((x) => x.title === idea.title) === i,
+    );
+  const reasons = [
+    { label: "Objection", items: objections, origin: "Reader objection" },
+    {
+      label: "Recent research",
+      origin: "Trend Radar",
+      items: radar.map((i) => i.title),
+    },
+    {
+      label: "Strong past post",
+      origin: "Follow-up",
+      items: wins.map((w) => w.top.title),
+    },
+    {
+      label: "Reader",
+      items: [
+        brain.value?.audience ||
+          profile.audienceName ||
+          profile.audienceSummary ||
+          "",
+      ],
+    },
+    { label: "Offer", origin: "Your offer", items: offers.map((o) => o.name) },
+    {
+      label: "Story vault",
+      origin: "Story vault",
+      items: vault.map((v) => v.topic),
+    },
+  ];
+  for (const idea of ideas) idea.reasoning = explainIdea(idea, reasons);
   const plan = directorPlan({
     posts: scopedPosts,
     outcomes: results?.value,
@@ -523,6 +586,27 @@ export default async function Director({
                 <Link href="/customers">customer profiles</Link>. Keep personal
                 details out.
               </p>
+              <details className="inset">
+                <summary>
+                  Draft feedback · {ratings.length} recent ratings
+                </summary>
+                <p>
+                  Rate saved drafts in Editorial review. Guidance uses repeated
+                  choices on different posts. Turn on Brand Brain sharing and
+                  learning from edits to use these suggestions with Claude.
+                  Drafts with a specific customer profile are excluded.
+                </p>
+                {["reel", "carousel"].map((kind) => (
+                  <p key={kind}>
+                    <strong>
+                      {kind === "reel" ? "Reels" : "Carousels"} ·{" "}
+                    </strong>
+                    {tasteGuidance(ratings, kind, brain.value?.since).join(
+                      " ",
+                    ) || "No consistent preference yet."}
+                  </p>
+                ))}
+              </details>
               <Sources
                 key={s.id + ":" + scope.account}
                 {...scope}
@@ -820,10 +904,34 @@ export default async function Director({
               <section id="results">
                 <h2>Post revenue</h2>
                 <p>
-                  Choose a published post and enter its total leads, bookings
-                  and outside sales to date. Studio orders are counted
-                  automatically.
+                  Choose a published post and enter cumulative results. Leave
+                  optional fields empty for unknowns. Include qualified leads in
+                  total leads. Linked Studio orders are automatic. Exclude them
+                  from outside sales.
                 </p>
+                {signals.length > 0 && (
+                  <div className="inset fields">
+                    <h3>What to try next</h3>
+                    {signals.map((s) => (
+                      <p key={s.k}>
+                        <strong>{s.label}</strong> · {s.rate.toFixed(1)}{" "}
+                        {s.k === "actions"
+                          ? "saves and shares"
+                          : "qualified leads"}{" "}
+                        per 1,000 reached across {s.n} posts.{" "}
+                        {s.k === "actions"
+                          ? "Adapt a useful example in this format and compare saves."
+                          : "Try the same offer with a different opening and track qualified replies."}
+                      </p>
+                    ))}
+                    <p className="hint">
+                      Highest observed rates by platform and format over the
+                      past 90 days. Requires at least three measured posts, each
+                      a day old, and 300 total reach. This is a starting point
+                      for a test.
+                    </p>
+                  </div>
+                )}
                 {leaders.length > 0 && (
                   <div className="inset fields">
                     <h3>Which posts brought in business?</h3>
@@ -837,14 +945,23 @@ export default async function Director({
                         <strong>{post.title}</strong>
                         <p>
                           {post.platform} · {post.reach.toLocaleString("en-US")}{" "}
-                          reached · {m.orders} linked orders
+                          reached · {post.saves} saves · {post.shares} shares ·{" "}
+                          {m.orders} linked orders
                           {sales
                             .map(
                               (s) =>
                                 " · " +
                                 money(s.amount, s.currency) +
                                 " " +
-                                s.currency,
+                                s.currency +
+                                (post.reach > 0
+                                  ? " (" +
+                                    money(
+                                      (s.amount * 1000) / post.reach,
+                                      s.currency,
+                                    ) +
+                                    " per 1,000 reached)"
+                                  : ""),
                             )
                             .join("")}
                         </p>
@@ -855,7 +972,12 @@ export default async function Director({
                               m.bookings +
                               " bookings · " +
                               money(m.external * 100) +
-                              " outside sales"
+                              " outside sales" +
+                              (post.reach > 0 && m.external
+                                ? " (" +
+                                  money((m.external * 100000) / post.reach) +
+                                  " per 1,000 reached)"
+                                : "")
                             : "Outside results not recorded"}
                         </p>
                         <div className="actions-inline">
@@ -946,25 +1068,47 @@ export default async function Director({
                       <input type="hidden" name="post" value={chosen.id} />
                       <strong>{chosen.title}</strong>
                       <div className={css.grid}>
-                        {(["leads", "bookings", "external"] as const).map(
-                          (k) => (
-                            <label key={k}>
-                              {k === "external"
-                                ? "Outside sales (USD)"
-                                : k === "leads"
-                                  ? "Leads"
-                                  : "Bookings"}
-                              <input
-                                type="number"
-                                required
-                                name={k}
-                                min={0}
-                                step={k === "external" ? 0.01 : 1}
-                                defaultValue={record?.[k] ?? 0}
-                              />
-                            </label>
-                          ),
-                        )}
+                        {(
+                          [
+                            "leads",
+                            "bookings",
+                            "external",
+                            "visits",
+                            "subscribers",
+                            "qualified",
+                          ] as const
+                        ).map((k) => (
+                          <label key={k}>
+                            {k === "external"
+                              ? "Outside sales (USD)"
+                              : k === "leads"
+                                ? "Leads"
+                                : k === "bookings"
+                                  ? "Bookings"
+                                  : k === "visits"
+                                    ? "Profile visits (optional)"
+                                    : k === "subscribers"
+                                      ? "New subscribers (optional)"
+                                      : "Qualified leads (optional)"}
+                            <input
+                              type="number"
+                              required={[
+                                "leads",
+                                "bookings",
+                                "external",
+                              ].includes(k)}
+                              name={k}
+                              min={0}
+                              step={k === "external" ? 0.01 : 1}
+                              defaultValue={
+                                record?.[k] ??
+                                (["leads", "bookings", "external"].includes(k)
+                                  ? 0
+                                  : "")
+                              }
+                            />
+                          </label>
+                        ))}
                       </div>
                       {record && (
                         <button
@@ -1006,6 +1150,12 @@ export default async function Director({
                           </h3>
                           {data && (
                             <p>
+                              {data.visits !== undefined &&
+                                data.visits + " profile visits · "}
+                              {data.subscribers !== undefined &&
+                                data.subscribers + " subscribers · "}
+                              {data.qualified !== undefined &&
+                                data.qualified + " qualified · "}
                               {data.leads} leads · {data.bookings} bookings ·{" "}
                               {money(data.external * 100)} outside sales
                             </p>

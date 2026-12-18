@@ -1,4 +1,6 @@
 "use client";
+import VoiceNote from "../voice-note";
+import { classifyStory, shelves } from "@/lib/story-vault";
 import { useState } from "react";
 import {
   categories,
@@ -8,12 +10,23 @@ import {
 import { Edit } from "./form";
 
 function Fields({ note }: { note?: SourceNote }) {
+  const [category, choose] = useState<string>(note?.category ?? "Post");
+  const [shelf, sort] = useState<string>(note?.shelf ?? "");
   const [text, set] = useState(note?.text ?? "");
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   return (
     <>
       <input type="hidden" name="source" value={note?.id ?? ""} />
+      {!note && category !== "Personal story" && (
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() => choose("Personal story")}
+        >
+          Record or write a story
+        </button>
+      )}
       <label>
         Source name
         <input
@@ -26,12 +39,40 @@ function Fields({ note }: { note?: SourceNote }) {
       </label>
       <label>
         Source type
-        <select name="category" defaultValue={note?.category}>
+        <select
+          name="category"
+          value={category}
+          onChange={(e) => choose(e.target.value)}
+        >
           {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
       </label>
+      {category === "Personal story" && (
+        <>
+          <label>
+            Story collection
+            <select value={shelf} onChange={(e) => sort(e.target.value)}>
+              <option value="">Automatic · {classifyStory(text)}</option>
+              {shelves.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <input
+              type="hidden"
+              name="shelf"
+              value={shelf || classifyStory(text)}
+            />
+          </label>
+          <small>
+            Record a scene, decision or lesson. Remove names and private details
+            before saving. Approved stories can also appear as post ideas when
+            sharing is on.
+          </small>
+          <VoiceNote value={text} apply={set} brief disabled={busy} />
+        </>
+      )}
       <label>
         Import plain text or Markdown
         <input
@@ -124,12 +165,18 @@ export default function Sources({
   enabled: boolean;
 }) {
   const [topic, search] = useState("");
+  const [collection, filter] = useState("");
   const matches = findSources(notes, topic);
   const scope = { workspace, account, revision, section: "files" };
   return (
     <details className="panel">
       <summary>Brand library · {notes.length} of 12 sources</summary>
       <div className="fields">
+        <h3>Story vault</h3>
+        <p>
+          Save a voice note, transcript or observation. Only approve stories you
+          can use in public content.
+        </p>
         <p>
           Save excerpts you have permission to use. Remove names and sensitive
           details. Managers on this profile can read saved sources. The original
@@ -180,17 +227,34 @@ export default function Sources({
                   : "No approved match. Try a more specific topic."}
               </div>
             )}
-            {notes.map((n) => (
-              <details key={n.id} style={{ overflowWrap: "anywhere" }}>
-                <summary>
-                  {n.title} · {n.category} ·{" "}
-                  {n.enabled ? "Approved" : "Private"}
-                </summary>
-                <Edit {...scope}>
-                  <Fields key={JSON.stringify(n)} note={n} />
-                </Edit>
-              </details>
-            ))}
+            <label>
+              Browse your library
+              <select
+                value={collection}
+                onChange={(e) => filter(e.target.value)}
+              >
+                <option value="">All sources</option>
+                {shelves.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            {collection && !notes.some((n) => n.shelf === collection) && (
+              <small>No saved stories in this collection yet.</small>
+            )}
+            {notes
+              .filter((n) => !collection || n.shelf === collection)
+              .map((n) => (
+                <details key={n.id} style={{ overflowWrap: "anywhere" }}>
+                  <summary>
+                    {n.title} · {n.shelf ?? n.category} ·{" "}
+                    {n.enabled ? "Approved" : "Private"}
+                  </summary>
+                  <Edit {...scope}>
+                    <Fields key={JSON.stringify(n)} note={n} />
+                  </Edit>
+                </details>
+              ))}
           </>
         )}
       </div>

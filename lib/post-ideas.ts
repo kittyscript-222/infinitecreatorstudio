@@ -1,6 +1,7 @@
 import type { Draft } from "./ai/model";
 
 export type PostIdea = {
+  reasoning?: import("./story-vault").IdeaReason;
   title: string;
   detail: string;
   origin: string;

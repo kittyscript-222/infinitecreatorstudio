@@ -20,12 +20,14 @@ export default function VoiceNote({
   apply,
   weekly = false,
   brief = false,
+  campaign = false,
   disabled = false,
 }: {
   value: string;
   apply: (text: string) => void;
   weekly?: boolean;
   brief?: boolean;
+  campaign?: boolean;
   disabled?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,7 +38,7 @@ export default function VoiceNote({
   const [state, stage] = useState<"idle" | "listening" | "stopping">("idle");
   const [lang, language] = useState("");
   const active = state !== "idle";
-  const limit = weekly ? 50000 : 1800;
+  const limit = campaign ? 12000 : weekly ? 50000 : 1800;
   const join = (a: string, b: string) =>
     [a.trim(), b.trim()].filter(Boolean).join("\n");
   function cancel() {
@@ -83,10 +85,10 @@ export default function VoiceNote({
           say("Microphone stopped. Review your transcript.");
         }
       },
-      state === "listening" ? 120000 : 4000,
+      state === "listening" ? (campaign ? 300000 : 120000) : 4000,
     );
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, campaign]);
   function stop() {
     if (!session.current) return;
     stage("stopping");
@@ -227,7 +229,8 @@ export default function VoiceNote({
         <p>Start with a hook. Pause between key points.</p>
         <p className="hint">
           Your browser may send audio to its speech service. Studio gets only
-          text. Dictation stops after two minutes or when you leave this tab.
+          text. Dictation stops after {campaign ? "five" : "two"} minutes or
+          when you leave this tab.
         </p>
         <div className="fields">
           <label>

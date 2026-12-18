@@ -106,6 +106,7 @@ export function draw(
   rows.forEach((row, j) => c.fillText(row, x, y + n * (0.9 + j * 1.16)));
   c.fillStyle = accent;
   c.fillRect(88, 1252, (904 * (i + 1)) / d.lines.length, 5);
+  return { font: n, rows: rows.length };
 }
 export async function exportSlides(
   d: Deck,

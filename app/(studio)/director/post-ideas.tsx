@@ -352,6 +352,26 @@ export default function PostIdeas({
                 </div>
                 <h3>{idea.title}</h3>
                 <p>{idea.detail}</p>
+                {idea.reasoning && (
+                  <details className="inset">
+                    <summary>Why this idea and format?</summary>
+                    <p>{idea.reasoning.aim}</p>
+                    <p>{idea.reasoning.format}</p>
+                    {idea.reasoning.hits.length ? (
+                      <>
+                        <small>Topic matches across this profile</small>
+                        {idea.reasoning.hits.map((line) => (
+                          <p key={line}>{line}</p>
+                        ))}
+                      </>
+                    ) : (
+                      <small>
+                        Try this as a fresh topic. No strong overlap with your
+                        current sources.
+                      </small>
+                    )}
+                  </details>
+                )}
                 {idea.link && (
                   <a href={idea.link} target="_blank" rel="noreferrer">
                     View trend source ↗

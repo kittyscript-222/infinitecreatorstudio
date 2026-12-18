@@ -4,6 +4,8 @@ import { intelligence } from "@/lib/db/intelligence";
 import { evidence } from "@/lib/intelligence";
 import { strategy } from "@/lib/strategy";
 import { workspacePage } from "@/lib/site-metadata";
+import CreationDesk from "./creation-desk";
+import { configured } from "@/lib/ai/provider";
 import Start from "./start";
 import { formatName, workPath } from "@/lib/work-links";
 import styles from "./overview.module.css";
@@ -234,6 +236,12 @@ export default async function Overview() {
           <CreateButton>New post</CreateButton>
         </div>
       </div>
+      <CreationDesk
+        key={JSON.stringify([s.userId, s.id, account])}
+        scope={JSON.stringify([s.userId, s.id, account ?? null, "voice"])}
+        manager={s.role !== "member"}
+        ai={configured()}
+      />
       <Start
         key={[s.id, s.userId, account].join(":")}
         workspace={s.id}

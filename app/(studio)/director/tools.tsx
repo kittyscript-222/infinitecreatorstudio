@@ -38,7 +38,7 @@ const tools = {
   brain: [
     Fingerprint,
     "Brand Brain",
-    "Save audience phrases, stories and writing preferences for this profile.",
+    "Open your story vault, record a memory or set your audience and writing preferences.",
   ],
   dna: [
     Dna,

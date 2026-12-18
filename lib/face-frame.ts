@@ -143,6 +143,7 @@ export function faceMeter() {
   const canvas = new OffscreenCanvas(1, 1);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const follow = followFace();
+  let prior: Uint8ClampedArray | undefined;
   return (
     image: OffscreenCanvas | HTMLCanvasElement,
     t: number,
@@ -156,6 +157,36 @@ export function faceMeter() {
       canvas.height = h;
     }
     ctx.drawImage(image, 0, 0, w, h);
-    return follow(faces(ctx.getImageData(0, 0, w, h).data, w, h), t, anchor);
+    const pixels = ctx.getImageData(0, 0, w, h).data;
+    const face = follow(faces(pixels, w, h), t, anchor);
+    const previous = prior;
+    prior = pixels;
+    if (!face) return;
+    const radius = Math.max(2, Math.round(Math.min(w, h) * face.size * 0.34));
+    let motion = 0,
+      light = 0,
+      count = 0;
+    for (
+      let y = Math.max(0, Math.floor(face.y * h) - radius);
+      y < Math.min(h, Math.floor(face.y * h) + radius);
+      y++
+    ) {
+      for (
+        let x = Math.max(0, Math.floor(face.x * w) - radius);
+        x < Math.min(w, Math.floor(face.x * w) + radius);
+        x++
+      ) {
+        const at = (y * w + x) * 4 + 1;
+        light += pixels[at];
+        count++;
+        if (previous?.length === pixels.length)
+          motion += Math.abs(pixels[at] - previous[at]);
+      }
+    }
+    return {
+      ...face,
+      moving: motion > count * 24,
+      light: light / Math.max(1, count),
+    };
   };
 }

@@ -1,4 +1,5 @@
 "use server";
+import { tasteGuidance } from "@/lib/creator-taste";
 import { fingerprint, commonQuestion, guidanceFor } from "@/lib/creative-dna";
 import { performanceEvidence } from "@/lib/dna-evidence";
 import { inbox } from "@/lib/db/inbox";
@@ -244,6 +245,20 @@ export async function createDraft(
           ? (await intelligence(s.userId, id, brandId).brain.read()).value
           : null;
       const personal = intelligence(s.userId, id, brandId);
+      const preferences =
+        writing &&
+        isPost &&
+        memory?.useAI &&
+        p.learnEdits &&
+        !avatarId &&
+        !r.rewrite &&
+        brandId === account
+          ? tasteGuidance(
+              (await personal.taste.read()).value ?? [],
+              r.kind,
+              memory.since,
+            )
+          : [];
       const training =
         writing &&
         isPost &&
@@ -392,6 +407,7 @@ export async function createDraft(
             base,
             {
               creativeDNA,
+              creatorRatings: preferences.length ? preferences : undefined,
               researchRound: priorResearch.length,
               postIdea:
                 r.starterId === "follow-up"

@@ -1,0 +1,56 @@
+.wrap {
+  margin: 1.5rem 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wrap h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.035em;
+  margin-bottom: 1rem;
+}
+.paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.paths a,
+.paths button {
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  font-weight: 500;
+  font-size: 0.91rem;
+  padding: 0.9rem;
+  box-shadow: none;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.3;
+  white-space: normal;
+}
+.paths svg {
+  width: 18px;
+  height: 18px;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.paths :is(button, a):hover,
+.paths button[aria-expanded="true"] {
+  border-color: var(--blue);
+  background: #f1f5ff;
+}
+@media (max-width: 660px) {
+  .paths {
+    grid-template-columns: 1fr 1fr;
+  }
+  .paths a,
+  .paths button {
+    padding: 0.65rem;
+    font-size: 0.82rem;
+    gap: 0.4rem;
+  }
+}

@@ -1,4 +1,5 @@
 "use client";
+import { shotList } from "@/lib/delivery";
 import { spokenInserts } from "@/lib/reel-stories";
 import CutReview from "./cut-report";
 import type { CutReport } from "@/lib/cut-check";
@@ -1326,6 +1327,29 @@ export default function FinishReel({
           </p>
           {words.length > 0 && (
             <>
+              <details>
+                <summary>Suggested B-roll shots</summary>
+                <p className="hint">
+                  Times follow the original cut. Add supporting footage to match
+                  these lines. Keep personal details off screen.
+                </p>
+                {shotList(words).length ? (
+                  shotList(words).map((r) => (
+                    <p key={r.at}>
+                      <strong>
+                        {r.at.toFixed(1)}s · “{r.line}”
+                      </strong>
+                      <br />
+                      {r.tip}
+                    </p>
+                  ))
+                ) : (
+                  <p>
+                    No clear visual cues yet. Look for a place, action or result
+                    you can show.
+                  </p>
+                )}
+              </details>
               {words.length > 1 && (
                 <RetakeReview
                   cloud={

@@ -8,6 +8,7 @@ import {
   type Segment,
   type Adaptation,
 } from "@/lib/campaign-pack";
+import { voiceCampaign } from "@/lib/voice-campaign";
 import { mixTargets, studioMix } from "@/lib/campaign-studio";
 import { campaignContext, checkVoice } from "@/app/ask";
 import {
@@ -27,10 +28,12 @@ import { reportFailure } from "@/lib/failures";
 
 export default function Pack({
   clips,
+  voice = false,
   scope,
   ai,
 }: {
   clips: Segment[];
+  voice?: boolean;
   scope: string;
   ai: boolean;
 }) {
@@ -325,7 +328,7 @@ export default function Pack({
     lock(true);
     try {
       const { zipSync } = await import("fflate");
-      const files = packFiles(items, original, plan);
+      const files = packFiles(items, original, plan, voice);
       if (!files["schedule.csv"]) return say("Approve a dated draft first.");
       download(
         new Blob([new Uint8Array(zipSync(files))], { type: "application/zip" }),
@@ -340,16 +343,18 @@ export default function Pack({
     }
   }
   return (
-    <details className="panel">
+    <details className="panel" open={voice || undefined}>
       <summary>
-        Build a campaign from captions
+        {voice ? "Voice campaign" : "Build a campaign from captions"}
         {items.length ? " · " + approved + " approved" : ""}
       </summary>
       <fieldset disabled={busy} className="fields">
         <p className="hint">
-          Turn checked excerpts into a rotating mix of formats. Longer passages
-          can also make decks and newsletters. Check the wording and source
-          context. Save a device copy before closing this tab.
+          {voice
+            ? "Build up to three reel scripts, two carousels, five stories, a newsletter and three conversation starters. Choose Sell and an offer to add a promotion. Short notes yield fewer drafts."
+            : "Turn checked excerpts into a rotating mix of formats."}{" "}
+          Longer passages can also make decks and newsletters. Check the wording
+          and source context. Save a device copy before closing this tab.
         </p>
         <fieldset className="fields inset" disabled={!!pending}>
           <legend>Campaign brief</legend>
@@ -567,6 +572,8 @@ export default function Pack({
           disabled={
             !!pending ||
             !day.safeParse(date).success ||
+            (voice &&
+              (clips.length > 200 || (plan.intent === "Sell" && !offer))) ||
             date < "2000-01-01" ||
             date > "2099-12-31" ||
             !clips.some((c) => c.text.trim())
@@ -577,7 +584,9 @@ export default function Pack({
               !confirm("Replace your current campaign drafts and approvals?")
             )
               return;
-            const list = arrange(campaignPack(clips, date), date, plan);
+            const list = voice
+              ? voiceCampaign(clips, date, plan, offer?.name)
+              : arrange(campaignPack(clips, date), date, plan);
             review({});
             remember(clips);
             record({});
@@ -585,99 +594,111 @@ export default function Pack({
             filter("");
             search("");
             selectStatus("");
-            say(list.length ? "" : "Add more caption text to build drafts.");
+            say(
+              list.length
+                ? voice
+                  ? list.length +
+                    " drafts from your words. Check each passage before approving. Nothing has been sent or scheduled."
+                  : ""
+                : "Add more source text to build drafts.",
+            );
           }}
         >
           {items.length ? "Rebuild drafts" : "Create campaign drafts"}
         </button>
-        <section className="inset fields">
-          <h3>One recording, a full campaign</h3>
-          {guide && (
-            <small>
-              Clip order considers the selected reader, offer and{" "}
-              {guide.leaders.filter((p) => p.platform === plan.platform).length}{" "}
-              strong past posts on {plan.platform}. Your interview notes stay
-              out of the excerpts.
-            </small>
-          )}
-          <p>
-            Build up to 10 reel scripts, 5 carousels, 3 newsletters, 10 stories
-            and 5 conversation starters from distinct clips. Choose Sell and
-            load an offer to include up to 3 promotions. Review every excerpt
-            before export.
-          </p>
-          <button
-            type="button"
-            className="secondary"
-            disabled={
-              !!pending ||
-              !day.safeParse(date).success ||
-              date > "2099-12-31" ||
-              !clips.some((c) => c.text.trim()) ||
-              (plan.intent === "Sell" && !offer) ||
-              !!(plan.avatarId && !reader)
-            }
-            onClick={() => {
-              if (
-                items.length &&
-                !confirm(
-                  "Replace current drafts and approvals with a fresh campaign?",
-                )
-              )
-                return;
-              const mix = studioMix(
-                clips,
-                date,
-                plan,
-                reader,
-                plan.intent === "Sell" ? offer?.name : undefined,
-                guide?.leaders
-                  .filter((p) => p.platform === plan.platform)
-                  .map((p) => p.title),
-              );
-              if (!mix.length) {
-                say("Add captions with at least one complete thought.");
-                return;
+        {!voice && (
+          <section className="inset fields">
+            <h3>One recording, a full campaign</h3>
+            {guide && (
+              <small>
+                Clip order considers the selected reader, offer and{" "}
+                {
+                  guide.leaders.filter((p) => p.platform === plan.platform)
+                    .length
+                }{" "}
+                strong past posts on {plan.platform}. Your interview notes stay
+                out of the excerpts.
+              </small>
+            )}
+            <p>
+              Build up to 10 reel scripts, 5 carousels, 3 newsletters, 10
+              stories and 5 conversation starters from distinct clips. Choose
+              Sell and load an offer to include up to 3 promotions. Review every
+              excerpt before export.
+            </p>
+            <button
+              type="button"
+              className="secondary"
+              disabled={
+                !!pending ||
+                !day.safeParse(date).success ||
+                date > "2099-12-31" ||
+                !clips.some((c) => c.text.trim()) ||
+                (plan.intent === "Sell" && !offer) ||
+                !!(plan.avatarId && !reader)
               }
-              review({});
-              remember(clips);
-              record({});
-              put(mix);
-              filter("");
-              search("");
-              selectStatus("");
-              say(
-                "Built " +
-                  mix.length +
-                  " drafts. Short or repeated passages can reduce the mix. Nothing has been sent or scheduled.",
-              );
-            }}
-          >
-            Build full campaign · Free
-          </button>
-          {items.length > 0 && (
-            <div className="actions-inline">
-              {Object.keys(mixTargets).map((k) => {
-                const n = items.filter((i) => i.kind === k).length;
-                return n ? (
-                  <button
-                    type="button"
-                    className="secondary small"
-                    key={k}
-                    aria-pressed={format === k}
-                    onClick={() => {
-                      filter(format === k ? "" : k);
-                      search("");
-                      selectStatus("");
-                    }}
-                  >
-                    {k} · {n}
-                  </button>
-                ) : null;
-              })}
-            </div>
-          )}
-        </section>
+              onClick={() => {
+                if (
+                  items.length &&
+                  !confirm(
+                    "Replace current drafts and approvals with a fresh campaign?",
+                  )
+                )
+                  return;
+                const mix = studioMix(
+                  clips,
+                  date,
+                  plan,
+                  reader,
+                  plan.intent === "Sell" ? offer?.name : undefined,
+                  guide?.leaders
+                    .filter((p) => p.platform === plan.platform)
+                    .map((p) => p.title),
+                );
+                if (!mix.length) {
+                  say("Add captions with at least one complete thought.");
+                  return;
+                }
+                review({});
+                remember(clips);
+                record({});
+                put(mix);
+                filter("");
+                search("");
+                selectStatus("");
+                say(
+                  "Built " +
+                    mix.length +
+                    " drafts. Short or repeated passages can reduce the mix. Nothing has been sent or scheduled.",
+                );
+              }}
+            >
+              Build full campaign · Free
+            </button>
+            {items.length > 0 && (
+              <div className="actions-inline">
+                {Object.keys(mixTargets).map((k) => {
+                  const n = items.filter((i) => i.kind === k).length;
+                  return n ? (
+                    <button
+                      type="button"
+                      className="secondary small"
+                      key={k}
+                      aria-pressed={format === k}
+                      onClick={() => {
+                        filter(format === k ? "" : k);
+                        search("");
+                        selectStatus("");
+                      }}
+                    >
+                      {k} · {n}
+                    </button>
+                  ) : null;
+                })}
+              </div>
+            )}
+          </section>
+        )}
         {stale && (
           <p role="alert">
             Your clip selection or captions changed. These drafts still refer to
@@ -785,14 +806,25 @@ export default function Pack({
                 <small>
                   Source ·{" "}
                   {item.source
-                    .map(
-                      (n) =>
-                        timecode(original[n].start) +
-                        "–" +
-                        timecode(original[n].start + original[n].length),
+                    .map((n) =>
+                      voice
+                        ? "Passage " + (n + 1)
+                        : timecode(original[n].start) +
+                          "–" +
+                          timecode(original[n].start + original[n].length),
                     )
                     .join(", ")}
                 </small>
+                {voice && (
+                  <details>
+                    <summary>Read original passages</summary>
+                    {item.source.map((n) => (
+                      <p key={n}>
+                        {n + 1} · {original[n].text}
+                      </p>
+                    ))}
+                  </details>
+                )}
                 <label>
                   Draft date
                   <input

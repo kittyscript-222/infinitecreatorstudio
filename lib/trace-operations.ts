@@ -41,6 +41,7 @@ export const operations = [
   "action.forecast.evaluateDraft",
   "action.director.quality",
   "action.director.update",
+  "action.editor.teach",
   "action.create.customerOptions",
   "action.create.launchOptions",
   "action.create.listPhotos",

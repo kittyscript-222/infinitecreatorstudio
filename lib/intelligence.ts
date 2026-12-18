@@ -1,3 +1,4 @@
+import { taste } from "./creator-taste";
 import { dnaSchema } from "./creative-dna";
 import { library } from "./creative-memory";
 import { z } from "zod";
@@ -66,6 +67,9 @@ export const outcomes = z.record(
   z.object({
     leads: count,
     bookings: count,
+    visits: count.optional(),
+    subscribers: count.optional(),
+    qualified: count.optional(),
     external: z.number().min(0).max(1e7),
   }),
 );
@@ -76,6 +80,7 @@ export const decision = z.object({
 });
 export type Decision = z.infer<typeof decision>;
 export const records = {
+  taste,
   dna: dnaSchema,
   decisions: z.array(decision).max(100),
   brain,

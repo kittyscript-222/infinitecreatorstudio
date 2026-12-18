@@ -117,6 +117,7 @@ export function packFiles(
   items: Adaptation[],
   clips: Segment[],
   plan?: import("./campaign-plan").Strategy,
+  voice = false,
 ) {
   const encoder = new TextEncoder();
   const files: Record<string, Uint8Array> = {};
@@ -136,11 +137,12 @@ export function packFiles(
         "-" +
         item.kind +
         ".txt";
-      const ranges = item.source.map(
-        (n) =>
-          timecode(clips[n].start) +
-          "–" +
-          timecode(clips[n].start + clips[n].length),
+      const ranges = item.source.map((n) =>
+        voice
+          ? "Passage " + (n + 1)
+          : timecode(clips[n].start) +
+            "–" +
+            timecode(clips[n].start + clips[n].length),
       );
       files[name] = encoder.encode(item.body);
       return [
@@ -156,7 +158,9 @@ export function packFiles(
   if (schedule.length)
     files["schedule.csv"] = encoder.encode(
       [
-        "Date,Format,File,Source timecodes" +
+        (voice
+          ? "Date,Format,File,Source passages"
+          : "Date,Format,File,Source timecodes") +
           (plan ? ",Objective,Adaptation platform" : ""),
         ...schedule,
       ].join("\r\n"),

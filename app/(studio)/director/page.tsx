@@ -16,6 +16,8 @@ import { Tools, Pane } from "./tools";
 import { CalendarDays, ArrowRight } from "lucide-react";
 import { postCohort } from "@/lib/operations-review";
 import { comparisons } from "@/lib/creative-review";
+import Sources from "./sources";
+import { copyPatterns, traits } from "@/lib/creative-memory";
 import Memory from "./memory";
 import { voicePatterns } from "@/lib/voice-patterns";
 import { digest } from "@/lib/db/scoped";
@@ -92,6 +94,7 @@ export default async function Director({
   const collection = content(s.userId, s.id);
   const [
     brain,
+    files,
     posts,
     watch,
     ledger,
@@ -106,6 +109,7 @@ export default async function Director({
     counts,
   ] = await Promise.all([
     db.brain.read(),
+    db.files.read(),
     planning(s.userId, s.id).stats(account),
     access.automatic ? db.watch.read() : null,
 
@@ -131,9 +135,20 @@ export default async function Director({
     ? await db.outcomesFor(posts.map((p) => p.id))
     : null;
   const examples = profile.learnEdits
-    ? await content(s.userId, s.id).examples(account)
+    ? await content(s.userId, s.id).examples(
+        account,
+        undefined,
+        brain.value?.since,
+      )
     : [];
-  const patterns = profile.learnEdits ? voicePatterns(await db.openings()) : [];
+  const edits = profile.learnEdits ? await db.openings(brain.value?.since) : [];
+  const patterns = voicePatterns(edits);
+  const habits = ["reel", "carousel"].flatMap((kind) =>
+    copyPatterns(edits.filter((e) => e.kind === kind)).map((t) => ({
+      ...t,
+      kind,
+    })),
+  );
   const scope = { workspace: s.id, account: account ?? "" };
   const goal = brain.value?.goal ?? "Engagement";
   const tests = comparisons(posts, goal, now);
@@ -298,6 +313,8 @@ export default async function Director({
   );
   const plan = directorPlan({
     posts: scopedPosts,
+    outcomes: results?.value,
+    paid: new Set(sales.filter((g) => g.amount > 0).map((g) => g.post!.id)),
     ideas,
     activity: activity.items,
     decisions: feedback.value ?? [],
@@ -448,6 +465,13 @@ export default async function Director({
                 <Link href="/customers">customer profiles</Link>. Keep personal
                 details out.
               </p>
+              <Sources
+                key={s.id + ":" + scope.account}
+                {...scope}
+                notes={files.value ?? []}
+                revision={files.revision}
+                enabled={!!brain.value?.useAI}
+              />
               <Edit
                 {...scope}
                 section="brain"
@@ -495,10 +519,67 @@ export default async function Director({
                   />
                   Adapt new openings as I edit
                 </label>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    name="adaptCopy"
+                    defaultChecked={brain.value?.adaptCopy}
+                  />
+                  Learn from changes to captions, pacing and closing lines
+                </label>
+                <details>
+                  <summary>
+                    Review learned writing habits · {habits.length}
+                  </summary>
+                  <p>
+                    Studio compares your first and latest eligible drafts within
+                    each format. Suggestions need at least three matching edits
+                    across two thirds of the posts where you changed that part.
+                    Up to three guide each new draft without a selected reader.
+                    Your brief takes priority.
+                  </p>
+                  {habits.map((t) => (
+                    <p className="inset" key={t.kind + t.id}>
+                      <strong>
+                        {t.kind === "reel" ? "Reel" : "Carousel"} · {t.count} of{" "}
+                        {t.total}
+                      </strong>{" "}
+                      {t.note}
+                    </p>
+                  ))}
+                  {traits
+                    .filter(
+                      (t) =>
+                        habits.some((s) => s.id === t.id) ||
+                        brain.value?.muted?.includes(t.id),
+                    )
+                    .map((t) => (
+                      <label className="check" key={t.id}>
+                        <input
+                          type="checkbox"
+                          name="mute"
+                          value={t.id}
+                          defaultChecked={brain.value?.muted?.includes(t.id)}
+                        />
+                        Ignore for both formats · {t.note}
+                      </label>
+                    ))}
+                  <label className="check">
+                    <input type="checkbox" name="restart" />
+                    Start learning patterns again from new drafts when I save
+                  </label>
+                  <small>
+                    Resets opening and writing patterns for this profile. Keeps
+                    your drafts, explicit preferences and library.{" "}
+                    {brain.value?.since &&
+                      "Last reset " + brain.value.since.slice(0, 10)}
+                  </small>
+                </details>
                 <p className="hint">
-                  Enable both options above and edit learning in{" "}
-                  <Link href="/onboarding">voice training</Link> to adapt
-                  openings.
+                  Enable the notes option, your choice of learning options and
+                  edit learning in{" "}
+                  <Link href="/onboarding">voice training</Link> to adapt future
+                  drafts.
                 </p>
                 <details>
                   <summary>How opening suggestions work</summary>

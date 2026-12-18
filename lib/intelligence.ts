@@ -1,3 +1,4 @@
+import { library } from "./creative-memory";
 import { z } from "zod";
 import { platform } from "./ai/model";
 import type { Post } from "./week";
@@ -19,6 +20,9 @@ export const brain = z.object({
   avoid: text,
   objections: text,
   useAI: z.boolean(),
+  adaptCopy: z.boolean().optional(),
+  muted: z.array(z.string().max(24)).max(20).optional(),
+  since: z.iso.datetime().optional(),
   autoOpenings: z.boolean().optional(),
   styleNotes: text.optional(),
   previous: z.array(text).max(3).optional(),
@@ -72,6 +76,7 @@ export type Decision = z.infer<typeof decision>;
 export const records = {
   decisions: z.array(decision).max(100),
   brain,
+  files: library,
   watch,
   outcomes,
   costs: z.array(costs).max(24),

@@ -175,12 +175,30 @@ export default function FinishReel({
   cloudScenes,
   transcription,
 }: Props) {
-  const [settings, configure] = useState(
-    snapshot?.settings ??
-      (quick
-        ? { ...defaults, editorial: true, faces: true, highlight: false }
-        : defaults),
-  );
+  const styleKey = recordingScope
+    ? "ics:finish:v1:" + recordingScope
+    : undefined;
+  const memoryKey = styleKey ? styleKey + ":history" : undefined;
+  const [settings, configure] = useState<Settings>(() => {
+    if (snapshot) return snapshot.settings;
+    const initial = quick
+      ? { ...defaults, editorial: true, faces: true, highlight: false }
+      : defaults;
+    if (memoryKey && typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem(memoryKey + ":auto") === "yes") {
+          const rows = styleHistory.parse(
+            JSON.parse(localStorage.getItem(memoryKey) ?? "[]"),
+          );
+          const { change } = learnedEdits(rows);
+          return { ...initial, ...change };
+        }
+      } catch {
+        /* Storage may be blocked. The effect reports read errors. */
+      }
+    }
+    return initial;
+  });
   const hd = renderSize(settings.format, "hd");
   const large = renderSize(settings.format, "4k");
   const [pasted, paste] = useState("");
@@ -337,10 +355,7 @@ export default function FinishReel({
     fail("");
     tell("");
   }
-  const styleKey = recordingScope
-    ? "ics:finish:v1:" + recordingScope
-    : undefined;
-  const memoryKey = styleKey ? styleKey + ":history" : undefined;
+  const [autoStyle, setAutoStyle] = useState(false);
   const [history, setHistory] =
     useState<ReturnType<typeof styleHistory.parse>>();
   const lastExport = useRef("");
@@ -350,6 +365,9 @@ export default function FinishReel({
     if (!memoryKey) return;
     try {
       const raw = localStorage.getItem(memoryKey);
+      setAutoStyle(
+        !!raw && localStorage.getItem(memoryKey + ":auto") === "yes",
+      );
       if (raw) setHistory(styleHistory.parse(JSON.parse(raw)));
     } catch (error) {
       reportFailure("video.style", error);
@@ -363,6 +381,8 @@ export default function FinishReel({
         setHistory([]);
       } else {
         localStorage.removeItem(memoryKey);
+        setAutoStyle(false);
+        localStorage.removeItem(memoryKey + ":auto");
         setHistory(undefined);
       }
       lastExport.current = "";
@@ -831,6 +851,27 @@ export default function FinishReel({
               profile. Suggestions start after three exports. Turning this off
               clears the history.
             </p>
+            {history && memoryKey && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={autoStyle}
+                  onChange={(e) => {
+                    try {
+                      if (e.target.checked)
+                        localStorage.setItem(memoryKey + ":auto", "yes");
+                      else localStorage.removeItem(memoryKey + ":auto");
+                      setAutoStyle(e.target.checked);
+                    } catch (error) {
+                      reportFailure("video.style", error);
+                      fail("Couldn’t save that preference on this device.");
+                    }
+                  }}
+                />
+                Start new edits with my usual settings. Reopened projects keep
+                their own settings.
+              </label>
+            )}
             {!!history && (
               <small>
                 {history.length} saved ·{" "}
@@ -864,7 +905,13 @@ export default function FinishReel({
             Undo settings change
           </button>
         )}
-        {recordingScope && <StyleLab adjust={adjust} />}
+        {styleKey && (
+          <StyleLab
+            key={styleKey}
+            storageKey={styleKey + ":references"}
+            adjust={adjust}
+          />
+        )}
         <label>
           Edit with text
           <input
@@ -1000,6 +1047,19 @@ export default function FinishReel({
             {label}
           </label>
         ))}
+        <label>
+          Caption placement
+          <select
+            value={settings.captionZone ?? "lower"}
+            onChange={(e) =>
+              adjust({ captionZone: e.target.value as Settings["captionZone"] })
+            }
+          >
+            <option value="lower">Lower third</option>
+            <option value="middle">Center</option>
+            <option value="upper">Upper third</option>
+          </select>
+        </label>
         {settings.faces && settings.track && !settings.fit && (
           <p className="hint">
             Keeps a visible front-facing person in frame. With several people,

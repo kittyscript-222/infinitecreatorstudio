@@ -1,4 +1,5 @@
 "use client";
+import { editorialChecks } from "@/lib/editorial-checks";
 import HookPicker from "./hook-picker";
 import ForecastPanel from "./forecast-panel";
 import { CompareVersion, Delivery, SlideReview, Replace } from "./draft-polish";
@@ -142,6 +143,7 @@ export default function Editor({
     conflict(undefined);
     say("");
   }
+  const review = editorialChecks(d);
   const issue = editable.safeParse(d).success
     ? check(d)
     : "Fill in every slide or beat and the caption.";
@@ -599,6 +601,39 @@ export default function Editor({
           ) : (
             <SlideReview draft={d} locked={locked} apply={set} select={go} />
           )}
+          {review.length > 0 && (
+            <details className="inset">
+              <summary>
+                Editorial review · {review.length}{" "}
+                {review.length === 1 ? "suggestion" : "suggestions"}
+              </summary>
+              <div className="fields">
+                {review.map(({ area, advice, line }) => (
+                  <div key={area + line}>
+                    <strong>{area}</strong>
+                    <p>{advice}</p>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      onClick={() =>
+                        document
+                          .getElementById(
+                            line === d.lines.length
+                              ? "draft-caption"
+                              : "draft-line-" + line,
+                          )
+                          ?.focus()
+                      }
+                    >
+                      {line === d.lines.length
+                        ? "Review caption"
+                        : "Review " + (reel ? "beat " : "slide ") + (line + 1)}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
           <Replace draft={d} locked={locked} apply={set} />
           {d.lines.map((v, j) => {
             const number = j + 1;
@@ -671,6 +706,7 @@ export default function Editor({
             <textarea
               rows={6}
               maxLength={1600}
+              id="draft-caption"
               value={d.caption}
               onChange={(e) =>
                 set({ ...d, caption: e.target.value }, "caption")

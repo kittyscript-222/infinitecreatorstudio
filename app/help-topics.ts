@@ -1,6 +1,30 @@
 // Keep each task tied to a real destination so deep links can show relevant help.
 export const topics = [
   [
+    "/director",
+    "Home",
+    "Add approved writing sources",
+    "Open Brand Brain and expand Brand library. Paste text or select a plain text or Markdown file. Save up to 12 excerpts of 2,400 characters per profile. Approve individual sources and enable notes in Brand Brain. Preview matches to see which paragraphs can accompany a Claude draft. Remove identifying details before saving.",
+  ],
+  [
+    "/director",
+    "Home",
+    "Teach Studio how you edit",
+    "Enable edit learning in voice training. In Brand Brain, allow Claude notes and learning from captions, pacing and closing lines. Save. After three consistent changes to separate drafts in the same format, look under Review learned writing habits. Ignore any suggestion or restart pattern learning. Reader-specific drafts stay separate.",
+  ],
+  [
+    "/reels",
+    "Create",
+    "Blend reference videos",
+    "Under Style, expand Editing presets and reference video. Choose up to six files, select one for color and another for pacing, or blend them all. Check the estimated text position if available, then choose your caption and dialogue preferences. Apply and preview, or name a mix to save on this device. To adapt future edits from your last exports, turn on both learning options in My editing style.",
+  ],
+  [
+    "/performance",
+    "Planning",
+    "Compare post milestones",
+    "Open Metric history on a post to check readings at 24 hours, 72 hours, seven days and 30 days. A blank milestone means there was no reading in the following day. In a draft, use Before you post to compare openings against the same measurement window.",
+  ],
+  [
     "/reels",
     "Create",
     "Follow a face in a recording",

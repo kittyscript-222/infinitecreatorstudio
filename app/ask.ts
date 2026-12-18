@@ -613,7 +613,7 @@ export async function campaignContext(input: unknown) {
       const goal = notes?.value?.goal ?? "Engagement";
       const patterns =
         s.role !== "member" && profile.learnEdits
-          ? voicePatterns(await db.openings())
+          ? voicePatterns(await db.openings(notes?.value?.since))
           : [];
       return {
         data: {

@@ -423,6 +423,7 @@ export async function agencyFlow(
   const auto = page.locator('input[name="autoOpenings"]');
   assert.equal(await auto.isChecked(), false);
   await auto.check();
+  await page.locator('input[name="adaptCopy"]').check();
   await preference.fill("Lead with a concrete example.");
   await stories.fill("Growing my first garden");
   await page.getByRole("button", { name: "Save Brand Brain" }).click();
@@ -431,6 +432,30 @@ export async function agencyFlow(
   assert.ok(await auto.isChecked());
   assert.equal(await preference.inputValue(), "Lead with a concrete example.");
   assert.equal(await stories.inputValue(), "Growing my first garden");
+  assert.ok(await page.locator('input[name="adaptCopy"]').isChecked());
+  await page.getByText(/Brand library · 0/).click();
+  await page.getByText("Add an excerpt", { exact: true }).click();
+  await page.getByLabel("Source name").fill("Vegetable garden guide");
+  await page.getByLabel(/Import plain text/).setInputFiles({
+    name: "soil.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Start your vegetable garden by testing soil moisture.",
+    ),
+  });
+  await page.getByLabel(/Allow matching passages/).check();
+  await page.getByRole("button", { name: "Add source" }).click();
+  await page.getByText(/Brand library · 1/).waitFor();
+  await page.getByLabel("Preview matches for a topic").fill("vegetable garden");
+  await page
+    .getByText("Start your vegetable garden by testing soil moisture.", {
+      exact: true,
+    })
+    .filter({ visible: true })
+    .waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByText(/Brand library · 1/).click();
+  await page.getByText(/Vegetable garden guide · Post · Approved/).waitFor();
   await openTool("Client margin");
   for (const [field, value] of Object.entries({
     fee: "1000",

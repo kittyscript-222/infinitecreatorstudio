@@ -297,7 +297,7 @@ export async function customerFlow(
       .filter({ hasText: "Three ways to open a workshop" })
       .first();
     await best.getByText("#1", { exact: true }).waitFor();
-    await best.getByText("15.42%").waitFor();
+    await best.getByText("15.42%").filter({ visible: true }).waitFor();
     await best.getByText("What worked").waitFor();
     await best.getByText("Where it lagged").waitFor();
     const analysis = best.getByText("Analyze the opening · Numbered list");

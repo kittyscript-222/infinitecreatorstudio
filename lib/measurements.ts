@@ -57,3 +57,21 @@ export function change(n: number, suffix = "") {
     suffix
   );
 }
+
+// Daily sync can land well past the exact anniversary. Keep the first actual
+// measurement within the following day and leave holes when none exists.
+export const milestones = [24, 72, 168, 720] as const;
+export function checkpoint(
+  readings: Snapshot[],
+  published: Date,
+  hours: (typeof milestones)[number],
+  now: Date,
+) {
+  const start = +published + hours * 3600000;
+  return readings
+    .filter((row) => {
+      const at = Date.parse(row.at);
+      return at >= start && at < start + 86400000 && at <= +now;
+    })
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+}

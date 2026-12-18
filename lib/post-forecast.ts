@@ -1,5 +1,11 @@
 import { affinity } from "./editorial-lab";
-import { engagement, type Counts, type Snapshot } from "./measurements";
+import {
+  checkpoint,
+  type milestones,
+  engagement,
+  type Counts,
+  type Snapshot,
+} from "./measurements";
 import type { CustomerAnswers } from "./customers";
 import type { Draft } from "./ai/model";
 export const goals = ["Engagement", "Shares", "Saves", "Comments"] as const;
@@ -40,7 +46,12 @@ function perThousand(c: Counts, goal: Goal) {
         c.reach;
 }
 // One observation per post. Never infer an old measurement from a later total.
-function samples(posts: Observation[], goal: Goal, now: number) {
+function samples(
+  posts: Observation[],
+  goal: Goal,
+  now: number,
+  windowed = false,
+) {
   const early: Sample[] = [],
     late: Sample[] = [];
   const ids = new Set<string>();
@@ -69,7 +80,13 @@ function samples(posts: Observation[], goal: Goal, now: number) {
       .sort((a, b) => a.seen - b.seen);
     const first = points[0];
     if (!first) continue;
-    const group = first.seen <= published + 7 * day ? early : late;
+    const group = (
+      windowed
+        ? first.seen < published + 8 * day
+        : first.seen <= published + 7 * day
+    )
+      ? early
+      : late;
     group.push({
       title: post.title,
       published,
@@ -89,8 +106,50 @@ function samples(posts: Observation[], goal: Goal, now: number) {
     rows: (week ? early : late).sort((a, b) => a.published - b.published),
   };
 }
-export function comparableCount(posts: Observation[], now: Date) {
-  return samples(posts, "Engagement", +now).rows.length;
+export function atMilestone(
+  posts: Observation[],
+  hours: (typeof milestones)[number] | undefined,
+  now: Date,
+): Observation[] {
+  if (!hours) return posts;
+  return posts.flatMap((p) => {
+    const hit = checkpoint(
+      [
+        ...p.history,
+        {
+          reach: p.reach,
+          likes: p.likes,
+          comments: p.comments,
+          shares: p.shares,
+          saves: p.saves,
+          at: p.updatedAt.toISOString(),
+        },
+      ],
+      p.published,
+      hours,
+      now,
+    );
+    if (!hit) return [];
+    return [
+      {
+        ...p,
+        reach: hit.reach,
+        likes: hit.likes,
+        comments: hit.comments,
+        shares: hit.shares,
+        saves: hit.saves,
+        updatedAt: new Date(hit.at),
+        history: [],
+      },
+    ];
+  });
+}
+export function comparableCount(
+  posts: Observation[],
+  now: Date,
+  windowed = false,
+) {
+  return samples(posts, "Engagement", +now, windowed).rows.length;
 }
 const features = [
   /\?/u,
@@ -220,8 +279,9 @@ export function forecast(
   goal: Goal,
   now: Date,
   compare = similarity,
+  windowed = false,
 ) {
-  const { rows, week, coverage } = samples(posts, goal, +now);
+  const { rows, week, coverage } = samples(posts, goal, +now, windowed);
   const stats = { week, coverage, count: rows.length };
   if (rows.length < 8) return { ...stats, report: null };
   const { base, predict } = model(rows, +now, compare);
@@ -414,6 +474,7 @@ export function compareGoals(
   posts: Observation[],
   openings: string[],
   now: Date,
+  windowed = false,
 ) {
   const cache = new Map<string, Map<string, ReturnType<typeof similarity>>>();
   function compare(a: string, b: string) {
@@ -428,7 +489,8 @@ export function compareGoals(
     row.set(b, value);
     return value;
   }
-  const run = (goal: Goal) => forecast(posts, openings, goal, now, compare);
+  const run = (goal: Goal) =>
+    forecast(posts, openings, goal, now, compare, windowed);
   return {
     Engagement: run("Engagement"),
     Shares: run("Shares"),

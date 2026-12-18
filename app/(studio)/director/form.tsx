@@ -36,6 +36,10 @@ export function Edit({
         try {
           const result = await updateDirector(workspace, account, data);
           tell(result);
+          if (result === "Saved" && section === "brain") {
+            const restart = form.elements.namedItem("restart");
+            if (restart instanceof HTMLInputElement) restart.checked = false;
+          }
           if (result === "Saved" && section === "watch") form.reset();
         } catch (error) {
           reportFailure("director.save", error);

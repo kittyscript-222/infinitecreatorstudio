@@ -36,6 +36,7 @@ export function framing(
   return { w: image.width * scale, h: image.height * scale };
 }
 export type Settings = {
+  captionZone?: "upper" | "middle" | "lower";
   editorial?: boolean;
   roomReduction?: boolean;
   accents?: boolean;

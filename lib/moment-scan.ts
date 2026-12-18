@@ -13,7 +13,7 @@ import {
 import { UserError } from "./user-error";
 
 export function scanLevels(
-  source: Source,
+  source: Pick<Source, "file" | "duration">,
   signal: AbortSignal,
   progress: (p: number) => void,
 ) {

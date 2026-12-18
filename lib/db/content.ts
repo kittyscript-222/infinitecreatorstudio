@@ -85,7 +85,7 @@ export function content(user: string, id: string) {
           .orderBy(desc(history.version))
           .limit(20),
       ),
-    examples: (account?: string, avatarId?: string | null) =>
+    examples: (account?: string, avatarId?: string | null, since?: string) =>
       run((tx) =>
         tx
           .select({ copy: history.data })
@@ -102,6 +102,9 @@ export function content(user: string, id: string) {
                 ? sql`${history.data}->>'avatarId'=${avatarId}`
                 : sql`${history.data}->>'avatarId' is null`,
               eq(history.learn, true),
+              sql`(${history.data}->>'brandId') is not distinct from ${account ?? null}::text`,
+              sql`${pieces.review} <> 'changes'`,
+              sql`${history.createdAt} >= coalesce(${since ?? null}::timestamptz,'-infinity')`,
             ),
           )
           .orderBy(desc(history.createdAt))

@@ -172,6 +172,31 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         await intelligence(a.person.id, a.id, "manual:first").openings(),
         [],
       );
+      const files = intelligence(a.person.id, a.id, "manual:first").files;
+      const note = {
+        id: randomUUID(),
+        title: "Source",
+        category: "FAQ" as const,
+        enabled: true,
+        text: "One sample paragraph for this profile.",
+      };
+      assert.equal(await files.save([note], 0), true);
+      assert.equal(await files.save([], 0), false);
+      assert.deepEqual((await files.read()).value, [note]);
+      assert.equal(
+        (await intelligence(a.person.id, a.id, "manual:second").files.read())
+          .value,
+        null,
+      );
+      assert.equal(
+        (await intelligence(b.person.id, b.id, "manual:first").files.read())
+          .value,
+        null,
+      );
+      await assert.rejects(
+        intelligence(b.person.id, a.id, "manual:first").files.read(),
+      );
+      assert.equal(await files.save([], 1), true);
       const db = intelligence(a.person.id, a.id, "manual:first").brain;
       const value = {
         goal: "Engagement" as const,
@@ -918,9 +943,23 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal(stale.latest?.data.caption, "A new opening");
       assert.equal(stale.latest?.version, 2);
       assert.equal((await y.edit(id, 1, d, null)).latest, undefined);
+      const learning = intelligence(a.person.id, a.id);
+      const [change] = await learning.openings();
+      assert.equal(change.id, id);
+      assert.equal(change.captionBefore, d.caption);
+      assert.equal(change.captionAfter, "A new opening");
+      assert.deepEqual(change.original, d.lines);
+      const later = new Date(Date.now() + 60000).toISOString();
+      assert.deepEqual(await learning.openings(later), []);
+      assert.deepEqual(await x.examples(undefined, undefined, later), []);
+      assert.deepEqual(
+        await intelligence(a.person.id, a.id, "manual:elsewhere").openings(),
+        [],
+      );
       assert.equal((await x.examples()).length, 1);
       assert.equal((await y.examples()).length, 0);
       await x.reset();
+      assert.deepEqual(await learning.openings(), []);
       assert.equal((await x.examples()).length, 0);
       await sub.test(
         "restoring the original reel clears a later custom timing",

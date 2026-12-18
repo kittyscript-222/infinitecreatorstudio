@@ -732,6 +732,7 @@ export default async function Performance({
                       </div>
                       {reading && reading.revision === r.revision && (
                         <History
+                          published={r.published}
                           current={{ ...counts, at: r.updatedAt.toISOString() }}
                           previous={reading.history}
                         />

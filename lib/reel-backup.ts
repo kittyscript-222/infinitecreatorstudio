@@ -66,6 +66,7 @@ const manifest = z
       preservePauses: z.boolean().optional(),
       silence: z.boolean(),
       fillers: z.boolean(),
+      captionZone: z.enum(["lower", "upper", "middle"]).optional(),
       highlight: z.boolean(),
       track: z.boolean(),
       faces: z.boolean().optional(),

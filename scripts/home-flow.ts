@@ -193,7 +193,37 @@ export async function homeFlow(
     await balance.uncheck();
     await p.getByRole("button", { name: "Apply saved style" }).click();
     assert.ok(await balance.isChecked());
+    await p.getByLabel(/Learn from my exports/).check();
+    await p.getByLabel(/Start new edits/).check();
     await p.getByRole("button", { name: "Forget style" }).click();
+    assert.equal(
+      await p.getByLabel(/Learn from my exports/).isChecked(),
+      false,
+    );
+    const references = p.getByText("Editing presets and reference video", {
+      exact: true,
+    });
+    await references.click();
+    await p.getByLabel("Match a reference video").setInputFiles(files);
+    await p
+      .getByText("Samples ready.", { exact: true })
+      .waitFor({ timeout: 30000 });
+    await p.getByLabel("Color reference").selectOption("0");
+    await p.getByLabel("Pacing reference").selectOption("1");
+    await p.getByLabel("Mix caption placement").selectOption("upper");
+    await p.getByLabel("Mix name").fill("Interview");
+    await p.getByRole("button", { name: "Save mix on this device" }).click();
+    await p.getByRole("button", { name: "Clear samples" }).click();
+    await p.getByRole("button", { name: "Apply Interview" }).click();
+    await p.getByText(/Interview applied/).waitFor();
+    assert.ok(await balance.isChecked());
+    assert.equal(
+      await p
+        .getByRole("combobox", { name: "Caption placement", exact: true })
+        .inputValue(),
+      "upper",
+    );
+    await references.click();
     await action("Captions").click();
     await p
       .locator("details[open] > summary")

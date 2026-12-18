@@ -10,6 +10,7 @@ import { intelligence } from "@/lib/db/intelligence";
 import { workspaceLimits } from "@/lib/db/tier";
 import { fromBrand } from "@/lib/customers";
 import {
+  atMilestone,
   readerFit,
   compareGoals,
   copyChecks,
@@ -22,6 +23,7 @@ const request = z.object({
   workspace: z.uuid(),
   piece: z.uuid(),
   account: z.string().max(64).optional(),
+  hours: z.literal([24, 72, 168, 720]).optional(),
   candidate: z.string().trim().max(240),
   ...draftSchema.pick({ lines: true, caption: true, avatarId: true }).shape,
 });
@@ -64,18 +66,26 @@ export async function evaluateDraft(input: unknown) {
       s.profile(),
     ]);
     const now = new Date();
-    let history = recent;
+    const hours = parsed.data.hours;
+    let history = atMilestone(recent, hours, now);
     if (
       format === "Reel" &&
       d.platform !== "Instagram" &&
-      comparableCount(recent, now) < 8
+      comparableCount(history, now, !!hours) < 8
     ) {
-      const videos = await planning(s.userId, workspace).forecastHistory(
-        account,
-        d.platform,
-        "Video",
+      const videos = atMilestone(
+        await planning(s.userId, workspace).forecastHistory(
+          account,
+          d.platform,
+          "Video",
+        ),
+        hours,
+        now,
       );
-      if (comparableCount(videos, now) > comparableCount(recent, now)) {
+      if (
+        comparableCount(videos, now, !!hours) >
+        comparableCount(history, now, !!hours)
+      ) {
         history = videos;
         format = "Video";
       }
@@ -88,7 +98,7 @@ export async function evaluateDraft(input: unknown) {
         [lines[0], ...alternatives].map((v) => v.trim()).filter(Boolean),
       ),
     ];
-    const predictions = compareGoals(history, openings, now);
+    const predictions = compareGoals(history, openings, now, !!hours);
     const fit = readerFit(
       openings,
       person?.answers ?? fromBrand(profile),
@@ -101,6 +111,7 @@ export async function evaluateDraft(input: unknown) {
     let outcomes;
     if (
       s.role !== "member" &&
+      !hours &&
       history.length &&
       (await workspaceLimits(s.userId, s.id)).automatic
     ) {

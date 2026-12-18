@@ -1,4 +1,5 @@
 "use client";
+import { milestones } from "@/lib/measurements";
 import { useState } from "react";
 import Link from "next/link";
 import { BarChart3 } from "lucide-react";
@@ -26,6 +27,7 @@ export default function ForecastPanel({
   apply: (title: string) => void;
   locked: boolean;
 }) {
+  const [hours, chooseHours] = useState<number>();
   const [goal, choose] = useState<Goal>("Engagement");
   const [candidate, write] = useState("");
   const [saved, save] = useState<{ key: string; data: Result }>();
@@ -34,6 +36,7 @@ export default function ForecastPanel({
   const { lines, caption, avatarId } = draft;
   const request = {
     workspace,
+    hours,
     piece,
     account,
     candidate,
@@ -96,6 +99,28 @@ export default function ForecastPanel({
             />
           </label>
         </div>
+        <label>
+          Measurement window
+          <select
+            disabled={busy}
+            value={hours ?? ""}
+            onChange={(e) => chooseHours(Number(e.target.value) || undefined)}
+          >
+            <option value="">Automatic · first eligible reading</option>
+            {milestones.map((h) => (
+              <option key={h} value={h}>
+                {h < 100 ? h + " hours" : h / 24 + " days"} after posting
+              </option>
+            ))}
+          </select>
+        </label>
+        {hours && (
+          <small>
+            Uses the first recorded measurement in the 24 hours starting at this
+            point. Posts without one are excluded. Lifetime sales totals stay
+            separate.
+          </small>
+        )}
         {problem && <small>{problem}</small>}
         <button
           type="button"
@@ -169,10 +194,12 @@ export default function ForecastPanel({
                   </strong>
                   <p className="hint">
                     Middle half of {prediction.count} posts ·{" "}
-                    {number(result.low)}–{number(result.high)} per 1,000. First
-                    eligible measurement{" "}
-                    {prediction.week ? "1–7" : "over 7 to 90"} days after
-                    posting.
+                    {number(result.low)}–{number(result.high)} per 1,000.{" "}
+                    {hours
+                      ? "Measured within the selected window."
+                      : "First eligible measurement " +
+                        (prediction.week ? "1–7" : "over 7 to 90") +
+                        " days after posting."}
                   </p>
                 </>
               ) : (
@@ -182,9 +209,10 @@ export default function ForecastPanel({
                     posts
                   </strong>
                   <p className="hint">
-                    Record results at 1–7 days for the same account, platform
-                    and format. Each needs 100 reach. Older measurements form a
-                    separate group. You can still review the copy below.
+                    {hours
+                      ? "Choose Automatic for a broader comparison."
+                      : "Record results at 1–7 days for the same account, platform and format."}{" "}
+                    Each needs 100 reach. You can still review the copy below.
                   </p>
                 </>
               )}
@@ -195,17 +223,27 @@ export default function ForecastPanel({
             </div>
             <details>
               <summary>Which posts count?</summary>
-              <p className="hint">
-                First qualifying measurement · {prediction.coverage.early} in
-                days 1–7 · {prediction.coverage.late} after day 7 through day
-                90. We use one group at a time.
-              </p>
-              <p className="hint">
-                {prediction.coverage.excluded} posts lacked a qualifying
-                measurement. Record results around 48 hours after posting, once
-                reach is at least 100. Historical tests need earlier results
-                recorded before each new post.
-              </p>
+              {hours ? (
+                <p>
+                  Only readings in the selected window with at least 100 reach
+                  count. Replays exclude data collected after the post being
+                  tested.
+                </p>
+              ) : (
+                <>
+                  <p className="hint">
+                    First qualifying measurement · {prediction.coverage.early}{" "}
+                    in days 1–7 · {prediction.coverage.late} after day 7 through
+                    day 90. We use one group at a time.
+                  </p>
+                  <p className="hint">
+                    {prediction.coverage.excluded} posts lacked a qualifying
+                    measurement. Record results around 48 hours after posting,
+                    once reach is at least 100. Historical tests need earlier
+                    results recorded before each new post.
+                  </p>
+                </>
+              )}
             </details>
             {result && (
               <>

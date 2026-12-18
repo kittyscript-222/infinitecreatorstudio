@@ -113,6 +113,35 @@ test("copy checks, timed subtitles and retry with a mock provider", async () => 
       ],
     }),
   );
+  let revisions = 0;
+  const checked = await generate(
+    req,
+    d,
+    {
+      approvedSources: [
+        { category: "Post", text: "An example of writing before lunch." },
+      ],
+    },
+    async (_, init) => {
+      revisions++;
+      if (revisions === 2)
+        assert.match(String(init?.body), /Remove unsourced figures/);
+      return Response.json({
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              revisions === 1
+                ? { ...copy, caption: "My reach grew by 94%." }
+                : copy,
+            ),
+          },
+        ],
+      });
+    },
+  );
+  assert.equal(revisions, 2);
+  assert.equal(checked.caption, copy.caption);
   assert.equal(res.caption, copy.caption);
   assert.deepEqual(res.variants, [copy.lines[0], ...copy.variants.slice(0, 2)]);
   await assert.rejects(

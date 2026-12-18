@@ -1,4 +1,5 @@
 "use server";
+import { sourceNote, traits } from "@/lib/creative-memory";
 import { z } from "zod";
 import { context } from "@/lib/context";
 import { currentAccount } from "@/lib/account";
@@ -35,7 +36,27 @@ export async function updateDirector(
     if (!Number.isSafeInteger(revision) || revision < 0) return invalid;
     try {
       let saved = false;
-      if (input.section === "brain") {
+      if (input.section === "files") {
+        const current = await db.files.read();
+        if (current.revision !== revision) return conflict;
+        const rows = current.value ?? [];
+        const key = input.source ? z.uuid().parse(input.source) : null;
+        if (key && !rows.some((r) => r.id === key)) return conflict;
+        if (!key && rows.length >= 12)
+          return "Remove a source to make room for another.";
+        const next = rows.filter((r) => r.id !== key);
+        if (!input.remove) {
+          const note = sourceNote.parse({
+            ...input,
+            id: key ?? crypto.randomUUID(),
+            enabled: input.enabled === "on",
+          });
+          next.unshift(note);
+        }
+        if (Buffer.byteLength(JSON.stringify(next)) > 41000)
+          return "The library is full. Shorten an excerpt or remove an older source.";
+        saved = await db.files.save(next, revision);
+      } else if (input.section === "brain") {
         const old = await db.brain.read();
         if (old.revision !== revision) return conflict;
         const current = String(input.styleNotes ?? "").trim();
@@ -56,6 +77,14 @@ export async function updateDirector(
             previous,
             styleNotes: current,
             useAI: input.useAI === "on",
+            adaptCopy: input.adaptCopy === "on",
+            since:
+              input.restart === "on"
+                ? new Date().toISOString()
+                : old.value?.since,
+            muted: traits
+              .filter((t) => form.getAll("mute").includes(t.id))
+              .map((t) => t.id),
             autoOpenings: input.autoOpenings === "on",
           }),
           revision,

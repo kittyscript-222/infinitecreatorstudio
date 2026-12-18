@@ -131,7 +131,12 @@ function naturalCaptions(
     c.textAlign = alignment === "left" ? "left" : "center";
     c.textBaseline = "alphabetic";
     const x = alignment === "left" ? left : left + maxWidth / 2;
-    const baseline = height * (height > width ? 0.755 : 0.83);
+    const baseline =
+      job.settings.captionZone === "upper"
+        ? height * 0.15 + fontSize * (1 + (cue.lines.length - 1) * 1.14)
+        : job.settings.captionZone === "middle"
+          ? height * 0.5 + fontSize * cue.lines.length * 0.57
+          : height * (height > width ? 0.755 : 0.83);
     c.lineWidth = fontSize * 0.083;
     c.strokeStyle = "rgba(0,0,0,.68)";
     c.fillStyle = "#fff";
@@ -196,8 +201,17 @@ function captions(
     n -= 4;
     layout();
   }
+  const block = 60 + rows.length * n * 1.28;
+  const limit = frameHeight * (frameHeight > frameWidth ? 0.84 : 0.91);
   const bottom = Math.round(
-    frameHeight * (frameHeight > frameWidth ? 0.84 : 0.91),
+    Math.min(
+      limit,
+      job.settings.captionZone === "upper"
+        ? frameHeight * 0.14 + block
+        : job.settings.captionZone === "middle"
+          ? (frameHeight + block) / 2
+          : limit,
+    ),
   );
   const top = bottom - 36 - rows.length * n * 1.28;
   c.fillStyle = palette[1];

@@ -2,6 +2,7 @@
 import { starterIdeas } from "@/lib/post-ideas";
 import { draftHooks } from "@/lib/draft-hooks";
 import { openingIssue, keepOpening } from "@/lib/creative-transfer";
+import { findSources, writingGuidance } from "@/lib/creative-memory";
 import { learnedOpenings } from "@/lib/voice-patterns";
 import { writingTest } from "@/lib/editorial-lab";
 import { guidance } from "@/lib/intelligence";
@@ -218,6 +219,20 @@ export async function createDraft(
         writing && s.role !== "member"
           ? (await intelligence(s.userId, id, brandId).brain.read()).value
           : null;
+      const personal = intelligence(s.userId, id, brandId);
+      const edits =
+        memory?.useAI &&
+        p.learnEdits &&
+        !avatarId &&
+        !r.rewrite &&
+        (memory.adaptCopy || memory.autoOpenings)
+          ? await personal.openings(memory.since)
+          : [];
+      const sources = memory?.useAI
+        ? findSources((await personal.files.read()).value ?? [], r.topic).map(
+            ({ category, text }) => ({ category, text }),
+          )
+        : undefined;
       const sample =
         writing &&
         p.learnEdits &&
@@ -244,7 +259,7 @@ export async function createDraft(
           ? learningFocus(sample ?? [], r.platform, r.kind, new Date())
           : undefined);
       const examples = p.learnEdits
-        ? (await db.examples(brandId, avatarId)).map((x) => ({
+        ? (await db.examples(brandId, avatarId, memory?.since)).map((x) => ({
             hook: x.copy.lines[0],
             caption: x.copy.caption,
           }))
@@ -291,6 +306,11 @@ export async function createDraft(
                 ? "Develop the supplied past title into a practical follow-up checklist. Introduce fresh examples."
                 : undefined,
             brandNotes: guidance(memory),
+            approvedSources: sources?.length ? sources : undefined,
+            copyHabits:
+              memory?.adaptCopy && edits.length
+                ? writingGuidance(edits, r.kind, memory.muted)
+                : undefined,
             openingTechniques: r.opening
               ? undefined
               : await learnedOpenings(
@@ -300,7 +320,7 @@ export async function createDraft(
                     avatar: avatarId,
                     rewriting: !!r.rewrite,
                   },
-                  () => intelligence(s.userId, id, brandId).openings(),
+                  async () => edits,
                 ),
             experiment:
               sample && !avatarId && !r.focus

@@ -1362,7 +1362,13 @@ export default function RoughCut({
             }
             controls={controls}
             quick={quick}
-            key={sources[0]?.url + ":" + version}
+            key={JSON.stringify([
+              userId,
+              workspace,
+              account,
+              sources[0]?.url,
+              version,
+            ])}
             snapshot={snapshot}
             snapshotRef={finish}
             sources={sources}

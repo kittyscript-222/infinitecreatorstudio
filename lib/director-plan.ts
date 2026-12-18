@@ -1,4 +1,4 @@
-import { similarTopic, topicSignal } from "./topic-signals";
+import { businessSignal, similarTopic, topicSignal } from "./topic-signals";
 import { createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import { local } from "./calendar";
@@ -51,6 +51,8 @@ export function directorPlan(input: {
   activity: Activity[];
   posts: (Post & { intent: string })[];
   decisions: Decision[];
+  outcomes?: import("./intelligence").Outcomes;
+  paid?: Set<string>;
   now: Date;
   zone: string;
   goal: Objective;
@@ -160,14 +162,22 @@ export function directorPlan(input: {
         (p) => p.title.trim().toLowerCase() === idea.title.toLowerCase(),
       );
       const history = topicSignal(posts, idea, goal, now);
+      const business = businessSignal(
+        measured,
+        idea,
+        now,
+        input.outcomes ?? {},
+        input.paid ?? new Set(),
+      );
       const rank =
+        business.weight +
         history.weight -
         (idea.origin === "Follow-up" ? 0 : Math.min(6, history.recent * 2)) +
         base +
         (match ? 2 : 0) +
         Math.min(2, Math.max(-2, signal)) -
         (repeated && idea.origin !== "Follow-up" ? 6 : 0);
-      return { idea, key, rank, signal, match, history };
+      return { idea, key, rank, signal, match, history, business };
     });
   // Reserve kept suggestions first, so an earlier gap cannot consume a later choice.
   const pins = new Map<string, (typeof candidates)[number]>();
@@ -271,7 +281,9 @@ export function directorPlan(input: {
         " others in the same format over 90 days."
       : "";
     day.pick = {
-      topicNote: [reminder, track].filter(Boolean).join(" ") || undefined,
+      topicNote:
+        [reminder, choice.business.reason, track].filter(Boolean).join(" ") ||
+        undefined,
       experiment: prior
         ? "Keep the " +
           prior.format.toLowerCase() +

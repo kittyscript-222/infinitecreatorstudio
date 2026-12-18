@@ -1,6 +1,16 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { finishes, reference } from "@/lib/style-lab";
+import { scanLevels } from "@/lib/moment-scan";
+import { referencePresets } from "@/lib/reel-style";
+import {
+  textBand,
+  consistentBand,
+  finishes,
+  reference,
+  quietShare,
+  blendReferences,
+  type ReferenceSample,
+} from "@/lib/style-lab";
 import type { Settings } from "@/lib/edit";
 import { reportFailure } from "@/lib/failures";
 
@@ -48,8 +58,12 @@ async function sample(file: File, signal: AbortSignal) {
     )
       throw new Error("Insufficient video");
     const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 18;
+    canvas.width = 160;
+    canvas.height = Math.min(
+      288,
+      Math.max(90, Math.round((160 * video.videoHeight) / video.videoWidth)),
+    );
+    const zones: ReturnType<typeof textBand>[] = [];
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("Canvas unavailable");
     const frames: Uint8Array[] = [];
@@ -57,17 +71,31 @@ async function sample(file: File, signal: AbortSignal) {
       await wait("seeked", () => {
         video.currentTime = t;
       });
-      ctx.drawImage(video, 0, 0, 32, 18);
-      const pixels = ctx.getImageData(0, 0, 32, 18).data;
-      const frame = new Uint8Array(576);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const frame = new Uint8Array(pixels.length / 4);
       for (let j = 0; j < frame.length; j++)
         frame[j] =
           pixels[4 * j] * 0.2126 +
           pixels[4 * j + 1] * 0.7152 +
           pixels[4 * j + 2] * 0.0722;
+      zones.push(textBand(frame, canvas.width));
       frames.push(frame);
     }
-    return reference(frames);
+    const seconds = Math.min(20, video.duration);
+    const levels = await scanLevels(
+      { file, duration: seconds },
+      signal,
+      () => {},
+    ).catch(() => undefined);
+    signal.throwIfAborted();
+    return {
+      ...reference(frames),
+      zone: consistentBand(zones),
+      seconds,
+      opening: reference(frames.slice(0, 6)).changes,
+      quiet: levels ? quietShare(levels) : undefined,
+    };
   } finally {
     video.removeAttribute("src");
     video.load();
@@ -77,10 +105,69 @@ async function sample(file: File, signal: AbortSignal) {
 
 export default function StyleLab({
   adjust,
+  storageKey,
 }: {
+  storageKey: string;
   adjust: (s: Partial<Settings>) => void;
 }) {
-  const [result, set] = useState<ReturnType<typeof reference>>();
+  const [samples, set] = useState<(ReferenceSample & { label: string })[]>([]);
+  const [color, setColor] = useState(-1);
+  const [pace, setPace] = useState(-1);
+  const [name, setName] = useState("");
+  const [zone, setZone] = useState<Settings["captionZone"]>();
+  const [caption, captionMode] = useState("");
+  const [voice, voiceMode] = useState("");
+  const [presets, show] = useState<ReturnType<typeof referencePresets.parse>>(
+    [],
+  );
+  const suggested = samples.length
+    ? {
+        ...blendReferences(samples, color, pace),
+        ...(zone ? { captionZone: zone } : {}),
+        ...(caption ? { highlight: caption === "highlight" } : {}),
+        ...(voice ? { voiceBalance: voice === "level" } : {}),
+      }
+    : null;
+  function read(key: string) {
+    return referencePresets.parse(
+      JSON.parse(localStorage.getItem(key) ?? "[]"),
+    );
+  }
+  useEffect(() => {
+    try {
+      show(read(storageKey));
+    } catch (error) {
+      reportFailure("video.style", error);
+      say("Saved mixes could not be read on this device.");
+    }
+  }, [storageKey]);
+  function store(label: string, remove = false) {
+    try {
+      const saved = read(storageKey);
+      if (
+        !remove &&
+        saved.some((p) => p.name === label) &&
+        !window.confirm("Replace this mix?")
+      )
+        return;
+      const next = saved.filter((p) => p.name !== label);
+      if (!remove && suggested) {
+        if (next.length >= 8)
+          return say("Remove an older mix first. You can save up to eight.");
+        next.unshift({ name: label, settings: suggested });
+      }
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(referencePresets.parse(next)),
+      );
+      show(next);
+      if (!remove) setName("");
+      say(remove ? "Mix removed." : "Mix saved on this device.");
+    } catch (error) {
+      reportFailure("video.style", error);
+      say("Unable to update local mixes. Check your browser storage.");
+    }
+  }
   const [note, say] = useState("");
   const [busy, scan] = useState(false);
   const current = useRef<AbortController | null>(null);
@@ -109,34 +196,78 @@ export default function StyleLab({
             </button>
           ))}
         </div>
+        <h3>Reference mixes</h3>
+        <p className="hint">
+          Pick up to six videos. Studio samples light, scene changes and quiet
+          intervals in the first 20 seconds of each on this device. Camera
+          movement can look like a cut. Only the mix name and settings are
+          saved.
+        </p>
+        {presets.map((p) => (
+          <div key={p.name} className="actions-inline">
+            <button
+              type="button"
+              className="secondary small"
+              onClick={() => apply(p.name, p.settings)}
+            >
+              Apply {p.name}
+            </button>
+            <button
+              type="button"
+              className="secondary small"
+              aria-label={"Remove mix " + p.name}
+              onClick={() => {
+                if (window.confirm("Remove this mix?")) store(p.name, true);
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
         <label>
           Match a reference video
           <input
-            disabled={busy}
             type="file"
             accept="video/*"
+            multiple
+            disabled={busy}
             onChange={async (e) => {
-              const file = e.target.files?.[0];
+              const files = Array.from(e.target.files ?? []);
               e.target.value = "";
-              if (!file) return;
+              if (!files.length) return;
+              if (files.length > 6)
+                return say("Choose up to six reference videos together.");
               const job = new AbortController();
               current.current = job;
               scan(true);
-              set(undefined);
-              say("Sampling frames…");
+              const usable = [];
               try {
-                const analysis = await sample(file, job.signal);
-                if (!job.signal.aborted) {
-                  set(analysis);
-                  say("");
+                for (const [i, file] of files.entries()) {
+                  say("Sampling " + (i + 1) + " of " + files.length + "…");
+                  try {
+                    const result = await sample(file, job.signal);
+                    usable.push({ ...result, label: file.name });
+                  } catch (error) {
+                    if (!job.signal.aborted)
+                      reportFailure("reel.reference", error);
+                  }
+                  if (job.signal.aborted) return;
                 }
-              } catch (error) {
-                if (!job.signal.aborted) {
-                  reportFailure("reel.reference", error);
-                  say(
-                    "Couldn’t read that video. Try an MP4 at least two seconds long or use a preset.",
-                  );
+                if (usable.length) {
+                  set(usable);
+                  setZone(undefined);
+                  setColor(-1);
+                  setPace(-1);
                 }
+                say(
+                  !usable.length
+                    ? "Couldn’t read the sample. Try an MP4 at least two seconds long."
+                    : usable.length < files.length
+                      ? "Used " +
+                        usable.length +
+                        " readable videos. Check the list before applying."
+                      : "Samples ready.",
+                );
               } finally {
                 if (current.current === job) {
                   current.current = null;
@@ -146,10 +277,6 @@ export default function StyleLab({
             }}
           />
         </label>
-        <small>
-          Samples the first 20 seconds on this device. Nothing is uploaded.
-          Motion and lighting changes can resemble cuts.
-        </small>
         {busy && (
           <button
             type="button"
@@ -162,25 +289,138 @@ export default function StyleLab({
             Cancel sampling
           </button>
         )}
-        {result && (
+        {!busy && suggested && (
           <>
-            <p>
-              Brightness {result.light}/255 · {result.changes} large changes
-              across {result.intervals} half-second intervals
-            </p>
-            <small>
-              Suggested grade · {result.settings.grade} ·{" "}
-              {result.settings.speed}× speed · {result.settings.transition}{" "}
-              transitions ·{" "}
-              {result.settings.preservePauses
-                ? "keep longer pauses"
-                : "trim silence"}
-            </small>
+            {samples.map((r, i) => (
+              <div
+                className="inset"
+                key={i}
+                style={{ overflowWrap: "anywhere" }}
+              >
+                <strong>
+                  {i + 1} · {r.label}
+                </strong>
+                <p>
+                  Brightness {r.light}/255 · {r.changes} large changes in{" "}
+                  {r.seconds.toFixed(1)}s · {r.opening} in the opening{" "}
+                  {Math.min(3, r.seconds).toFixed(1)}s
+                </p>
+                <small>
+                  {r.quiet === undefined
+                    ? "No usable audio measurement"
+                    : r.quiet + "% quiet intervals"}
+                </small>
+                {r.zone && (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={() => setZone(r.zone)}
+                  >
+                    Try {r.zone} captions · text position estimate
+                  </button>
+                )}
+              </div>
+            ))}
+            {samples.length > 1 && (
+              <div className="pair">
+                {["Color", "Pacing"].map((label, i) => (
+                  <label key={label}>
+                    {label} reference
+                    <select
+                      value={i ? pace : color}
+                      onChange={(e) =>
+                        (i ? setPace : setColor)(Number(e.target.value))
+                      }
+                    >
+                      <option value="-1">Blend all · median</option>
+                      {samples.map((s, j) => (
+                        <option key={j} value={j}>
+                          {j + 1} · {s.label.slice(0, 24)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="pair">
+              <label>
+                Captions
+                <select
+                  value={caption}
+                  onChange={(e) => captionMode(e.target.value)}
+                >
+                  <option value="">Keep current</option>
+                  <option value="highlight">Highlight words</option>
+                  <option value="plain">Plain</option>
+                </select>
+              </label>
+              <label>
+                Dialogue
+                <select
+                  value={voice}
+                  onChange={(e) => voiceMode(e.target.value)}
+                >
+                  <option value="">Keep current</option>
+                  <option value="level">Level voice</option>
+                  <option value="original">Original volume</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              Mix caption placement
+              <select
+                value={zone ?? ""}
+                onChange={(e) =>
+                  setZone(
+                    (e.target.value || undefined) as Settings["captionZone"],
+                  )
+                }
+              >
+                <option value="">Keep current</option>
+                <option value="lower">Lower third</option>
+                <option value="middle">Center</option>
+                <option value="upper">Upper third</option>
+              </select>
+            </label>
+            <strong>
+              {suggested.grade} grade · {suggested.speed}× speed ·{" "}
+              {suggested.transition} transitions ·{" "}
+              {suggested.preservePauses ? "keep pauses" : "trim silence"}
+            </strong>
             <button
               type="button"
-              onClick={() => apply("Reference settings", result.settings)}
+              onClick={() => apply("Reference settings", suggested)}
             >
               Apply reference settings
+            </button>
+            <label>
+              Mix name
+              <input
+                maxLength={40}
+                placeholder="Studio interviews"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!name.trim()}
+              onClick={() => store(name.trim())}
+            >
+              Save mix on this device
+            </button>
+            <button
+              type="button"
+              className="secondary small"
+              onClick={() => {
+                set([]);
+                setName("");
+                say("Samples cleared.");
+              }}
+            >
+              Clear samples
             </button>
           </>
         )}

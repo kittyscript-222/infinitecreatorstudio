@@ -92,3 +92,44 @@ export function topicSignal(
           : -1.25,
   };
 }
+
+// Missing attribution is unknown. Limit the influence of any one successful post.
+export function businessSignal(
+  posts: Post[],
+  idea: { title: string; platform: string },
+  now: Date,
+  results: Record<
+    string,
+    { leads: number; bookings: number; external: number }
+  >,
+  paid: Set<string>,
+) {
+  const matches = posts.filter(
+    (p) =>
+      p.platform === idea.platform &&
+      +p.published <= +now - 86400000 &&
+      +p.published >= +now - 90 * 86400000 &&
+      similarTopic(p.title, idea.title),
+  );
+  const distinct = [...new Map(matches.map((p) => [p.id, p])).values()];
+  const count = distinct.filter(
+    (p) =>
+      paid.has(p.id) ||
+      results[p.id]?.external > 0 ||
+      results[p.id]?.bookings > 0,
+  ).length;
+  const leads = distinct.filter((p) => results[p.id]?.leads > 0).length;
+  const signal = count >= 2 ? "bookings or sales" : leads >= 2 ? "leads" : null;
+  if (!signal) return { weight: 0, reason: "" };
+  return {
+    weight: count >= 2 ? 3 : 1.5,
+    reason:
+      "You recorded " +
+      signal +
+      " for " +
+      (count >= 2 ? count : leads) +
+      " of " +
+      distinct.length +
+      " posts on this topic in the last 90 days. Check the same outcome on this post.",
+  };
+}

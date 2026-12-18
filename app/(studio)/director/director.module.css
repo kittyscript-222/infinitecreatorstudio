@@ -605,3 +605,73 @@
   color: var(--director-muted);
   font-size: 13px;
 }
+.dna {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.dna section {
+  min-width: 0;
+}
+.dna label {
+  margin: 12px 0;
+  min-width: 0;
+}
+.dna small {
+  color: var(--director-muted);
+}
+.dna .option {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8faff;
+}
+.dna .option p {
+  font-size: 14px;
+  margin: 4px 0;
+}
+.dna .option label {
+  margin-top: 2px;
+}
+.dna button + details,
+.dna .grid + details {
+  margin-top: 14px;
+}
+.dna input,
+.dna select,
+.dna textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+.notice {
+  position: sticky;
+  bottom: 95px;
+  justify-self: center;
+  max-width: 90%;
+  background: #15234a;
+  color: white;
+  border-radius: 12px;
+  padding: 10px 16px;
+  z-index: 3;
+  box-shadow: 0 5px 16px #12265020;
+  pointer-events: none;
+}
+.dna > .measures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+@container (max-width:670px) {
+  .dna > .measures {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dna .measures > div {
+    padding: 12px;
+  }
+}
+.dna :is(input, select, textarea) {
+  text-overflow: ellipsis;
+}

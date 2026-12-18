@@ -3,6 +3,12 @@ export const topics = [
   [
     "/director",
     "Home",
+    "Train Creative DNA",
+    "Select your account, then open Creative DNA. Pick Reels or Carousels. Compare two hooks or add a transcript or slide sequence to study its structure. Use Reject to remember an unwanted opening. Pin a preference or ignore it in the fingerprint. Enable personalization for new AI posts. The evidence report compares choices with earlier votes and measures approval and editing effort. Use Quality for required writing rules. Video presets and learning stay in Reel Studio on this device.",
+  ],
+  [
+    "/director",
+    "Home",
     "Set writing rules and check quality",
     "In Content Director, open Quality for the active profile. Managers can block phrases, shorten openings and require a next step for sales posts. Try sample text and review the effect on saved posts before saving. Review repeated cuts if edit learning is on. Compare first-pass results and editing effort across the last two 30-day periods. A blocked AI draft returns its credits.",
   ],

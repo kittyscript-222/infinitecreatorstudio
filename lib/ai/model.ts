@@ -65,6 +65,7 @@ export const styleSchema = z.object({
   size: z.number().int().min(48).max(114),
 });
 export const draftSchema = copySchema.extend({
+  dnaRevision: z.number().int().positive().optional(),
   director: directorSlot,
   avatarId: z.uuid().nullable().optional(),
   focus: z.enum(focuses).optional(),

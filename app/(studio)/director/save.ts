@@ -1,4 +1,5 @@
 "use server";
+import { dnaSchema } from "@/lib/creative-dna";
 import { quality } from "@/lib/db/quality";
 import { writingRules } from "@/lib/writing-rules";
 import { openingKeys } from "@/lib/voice-patterns";
@@ -39,7 +40,20 @@ export async function updateDirector(
     if (!Number.isSafeInteger(revision) || revision < 0) return invalid;
     try {
       let saved = false;
-      if (input.section === "quality") {
+      if (input.section === "dna") {
+        const raw = input.dna;
+        if (typeof raw !== "string" || raw.length > 42000) return invalid;
+        let candidate: unknown;
+        try {
+          candidate = JSON.parse(raw);
+        } catch {
+          return invalid;
+        }
+        const next = dnaSchema.parse(candidate);
+        if (Buffer.byteLength(JSON.stringify({ value: next })) > 42000)
+          return "Memory is full. Shorten an example or forget one before saving.";
+        saved = await db.dna.save(next, revision);
+      } else if (input.section === "quality") {
         const rules = writingRules.parse({
           hook: Number(input.hook),
           banned: [

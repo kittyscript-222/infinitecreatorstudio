@@ -14,6 +14,7 @@ import {
   ChartNoAxesColumn,
   ChevronDown,
   FilePenLine,
+  Dna,
   ShieldCheck,
   Fingerprint,
   Radar,
@@ -38,6 +39,11 @@ const tools = {
     Fingerprint,
     "Brand Brain",
     "Save audience phrases, stories and writing preferences for this profile.",
+  ],
+  dna: [
+    Dna,
+    "Creative DNA",
+    "Compare hooks, study references and see which patterns shape future drafts.",
   ],
   quality: [
     ShieldCheck,
@@ -78,6 +84,7 @@ export function Tools({
     lab: true,
     experiments: true,
     brain: true,
+    dna: true,
     quality: true,
     watch,
     results,
@@ -182,6 +189,9 @@ export function Pane({ name, children }: { name: Tool; children: ReactNode }) {
   );
 }
 
+export function useDnaTab() {
+  return useContext(Active) === "dna";
+}
 export function useQualityTab() {
   return useContext(Active) === "quality";
 }

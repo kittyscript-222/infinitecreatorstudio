@@ -1,3 +1,4 @@
+import { dnaSchema } from "../lib/creative-dna";
 import { standard } from "../lib/writing-rules";
 import { quality } from "../lib/db/quality";
 import { topicalExamples } from "../lib/radar-topics";
@@ -199,6 +200,30 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
         intelligence(b.person.id, a.id, "manual:first").files.read(),
       );
       assert.equal(await files.save([], 1), true);
+      const training = intelligence(a.person.id, a.id, "manual:first").dna;
+      const entry = dnaSchema.parse({
+        enabled: true,
+        rejects: [
+          { kind: "reel", opening: "My private hook", reason: "voice" },
+        ],
+      });
+      assert.ok(await training.save(entry, 0));
+      assert.equal(await training.save(entry, 0), false);
+      assert.deepEqual((await training.read()).value, entry);
+      assert.equal(
+        (await intelligence(a.person.id, a.id, "manual:second").dna.read())
+          .value,
+        null,
+      );
+      assert.equal(
+        (await intelligence(b.person.id, b.id, "manual:first").dna.read())
+          .value,
+        null,
+      );
+      await assert.rejects(
+        intelligence(b.person.id, a.id, "manual:first").dna.read(),
+      );
+      assert.ok(await training.save(dnaSchema.parse({}), 1));
       const db = intelligence(a.person.id, a.id, "manual:first").brain;
       const value = {
         goal: "Engagement" as const,
@@ -964,6 +989,9 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       const learning = intelligence(a.person.id, a.id);
       const [change] = await learning.openings();
       assert.equal(change.id, id);
+      assert.deepEqual((await learning.openings(undefined, true))[0].steps, [
+        { version: 2, opening: d.lines[0], captionWords: 3 },
+      ]);
       assert.equal(change.captionBefore, d.caption);
       assert.equal(change.captionAfter, "A new opening");
       assert.deepEqual(change.original, d.lines);

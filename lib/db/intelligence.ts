@@ -39,6 +39,7 @@ export function intelligence(user: string, id: string, account?: string) {
               ? !access.portal
               : kind !== "files" &&
                 kind !== "brain" &&
+                kind !== "dna" &&
                 kind !== "decisions" &&
                 !access.automatic
           )
@@ -57,14 +58,32 @@ export function intelligence(user: string, id: string, account?: string) {
     };
   }
   return {
+    dna: table("dna"),
     files: table("files"),
-    openings: (since?: string) =>
+    openings: (since?: string, withSteps = false) =>
       run(async (tx, role) => {
         if (role === "member") return [];
         // Count each piece once. Compare the latest saved wording against its first draft.
         return (
-          await tx.execute<CopyEdit & { before: string; after: string }>(sql`
-select c.id,c.kind,h.data->'lines' as original,c.data->'lines' as revised,
+          await tx.execute<
+            CopyEdit & {
+              before: string;
+              after: string;
+              steps?: {
+                version: number;
+                opening: string;
+                captionWords: number;
+              }[];
+            }
+          >(sql`
+select c.id,c.kind,
+${
+  withSteps
+    ? sql`(select coalesce(jsonb_agg(jsonb_build_object('version',snap.version,'opening',snap.data->'lines'->>0,'captionWords',cardinality(regexp_split_to_array(trim(snap.data->>'caption'),'[[:space:]]+'))) order by snap.version),'[]') from
+ (select v.version,v.data from piece_versions v where v.workspace_id=c.workspace_id and v.piece_id=c.id and v.learn and v.data->>'avatarId' is null and (v.data->>'brandId') is not distinct from (c.data->>'brandId') order by v.version desc limit 20) snap) as steps,`
+    : sql``
+}
+h.data->'lines' as original,c.data->'lines' as revised,
 h.data->>'caption' as "captionBefore", c.data->>'caption' as "captionAfter", h.data->'lines'->>0 as "before",c.data->'lines'->>0 as "after"
 from content_pieces c join piece_versions h on h.piece_id=c.id and h.workspace_id=c.workspace_id and h.version=1
 ${learnedCopy}

@@ -1,3 +1,4 @@
+import { dnaSchema, fingerprint, guidanceFor } from "../lib/creative-dna";
 import { standard, QualityBlock, type CheckResult } from "../lib/writing-rules";
 import { reviewGenerated } from "../lib/editorial-checks";
 import test from "node:test";
@@ -143,6 +144,51 @@ test("copy checks, timed subtitles and retry with a mock provider", async () => 
     },
   );
   assert.equal(revisions, 2);
+  const source = "My personal reference starts with this unusual phrase today";
+  const dna = dnaSchema.parse({
+    pins: [{ kind: "reel", feature: "question", mode: "yes" }],
+    rejects: [{ kind: "reel", opening: "Not my style", reason: "voice" }],
+    references: [{ kind: "reel", title: "Private example", body: source }],
+  });
+  const profile = fingerprint(dna, "reel", []);
+  for (const mistake of [
+    { caption: source },
+    { variants: ["NOT my-style", ...copy.variants.slice(1)] },
+  ]) {
+    let attempts = 0;
+    const audit: CheckResult[] = [];
+    const personalized = await generate(
+      req,
+      d,
+      { creativeDNA: guidanceFor(profile) },
+      async (_, init) => {
+        attempts++;
+        assert.doesNotMatch(
+          String(init?.body),
+          /not my style|personal reference starts|Private example/i,
+        );
+        return Response.json({
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                attempts === 1 ? { ...copy, ...mistake } : copy,
+              ),
+            },
+          ],
+        });
+      },
+      {
+        rules: standard,
+        record: (r) => audit.push(r),
+        memory: { profile, references: [source] },
+      },
+    );
+    assert.equal(attempts, 2);
+    assert.equal(personalized.lines[0], copy.variants[0]);
+    assert.equal(personalized.variants[0], personalized.lines[0]);
+    assert.deepEqual(audit, [{ result: "repaired", reason: "writing" }]);
+  }
   const outcomes: CheckResult[] = [];
   const rules = { ...standard, banned: ["special phrase"] };
   for (const repair of [true, false]) {

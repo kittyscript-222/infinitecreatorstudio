@@ -417,6 +417,48 @@ export async function agencyFlow(
   await assistant.getByRole("button", { name: "Clients", exact: true }).click();
   await assistant.getByText("Client priorities").waitFor();
   await assistant.getByRole("button", { name: "Close dialog" }).click();
+  await openTool("Creative DNA");
+  await page
+    .getByText("Is personalization helping?", { exact: true })
+    .waitFor();
+  const dnaSize = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page
+    .getByLabel("Opening A", { exact: true })
+    .fill("What would you keep?");
+  await page.getByLabel("Opening B", { exact: true }).fill("Keep the details.");
+  await page.getByRole("button", { name: "I prefer A", exact: true }).click();
+  await page.getByText("Preference saved.", { exact: true }).waitFor();
+  await page.getByText(/Reject an opening · 0/).click();
+  await page.getByLabel("Opening to avoid").fill("A private line");
+  await page.getByRole("button", { name: "Remember rejection" }).click();
+  await page.getByText("Rejection saved.", { exact: true }).waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  if (process.env.DIRECTOR_SHOTS)
+    await page.screenshot({ path: ".local/dna-mobile.png", fullPage: true });
+  await page.getByLabel("Use Creative DNA for new AI posts").check();
+  await page.getByText("Creative DNA enabled.", { exact: true }).waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.ok(
+    await page.getByLabel("Use Creative DNA for new AI posts").isChecked(),
+  );
+  await page.getByText(/Reject an opening · 1/).waitFor();
+  await page.locator("#dna").getByRole("button", { name: "Carousels" }).click();
+  await page.getByText(/Reject an opening · 0/).waitFor();
+  await page.getByLabel("Reference name").fill("A favorite deck");
+  await page
+    .getByLabel("Reference text")
+    .fill("Where did you start?\nTake one small step today.");
+  await page
+    .getByRole("button", { name: "Save reference", exact: true })
+    .click();
+  await page.getByText("Reference saved.", { exact: true }).waitFor();
+  await page.getByText(/A favorite deck ·/).waitFor();
+  if (dnaSize) await page.setViewportSize(dnaSize);
   await openTool("Quality");
   await page
     .getByText("How much editing did you need?", { exact: true })

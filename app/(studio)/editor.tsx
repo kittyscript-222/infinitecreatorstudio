@@ -311,7 +311,8 @@ export default function Editor({
       />
       <div className="row">
         <span role="status">
-          {d.source} ·{" "}
+          {d.source}
+          {d.dnaRevision ? " · Creative DNA v" + d.dnaRevision : ""} ·{" "}
           {exportStatus ||
             (dirty
               ? busy
@@ -872,6 +873,7 @@ export default function Editor({
               <div hidden={!auto}>
                 <RoughCut
                   draftDirty={dirty}
+                  account={d.brandId}
                   userId={userId}
                   reelId={item.id}
                   restoreDraft={set}

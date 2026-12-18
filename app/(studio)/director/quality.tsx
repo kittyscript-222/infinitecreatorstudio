@@ -414,10 +414,11 @@ export default function Quality({
       <section>
         <h3>Keep learning from your work</h3>
         <p>
-          Review openings and caption preferences in{" "}
-          <a href="#brain">Brand Brain</a>. Compare what audiences responded to
-          in <a href="#experiments">Title tests</a> and review bookings and
-          sales in <Link href="/performance">Performance</Link>.
+          Train hook preferences in <a href="#dna">Creative DNA</a>. Review
+          openings and caption preferences in <a href="#brain">Brand Brain</a>.
+          Compare what audiences responded to in{" "}
+          <a href="#experiments">Title tests</a> and review bookings and sales
+          in <Link href="/performance">Performance</Link>.
         </p>
       </section>
     </>

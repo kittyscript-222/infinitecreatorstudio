@@ -1,3 +1,4 @@
+import { dnaSchema } from "./creative-dna";
 import { library } from "./creative-memory";
 import { z } from "zod";
 import { platform } from "./ai/model";
@@ -75,6 +76,7 @@ export const decision = z.object({
 });
 export type Decision = z.infer<typeof decision>;
 export const records = {
+  dna: dnaSchema,
   decisions: z.array(decision).max(100),
   brain,
   files: library,

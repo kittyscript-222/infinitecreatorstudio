@@ -43,6 +43,10 @@ export async function recordCheck(
  values(${workspace},${key},${brandKey(audit.brand)},${kind},${audit.revision},${audit.result},${audit.reason})`);
 }
 export type Example = {
+  ai?: boolean;
+  personalized?: boolean;
+  alternatives?: string[];
+  elapsed?: number;
   id: string;
   review: string;
   original: Copy;
@@ -93,7 +97,13 @@ export function quality(user: string, workspace: string, account?: string) {
       and created_at>=now()-interval '60 days'
       order by created_at desc,id limit 100
      )
-     select c.id,c.review,c.created_at>=now()-interval '30 days' as recent,
+     select c.id,c.review,h.data->>'source'='Anthropic' as ai,h.data ? 'dnaRevision' as personalized,
+      case when c.data->>'avatarId' is null and h.data->>'avatarId' is null and jsonb_typeof(c.data->'variants')='array' then c.data->'variants' else '[]'::jsonb end as alternatives,
+      (select round(coalesce(sum(extract(epoch from (v.created_at-prev.created_at))) filter(where v.created_at-prev.created_at<=interval '15 minutes' and
+       (v.data->'lines'<>prev.data->'lines' or v.data->>'caption'<>prev.data->>'caption')),0))::int from piece_versions v join piece_versions prev
+       on prev.workspace_id=v.workspace_id and prev.piece_id=v.piece_id and prev.version=v.version-1
+       where v.workspace_id=c.workspace_id and v.piece_id=c.id) as elapsed,
+      c.created_at>=now()-interval '30 days' as recent,
       ${copy(sql`h.data`)} as original,${copy(sql`c.data`)} as latest,
       (select count(*)::int from piece_versions v join piece_versions prev
        on prev.workspace_id=v.workspace_id and prev.piece_id=v.piece_id and prev.version=v.version-1

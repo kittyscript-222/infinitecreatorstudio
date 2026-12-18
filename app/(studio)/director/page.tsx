@@ -1,3 +1,6 @@
+import DNAStudio from "./dna";
+import { performanceEvidence } from "@/lib/dna-evidence";
+import { formats } from "@/lib/creative-dna";
 import Quality from "./quality";
 import { quality } from "@/lib/db/quality";
 import { cuts } from "@/lib/writing-rules";
@@ -97,6 +100,7 @@ export default async function Director({
   const collection = content(s.userId, s.id);
   const [
     policy,
+    training,
     brain,
     files,
     posts,
@@ -113,6 +117,7 @@ export default async function Director({
     counts,
   ] = await Promise.all([
     quality(s.userId, s.id, account).read(),
+    db.dna.read(),
     db.brain.read(),
     db.files.read(),
     planning(s.userId, s.id).stats(account),
@@ -146,7 +151,9 @@ export default async function Director({
         brain.value?.since,
       )
     : [];
-  const edits = profile.learnEdits ? await db.openings(brain.value?.since) : [];
+  const edits = profile.learnEdits
+    ? await db.openings(brain.value?.since, true)
+    : [];
   const patterns = formatPatterns(edits, brain.value?.ignoredOpenings);
   const muted = copyMutes(brain.value?.muted);
   const habits = ["reel", "carousel"].flatMap((kind) =>
@@ -463,6 +470,33 @@ export default async function Director({
                 </>
               )}
             </section>
+          </Pane>
+          <Pane name="dna">
+            <DNAStudio
+              key={JSON.stringify(scope)}
+              {...scope}
+              storage={JSON.stringify([s.userId, s.id, account])}
+              label={active ? "@" + active.handle : "Unassigned drafts"}
+              saved={training}
+              edits={edits}
+              counts={counts}
+              goal={goal}
+              learn={profile.learnEdits}
+              results={formats.flatMap((kind) =>
+                platform.map((network) => ({
+                  kind,
+                  network,
+                  ...performanceEvidence(
+                    scopedPosts,
+                    goal,
+                    now,
+                    kind,
+                    network,
+                    results?.value,
+                  ),
+                })),
+              )}
+            />
           </Pane>
           <Pane name="quality">
             <Quality

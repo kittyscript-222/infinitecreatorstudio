@@ -1,4 +1,7 @@
 "use server";
+import { fingerprint, commonQuestion, guidanceFor } from "@/lib/creative-dna";
+import { performanceEvidence } from "@/lib/dna-evidence";
+import { inbox } from "@/lib/db/inbox";
 import { quality, type Audit } from "@/lib/db/quality";
 import { QualityBlock, ruleIssue, standard } from "@/lib/writing-rules";
 import { starterIdeas } from "@/lib/post-ideas";
@@ -117,7 +120,8 @@ export async function createDraft(
       const error = openingIssue(r.opening);
       if (error) return { error };
     }
-    const account = (await currentAccount()).active?.id;
+    const selected = (await currentAccount()).active;
+    const account = selected?.id;
     if (r.account !== account)
       return { error: "Account changed. Reload before creating a draft." };
     const s = await context(id),
@@ -240,13 +244,24 @@ export async function createDraft(
           ? (await intelligence(s.userId, id, brandId).brain.read()).value
           : null;
       const personal = intelligence(s.userId, id, brandId);
+      const training =
+        writing &&
+        isPost &&
+        s.role !== "member" &&
+        !avatarId &&
+        !r.opening &&
+        !r.rewrite &&
+        brandId === account
+          ? await personal.dna.read()
+          : null;
+      const dna = training?.value?.enabled ? training.value : null;
       const edits =
-        memory?.useAI &&
+        (dna || memory?.useAI) &&
         p.learnEdits &&
         !avatarId &&
         !r.rewrite &&
-        (memory.adaptCopy || memory.autoOpenings)
-          ? await personal.openings(memory.since)
+        (dna || memory?.adaptCopy || memory?.autoOpenings)
+          ? await personal.openings(memory?.since, !!dna)
           : [];
       const sources = memory?.useAI
         ? findSources((await personal.files.read()).value ?? [], r.topic).map(
@@ -287,7 +302,45 @@ export async function createDraft(
               }),
             )
           : [];
+      const profileDNA =
+        dna && (r.kind === "reel" || r.kind === "carousel")
+          ? fingerprint(dna, r.kind, edits)
+          : null;
+      const topic =
+        dna?.audience &&
+        selected &&
+        !selected.expired &&
+        !selected.manual &&
+        r.platform === "Instagram"
+          ? commonQuestion(
+              await inbox(s.userId, id, selected.id)
+                .questionCounts()
+                .catch((e) => {
+                  reportFailure("director.questions", e);
+                  return undefined;
+                }),
+            )?.name
+          : undefined;
+      const evidence =
+        dna?.outcomes && sample && (r.kind === "reel" || r.kind === "carousel")
+          ? performanceEvidence(
+              sample,
+              memory?.goal ?? "Engagement",
+              new Date(),
+              r.kind,
+              r.platform,
+            ).tested
+          : undefined;
+      const signal =
+        evidence &&
+        !profileDNA?.spans.find((v) => v.feature === evidence.id)?.pin
+          ? evidence?.advice
+          : undefined;
+      const creativeDNA = profileDNA
+        ? guidanceFor(profileDNA, topic, signal)
+        : undefined;
       const base = {
+        dnaRevision: creativeDNA ? training?.revision : undefined,
         director: r.director ?? (r.rewrite ? source?.data.director : undefined),
         story: (r.kind === "carousel" && r.story) || undefined,
         focus: r.focus,
@@ -338,6 +391,7 @@ export async function createDraft(
             { ...r, focus },
             base,
             {
+              creativeDNA,
               researchRound: priorResearch.length,
               postIdea:
                 r.starterId === "follow-up"
@@ -394,6 +448,15 @@ export async function createDraft(
             },
             fetch,
             {
+              memory:
+                creativeDNA && profileDNA && dna
+                  ? {
+                      profile: profileDNA,
+                      references: dna.references
+                        .filter((v) => v.kind === r.kind)
+                        .map((v) => v.body),
+                    }
+                  : undefined,
               rules: policy.rules,
               record(result) {
                 audit = {

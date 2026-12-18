@@ -5,6 +5,7 @@ import { takeRecording } from "@/app/recording";
 import { strategy } from "@/lib/strategy";
 import {
   campaignCards,
+  journeyCards,
   campaignDates,
   formatEvidence,
   transcriptHighlights,
@@ -863,6 +864,63 @@ export default function WeekBoard({
               {week.cards.length ? "Rebuild seven briefs" : "Create my week"} ·
               Free
             </button>
+            <div className="fields">
+              <strong>Build toward an offer</strong>
+              <small>
+                Start with a story, teach a step, test a myth, show proof, go
+                behind the scenes, answer an objection and invite a response.
+                Uses your recent format results when available. Skips booked
+                dates.
+              </small>
+              <button
+                className="secondary"
+                type="button"
+                disabled={
+                  busy ||
+                  pending ||
+                  week.topic.trim().length < 2 ||
+                  !start ||
+                  start < "2000-01-01" ||
+                  start > "2099-12-02"
+                }
+                onClick={() => {
+                  const dates = campaignDates(start, 7, occupied).slice(0, 7);
+                  if (dates.length !== 7) {
+                    say(
+                      "Choose a start date with seven open days in the next month.",
+                    );
+                    return;
+                  }
+                  if (
+                    week.cards.length &&
+                    !confirm(
+                      "Replace your plan with a seven-post sequence? Existing drafts will remain.",
+                    )
+                  )
+                    return;
+                  const cards = journeyCards(
+                    dates,
+                    week.topic,
+                    source,
+                    target,
+                    offer?.name,
+                    posts,
+                    now,
+                  );
+                  save({ ...week, cards });
+                  say(
+                    "Seven connected briefs ready. Check the examples and evidence before drafting.",
+                  );
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById("campaign-results")
+                      ?.scrollIntoView({ block: "center" }),
+                  );
+                }}
+              >
+                Plan seven connected posts · Free
+              </button>
+            </div>
             <Director
               posts={posts}
               now={now}

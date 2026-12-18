@@ -50,12 +50,12 @@ export default function ForecastPanel({
   const result = prediction?.report;
   const test = result?.test;
   const problem = candidate.trim() ? openingIssue(candidate) : "";
-  async function run() {
+  async function run(track?: "save" | "remove") {
     wait(true);
     warn("");
     save(undefined);
     try {
-      const outcome = await evaluateDraft(request);
+      const outcome = await evaluateDraft({ ...request, track });
       if (outcome.data) save({ key, data: outcome.data });
       else warn(outcome.error);
     } catch (e) {
@@ -125,7 +125,7 @@ export default function ForecastPanel({
         <button
           type="button"
           disabled={busy || !!problem || draft.brandId !== account}
-          onClick={run}
+          onClick={() => run()}
         >
           {busy
             ? "Checking history…"
@@ -149,6 +149,95 @@ export default function ForecastPanel({
             <div className="eyebrow">
               {data.owner} · {draft.platform} · {data.format}
             </div>
+            {data.range && (
+              <details className={css.evidence}>
+                <summary>Reach and forecast accuracy</summary>
+                <p>
+                  Typical reach · {number(data.range.central)}. The middle half
+                  reached {number(data.range.low)}–{number(data.range.high)}{" "}
+                  people. This range describes comparable posts.
+                </p>
+                {data.tracking && (
+                  <>
+                    <p>
+                      {data.tracking.count} of {data.tracking.tracked} tracked
+                      forecasts matched a unique opening published within 30
+                      days on this profile, platform and format in the same
+                      measurement window.
+                    </p>
+                    {data.tracking.original && (
+                      <p>
+                        Saved {goal.toLowerCase()} forecast ·{" "}
+                        {number(data.tracking.original[goal])} per 1,000.{" "}
+                        {data.tracking.changed
+                          ? "The opening has changed."
+                          : ""}
+                      </p>
+                    )}
+                    {data.tracking.count > 0 && result && (
+                      <p>
+                        Latest matched rate ·{" "}
+                        {number(data.tracking.comparisons[goal].last!.estimate)}{" "}
+                        estimated,{" "}
+                        {number(data.tracking.comparisons[goal].last!.actual)}{" "}
+                        recorded. Average absolute error ·{" "}
+                        {number(data.tracking.comparisons[goal].mae)} per 1,000.
+                        Typical reach missed by{" "}
+                        {number(data.tracking.comparisons.reach.mae)} on
+                        average.
+                      </p>
+                    )}
+                    <p>
+                      Keep up to 75 forecasts per profile. Matching uses a
+                      fingerprint of the opening. Save before posting. Use the
+                      same opening when logging the result within 30 days.
+                      Reused or ambiguous openings are excluded.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="secondary small"
+                      onClick={() => {
+                        if (
+                          !data.tracking?.saved ||
+                          confirm(
+                            "Remove this saved forecast for this measurement window?",
+                          )
+                        )
+                          void run(data.tracking?.saved ? "remove" : "save");
+                      }}
+                    >
+                      {data.tracking.saved
+                        ? "Remove saved forecast"
+                        : "Track this forecast"}
+                    </button>
+                  </>
+                )}
+              </details>
+            )}
+            {result &&
+              data.tracking &&
+              !!data.tracking.comparisons[goal].offset && (
+                <div className={css.evidence}>
+                  <strong>
+                    Adjusted estimate ·{" "}
+                    {number(
+                      Math.max(
+                        0,
+                        result.candidates[0].value +
+                          data.tracking.comparisons[goal].offset,
+                      ),
+                    )}{" "}
+                    per 1,000
+                  </strong>
+                  <p>
+                    Correcting the earlier half’s median error reduced error by
+                    at least 10% on the later half of {data.tracking.count}{" "}
+                    matched posts. The original estimate stays below for
+                    comparison.
+                  </p>
+                </div>
+              )}
             {result && (
               <div
                 className={css.goals}
@@ -443,6 +532,25 @@ export default function ForecastPanel({
             {data.outcomes && (
               <div className={css.evidence}>
                 <strong>Recorded business outcomes</strong>
+                {data.range && (
+                  <p>
+                    At typical reach, historical rates imply about{" "}
+                    {number(
+                      (data.range.central * data.outcomes.leads) /
+                        data.outcomes.reach,
+                    )}{" "}
+                    leads and{" "}
+                    {number(
+                      (data.range.central * data.outcomes.bookings) /
+                        data.outcomes.reach,
+                    )}{" "}
+                    bookings.{" "}
+                    {data.outcomes.qualified !== undefined &&
+                      number(data.outcomes.qualified) +
+                        " qualified leads per 1,000 reached."}{" "}
+                    Treat these as planning scenarios.
+                  </p>
+                )}
                 <p>
                   {data.outcomes.leads} leads · {data.outcomes.bookings}{" "}
                   bookings across {data.outcomes.count} tracked posts with{" "}

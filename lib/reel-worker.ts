@@ -261,10 +261,23 @@ function analyzer() {
       light = 0,
       texture = 0,
       movement = 0,
+      neutral = 0,
+      warmth = 0,
       highlights = 0;
     for (let i = 0; i < data.length; i += 4) {
       const x = (i / 4) % 64;
       const luma = (data[i] + data[i + 1] * 2 + data[i + 2]) / 4;
+      // Only estimate color cast from a large sample of near-neutral midtones.
+      if (
+        luma > 65 &&
+        luma < 205 &&
+        Math.max(data[i], data[i + 1], data[i + 2]) -
+          Math.min(data[i], data[i + 1], data[i + 2]) <
+          24
+      ) {
+        neutral++;
+        warmth += data[i] - data[i + 2];
+      }
       light += luma;
       if (luma > 225) highlights++;
       if (x === 0) continue;
@@ -281,6 +294,8 @@ function analyzer() {
     return {
       y: total > 2500 ? vertical / total / 36 : null,
       x: total > 2500 ? weighted / total / 64 : null,
+      cast:
+        neutral >= 460 ? Math.max(-1, Math.min(1, warmth / neutral / 16)) : 0,
       exposure: light / 2304,
       detail: texture / 2304,
       motion: movement / 2304,
@@ -435,6 +450,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     priorEnd = -Infinity,
     focus = job.focus / 100,
     vertical = 0.5,
+    tint = 0,
     light = 1,
     stillness = 1,
     calm = 1;
@@ -481,6 +497,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     if (!carry) {
       focus = job.focus / 100;
       vertical = 0.5;
+      tint = 0;
       light = 1;
       stillness = 1;
       calm = 1;
@@ -526,6 +543,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           : 3;
       if (first || frame % interval === 0) {
         const info = meter(image);
+        tint += (info.cast - tint) * (first && !carry ? 1 : 0.06);
         inspect(t, t - clip.at, info.exposure, info.detail, info.motion);
         const subject = clip.direction?.subject;
         const face =
@@ -593,6 +611,19 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         h,
       );
       c.filter = "none";
+      if (grade === "auto" && settings.editorial && Math.abs(tint) > 0.12) {
+        c.save();
+        c.globalCompositeOperation = "soft-light";
+        c.globalAlpha = 0.055 * Math.abs(tint);
+        c.fillStyle = tint > 0 ? "#3080dc" : "#dc8030";
+        c.fillRect(
+          (fw - w) * (settings.fit ? 0.5 : focus),
+          (fh - h) * (settings.fit ? 0.5 : vertical),
+          w,
+          h,
+        );
+        c.restore();
+      }
       const fade =
         transition === "fade" ||
         (!settings.editorial &&

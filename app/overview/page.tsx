@@ -4,6 +4,8 @@ import { intelligence } from "@/lib/db/intelligence";
 import { evidence } from "@/lib/intelligence";
 import { strategy } from "@/lib/strategy";
 import { workspacePage } from "@/lib/site-metadata";
+import { suggestToday } from "@/lib/creative-brief";
+import { fromBrand } from "@/lib/customers";
 import CreationDesk from "./creation-desk";
 import { configured } from "@/lib/ai/provider";
 import Start from "./start";
@@ -237,6 +239,14 @@ export default async function Overview() {
         </div>
       </div>
       <CreationDesk
+        suggestions={suggestToday(
+          profile.pillars?.[0] ?? "",
+          fromBrand(profile),
+          scoped
+            .filter((p) => +p.published >= +now - 30 * 86400000)
+            .map((p) => p.title),
+          signal?.top.title,
+        )}
         key={JSON.stringify([s.userId, s.id, account])}
         scope={JSON.stringify([s.userId, s.id, account ?? null, "voice"])}
         manager={s.role !== "member"}

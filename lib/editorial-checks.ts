@@ -17,6 +17,7 @@ const evidence = new RegExp(
     "[ \\t]*(?:%|percent\\b|x\\b|×|followers\\b|clients\\b|subscribers\\b|views\\b|bookings\\b|customers\\b|sales\\b|orders\\b))",
   "gi",
 );
+import { unsupportedExperience } from "./editorial-standards";
 function figures(text: string) {
   return (text.match(evidence) ?? []).map((v) =>
     v
@@ -192,6 +193,8 @@ export function reviewGenerated(d: Draft, context: unknown, fixed?: string) {
     )
       return "Remove unsourced customer attributions. Only quote exact words from an approved testimonial.";
   }
+  if (unsupportedExperience([...d.lines, d.caption, ...d.variants], sources))
+    return "Remove unsourced personal milestones. Demonstrate the process or ask the creator for an example.";
   const known = new Set(figures(sources));
   const claims = figures([...d.lines, d.caption, ...d.variants].join("\n"));
   if (

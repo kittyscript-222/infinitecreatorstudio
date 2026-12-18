@@ -211,3 +211,37 @@ export function shotSignature(
   }
   return { secondsPerShot: seconds / (cuts + 1), zooms, typeChanges, ramps };
 }
+
+// Require a two-thirds consensus across usable references. Each caption
+// position already requires consistent evidence across frames in its own clip.
+export function signatureSettings(
+  samples: ReferenceSample[],
+): Partial<Settings> {
+  const valid = samples.filter((s) => s.signature && s.seconds >= 4);
+  if (!valid.length) return {};
+  const agrees = (predicate: (s: ReferenceSample) => boolean) =>
+    valid.filter(predicate).length >= Math.ceil((valid.length * 2) / 3);
+  const captionZone = (["upper", "middle", "lower"] as const).find((zone) =>
+    agrees((s) => s.zone === zone),
+  );
+  const choices: Partial<Settings> = {};
+  if (captionZone) {
+    choices.captionZone = captionZone;
+    if (agrees((s) => s.zone === captionZone && s.signature!.typeChanges >= 2))
+      choices.highlight = true;
+  }
+  if (
+    agrees((s) => s.signature!.ramps >= 2 && s.signature!.secondsPerShot >= 3)
+  )
+    choices.transition = "fade";
+  if (
+    agrees(
+      (s) =>
+        s.signature!.secondsPerShot >= 4 &&
+        s.signature!.zooms === 0 &&
+        (s.quiet ?? 0) >= 15,
+    )
+  )
+    choices.editorial = true;
+  return choices;
+}

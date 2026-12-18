@@ -1,4 +1,7 @@
 "use server";
+import { createHash } from "node:crypto";
+import { reconcileForecasts } from "@/lib/forecast-log";
+import { reachHistory } from "@/lib/post-forecast";
 import { z } from "zod";
 import { track } from "@/lib/trace";
 import { context } from "@/lib/context";
@@ -20,6 +23,7 @@ import { openingIssue } from "@/lib/creative-transfer";
 import { draftSchema } from "@/lib/ai/model";
 
 const request = z.object({
+  track: z.enum(["save", "remove"]).optional(),
   workspace: z.uuid(),
   piece: z.uuid(),
   account: z.string().max(64).optional(),
@@ -99,6 +103,90 @@ export async function evaluateDraft(input: unknown) {
       ),
     ];
     const predictions = compareGoals(history, openings, now, !!hours);
+    const cohort = reachHistory(history, now, !!hours);
+    const range = cohort.range;
+    let tracking;
+    if (s.role !== "member" && range) {
+      const store = intelligence(s.userId, workspace, account).forecastLog;
+      const state = await store.read();
+      let log = state.value ?? [];
+      const window = hours
+        ? String(hours)
+        : predictions.Engagement.week
+          ? "early"
+          : "late";
+      const hash = (text: string) =>
+        createHash("sha256")
+          .update(
+            workspace +
+              "|" +
+              (account ?? "") +
+              "|" +
+              text
+                .normalize("NFKC")
+                .toLowerCase()
+                .replace(/[^\p{L}\p{N}]+/gu, " ")
+                .trim(),
+          )
+          .digest("hex");
+      const matches = (p: (typeof log)[number]) =>
+        p.network === d.platform && p.format === format && p.window === window;
+      const exists = log.some((p) => p.piece === piece && matches(p));
+      const actual = cohort.rows.map((p) => ({
+        published: p.published,
+        reach: p.reach,
+        opening: hash(p.title),
+        rates: {
+          Engagement: p.rate,
+          Saves: (1000 * p.saves) / p.reach,
+          Shares: (1000 * p.shares) / p.reach,
+          Comments: (1000 * p.comments) / p.reach,
+        },
+      }));
+
+      const current = {
+        piece,
+        network: d.platform,
+        format,
+        window,
+        opening: hash(lines[0]),
+        at: now.toISOString(),
+        reach: range.central,
+        rates: {
+          Engagement: predictions.Engagement.report!.candidates[0].value,
+          Shares: predictions.Shares.report!.candidates[0].value,
+          Saves: predictions.Saves.report!.candidates[0].value,
+          Comments: predictions.Comments.report!.candidates[0].value,
+        },
+      };
+      if (parsed.data.track) {
+        if (parsed.data.track === "save" && lines[0] !== d.lines[0])
+          return {
+            error: "Save the opening before tracking its forecast.",
+          } as const;
+        if (parsed.data.track === "save" && exists)
+          return {
+            error:
+              "This draft already has a forecast for this window. Refresh to see it.",
+          } as const;
+        log =
+          parsed.data.track === "remove"
+            ? log.filter((p) => p.piece !== piece || !matches(p))
+            : [current, ...log].slice(0, 75);
+        if (!(await store.save(log, state.revision)))
+          return {
+            error: "Forecast history changed. Refresh and try again.",
+          } as const;
+      }
+      const scoped = log.filter(matches);
+      const recorded = scoped.find((p) => p.piece === piece);
+      tracking = {
+        ...reconcileForecasts(scoped, actual),
+        saved: !!recorded,
+        changed: !!recorded && current.opening !== recorded.opening,
+        original: recorded?.rates,
+      };
+    }
     const fit = readerFit(
       openings,
       person?.answers ?? fromBrand(profile),
@@ -127,6 +215,13 @@ export async function evaluateDraft(input: unknown) {
       );
       if (known.length >= 3)
         outcomes = {
+          qualified:
+            known.filter((p) => p.qualified !== undefined).length >= 3
+              ? (1000 * known.reduce((s, p) => s + (p.qualified ?? 0), 0)) /
+                known
+                  .filter((p) => p.qualified !== undefined)
+                  .reduce((s, p) => s + p.reach, 0)
+              : undefined,
           count: known.length,
           leads: known.reduce((n, p) => n + p.leads, 0),
           bookings: known.reduce((n, p) => n + p.bookings, 0),
@@ -135,6 +230,8 @@ export async function evaluateDraft(input: unknown) {
     }
     return {
       data: {
+        range,
+        tracking,
         predictions,
         format,
         owner: active ? "@" + active.handle : "Workspace posts",

@@ -1,3 +1,6 @@
+import { CreateButton } from "@/app/launch";
+import { editSignature } from "@/lib/creative-brief";
+import { choices as ratingOptions } from "@/lib/creator-taste";
 import DNAStudio from "./dna";
 import { performanceEvidence } from "@/lib/dna-evidence";
 import { formats } from "@/lib/creative-dna";
@@ -25,7 +28,12 @@ import { CalendarDays, ArrowRight } from "lucide-react";
 import { postCohort } from "@/lib/operations-review";
 import { comparisons } from "@/lib/creative-review";
 import Sources from "./sources";
-import { copyPatterns, copyMutes, traits } from "@/lib/creative-memory";
+import {
+  copyPatterns,
+  copyMutes,
+  traits,
+  rhythmTraits,
+} from "@/lib/creative-memory";
 import Memory from "./memory";
 import { formatPatterns } from "@/lib/voice-patterns";
 import { digest } from "@/lib/db/scoped";
@@ -134,7 +142,7 @@ export default async function Director({
     db.decisions.read(),
     active && !active.manual && !active.expired
       ? inbox(s.userId, s.id, active.id)
-          .questionCounts()
+          .questionCounts(true)
           .catch((error) => {
             reportFailure("director.questions", error);
             return undefined;
@@ -155,7 +163,8 @@ export default async function Director({
   const edits = profile.learnEdits
     ? await db.openings(brain.value?.since, true)
     : [];
-  const ratings = (await db.taste.read()).value ?? [];
+  const ratingStore = await db.taste.read();
+  const ratings = ratingStore.value ?? [];
   const patterns = formatPatterns(edits, brain.value?.ignoredOpenings);
   const muted = copyMutes(brain.value?.muted);
   const habits = ["reel", "carousel"].flatMap((kind) =>
@@ -573,6 +582,35 @@ export default async function Director({
           <Pane name="brain">
             <section id="brain">
               <h2>Brand Brain</h2>
+              {counts && (
+                <details className="inset">
+                  <summary>Recurring audience questions · 30 days</summary>
+                  <p>
+                    Counts use English phrases from distinct incoming
+                    conversations. A conversation can match several topics.
+                    Comment cues can miss context. No messages are sent to the
+                    writer.
+                  </p>
+                  {!questions.length && (
+                    <p>Topics appear after three separate conversations.</p>
+                  )}
+                  {questions.map((q) => (
+                    <article key={q.title}>
+                      <strong>{q.title}</strong>
+                      <p>{q.detail}</p>
+                      <CreateButton
+                        seed={{
+                          title: q.topic,
+                          format: "Carousel",
+                          intent: q.intent,
+                        }}
+                      >
+                        Draft an answer
+                      </CreateButton>
+                    </article>
+                  ))}
+                </details>
+              )}
               <p>
                 Start with a customer phrase and a real story. Choose below
                 whether Claude can use them in your drafts. All fields are
@@ -604,8 +642,76 @@ export default async function Director({
                     {tasteGuidance(ratings, kind, brain.value?.since).join(
                       " ",
                     ) || "No consistent preference yet."}
+                    {editSignature(edits, kind).map((p) => (
+                      <span key={p.instruction} style={{ display: "block" }}>
+                        {p.instruction} · {p.count} of {p.total} edits that
+                        changed this pattern{" "}
+                        {muted.includes(p.id) ? "· Ignored" : ""}
+                      </span>
+                    ))}
                   </p>
                 ))}
+                {ratings.length > 0 && (
+                  <details>
+                    <summary>Review and correct ratings</summary>
+                    <p>
+                      Updating a rating replaces the earlier choice. Remove one
+                      to exclude it from future guidance. Patterns from saved
+                      edits are managed separately.
+                    </p>
+                    {ratings.map((row) => (
+                      <div className="inset my-3" key={row.piece}>
+                        <Link
+                          className="blue"
+                          href={
+                            (row.kind === "reel" ? "/reels/" : "/carousels/") +
+                            row.piece
+                          }
+                        >
+                          {row.kind === "reel" ? "Reel" : "Carousel"} · version{" "}
+                          {row.version} · {row.at.slice(0, 10)} →
+                        </Link>
+                        <p>
+                          {row.traits.join(" · ") || "No tracked style traits"}
+                          {row.removed?.length
+                            ? " · Removed " + row.removed.join(", ")
+                            : ""}
+                        </p>
+                        <Edit
+                          {...scope}
+                          revision={ratingStore.revision}
+                          section="taste"
+                        >
+                          <input type="hidden" name="piece" value={row.piece} />
+                          <label>
+                            Rating
+                            <select name="choice" defaultValue={row.choice}>
+                              {ratingOptions
+                                .filter(
+                                  (o) =>
+                                    o !== "Remember this edit" ||
+                                    row.choice === o,
+                                )
+                                .map((o) => (
+                                  <option key={o}>{o}</option>
+                                ))}
+                            </select>
+                          </label>
+                          <div className="actions-inline">
+                            <button className="small">Update rating</button>
+                            <button
+                              name="remove"
+                              value="1"
+                              className="secondary small"
+                            >
+                              Remove rating
+                            </button>
+                          </div>
+                        </Edit>
+                      </div>
+                    ))}
+                  </details>
+                )}
               </details>
               <Sources
                 key={s.id + ":" + scope.account}
@@ -690,12 +796,16 @@ export default async function Director({
                     </p>
                   ))}
                   {["reel", "carousel"].flatMap((kind) =>
-                    traits
+                    [...traits, ...rhythmTraits]
                       .filter(
                         (t) =>
                           habits.some(
                             (s) => s.kind === kind && s.id === t.id,
-                          ) || muted.includes(kind + "." + t.id),
+                          ) ||
+                          editSignature(edits, kind).some(
+                            (p) => p.id === kind + "." + t.id,
+                          ) ||
+                          muted.includes(kind + "." + t.id),
                       )
                       .map((t) => (
                         <label className="check" key={kind + t.id}>

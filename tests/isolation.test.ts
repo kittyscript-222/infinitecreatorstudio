@@ -138,6 +138,49 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
     },
   );
   await t.test(
+    "Forecasts stay in one profile and reject concurrent updates",
+    async () => {
+      const store = intelligence(a.person.id, a.id, "manual:first").forecastLog;
+      const entry = {
+        piece: randomUUID(),
+        opening: "b".repeat(64),
+        at: new Date().toISOString(),
+        network: "Instagram",
+        format: "Reel",
+        window: "early",
+        reach: 155,
+        rates: { Engagement: 27, Shares: 4, Saves: 4, Comments: 1 },
+      };
+      assert.ok(await store.save([entry], 0));
+      assert.equal(await store.save([], 0), false);
+      assert.deepEqual((await store.read()).value, [entry]);
+      assert.equal(
+        (
+          await intelligence(
+            a.person.id,
+            a.id,
+            "manual:second",
+          ).forecastLog.read()
+        ).value,
+        null,
+      );
+      assert.equal(
+        (
+          await intelligence(
+            b.person.id,
+            b.id,
+            "manual:first",
+          ).forecastLog.read()
+        ).value,
+        null,
+      );
+      await assert.rejects(
+        intelligence(b.person.id, a.id, "manual:first").forecastLog.read(),
+      );
+      assert.ok(await store.save([], 1));
+    },
+  );
+  await t.test(
     "Director choices stay in one profile and reject concurrent updates",
     async () => {
       const db = intelligence(a.person.id, a.id, "manual:first");

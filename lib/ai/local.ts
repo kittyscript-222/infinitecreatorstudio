@@ -1,6 +1,6 @@
 import { starters } from "../post-ideas";
 import { directions } from "../repurpose";
-import { angles } from "../director";
+import { angles, journey } from "../director";
 import type { CustomerAnswers } from "../customers";
 import { spokenSlides } from "./spoken";
 import { radarExample } from "../radar-topics";
@@ -137,43 +137,46 @@ export function localDraft(
     (r.kind === "reel" || r.kind === "carousel")
   ) {
     const [, angle, ...excerpt] = r.topic.split("\n");
-    const [prefix, step, question] = [
-      [
-        "Where to start with",
-        "Choose one thing you can finish today.",
-        "How will you know the first step worked?",
-      ],
-      [
-        "A checklist for",
-        "List what has to happen before you begin.",
-        "Which step would you forget on a busy day?",
-      ],
-      [
-        "A different way to approach",
-        "Think back to the last time you changed your mind.",
-        "What did you notice that made the difference?",
-      ],
-      [
-        "A common question about",
-        "Put the question in the words you actually use.",
-        "What would a useful answer let you do today?",
-      ],
-      [
-        "One mistake to avoid with",
-        "Find the first moment the process goes off track.",
-        "What can you change before trying again?",
-      ],
-      [
-        "Two ways to approach",
-        "Compare the time and tools each option takes.",
-        "Which option fits your week?",
-      ],
-      [
-        r.intent === "Sell" ? "Who needs help with" : "A week of",
-        "Look back at what you have tried so far.",
-        "Which part still needs attention?",
-      ],
-    ][r.weekIndex];
+    const stage = journey.find((item) => angle?.startsWith(item.phase + " · "));
+    const [prefix, step, question] = stage
+      ? [stage.prefix, stage.step, stage.question]
+      : [
+          [
+            "Where to start with",
+            "Choose one thing you can finish today.",
+            "How will you know the first step worked?",
+          ],
+          [
+            "A checklist for",
+            "List what has to happen before you begin.",
+            "Which step would you forget on a busy day?",
+          ],
+          [
+            "A different way to approach",
+            "Think back to the last time you changed your mind.",
+            "What did you notice that made the difference?",
+          ],
+          [
+            "A common question about",
+            "Put the question in the words you actually use.",
+            "What would a useful answer let you do today?",
+          ],
+          [
+            "One mistake to avoid with",
+            "Find the first moment the process goes off track.",
+            "What can you change before trying again?",
+          ],
+          [
+            "Two ways to approach",
+            "Compare the time and tools each option takes.",
+            "Which option fits your week?",
+          ],
+          [
+            r.intent === "Sell" ? "Who needs help with" : "A week of",
+            "Look back at what you have tried so far.",
+            "Which part still needs attention?",
+          ],
+        ][r.weekIndex];
     first =
       (r.campaignAngle === undefined ? prefix : angles[r.campaignAngle][0]) +
       " " +
@@ -189,14 +192,19 @@ export function localDraft(
       question,
     );
     variants[0] = first;
-    if (angle) variants[1] = short(angle, 10).slice(0, 150);
+    if (stage) variants[1] = question;
+    else if (angle) variants[1] = short(angle, 10).slice(0, 150);
   }
   if (customer && !r.spoken && r.kind !== "trend") {
     const phrase = customer.language.split("\n")[0];
     const concern = r.intent === "Sell" && customer.objections[0];
     if (r.weekIndex !== undefined) {
       if (!r.topic.split("\n").slice(2).join(" ").trim()) body[1] = phrase;
-      if (r.campaignAngle !== undefined && concern) {
+      if (
+        (r.campaignAngle !== undefined ||
+          r.topic.split("\n")[1]?.startsWith("Objection · ")) &&
+        concern
+      ) {
         body[2] = concern.concern;
         body[3] = concern.answer;
       }

@@ -1,3 +1,4 @@
+import { forecastLog } from "./forecast-log";
 import { taste } from "./creator-taste";
 import { dnaSchema } from "./creative-dna";
 import { library } from "./creative-memory";
@@ -24,7 +25,7 @@ export const brain = z.object({
   useAI: z.boolean(),
   adaptCopy: z.boolean().optional(),
   ignoredOpenings: z.array(z.string().max(30)).max(20).optional(),
-  muted: z.array(z.string().max(24)).max(20).optional(),
+  muted: z.array(z.string().max(24)).max(26).optional(),
   since: z.iso.datetime().optional(),
   autoOpenings: z.boolean().optional(),
   styleNotes: text.optional(),
@@ -80,6 +81,7 @@ export const decision = z.object({
 });
 export type Decision = z.infer<typeof decision>;
 export const records = {
+  forecastLog,
   taste,
   dna: dnaSchema,
   decisions: z.array(decision).max(100),

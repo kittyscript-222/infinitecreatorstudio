@@ -1,7 +1,7 @@
 import type { Word } from "./edit";
 import type { parseRetakes } from "./retakes";
 
-// Adjacent matching phrases only. Protect the second take, manual choices,
+// Adjacent matching phrases only. Protect manual choices,
 // long pauses, and single-word emphasis. Leave every decision to the editor.
 export function localRetakes(words: Word[]): ReturnType<typeof parseRetakes> {
   const tokens = words.map((w) =>
@@ -34,7 +34,22 @@ export function localRetakes(words: Word[]): ReturnType<typeof parseRetakes> {
           )
       )
         continue;
-      result.push({ first: i, last: i + n - 1, reason: "repeated take" });
+      // Prefer the later take unless it has a clear mid-phrase stall.
+      // Retain the later take when its final word leads into more speech.
+      const stall = (start: number) =>
+        words
+          .slice(start + 1, start + n)
+          .reduce(
+            (gap, w, k) => Math.max(gap, w.start - words[start + k].end),
+            0,
+          );
+      const keepEarlier =
+        n >= 3 &&
+        /[.!?]$/.test(words[i + n - 1].word) &&
+        /[.!?]$/.test(words[i + 2 * n - 1].word) &&
+        stall(i + n) > stall(i) + 0.65;
+      const first = keepEarlier ? i + n : i;
+      result.push({ first, last: first + n - 1, reason: "repeated take" });
       i += 2 * n - 1;
       break;
     }

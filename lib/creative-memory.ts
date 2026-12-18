@@ -182,9 +182,16 @@ export function writingGuidance(
     .map((t) => t.note);
 }
 
+export const rhythmTraits = [
+  { id: "contractions", note: "Contractions" },
+  { id: "scene", note: "Scene setting" },
+  { id: "aside", note: "Asides" },
+  { id: "perspective", note: "Personal perspective" },
+  { id: "questions", note: "Question style" },
+] as const;
 export function copyMutes(muted: string[] = []) {
   return ["carousel", "reel"].flatMap((kind) =>
-    traits
+    [...traits, ...rhythmTraits]
       .filter((t) => muted.includes(t.id) || muted.includes(kind + "." + t.id))
       .map((t) => kind + "." + t.id),
   );

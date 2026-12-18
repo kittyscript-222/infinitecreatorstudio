@@ -164,7 +164,10 @@ export const referencePresets = z
           captionZone: true,
         })
         .partial()
-        .extend({ voiceBalance: z.boolean().optional() }),
+        .extend({
+          voiceBalance: z.boolean().optional(),
+          editorial: z.boolean().optional(),
+        }),
     }),
   )
   .max(8);

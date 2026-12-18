@@ -7,7 +7,7 @@ import {
   Film,
   Radar,
   CalendarDays,
-  Repeat2,
+  Sparkles,
   ShoppingBag,
 } from "lucide-react";
 import { CreateButton } from "../launch";
@@ -16,14 +16,21 @@ import { passages } from "@/lib/voice-campaign";
 import css from "./desk.module.css";
 const Pack = dynamic(() => import("../(studio)/campaign-pack"));
 export default function CreationDesk({
+  suggestions,
   scope,
   manager,
   ai,
 }: {
+  suggestions: ReturnType<typeof import("@/lib/creative-brief").suggestToday>;
   scope: string;
   manager: boolean;
   ai: boolean;
 }) {
+  const [index, rotate] = useState(0),
+    [suggesting, suggest] = useState(false);
+  const idea = suggestions.length
+    ? suggestions[index % suggestions.length]
+    : undefined;
   const [value, write] = useState("");
   const clips = useMemo(() => passages(value), [value]);
   const [opened, show] = useState(false);
@@ -36,6 +43,7 @@ export default function CreationDesk({
           className="secondary"
           aria-expanded={opened}
           onClick={() => {
+            suggest(false);
             mount(true);
             show(!opened);
           }}
@@ -51,10 +59,16 @@ export default function CreationDesk({
           <Radar />
           Find ideas
         </Link>
-        <Link href="/content">
-          <Repeat2 />
-          Repurpose a post
-        </Link>
+        <button
+          aria-expanded={suggesting}
+          onClick={() => {
+            show(false);
+            suggest(!suggesting);
+          }}
+        >
+          <Sparkles />
+          Create something for me
+        </button>
         <Link href="/week">
           <CalendarDays />
           Create my week
@@ -64,6 +78,62 @@ export default function CreationDesk({
           Promote an offer
         </CreateButton>
       </div>
+      <div className="actions-inline mt-3">
+        <Link className="blue" href="/content">
+          Repurpose a post →
+        </Link>
+      </div>
+      {suggesting && (
+        <div className="panel fields mt-4">
+          {idea ? (
+            <>
+              <div className="eyebrow">
+                {idea.label} · {1 + (index % suggestions.length)} of{" "}
+                {suggestions.length}
+              </div>
+              <h3>{idea.title}</h3>
+              <p>{idea.direction}</p>
+              {idea.used && (
+                <small>
+                  Related to a recent post. Add a different example.
+                </small>
+              )}
+              <div className="actions-inline">
+                {(["Reel", "Carousel"] as const).map((format) => (
+                  <CreateButton
+                    key={format}
+                    seed={{
+                      title: idea.title + "\n" + idea.direction,
+                      format,
+                      intent: idea.intent,
+                    }}
+                  >
+                    Start a {format.toLowerCase()}
+                  </CreateButton>
+                ))}
+                {suggestions.length > 1 && (
+                  <button
+                    className="secondary"
+                    onClick={() => rotate(index + 1)}
+                  >
+                    Another idea
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                Add a topic or describe your reader to get personal suggestions.
+              </p>
+              <Link className="blue" href="/onboarding">
+                Train your voice →
+              </Link>
+              <Link href="/director">Browse starter ideas →</Link>
+            </>
+          )}
+        </div>
+      )}
       <div hidden={!opened}>
         <section className="panel fields mt-4">
           <h3>One idea, a full campaign</h3>

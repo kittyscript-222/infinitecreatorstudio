@@ -1,4 +1,5 @@
 "use client";
+import { clipGoals, clipBrief, highlightSet } from "@/lib/clip-director";
 import { clipNotes, clipArc, shortlist } from "@/lib/campaign-plan";
 import Pack from "./campaign-pack";
 import { overlaps } from "@/lib/creative-review";
@@ -439,6 +440,15 @@ export default function MomentCuts({
     const transcripts = segments.map((c) => c.text);
     return { included, transcripts, pairs: overlaps(transcripts), segments };
   }, [clips, candidates]);
+  const [purpose, choosePurpose] = useState("Mix");
+  const highlights = useMemo(
+    () => highlightSet(candidates, purpose),
+    [candidates, purpose],
+  );
+  const briefs = useMemo(
+    () => candidates.map((c) => clipBrief(c.text)),
+    [candidates],
+  );
   const best = useMemo(() => shortlist(candidates), [candidates]);
   const combined = transcripts.filter(Boolean).join("\n\n");
   async function saveFolder(items: Pick[], resume?: FolderQueue) {
@@ -811,7 +821,88 @@ export default function MomentCuts({
             captioned clips go into the plan. Import subtitles for picks without
             captions.
           </p>
-          {best.size > 0 && best.size < clips.length && (
+          {best.size > 0 && (
+            <details className={css.box}>
+              <summary>Build a highlight set</summary>
+              <div className="fields">
+                <label>
+                  Who should these clips reach?
+                  <select
+                    value={purpose}
+                    onChange={(e) => choosePurpose(e.target.value)}
+                  >
+                    {clipGoals.map((g) => (
+                      <option key={g} value={g}>
+                        {g === "Mix" ? "A mix of audiences" : g}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  Up to five distinct passages with a clear opening and ending,
+                  ranked from your captions. Review each suggestion in context.
+                  Selecting a set replaces your selection across all batches.
+                </small>
+                {highlights.length === 0 && (
+                  <p>
+                    No complete passage matches this goal. Try a mix, or edit
+                    your captions.
+                  </p>
+                )}
+                {highlights.map((h) => (
+                  <div key={h.i} className="fields">
+                    <strong>
+                      {h.category} · {h.title}
+                    </strong>
+                    <small>
+                      {h.reader} · {h.reason}
+                    </small>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={running || disabled}
+                      onClick={() => {
+                        turn(Math.floor(h.i / Math.ceil(clips.length / pages)));
+                        count(8);
+                        requestAnimationFrame(() =>
+                          document
+                            .getElementById("moment-title-" + h.i)
+                            ?.scrollIntoView({ block: "center" }),
+                        );
+                      }}
+                    >
+                      Review #{h.i + 1} · {stamp(clips[h.i].start)}
+                    </button>
+                  </div>
+                ))}
+                {highlights.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={disabled || running}
+                    onClick={() => {
+                      const selection = clips.map((c, i) => ({
+                        ...c,
+                        skipped: !highlights.some((h) => h.i === i),
+                      }));
+                      undo({ selection, before: clips });
+                      set(selection);
+                      count(8);
+                      turn(
+                        Math.floor(
+                          Math.min(...highlights.map((h) => h.i)) /
+                            Math.ceil(clips.length / pages),
+                        ),
+                      );
+                    }}
+                  >
+                    Select highlight set · {highlights.length}
+                  </button>
+                )}
+              </div>
+            </details>
+          )}
+          {((best.size > 0 && best.size < clips.length) ||
+            previous?.selection === clips) && (
             <div className="fields">
               <small>
                 Shortlist prefers complete captioned passages and skips near
@@ -1022,7 +1113,15 @@ export default function MomentCuts({
                   {stamp(c.start + c.length)}
                   {c.words.length ? " · Captioned" : ""}
                 </small>
-                <strong>{c.title}</strong>
+                <strong id={"moment-title-" + (first + i)}>{c.title}</strong>
+                {candidates[first + i].text && (
+                  <small>
+                    {briefs[first + i].category} · {briefs[first + i].goal} ·{" "}
+                    {briefs[first + i].standalone
+                      ? "Complete passage"
+                      : "Check the opening and ending in context"}
+                  </small>
+                )}
                 {signedIn && (c.preview || c.hd) && <Rate area="Edited reel" />}
                 <p className="hint">{c.reason}</p>
                 {c.words.length > 0 && (

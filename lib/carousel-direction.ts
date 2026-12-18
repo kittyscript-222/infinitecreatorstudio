@@ -3,12 +3,64 @@ import { contrast } from "./design";
 import { slideDefaults } from "./draft-edits";
 import { readableInk } from "./draft-polish";
 
+const words = (line: string) => line.match(/\S+/g)?.length ?? 0;
+export function tightenSlides(
+  original: string[],
+  keep: number[],
+  target?: number,
+) {
+  const count = (lines: string[]) => lines.reduce((n, s) => n + words(s), 0);
+  const before = count(original);
+  const budget =
+    target === undefined ? Infinity : Math.round((before * target) / 100);
+  const lines = original.slice();
+  let removed = 0;
+  const protectedLine = (line: string, i: number) =>
+    !i ||
+    i === lines.length - 1 ||
+    keep.includes(i) ||
+    /["“”«»‘’]|\d|\b(?:except|if|unless|only|never|not|without|may|might|must|sometimes|could|should|cannot|always)\b/i.test(
+      line,
+    );
+  const patterns: [RegExp, string][] = [
+    [
+      /^(?:as you (?:might |may )?know|let me (?:just )?say(?: that)?|here['’]s the thing|to be honest|at the end of the day|it is worth noting that|the fact of the matter is(?: that)?)[,.:! ]+\s*/i,
+      "",
+    ],
+    [/\bin order to\b/gi, "to"],
+    [/\bat this point in time\b/gi, "now"],
+    [/\bdue to the fact that\b/gi, "because"],
+    [/\bin the process of doing\b/gi, "doing"],
+    [/^(.+[.!?])\s+\1$/i, "$1"],
+  ];
+  for (const [pattern, replacement] of patterns) {
+    lines.forEach((line, i) => {
+      if (removed >= budget || protectedLine(line, i)) return;
+      const next = line.replace(pattern, replacement).trim();
+      const change = words(line) - words(next);
+      if (change > 0 && removed + change <= budget && words(next) >= 2) {
+        lines[i] = next[0].toUpperCase() + next.slice(1);
+        removed += change;
+      }
+    });
+  }
+  return { lines, removed, before, target };
+}
+
 export function artPlan(d: Draft, prompt: string, keep: number[]) {
   const q = prompt.toLowerCase(),
     style = { ...d.style };
   const luxury = /luxur|magazine|editorial|elegant/.test(q);
   const space = /minimal|white\s*space|negative space|airy|room|breath/.test(q);
-  const fewer = /shorter|fewer words|less text|concise|trim/.test(q);
+  const fewer =
+    /shorter|fewer words|less (?:text|copy|words)|concise|trim|shorten|(?:reduce|cut).{0,16}(?:text|words|copy|%)/.test(
+      q,
+    ) &&
+    !/keep (?:all |the )?(?:copy|words|text)|do not (?:trim|cut|shorten)/.test(
+      q,
+    );
+  const percent = q.match(/\b(\d{1,2})\s*%/);
+  const target = percent ? Number(percent[1]) : undefined;
   const larger = /big|large|bolder|oversize/.test(q);
   const paper =
     q.match(/#[a-f\d]{6}\b/)?.[0] ??
@@ -62,19 +114,8 @@ export function artPlan(d: Draft, prompt: string, keep: number[]) {
                     ? "Scene"
                     : "Explanation",
   );
-  const lines = d.lines.map((line, i) => {
-    if (!fewer || keep.includes(i) || /["“”]/.test(line)) return line;
-    return (
-      line
-        .replace(
-          /^(?:as you (?:might |may )?know|let me (?:just )?say(?: that)?|here['’]s the thing|to be honest)[,.:! ]+\s*/i,
-          "",
-        )
-        .replace(/\bin order to\b/gi, "to")
-        .replace(/\bat this point in time\b/gi, "now")
-        .trim() || line
-    );
-  });
+  const changes = tightenSlides(d.lines, keep, fewer ? target : 0);
+  const lines = changes.lines;
   style.layouts = roles.map((role, i) => {
     const was = d.style.layouts?.[i] ?? slideDefaults;
     const hero = ["Opening", "Insight", "Next step"].includes(role);
@@ -93,5 +134,5 @@ export function artPlan(d: Draft, prompt: string, keep: number[]) {
               : was.position,
     };
   });
-  return { next: { ...d, style, lines }, roles, fewer, space };
+  return { next: { ...d, style, lines }, roles, fewer, space, changes };
 }

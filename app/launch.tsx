@@ -36,6 +36,7 @@ import {
   requestSchema,
 } from "@/lib/ai/model";
 import { costs } from "@/lib/credits";
+import { creativeBrief } from "@/lib/creative-brief";
 import { createDraft, launchOptions } from "./(studio)/create";
 import CustomerPicker from "./customer-picker";
 import VoiceNote from "./(studio)/voice-note";
@@ -307,6 +308,23 @@ function Composer({
     offer,
     avatarId,
   ]);
+  const readerId =
+    avatarId === undefined && goal === "Sell"
+      ? options?.offers.find((o) => o.id === availableOffer)?.avatarId
+      : avatarId;
+  const brief =
+    options && topic.trim().length > 1
+      ? creativeBrief(
+          topic,
+          output,
+          goal,
+          options.readers.find((r) => r.id === readerId)?.answers ??
+            options.defaultReader,
+          goal === "Sell"
+            ? options.offers.find((o) => o.id === availableOffer)?.name
+            : undefined,
+        )
+      : null;
   function accept(list: File[]) {
     if (pending || busy || !list.length) return;
     const problem = footageError(list);
@@ -697,6 +715,39 @@ function Composer({
                         : undefined
                     }
                   />
+                )}
+                {brief && (
+                  <details className="inset">
+                    <summary>Creative brief · {brief.objective}</summary>
+                    <div className="fields">
+                      {brief.reader && (
+                        <p>
+                          <strong>Reader</strong> · {brief.reader} ·{" "}
+                          {brief.stage}
+                        </p>
+                      )}
+                      {brief.tension && (
+                        <p>
+                          <strong>Address</strong> · {brief.tension}
+                        </p>
+                      )}
+                      {brief.language && (
+                        <p>
+                          <strong>In their words</strong> · “{brief.language}”
+                        </p>
+                      )}
+                      <p>
+                        <strong>{brief.format}</strong> · {brief.structure}
+                      </p>
+                      <p>
+                        {brief.evidence} {brief.close}
+                      </p>
+                      <small>
+                        Change the reader or add a real example to your idea to
+                        refine the brief.
+                      </small>
+                    </div>
+                  </details>
                 )}
                 {ai && (
                   <label className={css.ai}>

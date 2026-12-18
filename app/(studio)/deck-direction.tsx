@@ -27,8 +27,14 @@ export default function DeckDirection({
     [metrics, measure] = useState<{ font: number; rows: number }[]>([]),
     [error, fail] = useState(false);
   const refs = useRef<(HTMLCanvasElement | null)[]>([]);
-  const locks = keep.join(",");
-  const { next, roles, fewer, space } = useMemo(
+  const [restored, restore] = useState<string[]>([]);
+  const locks = [
+    ...keep,
+    ...draft.lines.flatMap((s, i) =>
+      restored.includes(i + "-" + s) ? [i] : [],
+    ),
+  ].join(",");
+  const { next, roles, fewer, space, changes } = useMemo(
     () => artPlan(draft, prompt, locks ? locks.split(",").map(Number) : []),
     [draft, prompt, locks],
   );
@@ -71,16 +77,24 @@ export default function DeckDirection({
           </label>
           <p>
             Try editorial, modern, mono, dark, centered, larger type, negative
-            space or a background hex color. “Fewer words” trims filler outside
-            protected slides. These local rules preview a new layout for every
-            slide.
+            space or a background hex color. “Trim 30%” cuts filler where
+            possible and keeps your opening, closing and protected slides. These
+            local rules preview a new layout for every slide.
           </p>
           <p>
             {next.style.fonts} · {next.style.alignment} ·{" "}
             {next.style.photo
               ? "Photo retained. Include “no photo” to use a solid color."
               : next.style.palette.join(" · ")}{" "}
-            {fewer && "Review the copy changes below."}
+            {fewer && (
+              <span role="status">
+                Removed {changes.removed} of {changes.before} words
+                {changes.target !== undefined
+                  ? " · Target " + changes.target + "%"
+                  : ""}
+                . Review the changes below. Facts and caveats take priority.
+              </span>
+            )}
           </p>
           {error && (
             <p role="alert">
@@ -139,9 +153,27 @@ export default function DeckDirection({
             (l, i) =>
               l !== draft.lines[i] && (
                 <p key={i}>
-                  Slide {i + 1} · <del>{draft.lines[i]}</del> → {l}
+                  Slide {i + 1} · <del>{draft.lines[i]}</del> → {l}{" "}
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={() =>
+                      restore([...restored, i + "-" + draft.lines[i]])
+                    }
+                  >
+                    Keep original
+                  </button>
                 </p>
               ),
+          )}
+          {fewer && restored.length > 0 && (
+            <button
+              type="button"
+              className="secondary small"
+              onClick={() => restore([])}
+            >
+              Reconsider original lines
+            </button>
           )}
           <p>
             Pick a slide to edit its text. Applying the design replaces the

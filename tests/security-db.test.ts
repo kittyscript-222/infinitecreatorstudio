@@ -676,6 +676,9 @@ test("Only repeated inbound themes in the selected client can inspire a draft", 
       );
   }
   const result = await inbox(a.person.id, a.id, brand).questionCounts();
+  const expanded = await inbox(a.person.id, a.id, brand).questionCounts(true);
+  assert.equal(expanded?.price, 3);
+  assert.equal(expanded?.help, 0);
   assert.deepEqual(result, { price: 3, timing: 1, fit: 0 });
   assert.equal(audienceIdeas(result).length, 1);
   assert.ok(!JSON.stringify(audienceIdeas(result)).includes("private"));

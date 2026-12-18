@@ -1,4 +1,5 @@
 import { type Draft, check } from "./ai/model";
+import { styleReview } from "./editorial-standards";
 import { affinity } from "./editorial-lab";
 import { violations, type Rules } from "./writing-rules";
 import { editorialChecks } from "./editorial-checks";
@@ -166,6 +167,7 @@ export function editorialDesk(d: Draft, rules: Rules, previous: string[] = []) {
   ];
   const weakest = jobs.slice().sort((a, b) => a.score - b.score)[0];
   const flags = [
+    ...styleReview(d, previous),
     ...faults,
     ...issues.filter((i) => i.revise || i.area === "Evidence"),
   ];

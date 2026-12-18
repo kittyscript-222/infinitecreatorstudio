@@ -480,4 +480,22 @@ export const topics = [
     "Compare what leads to sales",
     "Open Revenue and choose a post. Enter cumulative totals including any qualified leads in your lead count. Leave optional results blank if unknown. Exclude Studio sales from outside sales. Compare linked orders per currency and check the rates per 1,000 reached. Use What to try next to plan a format test when enough results are available.",
   ],
+  [
+    "/week",
+    "Create",
+    "Plan a connected campaign",
+    "Choose your audience, offer and start date. Select Plan seven connected posts. Studio skips booked days and uses your format history where there are enough posts. Check the proof and invitation before creating drafts.",
+  ],
+  [
+    "/reels",
+    "Create",
+    "Find highlights in a long recording",
+    "Add captions to your recording, then open Build a highlight set. Pick an audience goal or mix. Review the source for each suggestion. Selection changes all batches. You can undo it before further editing.",
+  ],
+  [
+    "/trends",
+    "Research",
+    "Find posts above your usual reach",
+    "Breakouts compare a post with at least five older posts on the same account, network and format. Compare saves, shares and comments per thousand reached before reusing the structure.",
+  ],
 ] as const;

@@ -1,4 +1,6 @@
 "use server";
+import { creativeBrief, editSignature } from "@/lib/creative-brief";
+import { fromBrand } from "@/lib/customers";
 import { tasteGuidance } from "@/lib/creator-taste";
 import { fingerprint, commonQuestion, guidanceFor } from "@/lib/creative-dna";
 import { performanceEvidence } from "@/lib/dna-evidence";
@@ -401,12 +403,42 @@ export async function createDraft(
             },
             async () => edits,
           );
+      const pastHooks =
+        writing && isPost && p.learnEdits && !r.rewrite && !r.opening
+          ? (await db.list(r.kind, 30, brandId))
+              .filter(
+                (x) =>
+                  x.data.brandId === brandId &&
+                  (x.data.avatarId ?? null) === (avatarId ?? null) &&
+                  (!memory?.since || +x.createdAt >= Date.parse(memory.since)),
+              )
+              .map((x) => x.data.lines[0])
+          : [];
       const draft = r.ai
         ? await generate(
             { ...r, focus },
             base,
             {
               creativeDNA,
+              creativeBrief: isPost
+                ? creativeBrief(
+                    r.topic,
+                    r.kind === "reel" ? "Reel" : r.story ? "Story" : "Carousel",
+                    r.intent,
+                    customer?.answers ?? fromBrand(p),
+                    offer?.name,
+                  )
+                : undefined,
+              learnedRhythm:
+                memory?.useAI &&
+                memory.adaptCopy &&
+                p.learnEdits &&
+                isPost &&
+                !avatarId
+                  ? editSignature(edits, r.kind).filter(
+                      (t) => !memory.muted?.includes(t.id),
+                    )
+                  : undefined,
               creatorRatings: preferences.length ? preferences : undefined,
               researchRound: priorResearch.length,
               postIdea:
@@ -474,6 +506,7 @@ export async function createDraft(
                     }
                   : undefined,
               rules: policy.rules,
+              pastHooks,
               record(result) {
                 audit = {
                   ...result,
@@ -631,11 +664,12 @@ export async function launchOptions(workspace: string, account?: string) {
     const s = await context(workspace);
     if ((await currentAccount()).active?.id !== account)
       throw Error("Account changed");
-    const [ideas, offers, { design }, people] = await Promise.all([
+    const [ideas, offers, { design }, people, reader] = await Promise.all([
       content(s.userId, s.id).list("idea", 40, account),
       s.offers(),
       kitFor(s.id, account),
       customerProfiles(s.userId, s.id).list(),
+      s.profile(),
     ]);
     return {
       ideas: ideas.map(({ id, title, data }) => ({
@@ -646,6 +680,10 @@ export async function launchOptions(workspace: string, account?: string) {
         offerId: data.offerId,
         avatarId: data.avatarId,
       })),
+      defaultReader: fromBrand(reader),
+      readers: people
+        .filter((p) => !p.archived)
+        .map(({ id, answers }) => ({ id, answers })),
       customers: choices(people),
       offers: offers.map(({ id, name, avatarId }) => ({ id, name, avatarId })),
       design: design.name,

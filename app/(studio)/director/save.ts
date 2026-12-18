@@ -1,4 +1,5 @@
 "use server";
+import { choices } from "@/lib/creator-taste";
 import { dnaSchema } from "@/lib/creative-dna";
 import { quality } from "@/lib/db/quality";
 import { writingRules } from "@/lib/writing-rules";
@@ -40,7 +41,24 @@ export async function updateDirector(
     if (!Number.isSafeInteger(revision) || revision < 0) return invalid;
     try {
       let saved = false;
-      if (input.section === "dna") {
+      if (input.section === "taste") {
+        const current = await db.taste.read();
+        const row = current.value?.find((r) => r.piece === input.piece);
+        if (!row || current.revision !== revision) return conflict;
+        const updated = current.value!.filter((r) => r.piece !== input.piece);
+        if (!input.remove) {
+          const choice = z.enum(choices).parse(input.choice);
+          if (choice === "Remember this edit" && row.choice !== choice)
+            return invalid;
+          updated.unshift({
+            ...row,
+            choice,
+            removed: choice === "Remember this edit" ? row.removed : undefined,
+            at: new Date().toISOString(),
+          });
+        }
+        saved = await db.taste.save(updated, revision);
+      } else if (input.section === "dna") {
         const raw = input.dna;
         if (typeof raw !== "string" || raw.length > 42000) return invalid;
         let candidate: unknown;

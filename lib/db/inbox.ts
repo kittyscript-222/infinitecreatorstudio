@@ -59,15 +59,36 @@ export function inbox(user: string, id: string, connection?: string) {
       inArray(messages.state, ["sending", "unknown"]),
     );
   return {
-    questionCounts: () =>
+    questionCounts: (expanded = false) =>
       run(async (tx, role) => {
         if (role === "member" || !connection || connection === "practice")
           return;
         // Count each conversation once per theme. Text never leaves PostgreSQL.
-        const count = (pattern: string) =>
-          sql<number>`count(distinct ${messages.lead}) filter(where ${messages.body} ~* ${pattern})::int`;
+        const count = (pattern: string, comments = false) =>
+          sql<number>`count(distinct ${messages.lead}) filter(where ${messages.body} ~* ${pattern} ${comments ? sql`and ${messages.channel}='Comment'` : sql``})::int`;
         const [row] = await tx
           .select({
+            ...(expanded
+              ? {
+                  failed: count(
+                    "(already tried|didn.t work|tried everything|still stuck|nothing works)",
+                  ),
+                  trust: count(
+                    "\\m(reviews?|testimonials?|scam|refund|guarantee|proof)\\M",
+                  ),
+                  help: count(
+                    "(where do i start|how do i|can you show|step by step|how can i)",
+                  ),
+                  positiveComments: count(
+                    "\\m(helpful|love|thanks|thank you|needed this)\\M",
+                    true,
+                  ),
+                  confusedComments: count(
+                    "\\m(confused|unclear|don.t understand|what do you mean)\\M",
+                    true,
+                  ),
+                }
+              : {}),
             price: count(
               String.raw`\m(price|pricing|costs?|budget|afford|expensive|payment|how much)\M`,
             ),

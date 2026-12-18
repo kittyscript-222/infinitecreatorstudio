@@ -254,10 +254,46 @@ export function pillarIdeas(
 
 // Fixed prompts keep message text and customer identifiers out of drafts.
 export function audienceIdeas(
-  counts: { price: number; timing: number; fit: number } | undefined,
+  counts:
+    | {
+        price: number;
+        timing: number;
+        fit: number;
+        failed?: number;
+        trust?: number;
+        help?: number;
+        positiveComments?: number;
+        confusedComments?: number;
+      }
+    | undefined,
 ): PostIdea[] {
   if (!counts) return [];
   const questions = [
+    [
+      counts.failed ?? 0,
+      "What if you tried this and it didn’t work?",
+      "Show one obstacle and the smallest change worth testing before repeating the process.",
+    ],
+    [
+      counts.trust ?? 0,
+      "What should you check before paying?",
+      "Explain what buyers can verify independently. Use approved evidence and state the limits.",
+    ],
+    [
+      counts.help ?? 0,
+      "Where should you start?",
+      "Show the first action on screen. Pause to show what a finished first step looks like.",
+    ],
+    [
+      counts.confusedComments ?? 0,
+      "Which step needs a clearer example?",
+      "Comments contain phrases about confusion. Show a worked example without assuming which part was unclear.",
+    ],
+    [
+      counts.positiveComments ?? 0,
+      "What comes after the first small win?",
+      "Comments contain appreciation phrases. Demonstrate a next step without quoting a commenter.",
+    ],
     [
       counts.price,
       "What’s included in the price?",

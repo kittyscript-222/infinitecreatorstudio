@@ -37,7 +37,8 @@ export function intelligence(user: string, id: string, account?: string) {
           if (
             kind === "costs"
               ? !access.portal
-              : kind !== "taste" &&
+              : kind !== "forecastLog" &&
+                kind !== "taste" &&
                 kind !== "files" &&
                 kind !== "brain" &&
                 kind !== "dna" &&
@@ -59,6 +60,7 @@ export function intelligence(user: string, id: string, account?: string) {
     };
   }
   return {
+    forecastLog: table("forecastLog"),
     taste: table("taste"),
     dna: table("dna"),
     files: table("files"),

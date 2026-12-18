@@ -10,6 +10,7 @@ import {
   reference,
   quietShare,
   blendReferences,
+  signatureSettings,
   type ReferenceSample,
 } from "@/lib/style-lab";
 import type { Settings } from "@/lib/edit";
@@ -127,9 +128,12 @@ export default function StyleLab({
   const [presets, show] = useState<ReturnType<typeof referencePresets.parse>>(
     [],
   );
+  const [match, setMatch] = useState(false);
+  const observed = signatureSettings(samples);
   const suggested = samples.length
     ? {
         ...blendReferences(samples, color, pace),
+        ...(match ? observed : {}),
         ...(zone ? { captionZone: zone } : {}),
         ...(caption ? { highlight: caption === "highlight" } : {}),
         ...(voice ? { voiceBalance: voice === "level" } : {}),
@@ -385,7 +389,11 @@ export default function StyleLab({
                   value={caption}
                   onChange={(e) => captionMode(e.target.value)}
                 >
-                  <option value="">Keep current</option>
+                  <option value="">
+                    {match && observed.highlight
+                      ? "Match reference"
+                      : "Keep current"}
+                  </option>
                   <option value="highlight">Highlight words</option>
                   <option value="plain">Plain</option>
                 </select>
@@ -402,6 +410,28 @@ export default function StyleLab({
                 </select>
               </label>
             </div>
+            {Object.keys(observed).length > 0 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={match}
+                  onChange={(e) => setMatch(e.currentTarget.checked)}
+                />{" "}
+                Match recurring details ·{" "}
+                {[
+                  observed.captionZone && observed.captionZone + " captions",
+                  observed.highlight && "highlight words",
+                  observed.transition && "soft fades",
+                  observed.editorial && "natural pacing",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                <small>
+                  Estimated from sampled frames and pauses. Your caption choices
+                  take priority.
+                </small>
+              </label>
+            )}
             <label>
               Mix caption placement
               <select
@@ -412,7 +442,11 @@ export default function StyleLab({
                   )
                 }
               >
-                <option value="">Keep current</option>
+                <option value="">
+                  {match && observed.captionZone
+                    ? "Match reference"
+                    : "Keep current"}
+                </option>
                 <option value="lower">Lower third</option>
                 <option value="middle">Center</option>
                 <option value="upper">Upper third</option>

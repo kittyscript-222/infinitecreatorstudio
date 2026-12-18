@@ -19,6 +19,10 @@ export type Observation = Counts & {
 };
 const day = 86400000;
 type Sample = {
+  id: string;
+  shares: number;
+  comments: number;
+  saves: number;
   title: string;
   published: number;
   seen: number;
@@ -88,6 +92,10 @@ function samples(
       ? early
       : late;
     group.push({
+      id: post.id,
+      shares: first.counts.shares,
+      comments: first.counts.comments,
+      saves: first.counts.saves,
       title: post.title,
       published,
       seen: first.seen,
@@ -104,6 +112,25 @@ function samples(
       excluded: ids.size - early.length - late.length,
     },
     rows: (week ? early : late).sort((a, b) => a.published - b.published),
+  };
+}
+export function reachHistory(
+  posts: Observation[],
+  now: Date,
+  windowed: boolean,
+) {
+  const { rows } = samples(posts, "Engagement", +now, windowed);
+  const reach = rows.map((r) => r.reach);
+  return {
+    rows,
+    range:
+      reach.length >= 8
+        ? {
+            low: quantile(reach, 0.25),
+            central: median(reach),
+            high: quantile(reach, 0.75),
+          }
+        : null,
   };
 }
 export function atMilestone(

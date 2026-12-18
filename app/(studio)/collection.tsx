@@ -1,6 +1,9 @@
 import { commercialSignals } from "@/lib/db/commercial";
 import FreshFeed from "./fresh-feed";
 import { evidence } from "@/lib/intelligence";
+import Breakout from "./trends/breakout";
+import { intelligence } from "@/lib/db/intelligence";
+import { workspaceLimits } from "@/lib/db/tier";
 import Signals from "./trends/signals";
 import { customerProfiles } from "@/lib/db/customers";
 import { choices } from "@/lib/customers";
@@ -83,6 +86,12 @@ export default async function Collection({
       +post.published <= now &&
       +post.published >= now - 90 * 86400000,
   );
+  const watch =
+    kind === "trend" &&
+    s.role !== "member" &&
+    (await workspaceLimits(s.userId, s.id)).automatic
+      ? (await intelligence(s.userId, s.id, account).watch.read()).value
+      : undefined;
   const commercial = await commercialSignals(s, account, radarPosts);
   const winner = expand
     ? (
@@ -182,7 +191,12 @@ export default async function Collection({
           ← Back to Idea Bank
         </Link>
       )}
-      {kind === "trend" && <Signals posts={measured} />}
+      {kind === "trend" && (
+        <>
+          <Breakout posts={radarPosts} watch={watch ?? []} />
+          <Signals posts={measured} />
+        </>
+      )}
       <Shelf
         openingKey={
           !from && !example && z.uuid().safeParse(opening).success

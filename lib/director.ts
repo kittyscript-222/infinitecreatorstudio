@@ -374,3 +374,96 @@ export function launchSequence(cards: Card[], launch: string): Card[] {
     };
   });
 }
+
+export const journey = [
+  {
+    phase: "Story",
+    prefix: "The moment that changes how we see",
+    step: "Show the moment a familiar problem becomes visible. Use a real scene or pose it as a question.",
+    question: "Where does that moment show up in your day?",
+  },
+  {
+    phase: "Lesson",
+    prefix: "The first ten minutes of",
+    step: "Show one small step a beginner can try, then explain how to check the result.",
+    question: "What would you try first?",
+  },
+  {
+    phase: "Myth",
+    prefix: "One assumption worth testing about",
+    step: "Name a common belief and show a concrete counterexample. Keep the limits of the example clear.",
+    question: "When would the old advice still apply?",
+  },
+  {
+    phase: "Proof",
+    prefix: "A simple way to test",
+    step: "Show a before and after from the source. If you lack evidence, demonstrate how to test the idea instead.",
+    question: "What would you measure before deciding?",
+  },
+  {
+    phase: "Behind the scenes",
+    prefix: "The work you rarely see behind",
+    step: "Take the reader through a decision, the alternative and the tradeoff.",
+    question: "Which part would you do differently?",
+  },
+  {
+    phase: "Objection",
+    prefix: "What gets in the way of",
+    step: "Answer one reader concern with a specific example. Acknowledge when the concern is valid.",
+    question: "What would you need to know to feel ready?",
+  },
+  {
+    phase: "Invitation",
+    prefix: "Your next step with",
+    step: "Say who this is for and give one action the reader can take today.",
+    question: "Would you like help getting started?",
+  },
+] as const;
+
+export function journeyCards(
+  dates: string[],
+  topic: string,
+  source: string,
+  platform: Card["platform"],
+  offer: string | undefined,
+  posts: Sample[],
+  now: Date,
+): Card[] {
+  const focus = topic.trim().replace(/\s+/g, " ").slice(0, 150);
+  if (focus.length < 2 || dates.length !== 7)
+    throw Error("Choose a topic and seven available dates.");
+  const notes = transcriptHighlights(source, 7);
+  if (!notes.length && source.trim()) notes.push(source.trim());
+  const formats = (["Engagement", "Saves", "Shares"] as const).map(
+    (o) => formatEvidence(posts, platform, o, now).preferred,
+  );
+  return journey.map(({ phase, step }, i) => {
+    const kind =
+      formats[[0, 1, 2, 1, 0, 0, 0][i]] ?? (i % 2 ? "carousel" : "reel");
+    const note = notes.length
+      ? notes[Math.floor((i * notes.length) / 7)].slice(0, 460)
+      : "";
+    const sell = i >= 5 && !!offer;
+    return {
+      date: dates[i],
+      kind,
+      platform,
+      filmed: false,
+      intent: sell ? "Sell" : i === 1 || i === 2 ? "Grow" : "Brand",
+      mode: i === 0 || i === 4 ? "Story" : kind === "reel" ? "Teach" : "List",
+      brief: [
+        focus,
+        phase +
+          " · " +
+          step +
+          (sell
+            ? " Use the offer " + offer!.replace(/\s+/g, " ").slice(0, 90) + "."
+            : ""),
+        note,
+      ]
+        .filter(Boolean)
+        .join("\n")
+        .slice(0, 900),
+    };
+  });
+}

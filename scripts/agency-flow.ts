@@ -442,12 +442,10 @@ export async function agencyFlow(
   const personalize = page.getByLabel("Use Creative DNA for new AI posts");
   const waitForSetting = async (enabled: boolean) => {
     const message = enabled ? "Creative DNA enabled." : "Creative DNA paused.";
-    const result = page
-      .locator('[role="status"]:visible')
-      .filter({
-        hasText:
-          /Creative DNA (enabled|paused)|Settings or access changed|Check your entries|Account changed|Couldn’t confirm/,
-      });
+    const result = page.locator('[role="status"]:visible').filter({
+      hasText:
+        /Creative DNA (enabled|paused)|Settings or access changed|Check your entries|Account changed|Couldn’t confirm/,
+    });
     await result.waitFor();
     assert.equal(await result.textContent(), message);
     assert.equal(await personalize.isChecked(), enabled);

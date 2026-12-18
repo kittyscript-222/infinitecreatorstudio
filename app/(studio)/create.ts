@@ -1,4 +1,6 @@
 "use server";
+import { quality, type Audit } from "@/lib/db/quality";
+import { QualityBlock, ruleIssue, standard } from "@/lib/writing-rules";
 import { starterIdeas } from "@/lib/post-ideas";
 import { draftHooks } from "@/lib/draft-hooks";
 import { openingIssue, keepOpening } from "@/lib/creative-transfer";
@@ -195,6 +197,24 @@ export async function createDraft(
         error:
           "The transcript needs more space. Add slides, shorten long passages or select AI to condense it.",
       };
+    const isPost = r.kind === "reel" || r.kind === "carousel";
+    const policy = isPost
+      ? await quality(s.userId, id, brandId).read()
+      : { revision: 0, rules: standard };
+    if (r.opening) {
+      const conflict = ruleIssue(
+        {
+          kind: r.kind,
+          lines: [r.opening],
+          caption: "",
+          variants: [],
+          intent: "Grow",
+        },
+        policy.rules,
+      );
+      if (conflict) return { error: conflict + " Update your fixed opening." };
+    }
+    let audit: Audit | undefined;
     const state = await db.reserve(r.key, r.kind, r.ai);
     if ("result" in state && state.result) return { result: state.result };
     if (!state.ready)
@@ -314,59 +334,76 @@ export async function createDraft(
             async () => edits,
           );
       const draft = r.ai
-        ? await generate({ ...r, focus }, base, {
-            researchRound: priorResearch.length,
-            postIdea:
-              r.starterId === "follow-up"
-                ? "Develop the supplied past title into a practical follow-up checklist. Introduce fresh examples."
-                : undefined,
-            brandNotes: guidance(memory),
-            approvedSources: sources?.length ? sources : undefined,
-            copyHabits:
-              memory?.adaptCopy && edits.length
-                ? writingGuidance(edits, r.kind, memory.muted)
-                : undefined,
-            openingTechniques,
-            experiment: compatibleExperiment(
-              sample && !avatarId && !r.focus
-                ? writingTest(
-                    sample,
-                    r.platform,
-                    r.kind,
-                    memory?.goal ?? "Engagement",
-                    new Date(),
-                  )
-                : undefined,
-              r.kind,
+        ? await generate(
+            { ...r, focus },
+            base,
+            {
+              researchRound: priorResearch.length,
+              postIdea:
+                r.starterId === "follow-up"
+                  ? "Develop the supplied past title into a practical follow-up checklist. Introduce fresh examples."
+                  : undefined,
+              brandNotes: guidance(memory),
+              approvedSources: sources?.length ? sources : undefined,
+              copyHabits:
+                memory?.adaptCopy && edits.length
+                  ? writingGuidance(edits, r.kind, memory.muted)
+                  : undefined,
               openingTechniques,
-              memory?.ignoredOpenings,
-            ),
-            preferences:
-              r.kind === "trend"
-                ? undefined
-                : await creatorFeedback(s.userId, id).preferences(),
-            followUp: focus ? experiments[focus] : undefined,
-            edit: r.rewrite?.prompt,
-            format: r.formatId
-              ? radarExample(r.formatId, p.pillars)
-              : undefined,
-            brand,
-            customer: customer ? customerGuidance(customer.answers) : undefined,
-            includeAbout: p.aboutEnabled && r.kind === "carousel",
-            outline: source && {
-              lines: source.data.lines,
-              caption: source.data.caption,
-              angle: source.data.angle,
+              experiment: compatibleExperiment(
+                sample && !avatarId && !r.focus
+                  ? writingTest(
+                      sample,
+                      r.platform,
+                      r.kind,
+                      memory?.goal ?? "Engagement",
+                      new Date(),
+                    )
+                  : undefined,
+                r.kind,
+                openingTechniques,
+                memory?.ignoredOpenings,
+              ),
+              preferences:
+                r.kind === "trend"
+                  ? undefined
+                  : await creatorFeedback(s.userId, id).preferences(),
+              followUp: focus ? experiments[focus] : undefined,
+              edit: r.rewrite?.prompt,
+              format: r.formatId
+                ? radarExample(r.formatId, p.pillars)
+                : undefined,
+              brand,
+              customer: customer
+                ? customerGuidance(customer.answers)
+                : undefined,
+              includeAbout: p.aboutEnabled && r.kind === "carousel",
+              outline: source && {
+                lines: source.data.lines,
+                caption: source.data.caption,
+                angle: source.data.angle,
+              },
+              offer: offer && {
+                name: offer.name,
+                details: offer.details,
+                price: offer.price / 100,
+                currency: offer.currency,
+              },
+              examples,
+              design: design?.systemText,
             },
-            offer: offer && {
-              name: offer.name,
-              details: offer.details,
-              price: offer.price / 100,
-              currency: offer.currency,
+            fetch,
+            {
+              rules: policy.rules,
+              record(result) {
+                audit = {
+                  ...result,
+                  brand: brandId,
+                  revision: policy.revision,
+                };
+              },
             },
-            examples,
-            design: design?.systemText,
-          })
+          )
         : {
             ...base,
             ...localDraft(
@@ -403,7 +440,7 @@ export async function createDraft(
         await db.finish(r.key);
         return { error: issue + " Check your topic and profile examples." };
       }
-      const result = await db.finish(r.key, value);
+      const result = await db.finish(r.key, value, audit);
       if (!result) return { error: "Request expired. Try again." };
       console.info(
         JSON.stringify({
@@ -418,7 +455,17 @@ export async function createDraft(
     } catch (error) {
       reportFailure("draft.create", error);
       try {
-        await db.finish(r.key);
+        await db.finish(
+          r.key,
+          undefined,
+          error instanceof QualityBlock && audit
+            ? {
+                ...audit,
+                result: "blocked",
+                reason: audit.result === "blocked" ? audit.reason : "rules",
+              }
+            : undefined,
+        );
       } catch (recovery) {
         reportFailure("draft.recovery", recovery);
         return {
@@ -447,6 +494,15 @@ export async function createDraft(
           error: "Check the draft status before trying again.",
         };
 
+      if (error instanceof QualityBlock)
+        return {
+          error:
+            "Quality check stopped this draft. " +
+            error.message.replace(/^Invalid generated copy\. /, "") +
+            (r.ai
+              ? " Credits refunded."
+              : " Change the topic or use a different template."),
+        };
       return {
         error: r.ai
           ? "Generation failed. Credits were refunded. Try again or choose a template."

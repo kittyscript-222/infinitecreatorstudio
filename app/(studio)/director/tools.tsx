@@ -14,6 +14,7 @@ import {
   ChartNoAxesColumn,
   ChevronDown,
   FilePenLine,
+  ShieldCheck,
   Fingerprint,
   Radar,
   ReceiptText,
@@ -37,6 +38,11 @@ const tools = {
     Fingerprint,
     "Brand Brain",
     "Save audience phrases, stories and writing preferences for this profile.",
+  ],
+  quality: [
+    ShieldCheck,
+    "Quality",
+    "Set writing rules, inspect corrections and test the rules against saved work.",
   ],
   watch: [
     Radar,
@@ -72,6 +78,7 @@ export function Tools({
     lab: true,
     experiments: true,
     brain: true,
+    quality: true,
     watch,
     results,
     margin,
@@ -173,4 +180,8 @@ export function Pane({ name, children }: { name: Tool; children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+export function useQualityTab() {
+  return useContext(Active) === "quality";
 }

@@ -1,3 +1,4 @@
+import { testimonial } from "./writing-rules";
 import type { Draft } from "./ai/model";
 const words = (text: string) =>
   text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -154,7 +155,7 @@ export function editorialChecks(
 // Use only supplied facts as evidence. Past writing examples are style samples.
 export function reviewGenerated(d: Draft, context: unknown, fixed?: string) {
   const data = context as {
-    approvedSources?: { text: string }[];
+    approvedSources?: { text: string; category?: string }[];
     offer?: { price?: number; details?: string; currency?: string };
     brandNotes?: { stories?: string };
     outline?: unknown;
@@ -176,6 +177,21 @@ export function reviewGenerated(d: Draft, context: unknown, fixed?: string) {
     data?.offer?.details,
     ...(data?.approvedSources ?? []).map((s) => s.text),
   ].join("\n");
+  const approved =
+    data?.approvedSources
+      ?.filter((s) => s.category === "Approved testimonial")
+      .map((s) => s.text.normalize("NFKC").replace(/\s+/g, " ")) ?? [];
+  for (const text of [...d.lines, d.caption, ...d.variants]) {
+    if (!testimonial.test(text)) continue;
+    const quotes = Array.from(text.matchAll(/["“]([^"”\n]+)["”]/g), (m) =>
+      m[1].normalize("NFKC").replace(/\s+/g, " ").trim(),
+    );
+    if (
+      !quotes.length ||
+      quotes.some((q) => q.length < 8 || !approved.some((s) => s.includes(q)))
+    )
+      return "Remove unsourced customer attributions. Only quote exact words from an approved testimonial.";
+  }
   const known = new Set(figures(sources));
   const claims = figures([...d.lines, d.caption, ...d.variants].join("\n"));
   if (

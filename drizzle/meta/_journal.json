@@ -295,6 +295,13 @@
       "when": 1797523200000,
       "tag": "0041_password_login",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797609600000,
+      "tag": "0042_quality",
+      "breakpoints": true
     }
   ]
 }

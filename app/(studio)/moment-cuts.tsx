@@ -314,6 +314,16 @@ export default function MomentCuts({
         "ics:finish:v1:" + styleScope + ":picks",
       );
       if (raw) style.current = reelStyle.parse(JSON.parse(raw));
+      if (
+        localStorage.getItem(
+          "ics:finish:v1:" + styleScope + ":history:lockPauses",
+        ) === "yes"
+      )
+        style.current = {
+          ...style.current,
+          preservePauses: true,
+          silence: false,
+        };
     } catch (error) {
       reportFailure("video.style", error);
     }

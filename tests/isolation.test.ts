@@ -1,3 +1,5 @@
+import { standard } from "../lib/writing-rules";
+import { quality } from "../lib/db/quality";
 import { topicalExamples } from "../lib/radar-topics";
 import { intelligence } from "../lib/db/intelligence";
 import { customerProfiles } from "../lib/db/customers";
@@ -830,7 +832,23 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.equal(reservations.filter((r) => r.ready).length, 1);
       assert.equal((await x.ledger()).balance, 0);
       assert.ok((await x.reserve(randomUUID(), "carousel", true)).error);
-      await Promise.all([x.finish(key), x.finish(key)]);
+      const rules = quality(a.person.id, a.id);
+      const rejected = {
+        result: "blocked" as const,
+        reason: "rules" as const,
+        revision: 0,
+      };
+      await Promise.all([
+        x.finish(key, undefined, rejected),
+        x.finish(key, undefined, rejected),
+      ]);
+      assert.deepEqual((await rules.report()).outcomes, [
+        { ...rejected, recent: true, count: 1 },
+      ]);
+      assert.deepEqual(
+        (await quality(b.person.id, b.id).report()).outcomes,
+        [],
+      );
       assert.equal((await x.ledger()).balance, 5);
       const interrupted = randomUUID();
       assert.ok((await x.reserve(interrupted, "carousel", true)).ready);
@@ -1098,6 +1116,16 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.deepEqual(await team.findWork("new%opening"), []);
       assert.equal((await detail()).events.length, 3);
       assert.ok("error" in (await act("approve")));
+      const blockOpening = { ...standard, banned: ["new opening"] };
+      assert.equal(await rules.save(blockOpening, 0), true);
+      assert.equal(await rules.save(standard, 0), false);
+      assert.ok("error" in (await act("submit")));
+      assert.equal(
+        (await quality(a.person.id, a.id, "manual:elsewhere").read()).revision,
+        0,
+      );
+      assert.ok((await rules.report()).examples.some((row) => row.id === id));
+      assert.equal(await rules.save(standard, 1), true);
       assert.deepEqual(await act("submit"), { id });
       assert.ok("error" in (await act("changes")));
       const seq = (await detail()).piece.sequence;
@@ -1138,6 +1166,9 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
       assert.ok(await releases.media(queued.id, claim.job.lease!));
       assert.equal(await releases.media(queued.id, randomUUID()), undefined);
       assert.ok(await releases.active(claim.job));
+      assert.equal(await rules.save(blockOpening, 2), true);
+      assert.equal(await releases.active(claim.job, true), false);
+      assert.equal(await rules.save(standard, 3), true);
       await x.edit(id, 2, { ...d, caption: "Updated for review" }, when);
       assert.equal((await detail()).piece.review, "draft");
       assert.equal(await releases.active(claim.job, true), false);

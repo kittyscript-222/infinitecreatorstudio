@@ -20,6 +20,7 @@ import { UserError, feedback } from "@/lib/user-error";
 import {
   useEffect,
   useState,
+  useMemo,
   useRef,
   useImperativeHandle,
   type Ref,
@@ -190,7 +191,8 @@ export default function FinishReel({
     ? "ics:finish:v1:" + recordingScope
     : undefined;
   const memoryKey = styleKey ? styleKey + ":history" : undefined;
-  const [settings, configure] = useState<Settings>(() => {
+  const [protectPauses, protect] = useState(false);
+  const [chosenSettings, configure] = useState<Settings>(() => {
     if (snapshot) return snapshot.settings;
     const initial = quick
       ? { ...defaults, editorial: true, faces: true, highlight: false }
@@ -210,6 +212,13 @@ export default function FinishReel({
     }
     return initial;
   });
+  const settings = useMemo(
+    () =>
+      protectPauses
+        ? { ...chosenSettings, silence: false, preservePauses: true }
+        : chosenSettings,
+    [chosenSettings, protectPauses],
+  );
   const hd = renderSize(settings.format, "hd");
   const large = renderSize(settings.format, "4k");
   const [pasted, paste] = useState("");
@@ -378,6 +387,7 @@ export default function FinishReel({
     const sync = (event?: StorageEvent) => {
       if (event?.key && !event.key.startsWith(memoryKey)) return;
       try {
+        protect(localStorage.getItem(memoryKey + ":lockPauses") === "yes");
         const raw = localStorage.getItem(memoryKey);
         setHistory(raw ? styleHistory.parse(JSON.parse(raw)) : undefined);
         setAutoStyle(
@@ -465,6 +475,8 @@ export default function FinishReel({
       if (action === "remove") {
         localStorage.removeItem(styleKey);
         localStorage.removeItem(styleKey + ":picks");
+        localStorage.removeItem(styleKey + ":history:lockPauses");
+        protect(false);
         toggleLearning(false);
         tell("Saved style removed from this browser.");
       } else if (action === "picks") {
@@ -851,6 +863,33 @@ export default function FinishReel({
         {styleKey && (
           <details className="panel">
             <summary>My editing style</summary>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={protectPauses}
+                disabled={!!active}
+                onChange={(e) => {
+                  const lock = e.target.checked;
+                  try {
+                    const storageKey = styleKey + ":history:lockPauses";
+                    if (lock) localStorage.setItem(storageKey, "yes");
+                    else localStorage.removeItem(storageKey);
+                    protect(lock);
+                  } catch (error) {
+                    reportFailure("video.style", error);
+                    fail(
+                      "Couldn’t save the pause setting. Allow browser storage and try again.",
+                    );
+                  }
+                }}
+              />
+              Lock quiet pauses
+            </label>
+            <p className="hint">
+              Keep silence trimming off for this profile in this browser,
+              including when using presets, Polish and new Reel picks. Filler
+              removal and manual cuts still apply.
+            </p>
             <p className="hint">
               Reuse framing, color, speed, pause trimming, voice balance, music
               settings and caption style for this profile. Only settings are
@@ -1152,9 +1191,11 @@ export default function FinishReel({
             <input
               type="checkbox"
               disabled={
-                k === "faces"
-                  ? !!settings.fit || !settings.track
-                  : k === "track" && settings.fit
+                k === "silence"
+                  ? protectPauses
+                  : k === "faces"
+                    ? !!settings.fit || !settings.track
+                    : k === "track" && settings.fit
               }
               checked={
                 k === "faces"

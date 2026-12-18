@@ -1,3 +1,5 @@
+import { standard, QualityBlock, type CheckResult } from "../lib/writing-rules";
+import { reviewGenerated } from "../lib/editorial-checks";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -141,6 +143,57 @@ test("copy checks, timed subtitles and retry with a mock provider", async () => 
     },
   );
   assert.equal(revisions, 2);
+  const outcomes: CheckResult[] = [];
+  const rules = { ...standard, banned: ["special phrase"] };
+  for (const repair of [true, false]) {
+    let calls = 0;
+    const checkedCopy = generate(
+      req,
+      d,
+      {},
+      async (_, init) => {
+        calls++;
+        const body = JSON.parse(String(init?.body));
+        assert.doesNotMatch(body.system, /special phrase/);
+        assert.match(body.messages[0].content, /special phrase/);
+        return Response.json({
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                repair && calls === 2
+                  ? copy
+                  : { ...copy, caption: "A SPECIAL-phrase" },
+              ),
+            },
+          ],
+        });
+      },
+      { rules, record: (r) => outcomes.push(r) },
+    );
+    if (repair) assert.equal((await checkedCopy).caption, copy.caption);
+    else await assert.rejects(checkedCopy, QualityBlock);
+    assert.equal(calls, 2);
+  }
+  assert.deepEqual(outcomes, [
+    { result: "repaired", reason: "rules" },
+    { result: "blocked", reason: "rules" },
+  ]);
+  const quote = { ...d, caption: "A client said “I write most mornings.”" };
+  assert.match(
+    reviewGenerated(quote, {
+      approvedSources: [{ category: "Post", text: quote.caption }],
+    }),
+    /unsourced customer/,
+  );
+  assert.equal(
+    reviewGenerated(quote, {
+      approvedSources: [
+        { category: "Approved testimonial", text: "I write most mornings." },
+      ],
+    }),
+    "",
+  );
   assert.equal(checked.caption, copy.caption);
   assert.equal(res.caption, copy.caption);
   assert.deepEqual(res.variants, [copy.lines[0], ...copy.variants.slice(0, 2)]);

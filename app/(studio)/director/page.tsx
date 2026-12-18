@@ -1,3 +1,6 @@
+import Quality from "./quality";
+import { quality } from "@/lib/db/quality";
+import { cuts } from "@/lib/writing-rules";
 import { reportFailure } from "@/lib/failures";
 import { inbox } from "@/lib/db/inbox";
 import FreshFeed from "../fresh-feed";
@@ -93,6 +96,7 @@ export default async function Director({
   const access = await workspaceLimits(s.userId, s.id);
   const collection = content(s.userId, s.id);
   const [
+    policy,
     brain,
     files,
     posts,
@@ -108,6 +112,7 @@ export default async function Director({
     feedback,
     counts,
   ] = await Promise.all([
+    quality(s.userId, s.id, account).read(),
     db.brain.read(),
     db.files.read(),
     planning(s.userId, s.id).stats(account),
@@ -458,6 +463,16 @@ export default async function Director({
                 </>
               )}
             </section>
+          </Pane>
+          <Pane name="quality">
+            <Quality
+              {...scope}
+              key={JSON.stringify([s.id, account, policy.revision])}
+              label={active ? "@" + active.handle : "Unassigned drafts"}
+              initial={policy.rules}
+              revision={policy.revision}
+              candidates={cuts(edits, policy.rules.banned)}
+            />
           </Pane>
           <Pane name="brain">
             <section id="brain">

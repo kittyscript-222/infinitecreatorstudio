@@ -417,6 +417,41 @@ export async function agencyFlow(
   await assistant.getByRole("button", { name: "Clients", exact: true }).click();
   await assistant.getByText("Client priorities").waitFor();
   await assistant.getByRole("button", { name: "Close dialog" }).click();
+  await openTool("Quality");
+  await page
+    .getByText("How much editing did you need?", { exact: true })
+    .waitFor();
+  await page.getByLabel("Blocked phrases").fill("instant miracle");
+  await page.getByLabel("Test opening").fill("An INSTANT-miracle");
+  await page
+    .getByText(/Remove “instant miracle”/)
+    .first()
+    .waitFor();
+  await page.getByRole("button", { name: "Save writing rules" }).click();
+  await page.getByText("Saved version 1").waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  await page
+    .getByText("How much editing did you need?", { exact: true })
+    .waitFor();
+  assert.equal(
+    await page.getByLabel("Blocked phrases").inputValue(),
+    "instant miracle",
+  );
+  const previousSize = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page.getByLabel("Test caption").fill("An Instant MIRACLE");
+  await page
+    .getByText(/Remove “instant miracle”/)
+    .first()
+    .waitFor();
+  if (process.env.DIRECTOR_SHOTS)
+    await page.screenshot({ path: ".local/rules-mobile.png" });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  if (previousSize) await page.setViewportSize(previousSize);
   await openTool("Brand Brain");
   const stories = page.locator('textarea[name="stories"]');
   const preference = page.locator('textarea[name="styleNotes"]');

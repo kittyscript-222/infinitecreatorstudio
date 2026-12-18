@@ -1,4 +1,6 @@
 "use server";
+import { quality } from "@/lib/db/quality";
+import { writingRules } from "@/lib/writing-rules";
 import { openingKeys } from "@/lib/voice-patterns";
 import { sourceNote, copyMutes } from "@/lib/creative-memory";
 import { z } from "zod";
@@ -37,7 +39,28 @@ export async function updateDirector(
     if (!Number.isSafeInteger(revision) || revision < 0) return invalid;
     try {
       let saved = false;
-      if (input.section === "files") {
+      if (input.section === "quality") {
+        const rules = writingRules.parse({
+          hook: Number(input.hook),
+          banned: [
+            ...new Set(
+              String(input.banned ?? "")
+                .split(/\r?\n/)
+                .map((s) => s.trim())
+                .filter(Boolean),
+            ),
+          ],
+          noEmoji: input.noEmoji === "on",
+          noTags: input.noTags === "on",
+          salesAction: input.salesAction === "on",
+          noTestimonials: input.noTestimonials === "on",
+        });
+        saved = await quality(s.userId, s.id, active).save(rules, revision);
+        if (saved) {
+          revalidatePath("/reels", "layout");
+          revalidatePath("/carousels", "layout");
+        }
+      } else if (input.section === "files") {
         const current = await db.files.read();
         if (current.revision !== revision) return conflict;
         const rows = current.value ?? [];
@@ -176,5 +199,14 @@ export async function updateDirector(
       reportFailure("director.save", e);
       return "Couldn’t confirm the update. Reload to check before retrying.";
     }
+  });
+}
+
+export async function qualityReport(workspace: string, account: string) {
+  return track("action.director.quality", async () => {
+    const s = await context(z.uuid().parse(workspace));
+    const active = (await currentAccount()).active?.id;
+    if (s.role === "member" || (active ?? "") !== account) return null;
+    return quality(s.userId, s.id, active).report();
   });
 }

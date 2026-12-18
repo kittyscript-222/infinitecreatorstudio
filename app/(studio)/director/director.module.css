@@ -575,3 +575,33 @@
     gap: 4px;
   }
 }
+
+.measures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 198px), 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.measures > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 16px;
+  background: #f8faff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.measures span {
+  font-size: 14px;
+  font-weight: 550;
+}
+.measures strong {
+  font-size: 32px;
+  line-height: 1.25;
+  letter-spacing: -0.05em;
+  color: var(--blue);
+}
+.measures small {
+  color: var(--director-muted);
+  font-size: 13px;
+}

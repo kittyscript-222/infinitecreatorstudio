@@ -3,6 +3,12 @@ export const topics = [
   [
     "/director",
     "Home",
+    "Set writing rules and check quality",
+    "In Content Director, open Quality for the active profile. Managers can block phrases, shorten openings and require a next step for sales posts. Try sample text and review the effect on saved posts before saving. Review repeated cuts if edit learning is on. Compare first-pass results and editing effort across the last two 30-day periods. A blocked AI draft returns its credits.",
+  ],
+  [
+    "/director",
+    "Home",
     "Add approved writing sources",
     "Open Brand Brain and expand Brand library. Paste text or select a plain text or Markdown file. Save up to 12 excerpts of 2,400 characters per profile. Approve individual sources and enable notes in Brand Brain. Preview matches to see which paragraphs can accompany a Claude draft. Remove identifying details before saving.",
   ],
@@ -16,7 +22,7 @@ export const topics = [
     "/reels",
     "Create",
     "Blend reference videos",
-    "Under Style, expand Editing presets and reference video. Choose up to six files, select one for color and another for pacing, or blend them all. Check the estimated text position if available, then choose your caption and dialogue preferences. Apply and preview, or name a mix to save on this device. In My editing style, enable learning to compare up to eight exports. New exports with the same clips replace the earlier example. Choose which settings to apply, skip one-off edits or forget the latest example under Review editing history.",
+    "Under Style, expand Editing presets and reference video. Choose up to six files, select one for color and another for pacing, or blend them all. Check the estimated text position if available, then choose your caption and dialogue preferences. Apply and preview, or name a mix to save on this device. In My editing style, select Lock quiet pauses to keep silence trimming off on this device. To see suggestions, enable learning to compare up to eight exports. New exports with the same clips replace the earlier example. Choose which settings to apply, skip one-off edits or forget the latest example under Review editing history.",
   ],
   [
     "/performance",

@@ -193,6 +193,9 @@ export async function homeFlow(
     await balance.uncheck();
     await p.getByRole("button", { name: "Apply saved style" }).click();
     assert.ok(await balance.isChecked());
+    await p.getByLabel("Lock quiet pauses").check();
+    assert.equal(await p.getByLabel("Trim quiet pauses").isDisabled(), true);
+    assert.equal(await p.getByLabel("Trim quiet pauses").isChecked(), false);
     await p.getByLabel(/Learn from my exports/).check();
     await p.getByLabel(/Start new edits/).check();
     await p.getByText("Choose what to apply", { exact: true }).click();
@@ -203,6 +206,7 @@ export async function homeFlow(
       false,
     );
     await p.getByRole("button", { name: "Forget style" }).click();
+    assert.equal(await p.getByLabel("Lock quiet pauses").isChecked(), false);
     assert.equal(
       await p.getByLabel(/Learn from my exports/).isChecked(),
       false,

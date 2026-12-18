@@ -1,3 +1,5 @@
+import { readRules, recordCheck, type Audit } from "./quality";
+import { ruleIssue, QualityBlock } from "../writing-rules";
 import { learnedCopy } from "./learned-copy";
 import { subscription } from "./tier";
 import { designSchema, type Design } from "../design";
@@ -277,7 +279,7 @@ export function content(user: string, id: string) {
           .returning({ id: jobs.id });
         return updated.length === 1;
       }),
-    finish: (key: string, d?: Draft) =>
+    finish: (key: string, d?: Draft, audit?: Audit) =>
       run(async (tx) => {
         const [job] = await tx
           .select()
@@ -291,6 +293,12 @@ export function content(user: string, id: string) {
           )
           .for("update");
         if (!job) return;
+        if (
+          audit &&
+          job.cost &&
+          (job.action === "reel" || job.action === "carousel")
+        )
+          await recordCheck(tx, id, key, job.action, audit);
         if (!d) {
           if (job.cost)
             await tx.insert(credits).values({
@@ -306,6 +314,11 @@ export function content(user: string, id: string) {
           return;
         }
         draftSchema.parse(d);
+        if (d.kind === "reel" || d.kind === "carousel") {
+          const current = await readRules(tx, id, d.brandId);
+          const blocked = ruleIssue(d, current.rules, !!job.cost);
+          if (blocked) throw new QualityBlock(blocked);
+        }
         if (check(d) || d.kind !== job.action) throw Error("Invalid content");
         const [row] = await tx
           .insert(pieces)

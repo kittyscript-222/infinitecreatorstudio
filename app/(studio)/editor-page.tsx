@@ -1,3 +1,4 @@
+import { quality } from "@/lib/db/quality";
 import { customerProfiles } from "@/lib/db/customers";
 import { choices } from "@/lib/customers";
 import { currentAccount } from "@/lib/account";
@@ -23,7 +24,8 @@ export default async function EditPage({
   if (!z.uuid().safeParse(id).success) notFound();
   const item = await db.item(id);
   if (!item || item.kind !== kind) notFound();
-  const [versions, people, images] = await Promise.all([
+  const [policy, versions, people, images] = await Promise.all([
+    quality(s.userId, s.id, item.data.brandId).read(),
     db.versions(id),
     customerProfiles(s.userId, s.id).list(),
     library(s.userId, s.id).list(),
@@ -31,6 +33,7 @@ export default async function EditPage({
   return (
     <Shell active={paths[kind]}>
       <Editor
+        rules={policy.rules}
         customers={choices(people)}
         ai={configured()}
         account={(await currentAccount()).active?.id}

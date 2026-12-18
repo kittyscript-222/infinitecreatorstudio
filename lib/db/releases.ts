@@ -1,3 +1,4 @@
+import { submissionIssue } from "./quality";
 import { reportFailure } from "../failures";
 import { cleanUpload } from "../scanner";
 import { reserve } from "./limits";
@@ -84,7 +85,8 @@ export function queue(actor: string, workspace: string) {
           .for("update");
         if (
           !valid(p, version, due, connection) ||
-          (p.kind === "reel") !== !!clip
+          (p.kind === "reel") !== !!clip ||
+          (await submissionIssue(tx, workspace, p.data, connection))
         )
           return false;
         if (clip) {
@@ -196,7 +198,10 @@ export function queue(actor: string, workspace: string) {
           .from(instagram)
           .where(account(r.connection))
           .for("share");
+        const rejection =
+          p && (await submissionIssue(tx, workspace, p.data, r.connection));
         if (
+          rejection ||
           !a ||
           !valid(p, r.version, r.due, r.connection) ||
           +now - +r.due > 1800000
@@ -205,8 +210,9 @@ export function queue(actor: string, workspace: string) {
             .update(releases)
             .set({
               status: "failed",
-              reason:
-                "Account expired, content changed or scheduled time missed.",
+              reason: rejection
+                ? "Writing rules changed. Review the draft in Studio."
+                : "Account expired, content changed or scheduled time missed.",
             })
             .where(one(id));
           return;
@@ -280,7 +286,11 @@ export function queue(actor: string, workspace: string) {
           .from(pieces)
           .where(piece(r.pieceId))
           .for("share");
-        if (!valid(p, r.version, r.due, r.connection)) return false;
+        if (
+          !valid(p, r.version, r.due, r.connection) ||
+          (await submissionIssue(tx, workspace, p.data, r.connection))
+        )
+          return false;
         const [a] = await tx
           .select({ id: instagram.id })
           .from(instagram)

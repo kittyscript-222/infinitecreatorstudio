@@ -1,4 +1,5 @@
 "use client";
+import { violations, type Rules } from "@/lib/writing-rules";
 import { editorialChecks } from "@/lib/editorial-checks";
 import HookPicker from "./hook-picker";
 import ForecastPanel from "./forecast-panel";
@@ -47,6 +48,7 @@ import {
 } from "@/lib/reconcile-draft";
 import { useEditExit } from "./use-edit-exit";
 export default function Editor({
+  rules,
   customers,
   id,
   userId,
@@ -61,6 +63,7 @@ export default function Editor({
 }: {
   id: string;
   userId: string;
+  rules: Rules;
   customers: Choice[];
   ai: boolean;
   account?: string;
@@ -144,6 +147,7 @@ export default function Editor({
     say("");
   }
   const review = editorialChecks(d);
+  const blocked = violations(d, rules);
   const issue = editable.safeParse(d).success
     ? check(d)
     : "Fill in every slide or beat and the caption.";
@@ -331,7 +335,7 @@ export default function Editor({
           </button>
           <button
             className="secondary"
-            disabled={busy || !!issue || broken}
+            disabled={busy || !!issue || !!blocked.length || broken}
             onClick={() => run(false, false, stories)}
           >
             <Download size={16} />
@@ -348,7 +352,7 @@ export default function Editor({
           {reel && (
             <button
               className="secondary"
-              disabled={!!issue}
+              disabled={!!issue || !!blocked.length}
               onClick={() =>
                 download(
                   new Blob([d.lines.join("\n\n") + "\n\n" + d.caption]),
@@ -550,6 +554,34 @@ export default function Editor({
             )}
           </div>
         </section>
+      )}
+      {!!blocked.length && (
+        <div role="alert" className="panel fields">
+          <strong>Resolve before export or approval</strong>
+          {blocked.map(({ line, field, advice }, i) => (
+            <div className="actions-inline" key={i}>
+              <button
+                className="secondary small"
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById(
+                      line === d.lines.length
+                        ? "draft-caption"
+                        : "draft-line-" + line,
+                    )
+                    ?.focus()
+                }
+              >
+                {field}
+              </button>
+              {advice}
+            </div>
+          ))}
+          {manager && account === item.data.brandId && (
+            <Link href="/director#quality">Review writing rules →</Link>
+          )}
+        </div>
       )}
       {(issue || error) && <p role="alert">{issue || error}</p>}
       <div className="columns">
@@ -848,7 +880,7 @@ export default function Editor({
                   transcription={transcription}
                   onBusy={setCutBusy}
                   draft={d}
-                  disabled={busy || !!issue}
+                  disabled={busy || !!issue || !!blocked.length}
                 />
               </div>
               {!auto && (
@@ -951,7 +983,7 @@ export default function Editor({
                       </p>
                       {percent === null ? (
                         <button
-                          disabled={busy || !!issue}
+                          disabled={busy || !!issue || !!blocked.length}
                           onClick={async () => {
                             wait(true);
                             say("");

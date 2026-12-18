@@ -1,3 +1,4 @@
+import { submissionIssue } from "./quality";
 import { and, desc, eq, or, sql, count } from "drizzle-orm";
 import { z } from "zod";
 import { scopedDb } from "./scoped";
@@ -295,7 +296,8 @@ export function editorial(user: string, workspace: string) {
             error: "This action requires a different role or review stage.",
           };
         if (action === "approve" || action === "submit") {
-          const issue = check(p.data);
+          const issue =
+            check(p.data) || (await submissionIssue(tx, workspace, p.data));
           if (issue) return { error: issue };
           if (
             p.data.style.photo &&

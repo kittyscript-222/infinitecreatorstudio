@@ -52,7 +52,16 @@ export async function creationFlow(
     await p.setViewportSize({ width: 1360, height: 920 });
     await shot("create");
     await button("Story").click();
-    await modal.locator("summary").click();
+    const brief = modal
+      .locator("summary")
+      .filter({ hasText: /^Creative brief/ });
+    await brief.click();
+    await modal.getByText(/Show a moment, the decision/).waitFor();
+    await brief.click();
+    await modal
+      .locator("summary")
+      .filter({ hasText: /^Customize/ })
+      .click();
     await modal
       .getByRole("combobox", { name: "Goal", exact: true })
       .selectOption("Brand");

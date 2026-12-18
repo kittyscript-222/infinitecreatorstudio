@@ -99,14 +99,25 @@ export async function customerFlow(
     await button("Create").click();
     await modal.getByLabel("Your idea").fill("Planning your first workshop");
     await modal.getByRole("button", { name: "Carousel", exact: true }).click();
-    await modal.locator("summary").click();
+    await modal
+      .locator("summary")
+      .filter({ hasText: /^Customize/ })
+      .click();
     await modal
       .getByRole("combobox", { name: "Goal", exact: true })
       .selectOption("Sell");
     await modal
       .getByRole("combobox", { name: "Offer", exact: true })
       .selectOption({ label: "Workshop series" });
-    await modal.getByText(/In their words.*My first ten seats/).waitFor();
+    await modal
+      .locator("span.hint")
+      .filter({ hasText: /In their words.*My first ten seats/ })
+      .waitFor();
+    await modal
+      .locator("summary")
+      .filter({ hasText: /Creative brief · Qualified inquiries/ })
+      .click();
+    await modal.getByText(/Can I miss the live session/).waitFor();
     await button("Create draft · Free").click();
     await page.waitForURL("**/carousels/*");
     const reader = page.getByLabel("Who is this for?").first();

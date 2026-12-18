@@ -1,3 +1,4 @@
+import { compareRates } from "./contrast";
 import type { Post } from "./week";
 import type { Brain } from "./intelligence";
 import { rate } from "./calendar";
@@ -11,7 +12,7 @@ const median = (values: number[]) => {
 };
 export function comparisons(posts: Post[], goal: Brain["goal"], now: Date) {
   const groups = new Map<string, Post[]>();
-  for (const post of posts) {
+  for (const post of new Map(posts.map((p) => [p.id, p])).values()) {
     const age = (+now - +post.published) / 86400000;
     if (!(age >= 1 && age <= 90 && post.reach >= 100 && post.title.trim()))
       continue;
@@ -33,6 +34,8 @@ export function comparisons(posts: Post[], goal: Brain["goal"], now: Date) {
         const withTrait = rows.filter((p) => match.test(p.title));
         const without = rows.filter((p) => !match.test(p.title));
         if (Math.min(withTrait.length, without.length) < 3) return [];
+        const readings = (rows: Post[]) =>
+          rows.map((p) => ({ at: +p.published, value: metric(p) }));
         const a = median(withTrait.map(metric)),
           b = median(without.map(metric));
         const example = (a > b ? withTrait : without).sort(
@@ -44,6 +47,7 @@ export function comparisons(posts: Post[], goal: Brain["goal"], now: Date) {
             label,
             a,
             b,
+            status: compareRates(readings(withTrait), readings(without)).status,
             withCount: withTrait.length,
             withoutCount: without.length,
             id: example.id,

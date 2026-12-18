@@ -21,6 +21,7 @@ export const brain = z.object({
   objections: text,
   useAI: z.boolean(),
   adaptCopy: z.boolean().optional(),
+  ignoredOpenings: z.array(z.string().max(30)).max(20).optional(),
   muted: z.array(z.string().max(24)).max(20).optional(),
   since: z.iso.datetime().optional(),
   autoOpenings: z.boolean().optional(),

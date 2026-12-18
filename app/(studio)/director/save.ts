@@ -1,5 +1,6 @@
 "use server";
-import { sourceNote, traits } from "@/lib/creative-memory";
+import { openingKeys } from "@/lib/voice-patterns";
+import { sourceNote, copyMutes } from "@/lib/creative-memory";
 import { z } from "zod";
 import { context } from "@/lib/context";
 import { currentAccount } from "@/lib/account";
@@ -82,9 +83,10 @@ export async function updateDirector(
               input.restart === "on"
                 ? new Date().toISOString()
                 : old.value?.since,
-            muted: traits
-              .filter((t) => form.getAll("mute").includes(t.id))
-              .map((t) => t.id),
+            muted: copyMutes(form.getAll("mute").map(String)),
+            ignoredOpenings: openingKeys
+              .filter((t) => form.getAll("ignoreOpening").includes(t.key))
+              .map((t) => t.key),
             autoOpenings: input.autoOpenings === "on",
           }),
           revision,

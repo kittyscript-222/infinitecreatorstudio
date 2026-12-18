@@ -168,6 +168,12 @@ export default function Sources({
                         <strong>
                           {notes.find((n) => n.id === m.id)?.title}
                         </strong>
+                        <p
+                          className="hint"
+                          style={{ overflowWrap: "anywhere" }}
+                        >
+                          Matched on {m.common.slice(0, 5).join(", ")}
+                        </p>
                         <p style={{ overflowWrap: "anywhere" }}>{m.text}</p>
                       </article>
                     ))

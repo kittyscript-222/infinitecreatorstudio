@@ -1,3 +1,4 @@
+import { learnedCopy } from "./learned-copy";
 import { subscription } from "./tier";
 import { designSchema, type Design } from "../design";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
@@ -85,30 +86,27 @@ export function content(user: string, id: string) {
           .orderBy(desc(history.version))
           .limit(20),
       ),
-    examples: (account?: string, avatarId?: string | null, since?: string) =>
-      run((tx) =>
-        tx
-          .select({ copy: history.data })
-          .from(history)
-          .innerJoin(pieces, eq(history.pieceId, pieces.id))
-          .where(
-            and(
-              visible,
-              account
-                ? sql`${pieces.data}->>'brandId'=${account}`
-                : sql`${pieces.data}->>'brandId' is null`,
-              eq(history.workspaceId, id),
-              avatarId
-                ? sql`${history.data}->>'avatarId'=${avatarId}`
-                : sql`${history.data}->>'avatarId' is null`,
-              eq(history.learn, true),
-              sql`(${history.data}->>'brandId') is not distinct from ${account ?? null}::text`,
-              sql`${pieces.review} <> 'changes'`,
-              sql`${history.createdAt} >= coalesce(${since ?? null}::timestamptz,'-infinity')`,
-            ),
-          )
-          .orderBy(desc(history.createdAt))
-          .limit(3),
+    examples: (
+      account?: string,
+      avatarId?: string | null,
+      since?: string,
+      format?: Kind,
+    ) =>
+      run(
+        async (tx) =>
+          // Only the latest wording of each distinct piece can be an example.
+          // Layout-only saves retain it, while a reset or a rewrite invalidates it.
+          (
+            await tx.execute<{ copy: Draft }>(sql`
+          select c.data as copy from content_pieces c
+          ${learnedCopy}
+          where c.workspace_id=${id} and not c.archived and c.review <> 'changes'
+            and c.created_at >= coalesce(${since ?? null}::timestamptz,'-infinity')
+            and (c.data->>'brandId') is not distinct from ${account ?? null}::text
+            and (c.data->>'avatarId') is not distinct from ${avatarId ?? null}::text
+            ${format ? sql`and c.kind=${format}` : sql``}
+          order by learned.created_at desc,c.id limit 3`)
+          ).rows,
       ),
     reset: () =>
       run((tx) =>

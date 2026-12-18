@@ -44,18 +44,74 @@ export const styleHistory = z
         voiceBalance: true,
         transition: true,
       })
-      .partial({ track: true }),
+      .partial({ track: true })
+      .extend({
+        sample: z
+          .string()
+          .regex(/^[a-f0-9]{32}$/)
+          .optional(),
+      }),
   )
   .max(8);
 type History = z.infer<typeof styleHistory>;
-export function learnedEdits(history: History) {
-  const change: Partial<History[number]> = {};
+// Hash three small slices on device, so a renamed or re-exported source set
+// counts once. Never persist the slices or send this identifier to a provider.
+export async function exportSample(scope: string, files: Blob[]) {
+  const digest = async (data: Blob) => {
+    const hash = await crypto.subtle.digest(
+      "SHA-256",
+      await data.arrayBuffer(),
+    );
+    return Array.from(new Uint8Array(hash, 0, 16), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+  };
+  const parts = await Promise.all(
+    files.map((file) => {
+      const offset = Math.max(0, Math.floor((file.size - 4096) / 2));
+      return digest(
+        new Blob([
+          String(file.size),
+          ":",
+          file.slice(0, 4096),
+          file.slice(offset, offset + 4096),
+          file.slice(-4096),
+        ]),
+      );
+    }),
+  );
+  return digest(
+    new Blob([JSON.stringify([scope, [...new Set(parts)].sort()])]),
+  );
+}
+export function recordStyle(rows: History, settings: unknown, sample: string) {
+  return styleHistory.parse([
+    ...rows.filter((r) => r.sample !== sample).slice(-7),
+    { ...reelStyle.parse(settings), sample },
+  ]);
+}
+export const groups = {
+  Color: ["grade"],
+  Captions: ["captionZone", "highlight"],
+  Framing: ["track", "faces"],
+  Pacing: ["speed", "silence", "preservePauses", "editorial", "transition"],
+  Sound: ["voiceBalance", "roomReduction", "accents"],
+} as const;
+export const ignoredGroups = z
+  .array(z.enum(["Color", "Captions", "Framing", "Pacing", "Sound"]))
+  .max(5);
+type Group = z.infer<typeof ignoredGroups>[number];
+type StyleKey = Exclude<keyof History[number], "sample">;
+export function learnedEdits(history: History, ignored: Group[] = []) {
+  const skipped = new Set<StyleKey>(ignored.flatMap((g) => [...groups[g]]));
+  const change: Partial<Pick<History[number], StyleKey>> = {};
+  const evidence: { label: string; count: number }[] = [];
   const labels: string[] = [];
-  function preference<K extends keyof History[number]>(
+  function preference<K extends StyleKey>(
     name: K,
     label: (value: NonNullable<History[number][K]>) => string,
   ) {
-    if (history.length < 3) return;
+    if (history.length < 3 || skipped.has(name)) return;
     const last = history.at(-1)?.[name];
     if (
       last == null ||
@@ -65,6 +121,10 @@ export function learnedEdits(history: History) {
       return;
     change[name] = last;
     labels.push(label(last));
+    evidence.push({
+      label: label(last),
+      count: history.filter((row) => row[name] === last).length,
+    });
   }
   preference("grade", (v) => v + " color");
   preference("speed", (v) => v + "×");
@@ -85,7 +145,7 @@ export function learnedEdits(history: History) {
     preference("preservePauses", (v) =>
       v ? "preserve natural pauses" : "tight pauses",
     );
-  return { change, labels };
+  return { change, labels, evidence };
 }
 
 // Personal reference presets contain only a user-chosen label and these controls.

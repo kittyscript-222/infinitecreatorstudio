@@ -2,13 +2,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { Brain } from "@/lib/intelligence";
-import type { voicePatterns } from "@/lib/voice-patterns";
+import { openingKeys, type formatPatterns } from "@/lib/voice-patterns";
 export default function Memory({
   initial,
   patterns,
 }: {
   initial: Brain | null;
-  patterns: ReturnType<typeof voicePatterns>;
+  patterns: ReturnType<typeof formatPatterns>;
 }) {
   const [text, set] = useState(initial?.styleNotes ?? "");
   const [restore, archive] = useState(!!initial?.previous?.length);
@@ -26,11 +26,11 @@ export default function Memory({
         />
       </label>
       {patterns.map((p) => (
-        <article className="panel fields" key={p.note}>
+        <article className="panel fields" key={p.kind + p.key}>
           <strong>{p.note}</strong>
           <small>
-            Seen in {p.count} of {p.total} changed openings from recent drafts
-            marked for learning.
+            {p.kind === "reel" ? "Reel" : "Carousel"} · Seen in {p.count} of{" "}
+            {p.total} changed openings from recent drafts marked for learning.
           </small>
           <div className="actions-inline">
             {p.ids.map((id, i) => (
@@ -44,6 +44,16 @@ export default function Memory({
               </Link>
             ))}
           </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              name="ignoreOpening"
+              value={p.kind + "." + p.key}
+              defaultChecked={p.muted}
+            />
+            Ignore this automatic suggestion for{" "}
+            {p.kind === "reel" ? "reels" : "carousels"}
+          </label>
           <button
             type="button"
             className="secondary small"
@@ -56,6 +66,23 @@ export default function Memory({
           </button>
         </article>
       ))}
+      {openingKeys
+        .filter(
+          (rule) =>
+            initial?.ignoredOpenings?.includes(rule.key) &&
+            !patterns.some((p) => p.kind + "." + p.key === rule.key),
+        )
+        .map((rule) => (
+          <label className="check" key={rule.key}>
+            <input
+              type="checkbox"
+              name="ignoreOpening"
+              value={rule.key}
+              defaultChecked
+            />
+            Ignore for {rule.kind}s · {rule.note}
+          </label>
+        ))}
       <label className="check">
         <input
           type="checkbox"

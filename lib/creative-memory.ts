@@ -1,3 +1,4 @@
+import { consensus } from "./edit-consensus";
 import { z } from "zod";
 import { affinity } from "./editorial-lab";
 
@@ -31,9 +32,21 @@ export const sourceNote = z.object({
 export const library = z.array(sourceNote).max(12);
 export type SourceNote = z.infer<typeof sourceNote>;
 
+const broad = new Set(
+  "content post posts video videos reels reel carousel instagram tiktok audience business marketing brand social media creator creators create creating tips learn share guide advice".split(
+    " ",
+  ),
+);
+function distinctive(text: string) {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\p{L}\p{N}]+/gu, (word) => (broad.has(word) ? " " : word));
+}
 // One complete paragraph per source. Never send the local title, ID, or search scores.
 export function findSources(notes: SourceNote[], topic: string) {
-  return notes
+  const query = distinctive(topic);
+  const ranked = notes
     .filter((n) => n.enabled)
     .flatMap((n) => {
       const match = n.text
@@ -41,10 +54,11 @@ export function findSources(notes: SourceNote[], topic: string) {
         .map((s) => s.trim())
         .filter(Boolean)
         .map((text) => {
-          const { common, score } = affinity(topic, text);
-          const title = affinity(topic, n.title);
+          const { common, score } = affinity(query, distinctive(text));
+          const title = affinity(query, distinctive(n.title));
           return {
             text,
+            common,
             score: common.length + score + 0.4 * title.common.length,
             relevant:
               common.length >= 2 ||
@@ -56,7 +70,15 @@ export function findSources(notes: SourceNote[], topic: string) {
         .sort((a, b) => b.score - a.score)[0];
       return match ? [{ ...match, category: n.category, id: n.id }] : [];
     })
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score);
+  const seen = new Set<string>();
+  return ranked
+    .filter((m) => {
+      const key = m.text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .slice(0, 2);
 }
 
@@ -137,9 +159,11 @@ export function copyPatterns(edits: CopyEdit[]) {
       const comparisons = distinct
         .map(read)
         .filter(([a, b]) => a.trim() && b.trim() && a.trim() !== b.trim());
-      const count = comparisons.filter(([a, b]) => match(a, b)).length;
-      return count >= 3 && count * 3 >= comparisons.length * 2
-        ? [{ id, note, count, total: comparisons.length }]
+      const sample = consensus(comparisons, ([a, b]) => match(a, b));
+      if (!sample) return [];
+      const count = sample.hits.length;
+      return count >= 3 && count * 3 >= sample.total * 2
+        ? [{ id, note, count, total: sample.total }]
         : [];
     })
     .sort((a, b) => b.count - a.count);
@@ -150,7 +174,15 @@ export function writingGuidance(
   muted: string[] = [],
 ) {
   return copyPatterns(edits.filter((e) => e.kind === kind))
-    .filter((t) => !muted.includes(t.id))
+    .filter((t) => !muted.includes(t.id) && !muted.includes(kind + "." + t.id))
     .slice(0, 3)
     .map((t) => t.note);
+}
+
+export function copyMutes(muted: string[] = []) {
+  return ["carousel", "reel"].flatMap((kind) =>
+    traits
+      .filter((t) => muted.includes(t.id) || muted.includes(kind + "." + t.id))
+      .map((t) => kind + "." + t.id),
+  );
 }

@@ -195,6 +195,13 @@ export async function homeFlow(
     assert.ok(await balance.isChecked());
     await p.getByLabel(/Learn from my exports/).check();
     await p.getByLabel(/Start new edits/).check();
+    await p.getByText("Choose what to apply", { exact: true }).click();
+    await p.getByRole("checkbox", { name: "Color", exact: true }).uncheck();
+    await p.getByLabel(/Skip learning from this edit/).check();
+    assert.equal(
+      await p.getByRole("checkbox", { name: "Color", exact: true }).isChecked(),
+      false,
+    );
     await p.getByRole("button", { name: "Forget style" }).click();
     assert.equal(
       await p.getByLabel(/Learn from my exports/).isChecked(),

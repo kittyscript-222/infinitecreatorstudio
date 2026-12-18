@@ -440,7 +440,11 @@ export default function Pack({
                 </p>
               ))}
               {guide.experiments
-                .filter((x) => x.label.startsWith(plan.platform + " ·"))
+                .filter(
+                  (x) =>
+                    (x.status === "test" || x.status === "repeated") &&
+                    x.label.startsWith(plan.platform + " ·"),
+                )
                 .slice(0, 2)
                 .map((x) => (
                   <p key={x.label + x.name}>
@@ -450,8 +454,10 @@ export default function Pack({
                     posts). Test one change at a time.
                   </p>
                 ))}
-              {!guide.experiments.some((x) =>
-                x.label.startsWith(plan.platform + " ·"),
+              {!guide.experiments.some(
+                (x) =>
+                  (x.status === "test" || x.status === "repeated") &&
+                  x.label.startsWith(plan.platform + " ·"),
               ) && (
                 <small>
                   More comparable posts are needed to test opening patterns on{" "}

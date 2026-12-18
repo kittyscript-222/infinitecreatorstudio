@@ -988,6 +988,41 @@ test("two customers, membership, sessions and operator boundary", async (t) => {
           );
           assert.equal(restored.version, 3);
           assert.equal((await x.item(video)).data.cuts, null);
+          const changed = { ...initial, caption: "The final framing" };
+          assert.equal(
+            (
+              await x.edit(
+                video,
+                3,
+                { ...initial, caption: "Unfinished" },
+                null,
+              )
+            ).version,
+            4,
+          );
+          assert.equal((await x.edit(video, 4, changed, null)).version, 5);
+          assert.equal(
+            (await x.edit(video, 5, { ...changed, cuts: [4, 8, 10, 13] }, null))
+              .version,
+            6,
+          );
+          assert.deepEqual(
+            (await x.examples(undefined, undefined, undefined, "reel")).map(
+              (row) => row.copy.caption,
+            ),
+            [changed.caption],
+          );
+          assert.deepEqual(
+            await x.examples(undefined, undefined, undefined, "carousel"),
+            [],
+          );
+          assert.deepEqual(
+            (await learning.openings()).map((row) => row.captionAfter),
+            [changed.caption],
+          );
+          await x.reset();
+          assert.deepEqual(await learning.openings(), []);
+          assert.deepEqual(await x.examples(), []);
         },
       );
       const lib = library(a.person.id, a.id),

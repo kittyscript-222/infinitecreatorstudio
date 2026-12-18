@@ -17,9 +17,9 @@ import { CalendarDays, ArrowRight } from "lucide-react";
 import { postCohort } from "@/lib/operations-review";
 import { comparisons } from "@/lib/creative-review";
 import Sources from "./sources";
-import { copyPatterns, traits } from "@/lib/creative-memory";
+import { copyPatterns, copyMutes, traits } from "@/lib/creative-memory";
 import Memory from "./memory";
-import { voicePatterns } from "@/lib/voice-patterns";
+import { formatPatterns } from "@/lib/voice-patterns";
 import { digest } from "@/lib/db/scoped";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -142,7 +142,8 @@ export default async function Director({
       )
     : [];
   const edits = profile.learnEdits ? await db.openings(brain.value?.since) : [];
-  const patterns = voicePatterns(edits);
+  const patterns = formatPatterns(edits, brain.value?.ignoredOpenings);
+  const muted = copyMutes(brain.value?.muted);
   const habits = ["reel", "carousel"].flatMap((kind) =>
     copyPatterns(edits.filter((e) => e.kind === kind)).map((t) => ({
       ...t,
@@ -427,12 +428,21 @@ export default async function Director({
                         Without · {t.b.toFixed(2)}% ({t.withoutCount} posts)
                       </span>
                       <p>
-                        {t.a.toFixed(2) === t.b.toFixed(2)
-                          ? "No visible difference."
-                          : "Try a title " +
-                            (t.a > t.b ? "with " : "without ") +
-                            t.name +
-                            "."}{" "}
+                        {t.status === "mixed"
+                          ? "Earlier and recent posts disagree. Test both openings again."
+                          : t.status === "early"
+                            ? "Collect at least four posts in each group before choosing a direction."
+                            : t.status === "uncertain"
+                              ? "A single post could change the result. Test both openings again."
+                              : t.status === "separated"
+                                ? "These styles ran at different times. Alternate them in the same week."
+                                : (t.status === "repeated"
+                                    ? "The same pattern appeared in earlier and later posts. "
+                                    : "") +
+                                  "Try a title " +
+                                  (t.a > t.b ? "with " : "without ") +
+                                  t.name +
+                                  "."}{" "}
                         Keep the topic, posting time and format similar for the
                         next pair.
                       </p>
@@ -547,23 +557,26 @@ export default async function Director({
                       {t.note}
                     </p>
                   ))}
-                  {traits
-                    .filter(
-                      (t) =>
-                        habits.some((s) => s.id === t.id) ||
-                        brain.value?.muted?.includes(t.id),
-                    )
-                    .map((t) => (
-                      <label className="check" key={t.id}>
-                        <input
-                          type="checkbox"
-                          name="mute"
-                          value={t.id}
-                          defaultChecked={brain.value?.muted?.includes(t.id)}
-                        />
-                        Ignore for both formats · {t.note}
-                      </label>
-                    ))}
+                  {["reel", "carousel"].flatMap((kind) =>
+                    traits
+                      .filter(
+                        (t) =>
+                          habits.some(
+                            (s) => s.kind === kind && s.id === t.id,
+                          ) || muted.includes(kind + "." + t.id),
+                      )
+                      .map((t) => (
+                        <label className="check" key={kind + t.id}>
+                          <input
+                            type="checkbox"
+                            name="mute"
+                            value={kind + "." + t.id}
+                            defaultChecked={muted.includes(kind + "." + t.id)}
+                          />
+                          Ignore for {kind}s · {t.note}
+                        </label>
+                      )),
+                  )}
                   <label className="check">
                     <input type="checkbox" name="restart" />
                     Start learning patterns again from new drafts when I save
@@ -585,24 +598,38 @@ export default async function Director({
                   <summary>How opening suggestions work</summary>
                   <p>
                     For new drafts without a selected reader, Studio checks the
-                    last 40 eligible pieces in this profile. A technique must
-                    appear in at least three edits and more than half of changed
-                    openings. Up to two techniques guide Claude. Your written
-                    preferences take priority.
+                    last 40 eligible pieces in this profile, comparing reels and
+                    carousels separately. A technique must appear in at least
+                    three edits and more than half of changed openings. Up to
+                    two techniques guide Claude. Your written preferences take
+                    priority. If your last three changes stop showing a habit,
+                    Studio pauses it. Four consistent edits among the latest six
+                    can establish a new habit. Ignoring a suggestion leaves any
+                    text you added to Writing preferences in place.
                   </p>
                 </details>
                 {profile.learnEdits &&
                   brain.value?.useAI &&
                   brain.value?.autoOpenings && (
-                    <p className="inset">
-                      Current guidance ·{" "}
-                      {patterns
-                        .filter((p) => p.count * 2 > p.total)
-                        .slice(0, 2)
-                        .map((p) => p.note)
-                        .join(" ") ||
-                        "Waiting for a consistent editing pattern."}
-                    </p>
+                    <div className="inset">
+                      <strong>Current guidance</strong>
+                      {["reel", "carousel"].map((kind) => (
+                        <p key={kind}>
+                          {kind === "reel" ? "Reels" : "Carousels"} ·{" "}
+                          {patterns
+                            .filter(
+                              (p) =>
+                                p.kind === kind &&
+                                !p.muted &&
+                                p.count * 2 > p.total,
+                            )
+                            .slice(0, 2)
+                            .map((p) => p.note)
+                            .join(" ") ||
+                            "Waiting for a consistent editing pattern."}
+                        </p>
+                      ))}
+                    </div>
                   )}
               </Edit>
               <details>

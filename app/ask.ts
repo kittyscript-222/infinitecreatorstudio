@@ -1,7 +1,7 @@
 "use server";
 import { pattern, reviewOpening } from "@/lib/editorial-lab";
 import { kinds, platform } from "@/lib/ai/model";
-import { voicePatterns } from "@/lib/voice-patterns";
+import { formatPatterns } from "@/lib/voice-patterns";
 import { comparisons } from "@/lib/creative-review";
 import { z } from "zod";
 import { context } from "@/lib/context";
@@ -613,13 +613,16 @@ export async function campaignContext(input: unknown) {
       const goal = notes?.value?.goal ?? "Engagement";
       const patterns =
         s.role !== "member" && profile.learnEdits
-          ? voicePatterns(await db.openings(notes?.value?.since))
+          ? formatPatterns(
+              await db.openings(notes?.value?.since),
+              notes?.value?.ignoredOpenings,
+            ).filter((p) => !p.muted)
           : [];
       return {
         data: {
           goal,
-          patterns: patterns.map(({ note, count, total }) => ({
-            note,
+          patterns: patterns.map(({ note, count, total, kind }) => ({
+            note: (kind === "reel" ? "Reels" : "Carousels") + " · " + note,
             count,
             total,
           })),

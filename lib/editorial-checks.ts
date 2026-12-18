@@ -3,8 +3,19 @@ const words = (text: string) =>
   text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const generic =
   /\b(?:in today['’]s fast.paced world|unleash your potential|here['’]s what nobody tells you|ready to transform|take (?:\w+ ){1,4}to the next level|secret sauce|skyrocket your|change your life forever|magic bullet)\b/i;
-const evidence =
-  /(?:[$£€]\s*\d[\d,.]*(?:[kKmM])?|\d[\d,.]*\s*(?:%|percent\b|[x×]\b|followers\b|clients\b|subscribers\b))/gi;
+// Keep unit, scale and sign attached. A $5 example cannot support $5m.
+const number = "\\d+(?:,\\d{3})*(?:\\.\\d+)?";
+const scale = "(?:[ \\t]*(?:[km]\\b|million\\b|thousand\\b|billion\\b))?";
+const evidence = new RegExp(
+  "[+−-]?(?:[£€$][ \\t]*[+−-]?" +
+    number +
+    scale +
+    "|" +
+    number +
+    scale +
+    "[ \\t]*(?:%|percent\\b|x\\b|×|followers\\b|clients\\b|subscribers\\b|views\\b|bookings\\b|customers\\b|sales\\b|orders\\b))",
+  "gi",
+);
 function figures(text: string) {
   return (text.match(evidence) ?? []).map((v) =>
     v
@@ -12,7 +23,9 @@ function figures(text: string) {
       .replace(/[,\s]/g, "")
       .replace("percent", "%")
       .replace("×", "x")
-      .replace(/\.$/, ""),
+      .replace("−", "-")
+      .replace("thousand", "k")
+      .replace("million", "m"),
   );
 }
 export function editorialChecks(
@@ -143,16 +156,23 @@ export function reviewGenerated(d: Draft, context: unknown, fixed?: string) {
   const data = context as {
     approvedSources?: { text: string }[];
     offer?: { price?: number; details?: string; currency?: string };
-    brandNotes?: unknown;
+    brandNotes?: { stories?: string };
     outline?: unknown;
-    brand?: unknown;
+    brand?: Record<string, unknown>;
   } | null;
   const sources = [
     d.topic,
     fixed,
     JSON.stringify(data?.outline),
-    JSON.stringify(data?.brandNotes),
-    JSON.stringify(data?.brand),
+    data?.brandNotes?.stories,
+    ...[
+      "offerSummary",
+      "aboutHeadline",
+      "aboutBody",
+      "storyOrigin",
+      "storyMoments",
+      "storyDetails",
+    ].map((k) => data?.brand?.[k]),
     data?.offer?.details,
     ...(data?.approvedSources ?? []).map((s) => s.text),
   ].join("\n");

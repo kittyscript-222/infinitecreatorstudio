@@ -3,7 +3,7 @@ import { starterIdeas } from "@/lib/post-ideas";
 import { draftHooks } from "@/lib/draft-hooks";
 import { openingIssue, keepOpening } from "@/lib/creative-transfer";
 import { findSources, writingGuidance } from "@/lib/creative-memory";
-import { learnedOpenings } from "@/lib/voice-patterns";
+import { compatibleExperiment, learnedOpenings } from "@/lib/voice-patterns";
 import { writingTest } from "@/lib/editorial-lab";
 import { guidance } from "@/lib/intelligence";
 import { intelligence } from "@/lib/db/intelligence";
@@ -258,12 +258,15 @@ export async function createDraft(
         (r.kind === "carousel" || r.kind === "reel")
           ? learningFocus(sample ?? [], r.platform, r.kind, new Date())
           : undefined);
-      const examples = p.learnEdits
-        ? (await db.examples(brandId, avatarId, memory?.since)).map((x) => ({
-            hook: x.copy.lines[0],
-            caption: x.copy.caption,
-          }))
-        : [];
+      const examples =
+        p.learnEdits && r.kind !== "trend"
+          ? (await db.examples(brandId, avatarId, memory?.since, r.kind)).map(
+              (x) => ({
+                hook: x.copy.lines[0],
+                caption: x.copy.caption,
+              }),
+            )
+          : [];
       const base = {
         director: r.director ?? (r.rewrite ? source?.data.director : undefined),
         story: (r.kind === "carousel" && r.story) || undefined,
@@ -298,6 +301,18 @@ export async function createDraft(
           size: 86,
         }),
       };
+      const openingTechniques = r.opening
+        ? undefined
+        : await learnedOpenings(
+            {
+              learnEdits: p.learnEdits,
+              memory,
+              kind: r.kind,
+              avatar: avatarId,
+              rewriting: !!r.rewrite,
+            },
+            async () => edits,
+          );
       const draft = r.ai
         ? await generate({ ...r, focus }, base, {
             researchRound: priorResearch.length,
@@ -311,18 +326,8 @@ export async function createDraft(
               memory?.adaptCopy && edits.length
                 ? writingGuidance(edits, r.kind, memory.muted)
                 : undefined,
-            openingTechniques: r.opening
-              ? undefined
-              : await learnedOpenings(
-                  {
-                    learnEdits: p.learnEdits,
-                    memory,
-                    avatar: avatarId,
-                    rewriting: !!r.rewrite,
-                  },
-                  async () => edits,
-                ),
-            experiment:
+            openingTechniques,
+            experiment: compatibleExperiment(
               sample && !avatarId && !r.focus
                 ? writingTest(
                     sample,
@@ -332,6 +337,10 @@ export async function createDraft(
                     new Date(),
                   )
                 : undefined,
+              r.kind,
+              openingTechniques,
+              memory?.ignoredOpenings,
+            ),
             preferences:
               r.kind === "trend"
                 ? undefined

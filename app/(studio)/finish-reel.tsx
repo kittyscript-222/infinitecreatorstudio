@@ -3,7 +3,14 @@ import { spokenInserts } from "@/lib/reel-stories";
 import CutReview from "./cut-report";
 import type { CutReport } from "@/lib/cut-check";
 import StyleLab from "./style-lab";
-import { reelStyle, learnedEdits, styleHistory } from "@/lib/reel-style";
+import {
+  reelStyle,
+  learnedEdits,
+  styleHistory,
+  recordStyle,
+  exportSample,
+  ignoredGroups,
+} from "@/lib/reel-style";
 import { reviewCut } from "@/lib/reel-review";
 import { Rate } from "@/app/feedback-center";
 import Link from "next/link";
@@ -51,6 +58,10 @@ import type { FinishState } from "@/lib/reel-project";
 import { chooseOutput, savePicker, writeToDisk } from "@/lib/disk-render";
 import { download } from "@/lib/render";
 
+const readIgnored = (key: string) =>
+  ignoredGroups.parse(
+    JSON.parse(localStorage.getItem(key + ":ignored") ?? "[]"),
+  );
 export type FinishControls = {
   open: (target: "style" | "captions" | "preview" | "export") => void;
 };
@@ -190,7 +201,7 @@ export default function FinishReel({
           const rows = styleHistory.parse(
             JSON.parse(localStorage.getItem(memoryKey) ?? "[]"),
           );
-          const { change } = learnedEdits(rows);
+          const { change } = learnedEdits(rows, readIgnored(memoryKey));
           return { ...initial, ...change };
         }
       } catch {
@@ -358,20 +369,29 @@ export default function FinishReel({
   const [autoStyle, setAutoStyle] = useState(false);
   const [history, setHistory] =
     useState<ReturnType<typeof styleHistory.parse>>();
-  const lastExport = useRef("");
+  const [skip, setSkip] = useState(false);
+  const [ignored, setIgnored] = useState<
+    ReturnType<typeof ignoredGroups.parse>
+  >([]);
   useEffect(() => {
-    setHistory(undefined);
-    lastExport.current = "";
     if (!memoryKey) return;
-    try {
-      const raw = localStorage.getItem(memoryKey);
-      setAutoStyle(
-        !!raw && localStorage.getItem(memoryKey + ":auto") === "yes",
-      );
-      if (raw) setHistory(styleHistory.parse(JSON.parse(raw)));
-    } catch (error) {
-      reportFailure("video.style", error);
-    }
+    const sync = (event?: StorageEvent) => {
+      if (event?.key && !event.key.startsWith(memoryKey)) return;
+      try {
+        const raw = localStorage.getItem(memoryKey);
+        setHistory(raw ? styleHistory.parse(JSON.parse(raw)) : undefined);
+        setAutoStyle(
+          !!raw && localStorage.getItem(memoryKey + ":auto") === "yes",
+        );
+        setIgnored(raw ? readIgnored(memoryKey) : []);
+      } catch (error) {
+        reportFailure("video.style", error);
+        fail("Couldn’t read editing preferences on this device.");
+      }
+    };
+    sync();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, [memoryKey]);
   function toggleLearning(enabled: boolean) {
     if (!memoryKey) return;
@@ -383,33 +403,60 @@ export default function FinishReel({
         localStorage.removeItem(memoryKey);
         setAutoStyle(false);
         localStorage.removeItem(memoryKey + ":auto");
+        localStorage.removeItem(memoryKey + ":ignored");
         setHistory(undefined);
       }
-      lastExport.current = "";
+      setSkip(false);
+      setIgnored([]);
     } catch (error) {
       reportFailure("video.style", error);
       fail("Check browser storage before changing this preference.");
     }
   }
-  function rememberExport() {
-    if (!memoryKey || !history || lastExport.current === key) return;
+  async function rememberExport(files: File[], exported: Settings) {
+    if (!memoryKey || !history || skip) return;
     try {
+      const sample = await exportSample(memoryKey, files);
       const raw = localStorage.getItem(memoryKey);
       if (!raw) {
         setHistory(undefined);
         return;
       }
       const rows = styleHistory.parse(JSON.parse(raw));
-      const updated = styleHistory.parse([...rows.slice(-7), settings]);
+      const updated = recordStyle(rows, exported, sample);
       localStorage.setItem(memoryKey, JSON.stringify(updated));
       setHistory(updated);
-      lastExport.current = key;
     } catch (error) {
       reportFailure("video.style", error);
       tell("Video exported. Couldn’t update local editing preferences.");
     }
   }
-  const learned = learnedEdits(history ?? []);
+  const learned = learnedEdits(history ?? [], ignored);
+  function forgetLatest() {
+    if (!memoryKey || !history?.length) return;
+    try {
+      const raw = localStorage.getItem(memoryKey);
+      if (
+        !raw ||
+        JSON.stringify(styleHistory.parse(JSON.parse(raw))) !==
+          JSON.stringify(history)
+      ) {
+        fail(
+          "History changed in another tab. Check the latest export before removing it.",
+        );
+        return;
+      }
+      const updated = history.slice(0, -1);
+      localStorage.setItem(memoryKey, JSON.stringify(updated));
+      setHistory(updated);
+      tell(
+        "Removed the last example. Your video and current settings are unchanged.",
+      );
+    } catch (error) {
+      reportFailure("video.style", error);
+      fail("Couldn’t update editing history on this device.");
+    }
+  }
   function styleAction(action: "save" | "load" | "remove" | "picks") {
     if (!styleKey) return;
     fail("");
@@ -687,8 +734,9 @@ export default function FinishReel({
           duration: data.duration,
         });
         if (filename && !disk) download(data.file, filename);
-        if (filename) rememberExport();
       }
+      if ((committed || data.file) && (action === "hd" || action === "4k"))
+        await rememberExport(files, outputSettings);
     } catch (e) {
       if (
         abort.signal.aborted ||
@@ -847,9 +895,10 @@ export default function FinishReel({
               Learn from my exports on this device
             </label>
             <p className="hint">
-              Use settings from up to eight recent HD or 4K edits for this
-              profile. Suggestions start after three exports. Turning this off
-              clears the history.
+              Studio compares up to eight HD or 4K exports for this profile.
+              Reusing the same set of clips updates one example. A suggestion
+              needs at least three exports, agreement from 75% and a match on
+              the latest export. Turning learning off clears the history.
             </p>
             {history && memoryKey && (
               <label className="check">
@@ -871,6 +920,78 @@ export default function FinishReel({
                 Start new edits with my usual settings. Reopened projects keep
                 their own settings.
               </label>
+            )}
+            {history && memoryKey && (
+              <>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={skip}
+                    onChange={(e) => setSkip(e.target.checked)}
+                  />
+                  Skip learning from this edit while it’s open
+                </label>
+                <details>
+                  <summary>Choose what to apply</summary>
+                  <p className="hint">
+                    Unchecked settings stay out of automatic and manual
+                    suggestions. This edit stays as it is.
+                  </p>
+                  {ignoredGroups.element.options.map((group) => (
+                    <label className="check" key={group}>
+                      <input
+                        type="checkbox"
+                        checked={!ignored.includes(group)}
+                        onChange={(e) => {
+                          try {
+                            const previous = readIgnored(memoryKey).filter(
+                              (g) => g !== group,
+                            );
+                            const next = e.target.checked
+                              ? previous
+                              : [...previous, group];
+                            localStorage.setItem(
+                              memoryKey + ":ignored",
+                              JSON.stringify(next),
+                            );
+                            setIgnored(next);
+                          } catch (error) {
+                            reportFailure("video.style", error);
+                            fail(
+                              "Couldn’t save these preferences on this device.",
+                            );
+                          }
+                        }}
+                      />
+                      {group}
+                    </label>
+                  ))}
+                </details>
+                {!!history.length && (
+                  <details>
+                    <summary>
+                      Review editing history · {history.length} of 8
+                    </summary>
+                    {learned.evidence.map((row) => (
+                      <p key={row.label}>
+                        {row.label} · {row.count} of {history.length}
+                      </p>
+                    ))}
+                    <p className="hint">
+                      Latest export · {history.at(-1)?.grade} color ·{" "}
+                      {history.at(-1)?.speed}× speed. Removing it keeps the
+                      exported file.
+                    </p>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      onClick={forgetLatest}
+                    >
+                      Forget last export
+                    </button>
+                  </details>
+                )}
+              </>
             )}
             {!!history && (
               <small>

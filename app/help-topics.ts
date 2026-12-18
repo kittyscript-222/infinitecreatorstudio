@@ -16,7 +16,7 @@ export const topics = [
     "/reels",
     "Create",
     "Blend reference videos",
-    "Under Style, expand Editing presets and reference video. Choose up to six files, select one for color and another for pacing, or blend them all. Check the estimated text position if available, then choose your caption and dialogue preferences. Apply and preview, or name a mix to save on this device. To adapt future edits from your last exports, turn on both learning options in My editing style.",
+    "Under Style, expand Editing presets and reference video. Choose up to six files, select one for color and another for pacing, or blend them all. Check the estimated text position if available, then choose your caption and dialogue preferences. Apply and preview, or name a mix to save on this device. In My editing style, enable learning to compare up to eight exports. New exports with the same clips replace the earlier example. Choose which settings to apply, skip one-off edits or forget the latest example under Review editing history.",
   ],
   [
     "/performance",
@@ -34,7 +34,7 @@ export const topics = [
     "/director",
     "Home",
     "Learn from recurring edits",
-    "A manager can enable edit learning in voice training and select both Claude notes and Adapt new openings in Brand Brain. Save and review current guidance. Turn off Adapt new openings to stop using inferred techniques. Previous drafts stay unchanged.",
+    "A manager can enable edit learning in voice training and select both Claude notes and Adapt new openings in Brand Brain. Save and review current guidance for reels and carousels separately. Ignore a suggestion for just one format. Studio pauses a habit after three recent changes without it. Turn off Adapt new openings to stop using inferred techniques. Previous drafts stay unchanged.",
   ],
   [
     "/reels",

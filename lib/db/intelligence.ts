@@ -1,3 +1,4 @@
+import { learnedCopy } from "./learned-copy";
 import type { CopyEdit } from "../creative-memory";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -66,11 +67,11 @@ export function intelligence(user: string, id: string, account?: string) {
 select c.id,c.kind,h.data->'lines' as original,c.data->'lines' as revised,
 h.data->>'caption' as "captionBefore", c.data->>'caption' as "captionAfter", h.data->'lines'->>0 as "before",c.data->'lines'->>0 as "after"
 from content_pieces c join piece_versions h on h.piece_id=c.id and h.workspace_id=c.workspace_id and h.version=1
-join piece_versions v on v.piece_id=c.id and v.workspace_id=c.workspace_id and v.version=c.version
-where c.workspace_id=${id} and not c.archived and v.learn and c.review <> 'changes'
+${learnedCopy}
+where c.workspace_id=${id} and not c.archived and c.kind in ('carousel','reel') and c.review <> 'changes'
 and h.created_at >= coalesce(${since ?? null}::timestamptz,'-infinity') and h.data->>'avatarId' is null and (h.data->>'brandId') is not distinct from (c.data->>'brandId') and c.data->>'avatarId' is null and
 (c.data->>'brandId') is not distinct from ${account ?? null}::text
-order by v.created_at desc limit 40`)
+order by learned.created_at desc,c.id limit 40`)
         ).rows;
       }),
     decisions: table("decisions"),

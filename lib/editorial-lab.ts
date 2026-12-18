@@ -1,3 +1,4 @@
+import { compareRates } from "./contrast";
 import type { Post } from "./week";
 import type { Brain, Outcomes, Watch } from "./intelligence";
 import { rate } from "./calendar";
@@ -64,7 +65,7 @@ export function pattern(
   goal: Goal,
   now: Date,
 ) {
-  const cohort = posts.filter(
+  const cohort = [...new Map(posts.map((p) => [p.id, p])).values()].filter(
     (p) =>
       eligible(p, now) &&
       p.platform === network &&
@@ -75,26 +76,18 @@ export function pattern(
       const a = cohort.filter((p) => test(p.title)),
         b = cohort.filter((p) => !test(p.title));
       if (Math.min(a.length, b.length) < 4) return [];
-      const values = (group: Post[]) =>
-        group.map((p) => metric(p, goal)).sort((x, y) => x - y);
-      const [yes, no] = [values(a), values(b)];
-      const include = median(yes) > median(no);
-      const [high, low] = include ? [yes, no] : [no, yes];
-      const floor = median(high.slice(0, -1)) - median(low.slice(1));
-      if (floor < 0.05) return [];
-      return [
-        {
-          name,
-          include,
-          high: median(high),
-          low: median(low),
-          n: high.length,
-          m: low.length,
-          floor,
-        },
-      ];
+      const readings = (group: Post[]) =>
+        group.map((p) => ({ at: +p.published, value: metric(p, goal) }));
+      const evidence = compareRates(readings(a), readings(b));
+      if (evidence.status !== "test" && evidence.status !== "repeated")
+        return [];
+      return [{ name, ...evidence }];
     })
-    .sort((a, b) => b.floor - a.floor)[0];
+    .sort(
+      (a, b) =>
+        Number(b.status === "repeated") - Number(a.status === "repeated") ||
+        b.floor - a.floor,
+    )[0];
 }
 
 export function writingTest(

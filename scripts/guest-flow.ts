@@ -191,7 +191,7 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
     await page.getByText("Design a cover", { exact: true }).click();
     await page.getByLabel("Cover headline").fill("Behind the camera");
     await page
-      .getByRole("combobox", { name: "Placement" })
+      .getByRole("combobox", { name: "Placement", exact: true })
       .selectOption("bottom");
     const [cover] = await Promise.all([
       page.waitForEvent("download"),

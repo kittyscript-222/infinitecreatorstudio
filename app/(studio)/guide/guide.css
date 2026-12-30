@@ -6361,6 +6361,141 @@
   }
 }
 
+#icg-studio .by-shell .products {
+  & .position-hero {
+    background: linear-gradient(115deg, #ffe8b4, #ffc49a 65%);
+  }
+  & .position-hero h1 {
+    font-size: clamp(33px, 4.6cqw, 64px);
+  }
+  & .dp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0 var(--gap);
+  }
+  & .dp-grid button {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    padding: 16px;
+    text-align: left;
+    justify-content: start;
+    gap: 12px;
+  }
+  & .dp-grid button[aria-pressed="true"] {
+    border-color: var(--orange);
+    background: var(--light);
+  }
+  & .dp-grid button:hover {
+    border-color: var(--orange);
+  }
+  & .dp-grid small {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+  & .dp-grid button > span:first-child {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: #ffcca7;
+    color: var(--black);
+  }
+  & .dp-grid button:nth-child(2) > span:first-child,
+  & .dp-grid button:nth-child(6) > span:first-child {
+    background: #d9c1ff;
+  }
+  & .dp-grid button:nth-child(3) > span:first-child,
+  & .dp-grid button:nth-child(4) > span:first-child {
+    background: #b7e6d1;
+  }
+  & .dp-grid .by-check {
+    margin-left: auto;
+    background: var(--ink);
+  }
+  & .by-two {
+    gap: var(--gap);
+  }
+  & .st-main {
+    padding: clamp(18px, 2.2cqw, 32px);
+  }
+  & .st-main h2 {
+    margin: 0 0 18px;
+    font-size: clamp(22px, 2cqw, 29px);
+  }
+  & .st-main > small {
+    margin: 12px 0;
+  }
+  & .st-main > small:empty {
+    display: none;
+  }
+  & .st-main .by-field {
+    margin-top: 17px;
+  }
+  & .st-main .by-text,
+  & .st-main a,
+  & .st-main .by-link {
+    color: var(--lightink);
+    font-size: 15px;
+    font-weight: 650;
+  }
+  & .st-main .by-text,
+  & [data-go="dpfill"] {
+    margin-top: 14px;
+  }
+  & .st-main h3 {
+    margin: 24px 0 8px;
+    font-size: 18px;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+  & .st-main > p {
+    margin: 0;
+    font-size: 15px;
+  }
+  & .st-probe p {
+    margin-top: 3px;
+  }
+  & .st-main [data-productprompt] {
+    font-size: 15px;
+  }
+  @container icg (max-width:900px) {
+    & .dp-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .by-two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container icg (max-width:580px) {
+    & .dp-grid {
+      gap: 8px;
+    }
+    & .dp-grid button {
+      position: relative;
+      flex-direction: column;
+      align-items: start;
+      padding: 12px;
+      gap: 8px;
+      font-size: 15px;
+    }
+    & .dp-grid .by-check {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+    }
+    & .dp-grid small {
+      font-size: 12px;
+    }
+    & .st-main [data-productprompt] {
+      font-size: 16px;
+    }
+  }
+}
+
 #icg-studio .by-shell {
   & .sales .position-hero {
     background: linear-gradient(108deg, #ffecaf, #ffceae 67%);

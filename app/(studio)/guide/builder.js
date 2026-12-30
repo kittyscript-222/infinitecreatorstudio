@@ -102,7 +102,7 @@ export function mountGuide(root, studioBridge) {
       name: "Hooks & storytelling",
       outcome: "A clear direction for Studio",
       intro:
-        "Help one person recognize their own experience in the first few seconds.",
+        "Open with a moment your viewer recognizes. Follow the tension through a choice, show what changed and give the viewer one thing to try.",
       lessons: [
         [
           "Listen for their words",
@@ -1095,7 +1095,7 @@ export function mountGuide(root, studioBridge) {
     <div class="trail-panelinner">
       <div>${lessonRows(i, to)}</div>
       ${primary(launch, to < 0 ? "chapter-" + i : "lesson-" + to)}
-      ${i === 0 ? smallCT("Your hero’s journey", "story-0") : i === 5 ? smallCT("Sales psychology", "sales-0") : ""}
+      ${i === 0 ? smallCT("Your hero’s journey", "story-0") : i === 5 ? smallCT("Sales psychology", "sales-0") : i === 2 ? smallCT("Storytelling module", unitUrl(storyModule)) : ""}
       ${i === 3 ? smallCT("Open filming tools", "production-0") : i === 5 ? smallCT("Test my offer with AI", "interview-3") : i === 0 ? smallCT("Open AI strategist", "strategy") : button(icon("trophy", 17) + (done === 4 ? "Earned · " : "Badge · ") + awards[i], "badges", "trail-prize")}
     </div>
   </aside>`;
@@ -4036,10 +4036,11 @@ export function mountGuide(root, studioBridge) {
   }
   const unitCount = () =>
     projects.filter((p) => unitState().done[p.main]).length;
+  const coursePercent = () => Math.round((unitCount() * 100) / projects.length);
   const unitUrl = (i) => (i ? "unit-" + i : "igprofile");
   function courseLink() {
     return button(
-      `<span class="ig-chip">${igIcon(27)}</span><span><b>Instagram course</b><small>${unitCount()} of 5 modules · Profile, content and conversion</small></span>${icon("arrow", 18)}`,
+      `<span class="ig-chip">${igIcon(27)}</span><span><b>Instagram course</b><small>${unitCount()} of ${projects.length} modules · Profile, content and conversion</small></span>${icon("arrow", 18)}`,
       "course",
       "by-mini ig-banner",
     );
@@ -4049,20 +4050,20 @@ export function mountGuide(root, studioBridge) {
       p = projects[j],
       main = i === p.main;
     return `<div class="pl-nav">${prev(main ? "Instagram course" : p.name, main ? "course" : unitUrl(p.main))}${button(igIcon(17) + " Instagram Lab", "lab", "by-link")}</div>
-    ${courseTrack(j)}${meta((main ? "Module " + num(j + 1) + " of 05" : "Optional tool") + " · Guide pp. " + (main ? p.pages : courseUnits[i][1]))}`;
+    ${courseTrack(j)}${meta((main ? "Module " + num(j + 1) + " of " + num(projects.length) : "Optional tool") + " · Guide pp. " + (main ? p.pages : courseUnits[i][1]))}`;
   }
   function courseHome() {
     const state = unitState(),
       next = nextProject(),
       index = projects.indexOf(next);
     return `<div class="ig-path">${planNav(4)}
-    <div class="ig-hero"><div>${meta(igIcon() + " " + unitCount() + " of 5 modules complete · " + unitCount() * 20 + "%")}
-    <div class="path-line"><i style="width:${unitCount() * 20}%"></i></div>
+    <div class="ig-hero"><div>${meta(igIcon() + " " + unitCount() + " of " + projects.length + " modules complete · " + coursePercent() + "%")}
+    <div class="path-line"><i style="width:${coursePercent()}%"></i></div>
     <h1>Instagram <em>course${underline}</em></h1>
-    <p>${next ? `<b>${hasWork(next.main) ? "Resume" : "Next"} · ${next.name}</b><br>${next.goal}` : "You’ve finished all five modules. Review your work and take your direction into Studio."}</p>
+    <p>${next ? `<b>${hasWork(next.main) ? "Resume" : "Next"} · ${next.name}</b><br>${next.goal}` : "You’ve finished all six modules. Review your work and take your direction into Studio."}</p>
     ${primary(next ? (hasWork(next.main) ? "Resume" : "Start") + " module " + num(index + 1) : "Open workbook", next ? unitUrl(next.main) : "workbook")}</div><div class="mod-film" aria-hidden="true">${extra(3)}${extra(1)}<span class="ig-chip">${igIcon(78)}</span>${rays}${star}</div></div>
     <div class="pl-row mod-heading"><h2>Your modules</h2>${igLink("Practice in Instagram Lab")}</div>
-    <div class="mod-tracks">${projects.map(({ main: i, name, art, goal }, k) => button(`${pic(art, "by-wide")}<span class="mod-cardbody">${meta("Module " + num(k + 1) + " " + (state.done[i] ? check + " Done" : hasWork(i) ? "· In progress" : next?.main === i ? "· Up next" : "") + icon("arrow", 17))}<b>${name}</b><small>${goal}</small></span>`, unitUrl(i), "mod-card" + (i === next?.main ? " mod-next" : ""))).join("")}<button class="mod-card mod-start" type="button" data-go="unit-6">${pic(5, "by-wide")}<span class="mod-cardbody">${meta("Create in Studio" + icon("jump", 17))}<b>Infinite Creator Studio</b><small>Choose a Reel or carousel and bring your brief into Studio for generation.</small></span></button></div>
+    <div class="mod-tracks">${projects.map(({ main: i, name, art, goal }, k) => button(`${pic(art, "by-wide")}<span class="mod-cardbody">${meta("Module " + num(k + 1) + " " + (state.done[i] ? check + " Done" : hasWork(i) ? "· In progress" : next?.main === i ? "· Up next" : "") + icon("arrow", 17))}<b>${name}</b><small>${goal}</small></span>`, unitUrl(i), "mod-card" + (i === next?.main ? " mod-next" : ""))).join("")}</div>${studioInvite()}
     <small class="ig-credit">Adapted from <cite>How to Master the Game of Instagram</cite> by Isis Anchalee. Check current feature availability and use your own results to test the recommendations.</small></div>`;
   }
   function unitDraft(i) {
@@ -4149,6 +4150,7 @@ export function mountGuide(root, studioBridge) {
   }
   function unitPage(i) {
     const project = projects[ownerIndex(i)];
+    if (i === storyModule) return storytelling();
     if (project.main === 6) return psychology();
     const [name, , why, paths, labels, example, practice] = courseUnits[i],
       d = unitDraft(i);
@@ -4177,6 +4179,10 @@ export function mountGuide(root, studioBridge) {
         ? Object.entries(s.work)
             .map(([id, d]) => {
               const i = +id;
+              if (i === storyModule)
+                return s.done[i] && beatCount(d) === storyBeats.length
+                  ? "Storytelling\n" + narrativeBrief(d)
+                  : "";
               if (!courseUnits[i] || !d.values.some(Boolean)) return "";
               return (
                 courseUnits[i][0] +
@@ -4199,6 +4205,7 @@ export function mountGuide(root, studioBridge) {
     );
   }
 
+  const storyModule = 20;
   const projects = [
     {
       name: "Audience & pillars",
@@ -4223,6 +4230,13 @@ export function mountGuide(root, studioBridge) {
       tools: [],
       art: 3,
       goal: "Choose what will make someone pause, care and take action.",
+    },
+    {
+      name: "Storytelling",
+      main: storyModule,
+      tools: [],
+      art: 5,
+      goal: "Shape a scene, a decision and its consequences into a five-part story brief.",
     },
     {
       name: "Publishing experiment",
@@ -4252,7 +4266,7 @@ export function mountGuide(root, studioBridge) {
     return `<section class="mod-support"><h3>Optional tools</h3>${j === 0 ? smallCT("Name the problem", "lesson-1") + smallCT("Choose your approach", "lesson-2") : ""}
     ${p.tools.map((k) => button(icon("write", 17) + courseUnits[k][0] + icon("cRight", 16), "unit-" + k, "by-link")).join("")}
     ${j === 2 ? smallCT("Recording & editing checklist", "production-0") : ""}
-    ${j === 3 ? smallCT("Compare two Reels", "challenge-8") : ""}
+    ${p.main === 13 ? smallCT("Compare two Reels", "challenge-8") : ""}
     </section>`;
   }
   const profileLabels = [
@@ -4546,7 +4560,13 @@ export function mountGuide(root, studioBridge) {
       }
       const next = nextProject(i);
       go(next ? unitUrl(next.main) : "course");
-      say("Saved to your workbook. " + unitCount() + " of 5 modules complete.");
+      say(
+        "Saved to your workbook. " +
+          unitCount() +
+          " of " +
+          projects.length +
+          " modules complete.",
+      );
       return;
     }
     if (action === "mpick") {
@@ -4615,9 +4635,16 @@ export function mountGuide(root, studioBridge) {
     return `<div class="path-meter"><strong>${title}</strong><span>${count} of ${total} complete · ${percent}%</span><div class="path-line"><i style="width:${percent}%"></i></div></div>`;
   }
   function courseTrack(j) {
-    const labels = ["Audience", "Profile", "Psychology", "Publishing", "Offer"],
+    const labels = [
+        "Audience",
+        "Profile",
+        "Psychology",
+        "Story",
+        "Publishing",
+        "Offer",
+      ],
       next = nextProject(projects[j].main);
-    return `<div class="path-track" data-track="${j}">${pathMeter("Instagram course", unitCount(), 5)}
+    return `<div class="path-track" data-track="${j}">${pathMeter("Instagram course", unitCount(), projects.length)}
   <nav aria-label="Instagram course modules">${projects
     .map((p, k) => {
       const done = unitState().done[p.main];
@@ -4663,7 +4690,12 @@ export function mountGuide(root, studioBridge) {
     if (
       track &&
       track.querySelector(".path-meter span").textContent !==
-        unitCount() + " of 5 complete · " + unitCount() * 20 + "%"
+        unitCount() +
+          " of " +
+          projects.length +
+          " complete · " +
+          coursePercent() +
+          "%"
     )
       track.outerHTML = courseTrack(+track.dataset.track);
     if (todo && i !== 6) {
@@ -5080,7 +5112,7 @@ export function mountGuide(root, studioBridge) {
         <p><b>Choose a point of view.</b> Explain the choice you make differently now and when it helps. Keep the words you use in real conversations.</p>
         <p><b>Let your customer be the hero.</b> Ask where they get stuck. Give them a small step they can own. Your experience is a starting point for that conversation.</p>
         <p><b>Earn recognition.</b> Show the same principle in different situations. Ask what people remember and whether they tried it. Use those answers to refine your promise.</p>
-        ${smallCT("Test your positioning", "position-24")}</details></aside>
+        ${smallCT("Practice storytelling", unitUrl(storyModule))} ${smallCT("Test your positioning", "position-24")}</details></aside>
     </div></div>`;
   }
   function storyInput(el) {
@@ -5125,6 +5157,270 @@ export function mountGuide(root, studioBridge) {
       "Your story is saved. Next, show how your experience shapes your method.";
     render();
     store();
+  }
+
+  // This is a one-post outline, separate from the creator's brand origin story.
+  const storyBeats = [
+    {
+      name: "Scene",
+      title: "Start inside a moment",
+      lesson:
+        "Give people a detail they can picture. A familiar place, action or sound helps the right viewer recognize their own experience.",
+      quiz: "Which opening puts you in the room?",
+      options: [
+        "Weeknight cooking used to be hard for me.",
+        "At 9:14 pm I opened the fridge, still wearing my work badge.",
+      ],
+      best: 1,
+      why: "The time and the badge tell us it was a long shift. We can picture the person before we hear the lesson.",
+      ask: "Where were you, and what could we see or hear?",
+      cue: "One real moment your audience would recognize…",
+    },
+    {
+      name: "Tension",
+      title: "Give them a reason to stay",
+      lesson:
+        "Show what someone wants and what could get in the way. That gap gives the viewer a question to follow. Small, everyday stakes are enough.",
+      quiz: "Which detail sets up a question?",
+      options: [
+        "I wanted dinner before bed, but even choosing a recipe felt like work.",
+        "There was rice, spinach and a jar of pesto.",
+      ],
+      best: 0,
+      why: "A list shows what’s available. Adding the obstacle makes us wonder whether dinner will happen at all.",
+      ask: "What did you want, and what stood in the way?",
+      cue: "I wanted … but …",
+    },
+    {
+      name: "Choice",
+      title: "Find the decision that changed things",
+      lesson:
+        "A turning point gives the audience something they can try. Name one choice that responded to the obstacle. Connect it to what happened next.",
+      quiz: "Which choice addresses the hard part?",
+      options: [
+        "I kept scrolling through recipes.",
+        "I closed the recipe app and picked one vegetable, one staple and one sauce.",
+      ],
+      best: 1,
+      why: "The second choice takes the decision out of dinner. The viewer can repeat it with different ingredients.",
+      ask: "What did you do differently, and why?",
+      cue: "Because of that, I chose to…",
+    },
+    {
+      name: "Result",
+      title: "Pay off the opening question",
+      lesson:
+        "Return to the scene and show what actually changed. A small, observable outcome earns trust. A setback works too, if you explain what it revealed.",
+      quiz: "Which ending answers the dinner question?",
+      options: [
+        "I sat down with hot pesto rice. One pan was in the sink.",
+        "It completely changed how I think about cooking.",
+      ],
+      best: 0,
+      why: "Seeing the meal resolves the tension. It tells us what happened once without promising everyone the same result.",
+      ask: "What happened that someone could verify?",
+      cue: "The visible result or the honest setback…",
+    },
+    {
+      name: "Takeaway",
+      title: "Hand the story to your viewer",
+      lesson:
+        "Give the viewer a way to use the lesson in their own situation. Choose one action that fits their constraints. Make it easy to tell whether it helped.",
+      quiz: "Which takeaway could a tired cook use tonight?",
+      options: [
+        "Try harder to plan ahead next week.",
+        "Before opening a recipe app, see if you can pick a vegetable, a staple and a sauce.",
+      ],
+      best: 1,
+      why: "A single decision fits the energy the viewer has left. They can immediately check if they have a dinner plan.",
+      ask: "What can your viewer try, and how will they know it helped?",
+      cue: "One step they can take when this happens to them…",
+    },
+  ];
+  function narrative() {
+    const d = unitDraft(storyModule);
+    d.answers ??= {};
+    d.format ??= member().intent?.format === 1 ? 1 : 0;
+    return d;
+  }
+  const beatCount = (d) =>
+    storyBeats.filter((_, k) => d.values[k]?.trim()).length;
+  function storytellingLink() {
+    const draft = member().course?.work[storyModule],
+      count = draft ? beatCount(draft) : 0;
+    const status = member().course?.done[storyModule]
+      ? "Complete"
+      : count + " of " + storyBeats.length + " steps";
+    return button(
+      `${pic(3, "thumb")}<span><b>Storytelling</b><small>${status} · Turn a real moment into a story your viewer can use.</small></span>${icon("arrow", 18)}`,
+      unitUrl(storyModule),
+      "by-mini brain-link",
+    );
+  }
+  function narrativeBrief(d) {
+    const format = d.format ? "Carousel" : "Reel";
+    return [
+      format + " · " + d.values[0].trim(),
+      ...storyBeats
+        .slice(1)
+        .map((beat, i) => beat.name + " · " + d.values[i + 1].trim()),
+      d.format
+        ? "Give each step its own slide. Resolve the tension before the final takeaway."
+        : "Open on the scene. Show the decision and its result before the takeaway.",
+      "Keep the facts as supplied. Do not invent dialogue, results or promises.",
+    ].join("\n");
+  }
+  function arcMap(d) {
+    const stops = [
+      [9, 66],
+      [29, 39],
+      [50, 15],
+      [71, 44],
+      [89, 60],
+    ];
+    return `<div class="by-between"><h3>Your story arc</h3><small>${beatCount(d)} of 5</small></div>
+    <div class="arc-graph">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M9 66 C18 66 20 56 29 39 S42 15 50 15 S63 35 71 44 S82 60 89 60" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      </svg>
+      ${storyBeats.map(({ name }, k) => button(`<span>${d.values[k]?.trim() ? icon("check", 15) : k + 1}</span>${name}`, "arcstep-" + k, "", `style="left:${stops[k][0]}%;top:${stops[k][1]}%" ${d.pick === k ? 'aria-current="step"' : ""}`)).join("")}
+    </div>
+    <div class="arc-outline">${storyBeats.map(({ name }, k) => button(`<b>${name}</b><span>${escapeText(d.values[k]?.trim() || "Add note")}</span>${icon("write", 15)}`, "arcstep-" + k, "by-lessonrow", d.pick === k ? 'aria-current="step"' : "")).join("")}</div>
+    ${d.pick < 5 && beatCount(d) === 5 ? smallCT("Review story brief", "arcstep-5") : ""}`;
+  }
+  function beatPractice(d) {
+    const i = d.pick,
+      beat = storyBeats[i],
+      choice = d.answers[i];
+    const context =
+      i === 0
+        ? activeAnswer(2)
+        : i === 1
+          ? activeAnswer(8)
+          : i === 4
+            ? activeAnswer(4)
+            : "";
+    return `${meta("Step " + num(i + 1) + " of 05 · " + beat.name)}
+    <h2>${beat.title}</h2><p>${beat.lesson}</p>
+    <div class="arc-quiz"><small>Practice with Maya’s story</small>
+      <h3>${beat.quiz}</h3>
+      ${beat.options.map((option, k) => button(`<span>${k ? "B" : "A"}</span>${option}`, "arcanswer-" + k, "by-choice", `aria-pressed="${choice === k}"`)).join("")}
+      <div role="status">${choice != null ? `<p><b>${choice === beat.best ? "Why it works" : "Compare with " + (beat.best ? "B" : "A")}</b> · ${beat.why}</p>` : ""}</div>
+    </div>
+    ${context ? `<div class="position-context"><b>${i === 0 ? "From your brand story" : i === 1 ? "Your audience’s obstacle" : "Your ideal viewer"}</b>${escapeText(briefAnswer(context, 200))}</div>` : ""}
+    <label class="by-field">${beat.ask}<textarea rows="3" maxlength="250" data-arc="${i}" placeholder="${beat.cue}">${escapeText(d.values[i])}</textarea></label>
+    <small>Use notes in your own words. Omit private details and get permission for anyone else’s story.</small>
+    <div class="by-actions">${primary(i === 4 ? "Review story brief" : "Next · " + storyBeats[i + 1].name, "arcnext")}${i > 0 ? prev("Back", "arcstep-" + (i - 1)) : ""}</div>`;
+  }
+  function arcReview(d) {
+    const missing = storyBeats.findIndex((_, k) => !d.values[k]?.trim());
+    if (missing !== -1)
+      return `<h2>Finish your outline</h2><p>${beatCount(d)} of 5 steps filled in. Add the missing details before sending this story to Studio.</p>${primary("Continue · " + storyBeats[missing].name, "arcstep-" + missing)}`;
+    const done = unitState().done[storyModule],
+      next = nextProject(storyModule);
+    return `${meta(done ? check + " Storytelling complete" : "Review · Five steps filled in")}
+    <h2>Would the ending satisfy the viewer?</h2>
+    <p>Read the scene and result together. Does the choice explain the change? Use the story arc to edit any step.</p>
+    <div class="st-choices">${["Reel", "Carousel"].map((v, i) => button(icon(i ? "stack" : "film", 16) + v, "arcformat-" + i, "", `aria-pressed="${i === d.format}"`)).join("")}</div>
+    <p>${d.format ? "Give each slide one job. Carry the question across the swipe and answer it before the last card." : "Let the viewer see the choice happen. Hold the result on screen long enough to compare it with the opening shot."}</p>
+    <label class="by-field">Story brief for Infinite Creator Studio<textarea rows="8" readonly data-arcbrief>${escapeText(narrativeBrief(d))}</textarea></label>
+    ${
+      done
+        ? `<p>Saved to your workbook. ${studioBridge ? "Open the brief in Studio and review it before generating." : "Copy the brief and paste it into Studio for generation."}</p>
+      <div class="by-actions">${studioBridge ? primary("Continue in Studio", "arcsend", "jump") : lightbutton(icon("copy", 16) + " Copy story brief", "arccopy")}
+      ${studioBridge ? smallCT("Copy brief", "arccopy") : `<a target="_blank" rel="noopener noreferrer" href="https://www.infinitecreatorstudio.io/${d.format ? "carousels" : "reels"}">Open Studio ↗</a>`}</div>
+      <div class="by-actions">${smallCT(next ? "Next · " + next.name : "Open workbook", next ? unitUrl(next.main) : "workbook")}</div>`
+        : `<div class="by-actions">${primary("Save & complete module", "arcsave", "check")}${smallCT("Edit outline", "arcstep-0")}</div>`
+    }
+    <small>Only this brief goes to the composer. Your Brand Brain story stays unchanged.</small>`;
+  }
+  function storytelling() {
+    const d = narrative(),
+      demo = data.profile === "demo";
+    return `<div class="ig-path arc">
+    <div class="pl-nav">${prev("Instagram course", "course")}${demo ? smallCT(data.learner ? "My own profile" : "Start my own", "startarc") : smallCT("My workbook", "workbook")}</div>
+    <div class="position-hero by-hero"><div class="by-heroCopy">
+      ${meta(icon("film", 16) + " Module " + num(ownerIndex(storyModule) + 1) + " of " + num(projects.length) + " · 10 min")}
+      <h1>Story<em>telling${underline}</em></h1>
+      <p>Build a story around one decision. Show what changed and why it matters to your viewer.</p>
+    </div>${pic(3, "by-wide")}</div>
+    <div class="arc-layout">
+      <section class="by-sheet st-main">${d.pick === 5 ? arcReview(d) : beatPractice(d)}<small role="status" class="bm-error"></small></section>
+      <aside><nav class="by-sheet" aria-label="Your story outline">${arcMap(d)}</nav>
+        ${d.pick === 0 ? `<details class="by-sheet"><summary>Where can I find a story?</summary><p>Think of a small mistake, a time you changed your mind or something you wish you’d known sooner. Pick one scene from your own experience.</p>${smallCT("Explore your hero’s journey", "story-0")}</details>` : ""}
+      </aside>
+    </div>
+    ${courseTrack(ownerIndex(storyModule))}
+  </div>`;
+  }
+  function arcInput(el) {
+    const d = narrative();
+    d.values[d.pick] = el.value;
+    delete unitState().done[storyModule];
+    page.querySelector('.arc nav[aria-label="Your story outline"]').innerHTML =
+      arcMap(d);
+    page.querySelector(".arc .bm-error").textContent = "";
+    refreshTrack(storyModule);
+  }
+  function arcAction(action, i, el) {
+    const d = narrative(),
+      note = page.querySelector(".arc .bm-error");
+    if (action === "arcstep") d.pick = i;
+    if (action === "arcanswer") d.answers[d.pick] = i;
+    if (action === "arcnext") {
+      if (!d.values[d.pick]?.trim()) {
+        note.textContent = "Add your own note to continue.";
+        page.querySelector("[data-arc]").focus();
+        return;
+      }
+      d.pick++;
+    }
+    if (action === "arcformat" && i !== d.format) {
+      d.format = i;
+      delete unitState().done[storyModule];
+    }
+    if (beatCount(d) === 5 && d.pick === 5) {
+      if (action === "arcsave") unitState().done[storyModule] = true;
+      if (action === "arccopy")
+        return copyField(page.querySelector("[data-arcbrief]"), note);
+      if (
+        action === "arcsend" &&
+        studioBridge &&
+        unitState().done[storyModule]
+      ) {
+        try {
+          store();
+          studioBridge.launch(
+            d.format ? "carousel" : "reel",
+            narrativeBrief(d),
+            "Brand",
+            brainStatus().current
+              ? member().brainReceipt?.customer?.id
+              : undefined,
+          );
+        } catch {
+          note.textContent = "Could not open Studio. Copy your brief instead.";
+        }
+        return;
+      }
+    }
+    store();
+    render();
+    if (action === "arcanswer" || action === "arcformat") {
+      page
+        .querySelector('[data-go="' + el.dataset.go + '"]')
+        .focus({ preventScroll: true });
+      if (action === "arcanswer")
+        say(page.querySelector(".arc-quiz p").innerText);
+    } else {
+      const title = page.querySelector(".arc .st-main h2");
+      if (
+        title.getBoundingClientRect().top < 0 ||
+        title.getBoundingClientRect().top > window.innerHeight / 2
+      )
+        title.scrollIntoView({ block: "center" });
+      say(title.textContent);
+    }
   }
 
   // Sample dialogue is practice material. Only the creator's own notes are eligible for review.
@@ -7252,7 +7548,7 @@ export function mountGuide(root, studioBridge) {
         <section class="by-sheet">
           <h3>In this chapter</h3>${lessonRows(c)}
         </section>
-        ${c === 0 ? storyLink() : c === 5 ? salesLink() : c === 1 ? refLinks() : ""}${mini(guides[c].type + " · " + guides[c].time + " min", c, guides[c].name, "guide", pic(c, "thumb"))}
+        ${c === 0 ? storyLink() : c === 5 ? salesLink() : c === 1 ? refLinks() : c === 2 ? storytellingLink() : ""}${mini(guides[c].type + " · " + guides[c].time + " min", c, guides[c].name, "guide", pic(c, "thumb"))}
       </div>
     </div>`;
   }
@@ -7283,7 +7579,7 @@ export function mountGuide(root, studioBridge) {
     </div>
     <aside>
       <section class="by-sheet by-outline">${pic(c, "by-wide")}<h3>${courses[c].name}</h3>${lessonRows(c, i)}</section>
-      ${i === 0 || i === 3 ? storyLink() : i >= 20 ? salesLink() : ""}${mini(guides[c].type, c, guides[c].name, "guide", pic(c, "thumb"))}${relatedTool(i)}${igLessonLink(i)}
+      ${i === 0 || i === 3 ? storyLink() : i >= 20 ? salesLink() : c === 2 ? storytellingLink() : ""}${mini(guides[c].type, c, guides[c].name, "guide", pic(c, "thumb"))}${relatedTool(i)}${igLessonLink(i)}
     </aside>
   </div>`;
   }
@@ -7311,7 +7607,7 @@ export function mountGuide(root, studioBridge) {
     <h2>${entries[3] ? "My brand promise" : "Start with your audience"}</h2>
     <p>${escapeText(entries[3] || entries[0] || "Describe one person you can help. Their needs will shape the rest of your work.")}</p>
     ${smallCT(entries[3] ? "Edit promise" : entries[0] ? "Continue writing" : "Start writing", "lesson-" + (entries[3] ? 3 : 0))}</div></div>
-  ${brandShortcut()}${brainLink()}${strategyWorkbook()}${courseLink()}${igBanner()}<div class="by-work">${courses
+  ${brandShortcut()}${brainLink()}${member().course?.work[storyModule] ? storytellingLink() : ""}${strategyWorkbook()}${courseLink()}${igBanner()}<div class="by-work">${courses
     .map(
       (c, n) => `<section>
     <div class="by-worktitle">${pic(n, "thumb")}<div><small>Chapter ${num(n + 1)}</small><h3>${c.name}</h3></div></div>
@@ -7347,7 +7643,7 @@ export function mountGuide(root, studioBridge) {
     return `<div class="by-welcome">${title(saved ? "Saved resources" : "Resource library")}
     ${button(saved ? "All resources" : icon("save", 17) + "Saved (" + member().saved.length + ")", saved ? "library" : "saved", "by-light")}</div>
     <p class="by-lead">${saved ? "Return to the resources you bookmarked." : "Short guides, templates and checklists you can use as you create."}</p>
-    ${saved ? "" : `<div class="by-librarytools">${storyLink()}${salesLink()}</div>` + igBanner()}<div class="by-chapters">${cards}</div>
+    ${saved ? "" : `<div class="by-librarytools">${storyLink()}${storytellingLink()}</div>${salesLink()}` + igBanner()}<div class="by-chapters">${cards}</div>
     ${!cards ? `<div class="by-empty">${icon("save", 32)}<h3>Save a resource for later</h3><p>Use the bookmark on any guide to keep it here.</p>${primary("Explore library", "library")}</div>` : ""}`;
   }
   function guide(n) {
@@ -7362,7 +7658,7 @@ export function mountGuide(root, studioBridge) {
       <aside class="by-sheet by-apply">${pic(g.art, "by-wide")}
         ${saveButton(n)}${meta("Related lesson")}
         <h3>${lessons[g.target].title}</h3><p>${lessons[g.target].summary}</p>
-        ${primary("Try the exercise", "lesson-" + g.target)}${n === 0 ? storyLink() : n === 5 ? salesLink() : ""}</aside>
+        ${primary("Try the exercise", "lesson-" + g.target)}${n === 0 ? storyLink() : n === 5 ? salesLink() : n === 2 ? storytellingLink() : ""}</aside>
     </div>`;
   }
   function mindset() {
@@ -7602,7 +7898,8 @@ export function mountGuide(root, studioBridge) {
       readPortrait(el.files[0]);
       return;
     }
-    if (
+    if (el.matches("[data-arc]")) arcInput(el);
+    else if (
       el.matches(
         "[data-ref],[data-ref-file],[data-ref-image],[data-ref-font],[data-ref-color]",
       )
@@ -7690,8 +7987,18 @@ export function mountGuide(root, studioBridge) {
     )
       return referenceAction(key, action, i, el);
     if (action === "respond") return respondToBuyer(i);
-    if (action === "startstory" || action === "startsales") {
-      const destination = action === "startstory" ? "story-0" : "sales-0";
+    if (action.startsWith("arc")) return arcAction(action, i, el);
+    if (
+      action === "startstory" ||
+      action === "startsales" ||
+      action === "startarc"
+    ) {
+      const destination =
+        action === "startarc"
+          ? unitUrl(storyModule)
+          : action === "startstory"
+            ? "story-0"
+            : "sales-0";
       if (data.learner) {
         data.profile = "learner";
         return go(destination);
@@ -7988,7 +8295,13 @@ export function mountGuide(root, studioBridge) {
         );
       data.signup = { name: "", goal: 0, person: "" };
       return go(
-        ["story-0", "sales-0", "research", "visual"].includes(f.destination)
+        [
+          "story-0",
+          "sales-0",
+          "research",
+          "visual",
+          unitUrl(storyModule),
+        ].includes(f.destination)
           ? f.destination
           : "brand",
       );

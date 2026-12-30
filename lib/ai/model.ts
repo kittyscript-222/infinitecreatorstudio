@@ -1,4 +1,4 @@
-import { collections, compositions } from "../carousel-templates";
+import { collections, compositions, scenes } from "../carousel-templates";
 import { focuses } from "../follow-up";
 import { referenceSchema } from "../compose";
 import { z } from "zod";
@@ -50,6 +50,7 @@ export const copySchema = z.object({
 export type Copy = z.infer<typeof copySchema>;
 export const slideLayout = z.object({
   template: z.enum(compositions).optional(),
+  scene: z.enum(scenes).optional(),
   focusX: z.number().int().min(0).max(100).optional(),
   focusY: z.number().int().min(0).max(100).optional(),
   position: z.enum(["top", "middle", "bottom"]),
@@ -60,6 +61,7 @@ export const slideLayout = z.object({
 export type SlideLayout = z.infer<typeof slideLayout>;
 export const styleSchema = z.object({
   template: z.enum(collections).optional(),
+  byline: z.string().max(32).optional(),
   layouts: z.array(slideLayout.nullable()).max(10).optional(),
   photo: z.uuid().optional(),
   fonts: z.enum(["Serif", "Mono", "Sans"]),

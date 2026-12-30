@@ -14,6 +14,11 @@ export type Deck = z.infer<typeof project>;
 const backup = z
   .object({
     project,
+    coverPhotos: z
+      .string()
+      .max(950000)
+      .regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/)
+      .optional(),
     background: z
       .string()
       .max(4000000)
@@ -75,18 +80,35 @@ export async function cropPhoto(file: File) {
   }
 }
 
-export function deckFile(deck: Deck, photo?: HTMLImageElement) {
+export function deckFile(
+  deck: Deck,
+  photo?: HTMLImageElement,
+  coverPhotos?: HTMLImageElement,
+) {
   return new Blob(
-    [JSON.stringify(backup.parse({ project: deck, background: photo?.src }))],
+    [
+      JSON.stringify(
+        backup.parse({
+          project: deck,
+          background: photo?.src,
+          coverPhotos: coverPhotos?.src,
+        }),
+      ),
+    ],
     { type: "application/json" },
   );
 }
 
 export async function openDeck(file: Blob) {
-  if (file.size > 4200000) throw Error();
-  const { project, background } = backup.parse(JSON.parse(await file.text()));
+  if (file.size > 5100000) throw Error();
+  const { project, background, coverPhotos } = backup.parse(
+    JSON.parse(await file.text()),
+  );
   const photo = background ? await image(background) : undefined;
   if (photo && (photo.naturalWidth !== 1080 || photo.naturalHeight !== 1350))
     throw Error();
-  return { deck: project, photo };
+  const scenes = coverPhotos ? await image(coverPhotos) : undefined;
+  if (scenes && (scenes.naturalWidth !== 1122 || scenes.naturalHeight !== 1402))
+    throw Error("Invalid scene sheet");
+  return { deck: project, photo, scenes };
 }

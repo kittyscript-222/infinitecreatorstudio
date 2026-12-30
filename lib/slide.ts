@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { draw } from "./render";
 import type { Draft } from "./ai/model";
 let loaded = false;
+
 export async function slide(d: Draft, i: number, pixels?: Buffer) {
   if (!loaded) {
     GlobalFonts.registerFromPath(
@@ -19,7 +20,7 @@ export async function slide(d: Draft, i: number, pixels?: Buffer) {
       ],
       [
         "@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2",
-        "Instrument Serif",
+        "Instrument Italic",
       ],
       [
         "@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2",

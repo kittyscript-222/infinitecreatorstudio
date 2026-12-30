@@ -76,7 +76,7 @@ export default function DeckDirection({
             />
           </label>
           <p>
-            Try Studio mix, Notebook layout, Highlight layout, centered, larger
+            Try Studio mix, Notebook layout, Wishlist layout, centered, larger
             type, negative space or a background hex color. “Trim 30%” cuts
             filler where possible and keeps your opening, closing and protected
             slides. These local rules preview a new layout for every slide.

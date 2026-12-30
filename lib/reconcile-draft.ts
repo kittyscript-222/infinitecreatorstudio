@@ -99,6 +99,13 @@ export function reconcileDraft(
           local.template ?? null,
           remote.template ?? null,
         ) ?? undefined,
+      byline:
+        combine(
+          "Profile label",
+          old.byline ?? null,
+          local.byline ?? null,
+          remote.byline ?? null,
+        ) ?? undefined,
       fonts: combine("Typeface", old.fonts, local.fonts, remote.fonts),
       alignment: combine(
         "Alignment",
@@ -143,10 +150,12 @@ export function draftSignature(d: Draft) {
     palette,
     photo,
     d.style.template,
+    d.style.byline,
     d.style.layouts?.map((l) =>
       l
         ? [
             l.template,
+            l.scene,
             l.position,
             l.alignment,
             l.scale,

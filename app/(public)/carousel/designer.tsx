@@ -16,6 +16,7 @@ import Rehearse, { useLeaveWarning } from "../rehearse";
 
 export default function Designer() {
   const [deck, setDeck] = useState(example);
+  const [scenes, setScenes] = useState<HTMLImageElement>();
   const [photo, setPhoto] = useState<HTMLImageElement>();
   const [i, select] = useState(0);
   const [busy, wait] = useState("");
@@ -30,13 +31,21 @@ export default function Designer() {
   useLeaveWarning(dirty);
   useEffect(() => {
     let active = true;
-    void prepareDeck(deck).then(() => {
-      if (active && canvas.current) draw(canvas.current, deck, i, photo);
-    });
+    void prepareDeck(deck)
+      .then(() => {
+        if (active && canvas.current)
+          draw(canvas.current, deck, i, photo, false, scenes);
+      })
+      .catch(() => {
+        if (active)
+          fail(
+            "Could not draw the template. Select a different cover and try again.",
+          );
+      });
     return () => {
       active = false;
     };
-  }, [deck, i, photo]);
+  }, [deck, i, photo, scenes]);
 
   function change(patch: Partial<Deck>) {
     setDeck({ ...deck, ...patch });
@@ -138,6 +147,7 @@ export default function Designer() {
                 change({ lines: ["", ""], caption: "" });
                 select(0);
                 setPhoto(undefined);
+                setScenes(undefined);
                 mark(false);
               }}
             >
@@ -162,6 +172,7 @@ export default function Designer() {
                     const saved = await openDeck(chosen);
                     setDeck(saved.deck);
                     setPhoto(saved.photo);
+                    setScenes(saved.scenes);
                     select(0);
                     mark(false);
                     tell("Project opened.");
@@ -250,7 +261,13 @@ export default function Designer() {
             <Trash2 size={17} />
           </button>
         </div>
-        <TemplatePicker deck={deck} index={i} change={restyle} />
+        <TemplatePicker
+          scenesImage={scenes}
+          photo={photo}
+          deck={deck}
+          index={i}
+          change={restyle}
+        />
         <div className="pair">
           <label>
             Slide label
@@ -395,7 +412,7 @@ export default function Designer() {
               void run(
                 "Preparing PNGs",
                 async () => {
-                  await exportSlides(deck, photo);
+                  await exportSlides(deck, photo, false, undefined, scenes);
                   tell(
                     "Download started. The ZIP includes your slides and caption.",
                   );
@@ -413,7 +430,7 @@ export default function Designer() {
               void run(
                 "Saving project",
                 async () => {
-                  download(deckFile(deck, photo), "carousel.json");
+                  download(deckFile(deck, photo, scenes), "carousel.json");
                   mark(false);
                   tell(
                     "Check your downloads for carousel.json before closing this tab.",

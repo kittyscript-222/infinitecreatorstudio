@@ -132,6 +132,7 @@ export default function Editor({
   } | null>(null);
   const [marker, mark] = useState<{ x: number; y: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [coverPhoto, setCoverPhoto] = useState<HTMLImageElement>();
   const reel = d.kind === "reel",
     style = d.style,
     times = beats(d),
@@ -168,11 +169,17 @@ export default function Editor({
       fail(false);
       picture(d)
         .then((img) => {
-          if (alive && canvas.current) draw(canvas.current, d, i, img, stories);
+          if (alive) {
+            setCoverPhoto(img);
+            if (canvas.current) draw(canvas.current, d, i, img, stories);
+          }
         })
         .catch((failure: unknown) => {
           reportFailure("editor.preview", failure);
-          if (alive) fail(true);
+          if (alive) {
+            setCoverPhoto(undefined);
+            fail(true);
+          }
         });
     }
     return () => {
@@ -498,6 +505,7 @@ export default function Editor({
       {!reel && (
         <>
           <TemplatePicker
+            photo={coverPhoto}
             deck={d}
             index={i}
             change={restyle}
@@ -522,6 +530,7 @@ export default function Editor({
                   style: {
                     ...v,
                     template: style.template,
+                    byline: style.byline,
                     layouts: style.layouts,
                   },
                 },

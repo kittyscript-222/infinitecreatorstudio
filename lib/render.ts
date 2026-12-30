@@ -30,6 +30,7 @@ export function draw(
   i: number,
   img?: HTMLImageElement,
   story = false,
+  scenes?: HTMLImageElement,
 ) {
   canvas.width = 1080;
   canvas.height = story ? 1920 : 1350;
@@ -46,14 +47,8 @@ export function draw(
   c.fillStyle = palette[0];
   c.fillRect(0, 0, 1080, canvas.height);
   const kind = compositionAt(d, i);
-  // Keep a paper break between photo-heavy layouts in the mixed collection.
-  if (
-    d.style.template === "Studio mix" &&
-    !d.style.layouts?.[i]?.template &&
-    kind === "Highlight"
-  )
-    img = undefined;
-  if (img && kind !== "Photo strip" && kind !== "Notebook") {
+  if (kind !== "Classic") return drawArt(c, d, i, kind, img, scenes, story);
+  if (img) {
     const s = Math.max(1080 / img.width, canvas.height / img.height);
     c.drawImage(
       img,
@@ -62,24 +57,11 @@ export function draw(
       img.width * s,
       img.height * s,
     );
-    if (kind === "Classic")
-      c.fillStyle = "rgba(0,0,0," + (shade === 67 ? 2 / 3 : shade / 100) + ")";
-    else {
-      const gradient = c.createLinearGradient(0, 0, 0, canvas.height);
-      const opacity = shade / 100;
-      gradient.addColorStop(0, "rgba(0,0,0," + opacity * 0.76 + ")");
-      gradient.addColorStop(
-        0.31,
-        "rgba(0,0,0," + opacity * (position === "middle" ? 0.24 : 0.75) + ")",
-      );
-      gradient.addColorStop(0.78, "rgba(0,0,0," + opacity + ")");
-      gradient.addColorStop(1, "rgba(0,0,0," + opacity * 0.8 + ")");
-      c.fillStyle = gradient;
-    }
+    c.fillStyle = "rgba(0,0,0," + (shade === 67 ? 2 / 3 : shade / 100) + ")";
     c.fillRect(0, 0, 1080, canvas.height);
   }
   if (story) c.translate(0, 285);
-  if (kind !== "Classic") return drawArt(c, d, i, kind, img);
+
   const ink = img ? "white" : palette[1],
     accent = img ? "white" : palette[2];
   c.fillStyle = ink;
@@ -142,6 +124,7 @@ export async function exportSlides(
   background?: HTMLImageElement,
   story = false,
   onFrame?: (number: number, total: number) => void,
+  scenesImage?: HTMLImageElement,
 ) {
   const { zipSync } = await import("fflate"),
     files: Record<string, Uint8Array> = {
@@ -152,7 +135,7 @@ export async function exportSlides(
     canvas = document.createElement("canvas");
   for (let i = 0; i < d.lines.length; i++) {
     onFrame?.(i + 1, d.lines.length);
-    draw(canvas, d, i, img, story);
+    draw(canvas, d, i, img, story, scenesImage);
     const file = await new Promise<Blob>((ok, fail) =>
       canvas.toBlob((b) => (b ? ok(b) : fail())),
     );

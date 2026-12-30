@@ -5796,3 +5796,124 @@
     }
   }
 }
+
+#icg-studio .by-shell {
+  & .story .position-hero {
+    background: linear-gradient(105deg, #ffe0ca, #e1c3ff 64%);
+  }
+  & .story .position-hero h1 {
+    font-size: clamp(33px, 4.35cqw, 62px);
+    text-wrap: balance;
+  }
+  & .story .by-heroCopy {
+    padding: clamp(22px, 2.8cqw, 42px);
+  }
+  & .story-grid {
+    grid-template-columns: minmax(0, 1.45fr) minmax(290px, 1fr);
+  }
+  & .story nav h3 {
+    margin: 0;
+  }
+  & .story nav .path-line {
+    margin: 15px 0 12px;
+  }
+  & .story nav .by-lessonrow {
+    text-align: left;
+    align-items: start;
+    padding: 14px 0;
+    gap: 12px;
+  }
+  & .story nav .by-lessonrow[aria-current] .by-counter {
+    background: #dec3ff;
+    color: var(--black);
+  }
+  & .story nav .by-lessonrow small {
+    font-weight: 450;
+    line-height: 1.44;
+  }
+  & .story .by-text {
+    margin-top: 10px;
+  }
+  & .story .st-main > small {
+    margin-top: 16px;
+  }
+  & .story details {
+    margin-top: 16px;
+  }
+  & .story .story-guide summary {
+    font-size: 16px;
+  }
+  & .story .story-guide p {
+    margin-top: 14px;
+  }
+  & .story .story-guide b {
+    font-weight: 720;
+    color: var(--ink);
+  }
+  & .story .position-context {
+    border-color: light-dark(#8960c2, #d1a9ff);
+  }
+  & .story .st-main .position-context p {
+    margin-top: 6px;
+  }
+  & .story .by-field + .position-context {
+    margin-top: 20px;
+  }
+  @container icg (max-width:740px) {
+    & .story-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .story .position-hero h1 {
+      max-width: 18ch;
+    }
+  }
+}
+
+#icg-studio .by-shell {
+  & .sales .position-hero {
+    background: linear-gradient(108deg, #ffecaf, #ffceae 67%);
+  }
+  & .sales .position-context {
+    margin-top: 22px;
+  }
+  & .sales nav .by-text {
+    grid-column: 1/-1;
+    margin-top: 12px;
+  }
+  & .sales .by-choices {
+    margin: 0;
+  }
+  & .sales .by-choice {
+    font-size: 15px;
+    text-align: left;
+  }
+  & .sales .by-choice span {
+    flex: none;
+  }
+  & .sales .st-probe b {
+    font-weight: 730;
+  }
+  & .sales .st-probe p {
+    margin-top: 4px;
+  }
+  & .sales .st-main .by-lessonrow small {
+    font-weight: 450;
+  }
+  & .sales .st-main .by-lessonrow + p {
+    margin-top: 18px;
+    font-size: 15px;
+  }
+  & .by-librarytools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  @container icg (max-width:740px) {
+    & .by-librarytools {
+      display: block;
+    }
+    & .sales .st-index .by-lessonrow:last-of-type {
+      grid-column: 1/-1;
+    }
+  }
+}

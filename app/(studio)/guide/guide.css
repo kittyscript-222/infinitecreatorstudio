@@ -5674,3 +5674,125 @@
     }
   }
 }
+
+#icg-studio .by-shell {
+  & .position-hero {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    background: linear-gradient(105deg, #ffdfb4, #fff1a5 68%);
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  & .position-hero .by-heroCopy {
+    width: 100%;
+    padding: clamp(23px, 3.25cqw, 44px);
+  }
+  & .position-hero h1 {
+    font-size: clamp(34px, 4.7cqw, 65px);
+    line-height: 1.14;
+    letter-spacing: -0.06em;
+    margin: 13px 0 18px;
+  }
+  & .position-hero p {
+    max-width: 48ch;
+    font-size: 16px;
+  }
+  & .position-hero .by-wide {
+    align-self: stretch;
+    aspect-ratio: auto;
+    mask-image: linear-gradient(90deg, transparent, #000 23%);
+    background-size: 202% 303%;
+    background-position: var(--x) var(--y);
+  }
+  & .position-grid {
+    display: grid;
+    grid-template-columns: minmax(248px, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--gap);
+  }
+  & .position-grid .st-index .path-line {
+    margin-bottom: 14px;
+  }
+  & .position-grid .st-index small {
+    font-size: 13px;
+    margin-top: 16px;
+  }
+  & .position-grid .st-index .by-lessonrow {
+    gap: 10px;
+  }
+  & .position-context {
+    border-left: 3px solid var(--orange);
+    padding-left: 14px;
+    color: var(--sub);
+    font-size: 15px;
+  }
+  & .position-context b {
+    display: block;
+    font-weight: 720;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  & .position-grid summary {
+    cursor: pointer;
+    font-weight: 640;
+    font-size: 14px;
+  }
+  & .position-grid details p {
+    font-size: 15px;
+    margin-top: 9px;
+  }
+  & .position-grid .bm-pills {
+    margin: 12px 0;
+  }
+  & .position-grid .st-main .by-meta {
+    margin-bottom: 8px;
+  }
+  @container icg (max-width:740px) {
+    & .position-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .position-grid .st-index {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 10px;
+      padding: 16px;
+    }
+    & .position-grid .st-index :is(h3, .path-line, small) {
+      grid-column: 1/-1;
+    }
+    & .position-grid .st-index .by-lessonrow {
+      font-size: 13px;
+      gap: 6px;
+      min-height: 44px;
+    }
+    & .position-grid .by-counter {
+      display: none;
+    }
+    & .position-hero .by-wide {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 40%;
+      opacity: 0.5;
+      z-index: -1;
+      mask-image: linear-gradient(90deg, transparent, #000);
+    }
+    & .position-hero {
+      display: block;
+    }
+    & .position-hero p {
+      max-width: 77%;
+      font-size: 15px;
+    }
+  }
+  @container icg (max-width:500px) {
+    & .position-hero .by-wide {
+      display: none;
+    }
+    & .position-hero p {
+      max-width: 100%;
+    }
+    & .position-grid .st-index .by-lessonrow {
+      font-size: 12px;
+    }
+  }
+}

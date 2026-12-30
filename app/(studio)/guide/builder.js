@@ -2282,7 +2282,7 @@ export function mountGuide(root, studioBridge) {
   ${b.notice ? `<div class="bm-notice" role="status">${check}${escapeText(b.notice)} ${smallCT("View change", "history")}${b.log[0]?.[1] === 2 ? smallCT("Review my method", "shape-12") : ""}${brandConnections() ? smallCT("Check what changed", "statement") : ""}</div>` : ""}
   <div class="bm-pair">${identityCard()}${brandCoach()}</div>${brainLink()}
   <div class="bm-section"><h2>Brand foundations</h2>${smallCT("Customer avatar", "lesson-0")}</div>
-  ${storyLink()}${brandTiles()}${courseLink()}
+  ${storyLink()}${brandTiles()}${refLinks()}${courseLink()}
   <div class="bm-section"><h2>How my brand is evolving</h2>${smallCT("Full history", "history")}</div>
   ${b.log.length ? brandChange(b.log[0], 0, false) : "<p>Save your first answer to start your timeline.</p>"}`;
   }
@@ -4811,7 +4811,7 @@ export function mountGuide(root, studioBridge) {
     ${!studioBridge && demo && !current ? '<small class="brain-foot">Preview with Maya’s sample brand. Start your own profile to import your answers.</small>' : ""}
     ${studioBridge && !brandCount() ? `<section class="av-sync">${transferKit()}<p role="status"></p></section>` : ""}
     ${imported ? `<p class="brain-foot">${studioBridge.brainSharing ? "Claude can use your Brand Brain notes." : "Turn on Brand Brain sharing in Studio to use these notes in Claude drafts."} <a href="/director#brain">Review sharing settings</a></p>` : ""}
-    ${positionLink()}
+    ${refLinks()}${smallCT("Review or load references", "refreview")}${positionLink()}
     <div class="brain-cards">${brainGroups
       .map(([title, art, ids], k) => {
         const done = ids.filter((i) => !open.includes(i)).length;
@@ -4836,6 +4836,7 @@ export function mountGuide(root, studioBridge) {
     <dl>${Object.entries(notes)
       .map(([k, v]) => `<dt>${readableKey(k)}</dt><dd>${escapeText(v)}</dd>`)
       .join("")}</dl>
+    ${refReviewFields()}
     ${long ? `<p>Shorten ${readableKey(long[0])} to 500 characters. Currently ${long[2].length}.</p>${long[1].map((i) => smallCT("Edit " + questions[i][0], "brainanswer-" + i)).join("")}` : ""}
     </section>
     <aside>${handoffPanel(true)}
@@ -5297,6 +5298,866 @@ export function mountGuide(root, studioBridge) {
     say(tip.innerText);
   }
 
+  const refState = () => (member().refs ??= {});
+  const sampleRows = `handle,format,likes,comments,caption
+@pantry.demo,Reel,902,71,3 dinners from one bag of spinach
+@pantry.demo,Photo,124,12,My shopping basket
+@pantry.demo,Reel,226,14,Friday leftovers
+@pantry.demo,Carousel,203,11,Favourite kitchen tools
+@singleplate.demo,Carousel,504,86,5 ways to use leftover rice
+@singleplate.demo,Reel,79,5,Unpacking my groceries
+@singleplate.demo,Photo,126,14,Sunday lunch
+@singleplate.demo,Carousel,99,16,Spring vegetable guide
+@shiftcook.demo,Reel,1061,190,What can you make before the kettle boils?
+@shiftcook.demo,Photo,602,42,Back from the market
+@shiftcook.demo,Reel,378,27,My small kitchen
+@shiftcook.demo,Reel,444,45,A late dinner`;
+  const sampleHandles = "pantry.demo, singleplate.demo, shiftcook.demo";
+  function researchData() {
+    const r = refState();
+    if (!r.study) {
+      const sample = data.profile === "demo";
+      r.study = {
+        handles: sample ? sampleHandles : "",
+        posts: sample ? readPosts(sampleRows) : [],
+        source: sample ? "Example data · fictional creators" : "",
+        metric: 0,
+      };
+    }
+    return r.study;
+  }
+  function refLinks() {
+    const r = refState();
+    return `<div class="by-librarytools">
+    ${button(pic(1, "thumb") + "<span><b>Creator research</b><small>" + (r.research ? "Insights saved · Review findings" : "Compare top posts in your niche") + "</small></span>" + icon("arrow", 18), "research", "by-mini brain-link")}
+    ${button(pic(4, "thumb") + "<span><b>Design system</b><small>" + (r.guideDesign ? "Saved · " + escapeText(r.guideDesign.name) : "Build a palette and type style from references") + "</small></span>" + icon("arrow", 18), "visual", "by-mini brain-link")}
+  </div>`;
+  }
+  function refHeader(view) {
+    const research = view === "research";
+    return `<div class="pl-nav">${prev("Brand Brain", "brain")}${data.profile === "demo" ? smallCT(data.learner ? "My own profile" : "Start my own", "refstart") : smallCT("Review import", "refreview")}</div>
+    <div class="by-hero position-hero ref-cover">
+      <div class="by-heroCopy">${meta(icon("sparkle", 16) + " Brand Brain · " + (data.profile === "demo" ? "Sample profile" : escapeText(creatorName())))}
+      <h1>${research ? "Creator" : "Design"} <em>${research ? "research" : "system"}${underline}</em></h1>
+      <p>${research ? "Find the posts that stood out for each creator. Turn a pattern into an experiment for your audience." : "Combine colors and typography from references. Preview the result before you bring it into Studio."}</p></div>
+      ${pic(research ? 1 : 4, "by-wide")}
+    </div>
+    <div class="st-choices">${["Creator research", "Design system", "Import to Studio"].map((label, i) => button(label, ["research", "visual", "refreview"][i], "", `aria-pressed="${i === (research ? 0 : 1)}"`)).join("")}</div>`;
+  }
+  function handleOf(s) {
+    const h = s
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\/(?:www\.)?instagram\.com\//, "")
+      .replace(/\/$/, "")
+      .replace(/^@/, "");
+    if (!/^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{1,30}$/.test(h))
+      throw Error("Enter a valid Instagram handle or profile URL.");
+    return h;
+  }
+  function refHandles(raw) {
+    const list = [
+      ...new Set(
+        raw
+          .split(/[\s,;]+/)
+          .filter(Boolean)
+          .map(handleOf),
+      ),
+    ];
+    if (list.length > 10) throw Error("Compare up to 10 creators at a time.");
+    return list;
+  }
+  function readPosts(raw) {
+    if (!raw.trim() || raw.length > 300000)
+      throw Error("Paste a CSV or TSV with a header and up to 250 posts.");
+    const rows = [],
+      sep = raw.split("\n")[0].includes("\t") ? "\t" : ",";
+    let quote = false,
+      word = "",
+      row = [];
+    for (let i = 0; i <= raw.length; i++) {
+      const c = raw[i] ?? "\n";
+      if (c === '"') {
+        if (quote && raw[i + 1] === '"') {
+          word += '"';
+          i++;
+        } else quote = !quote;
+      } else if (!quote && (c === sep || c === "\n")) {
+        row.push(word.trim());
+        word = "";
+        if (c === "\n") {
+          if (row.some(Boolean)) rows.push(row);
+          row = [];
+        }
+      } else word += c;
+    }
+    if (quote || rows.length < 2 || rows.length > 251)
+      throw Error("Check the quotes and include 1–250 rows plus a header.");
+    const keys = rows.shift().map((k) => k.toLowerCase().replace(/ /g, "_"));
+    return rows.map((cells, i) => {
+      const get = (k) => cells[keys.indexOf(k)] || "",
+        bad = () => {
+          throw Error(
+            "Check row " +
+              (i + 2) +
+              ". Include a handle, numeric counts and matching columns.",
+          );
+        };
+      if (cells.length !== keys.length) bad();
+      const count = (k) => {
+        const v = get(k);
+        if (!v) return null;
+        if (!/^\d{1,12}$/.test(v)) bad();
+        return +v;
+      };
+      const url = (get("url") || get("permalink")).split(/[?#]/)[0];
+      if (url && url.length > 350) bad();
+      if (
+        url &&
+        !/^https:\/\/(?:www\.)?instagram\.com\/(?:p|tv|reel)\/[\w-]+\/?$/.test(
+          url,
+        )
+      )
+        bad();
+      const likes = count("likes"),
+        comments = count("comments"),
+        views = count("views");
+      if (likes == null && comments == null && views == null) bad();
+      return {
+        handle: handleOf(get("handle") || get("creator") || get("username")),
+        title: (get("caption") || get("title")).slice(0, 220),
+        url,
+        date: get("date").slice(0, 10),
+        format: (get("format") || "Post")
+          .toLowerCase()
+          .replace(/^./, (c) => c.toUpperCase())
+          .slice(0, 28),
+        likes,
+        comments,
+        views,
+      };
+    });
+  }
+  const refMetrics = ["Likes + comments", "Likes", "Comments", "Views"];
+  function researchRank(posts, metric) {
+    const groups = new Map(),
+      seen = new Set();
+    for (const p of posts) {
+      const value =
+        metric === 0
+          ? p.likes != null && p.comments != null
+            ? p.likes + p.comments
+            : null
+          : [p.likes, p.comments, p.views][metric - 1];
+      if (value == null) continue;
+      const key =
+        p.handle +
+        "|" +
+        (p.url
+          ? p.url.replace("www.", "").replace(/\/$/, "")
+          : JSON.stringify(p));
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!groups.has(p.handle)) groups.set(p.handle, []);
+      const type = /\d/.test(p.title.slice(0, 45))
+        ? "Numbered opening"
+        : p.title.slice(0, 85).includes("?")
+          ? "Question"
+          : /\bhow (to|i)\b/i.test(p.title)
+            ? "Walkthrough"
+            : "Other opening";
+      groups.get(p.handle).push({ ...p, value, type });
+    }
+    return [...groups.values()]
+      .map((list) => {
+        list.sort((a, b) => b.value - a.value);
+        const n = list.length,
+          median =
+            (list[Math.floor(n / 2)].value +
+              list[Math.floor((n - 1) / 2)].value) /
+            2;
+        return {
+          top: list[0],
+          list,
+          median,
+          lift: n >= 3 && median ? list[0].value / median : null,
+        };
+      })
+      .sort(
+        (a, b) => (b.lift ?? 0) - (a.lift ?? 0) || b.top.value - a.top.value,
+      );
+  }
+  function explainPost(p) {
+    if (p.type === "Numbered opening")
+      return "A number up front may make the scope easier to judge. Try a specific count against an unnumbered version.";
+    if (p.type === "Question")
+      return "The opening question may prompt people to picture their own situation. Test it against a statement about the same problem.";
+    if (p.type === "Walkthrough")
+      return "A walkthrough may make the first step feel achievable. Test showing the process against showing just the result.";
+    if (p.format === "Carousel")
+      return "A carousel may let people revisit steps at their own pace. Compare it with a single image on the same topic.";
+    if (["Video", "Reel"].includes(p.format))
+      return "Motion may make the result easier to see. Test a demonstration against a still result.";
+    return "The topic or timing could matter. Compare the same format across two related audience problems.";
+  }
+  const refCount = (v) => v.toLocaleString("en-US");
+  function researchReport(s) {
+    const groups = researchRank(s.posts, s.metric),
+      others = groups.flatMap((g) => g.list.slice(1)),
+      tops = groups.map((g) => g.top);
+    if (!groups.length)
+      return `<div class="by-sheet"><h3>${s.posts.length ? "No comparable counts" : "Start with a short list"}</h3><p>${s.posts.length ? "Choose a different metric or add missing counts. Hidden values are never counted as zero." : "Pick creators serving the same audience. Include a mix of typical and exceptional posts over similar time periods."}</p>
+    ${refState().research ? `<label class="by-field">Saved research<textarea rows="6" maxlength="1800" data-ref="notes">${escapeText(s.notes ?? refState().research)}</textarea></label>${primary("Save research", "refsaveresearch", "check")}` : ""}</div>`;
+    const pattern = ["type", "format"]
+      .flatMap((key) =>
+        [...new Set(tops.map((p) => p[key]))]
+          .filter((v) => !["Post", "Other opening"].includes(v))
+          .map((v) => {
+            const hits = tops.filter((p) => p[key] === v).length,
+              base = others.filter((p) => p[key] === v).length;
+            return {
+              v,
+              hits,
+              base,
+              diff: hits / tops.length - base / others.length,
+              key,
+            };
+          }),
+      )
+      .filter(
+        (x) =>
+          others.length &&
+          groups.every(
+            (g) => g.list.length >= 2 && g.top.value > g.list[1].value,
+          ) &&
+          x.hits >= 2 &&
+          x.diff > 0,
+      )
+      .sort((a, b) => b.diff - a.diff)[0];
+    const finding = pattern
+      ? `${pattern.v} · ${pattern.hits} of ${tops.length} leaders vs ${pattern.base} of ${others.length} other posts.`
+      : "No shared pattern stands out yet. Compare more creators or posts.";
+    const suggestion =
+      pattern?.key === "format"
+        ? `Test the ${pattern.v} format against another format on the same topic.`
+        : explainPost(
+            pattern ? tops.find((p) => p.type === pattern.v) : tops[0],
+          );
+    const lines = groups.map(
+      ({ top: p, list, median, lift }) =>
+        `@${p.handle} · ${p.format}${p.type === "Other opening" ? "" : " · " + p.type} · ${refCount(p.value)}${lift ? " (" + lift.toFixed(1) + "× median)" : " · " + list.length + " sampled"}`,
+    );
+    const plan = `${s.source} · ${refMetrics[s.metric]} · ${tops.length + others.length} posts\n${lines.join("\n")}\n${finding}\nHypothesis · ${suggestion} Compare equivalent time windows.`;
+    return `<div class="by-sheet ref-results"><div class="by-between"><h2>Top posts</h2><small>${tops.length} creators · ${tops.length + others.length} posts</small></div>
+    <p>${escapeText(s.source)} · One leader per creator. Multiples compare the top count to that creator’s median across at least three posts.</p>
+    ${groups
+      .map(
+        (
+          { top: p, list, median, lift },
+          j,
+        ) => `<details ${j === 0 ? "open" : ""}><summary><span><b>${escapeText("@" + p.handle)}</b><small>${escapeText(p.format)} · ${list.length} sampled</small></span><span>${refCount(p.value)}<small>${lift ? lift.toFixed(1) + "× median" : "Limited data"}</small></span>${icon("down", 16)}</summary>
+      ${
+        list.length >= 3 && p.value
+          ? `<div class="ref-bars">${[
+              ["Top post", p.value],
+              ["Median", median],
+            ]
+              .map(
+                ([label, value]) =>
+                  `<div><span>${label}</span><i><b style="width:${(value / p.value) * 100}%"></b></i>${refCount(value)}</div>`,
+              )
+              .join("")}</div>`
+          : ""
+      }
+      <h3>${escapeText(p.title || "No public caption")}</h3>
+      <small>${escapeText([p.date, refMetrics[s.metric] + " · median " + refCount(median)].filter(Boolean).join(" · "))} ${postAnchor(p)}</small>
+      ${list.length > 1 ? `<p>${p.value === list[1].value ? "Tied for first. No single winner." : p.type !== "Other opening" ? p.type + " · " + list.filter((q) => q.type === p.type).length + " of " + list.length + " captions have this feature." : escapeText(p.format) + " · " + list.filter((q) => q.format === p.format).length + " of " + list.length + " posts use this format."}</p>` : "<p>One post only. Add comparable posts to assess performance.</p>"}
+      <div class="st-probe">${icon("bulb", 18)}<span><b>Why it might work</b><br>${explainPost(p)}</span></div>
+      ${
+        list.length > 1
+          ? `<details><summary>Other posts · ${list.length - 1} ${icon("down", 16)}</summary>${list
+              .slice(1)
+              .map(
+                (q) =>
+                  `<p>${refCount(q.value)} · ${escapeText(q.format + " · " + (q.title || q.date || "Untitled"))} ${postAnchor(q)}</p>`,
+              )
+              .join("")}</details>`
+          : ""
+      }
+    </details>`,
+      )
+      .join("")}
+    <small>Missing counts and duplicate posts are excluded. Ties use the first post. Audience size, timing and promotion can also affect results.</small>
+    <h3>What to test</h3><p>${escapeText(finding)} ${escapeText(suggestion)}</p>
+    ${activeAnswer(8) ? `<p><b>Your audience’s obstacle</b> · ${escapeText(briefAnswer(activeAnswer(8), 155))}</p>` : ""}
+    <label class="by-field">Research for Brand Brain<textarea rows="6" maxlength="1800" data-ref="notes">${escapeText(s.notes ?? plan)}</textarea></label>
+    <small>Edit the takeaways. Keep the experiment in your own voice. Brand Brain receives the summary and available links to the top posts. Captions stay in the Guide.</small>
+    <div class="by-actions">${primary("Save research", "refsaveresearch", "check")}${smallCT("Design system", "visual")}</div></div>`;
+  }
+  function postAnchor(p) {
+    return /^https:\/\/(?:www\.)?instagram\.com\/(?:p|tv|reel)\/[\w-]+\/?$/.test(
+      p.url,
+    )
+      ? `<a href="${escapeText(p.url)}" target="_blank" rel="noopener noreferrer">Open post ↗</a>`
+      : "";
+  }
+  function researchPage() {
+    const s = researchData();
+    return `<div class="ref-lab">${refHeader("research")}<div class="ref-grid">
+   <section class="by-sheet"><h3>Who’s in your niche?</h3>
+   <label class="by-field">Instagram handles · up to 10<textarea data-ref="handles" rows="3" maxlength="650" placeholder="@creator1, @creator2">${escapeText(s.handles)}</textarea></label>
+   ${studioBridge ? primary("Find top posts", "reflookup", "sparkle") + "<small>Up to 25 recent public posts per eligible professional account via Meta Business Discovery. Requires Facebook Login.</small>" : "<p>Live lookup is available in connected Studio. Use post data below to compare creators here.</p>"}
+   <details ${!studioBridge && !s.posts.length ? "open" : ""}><summary>Import CSV or spreadsheet</summary>
+   <p>Use the header below. Leave unknown counts blank. An empty handle list includes everyone in the file.</p>
+   <label class="by-field">Post data<textarea rows="5" data-ref="csv" placeholder="handle,format,likes,comments,views,caption,url,date">${escapeText(s.csv || "")}</textarea></label>
+   <input data-ref-file type="file" accept=".csv,.tsv,.txt" aria-label="Choose a post spreadsheet">
+   ${lightbutton("Analyze posts", "refcsv")}</details>
+   <div role="status" class="ref-status">${escapeText(s.notice)}</div>
+   <h3>Rank by</h3><div class="st-choices">${refMetrics.map((v, i) => button(v, "refmetric-" + i, "", `aria-pressed="${s.metric === i}"`)).join("")}</div>
+   <small>Views require a spreadsheet. A like and a comment count equally in the combined metric.</small>
+   ${refState().research ? smallCT("Review saved research", "refreview") : ""}
+   </section><section>${researchReport(s)}</section></div></div>`;
+  }
+  async function runStudy(key, el) {
+    const s = researchData(),
+      status = page.querySelector(".ref-status");
+    try {
+      const handles = refHandles(s.handles);
+      let posts,
+        notice = "",
+        source;
+      if (key === "refcsv") {
+        const all = readPosts(s.csv || "");
+        posts = all.filter(
+          (p) => !handles.length || handles.includes(p.handle),
+        );
+        if (!posts.length)
+          throw Error(
+            "No rows match these handles. Check the list or clear it to include everyone.",
+          );
+        if (new Set(posts.map((p) => p.handle)).size > 10)
+          throw Error("Use the handle list to select up to 10 creators.");
+        source = "Spreadsheet";
+        const missing = handles.filter(
+          (h) => !posts.some((p) => p.handle === h),
+        );
+        if (missing.length) notice = "No rows for " + missing.join(", ");
+      } else {
+        if (!handles.length) throw Error("Enter at least one handle.");
+        el.disabled = true;
+        status.textContent = "Checking public posts…";
+        const result = await studioBridge.discover(
+          handles,
+          studioBridge.account,
+        );
+        if (!el.isConnected) return;
+        if (handles.join() !== refHandles(s.handles).join())
+          throw Error("Handles changed. Run the lookup again.");
+        if (result.error) throw Error(result.error);
+        posts = result.results.flatMap((r) => r.posts);
+        source = "Instagram · " + new Date().toISOString().slice(0, 10);
+        notice = result.results
+          .filter((r) => r.error)
+          .map((r) => "@" + r.handle + " · " + r.error)
+          .join(" ");
+        if (!posts.length) throw Error(notice || "No public posts found.");
+      }
+      s.posts = posts;
+      s.source = source;
+      s.notice = notice;
+      delete s.notes;
+      delete s.csv;
+      s.metric = [0, 1, 2, 3].find((i) => researchRank(posts, i).length) ?? 0;
+      render();
+      store();
+    } catch (e) {
+      status.textContent =
+        (e.message || "Lookup failed.") +
+        (s.posts.length ? " Previous results are unchanged." : "");
+    } finally {
+      el.disabled = false;
+    }
+  }
+
+  function refNotes() {
+    const { research, guideDesign, researchLinks = [] } = refState();
+    return {
+      ...(research
+        ? {
+            research,
+            researchLinks: researchLinks.map(({ handle, url }) => ({
+              handle,
+              url,
+            })),
+          }
+        : {}),
+      ...(guideDesign ? { guideDesign } : {}),
+    };
+  }
+  function checkReferenceKit(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw Error();
+    const { research, guideDesign, researchLinks = [] } = value;
+    if (
+      !Array.isArray(researchLinks) ||
+      researchLinks.length > 10 ||
+      researchLinks.some(
+        (p) =>
+          !p ||
+          typeof p.handle !== "string" ||
+          !/^[a-z0-9._]{1,30}$/.test(p.handle) ||
+          typeof p.url !== "string" ||
+          p.url.length > 350 ||
+          !postAnchor(p),
+      )
+    )
+      throw Error();
+    if (
+      research != null &&
+      (typeof research !== "string" ||
+        !research.trim() ||
+        research.length > 1800)
+    )
+      throw Error();
+    return {
+      ...(research
+        ? {
+            research,
+            researchLinks: researchLinks.map(({ handle, url }) => ({
+              handle,
+              url,
+            })),
+          }
+        : {}),
+      ...(guideDesign ? { guideDesign: cleanLook(guideDesign) } : {}),
+    };
+  }
+  function refReviewFields() {
+    const { research, guideDesign: d, researchLinks = [] } = refNotes();
+    return `${research ? `<h3>Creator research</h3><p class="ref-summary">${escapeText(research)}</p>${researchLinks.length ? `<details><summary>Reference posts · ${researchLinks.length}</summary>${researchLinks.map((p) => `<p>@${escapeText(p.handle)} · ${postAnchor(p)}</p>`).join("")}</details>` : ""}${smallCT("Edit research", "research")}` : ""}
+    ${
+      d
+        ? `<h3>Design system</h3><p>${escapeText(d.name)} · ${d.fonts}</p><div class="ref-swatches">${d.palette.map((hex, i) => `<span style="border-top:14px solid ${hex}">${["Paper", "Ink", "Accent"][i]}<br>${hex}</span>`).join("")}</div>
+    ${smallCT("Edit design", "visual")}
+    ${studioBridge?.account ? `<label class="st-check"><input type="checkbox" data-use-design> Also replace the active design for ${escapeText(studioBridge.accountLabel)}. Existing reader and voice preferences stay in place.</label>` : studioBridge ? "<p>Choose an account to also apply the design to new content. This import saves a Brand Brain reference only.</p>" : ""}`
+        : ""
+    }`;
+  }
+  function refReview() {
+    const demo = data.profile === "demo",
+      available = Object.keys(refNotes()).length;
+    return `<div class="ref-lab brain">${prev("Brand Brain", "brain")}<h1>Review your <em>references${underline}</em></h1>
+  <div class="ref-grid"><section class="by-sheet">
+  ${available ? refReviewFields() : "<h3>No saved references yet</h3><p>Save a research summary or design system to include it here.</p>"}
+  ${!available ? refLinks() : ""}</section>
+  <section class="by-sheet av-sync">${meta(infinity + " Infinite Creator Studio")}
+  ${
+    demo
+      ? `<h3>Sample preview</h3><p>Sample data stays in this preview. Start your own profile to transfer your work.</p>${smallCT(data.learner ? "My own profile" : "Start my own", "refstart")}`
+      : studioBridge
+        ? `<h3>${escapeText(studioBridge.workspaceName)} · ${escapeText(studioBridge.accountLabel)}</h3>
+  <p>Update just the references shown. Other Brand Brain fields stay in place. Claude sharing stays ${studioBridge.brainSharing ? "on" : "off"}.</p>
+  ${studioBridge.canEdit ? (available ? primary("Import to Brand Brain", "refsend", "plane") : "") : "Only managers can change Brand Brain."}
+  <details><summary>Load from standalone Guide</summary><p>Paste your reference package to replace matching saved references in this Guide. Review before importing.</p>
+  <textarea data-ref-kit aria-label="Reference package" rows="5"></textarea>${lightbutton("Load for review", "refload")}</details>`
+        : available
+          ? `<h3>Transfer your references</h3><p>Copy this package, open the signed-in Guide and choose “Load from standalone Guide”. Review and import in Studio.</p>
+  <textarea data-ref-kit readonly aria-label="Reference package" rows="5">${escapeText(JSON.stringify({ references: refNotes() }))}</textarea>${primary("Copy references", "refcopy", "copy")}
+  <a href="https://www.infinitecreatorstudio.io/guide#refreview" target="_blank" rel="noopener noreferrer">Open Studio ↗</a>`
+          : ""
+  }
+  <p role="status" class="ref-status"></p>${smallCT("Full Brand Brain", "brain")}
+  </section></div></div>`;
+  }
+  function loadReferences(saved) {
+    const r = refState();
+    Object.assign(r, saved);
+    if (saved.guideDesign)
+      r.look = {
+        ...saved.guideDesign,
+        palette: saved.guideDesign.palette.slice(),
+      };
+    if (saved.research) researchData().notes = saved.research;
+    delete member().brainReceipt;
+  }
+  async function referenceAction(key, action, i, el) {
+    const r = refState(),
+      s = researchData();
+    if (action === "refstart") {
+      const dest = data.view === "visual" ? "visual" : "research";
+      if (data.learner) {
+        data.profile = "learner";
+        return go(dest);
+      }
+      go("signup");
+      data.signup.destination = dest;
+      store();
+      return;
+    }
+    if (action === "reflookup" || action === "refcsv") return runStudy(key, el);
+    if (action === "refmetric") {
+      if (s.metric === i) return;
+      s.metric = i;
+      delete s.notes;
+    }
+    if (action === "refsaveresearch") {
+      const field = page.querySelector("[data-ref=notes]");
+      if (!field.value.trim() || field.value.length > 1800) {
+        field.focus();
+        return;
+      }
+      r.research = field.value.trim();
+      if (s.posts.length)
+        r.researchLinks = researchRank(s.posts, s.metric)
+          .map((g) => g.top)
+          .filter(postAnchor)
+          .map(({ handle, url }) => ({ handle, url }));
+      delete member().brainReceipt;
+      return go("refreview");
+    }
+    if (action === "reflook") {
+      const [name, fonts, ...palette] = refLooks[i];
+      r.look = { name, fonts, palette };
+    }
+    if (action === "refswap")
+      visualState().palette = [
+        r.look.palette[1],
+        r.look.palette[0],
+        r.look.palette[2],
+      ];
+    if (action === "reffont") visualState().fonts = Object.keys(fontStyles)[i];
+    if (action === "refswatch") visualState().palette[2] = r.look.swatches[i];
+    if (action === "refsavedesign") {
+      try {
+        r.guideDesign = cleanLook(visualState());
+        delete member().brainReceipt;
+        return go("refreview");
+      } catch (e) {
+        page.querySelector(".ref-design-msg").textContent = e.message;
+        return;
+      }
+    }
+    const note = page.querySelector(".ref-status");
+    if (action === "refcopy")
+      return copyField(page.querySelector("[data-ref-kit]"), note);
+    if (action === "refload") {
+      try {
+        const refs = checkReferenceKit(
+          JSON.parse(page.querySelector("[data-ref-kit]").value).references,
+        );
+        if (!Object.keys(refs).length) throw Error();
+        loadReferences(refs);
+        return go("refreview");
+      } catch {
+        note.textContent =
+          "Check your reference package and paste the complete copy.";
+        return;
+      }
+    }
+    if (action === "refsend") {
+      if (!studioBridge?.canEdit || sendingGuide) return;
+      const {
+        workspaceId,
+        userId,
+        revision,
+        account,
+        brainRevision,
+        kitRevision,
+      } = studioBridge;
+      const notes = refNotes();
+      sendingGuide = true;
+      el.disabled = true;
+      note.textContent = "Importing…";
+      try {
+        const result = await studioBridge.save({
+          workspaceId,
+          userId,
+          revision,
+          brain: {
+            account,
+            revision: brainRevision,
+            notes,
+            kitRevision: page.querySelector("[data-use-design]")?.checked
+              ? kitRevision
+              : undefined,
+          },
+        });
+        if (result.error) {
+          note.textContent = result.error;
+          return;
+        }
+        studioBridge.brainRevision = result.brainRevision;
+        if (result.kitRevision) studioBridge.kitRevision = result.kitRevision;
+        note.innerHTML =
+          'Imported. <a href="/director#brain">Open Brand Brain ↗</a>';
+      } catch {
+        note.textContent =
+          "Could not confirm import. Check Studio before retrying.";
+      } finally {
+        sendingGuide = false;
+        el.disabled = false;
+      }
+      return;
+    }
+    render();
+    store();
+  }
+  async function refInput(el) {
+    if (el.matches("[data-ref-font]")) return matchFont(el);
+    if (el.matches("[data-ref-image]")) return sampleLook(el);
+    if (el.matches("[data-ref-file]")) {
+      const f = el.files[0];
+      if (!f) return;
+      try {
+        if (f.size > 300000) throw Error();
+        const text = await f.text();
+        if (!el.isConnected) return;
+        page.querySelector("[data-ref=csv]").value = researchData().csv = text;
+        store();
+      } catch {
+        page.querySelector(".ref-status").textContent =
+          "Use a CSV or TSV file up to 300 KB.";
+      }
+      return;
+    }
+    if (el.matches("[data-ref-color]") || el.dataset.ref === "name") {
+      const d = visualState();
+      if (el.dataset.ref === "name") d.name = el.value;
+      else {
+        d.palette[+el.dataset.refColor] = el.value;
+        el.nextElementSibling.textContent = el.value;
+      }
+      page.querySelector(".ref-preview").innerHTML = showLook(d);
+      page.querySelector(".ref-design-msg").textContent = "";
+    } else researchData()[el.dataset.ref] = el.value;
+  }
+
+  const refLooks = [
+    ["Editorial", "Serif", "#f5ebe6", "#372235", "#bb4164"],
+    ["Studio", "Sans", "#232348", "#f5f5ef", "#bdadff"],
+    ["Field notes", "Mono", "#e4f3db", "#172e24", "#51835c"],
+    ["Citrus", "Sans", "#ffe491", "#262221", "#d14c31"],
+    ["Archive", "Serif", "#342121", "#ffefd9", "#ff9960"],
+    ["Blueprint", "Mono", "#d9e8ff", "#112c75", "#4660fc"],
+  ];
+  const fontStyles = {
+    Serif: "Georgia,serif",
+    Sans: "var(--s)",
+    Mono: "monospace",
+  };
+  const visualState = () =>
+    (refState().look ??= {
+      name: "Editorial",
+      fonts: "Serif",
+      palette: refLooks[0].slice(2),
+    });
+  const goodHex = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+  function colorContrast(a, b) {
+    const lum = (c) =>
+      [1, 3, 5].reduce((total, k, j) => {
+        const v = parseInt(c.slice(k, k + 2), 16) / 255;
+        return (
+          total +
+          [0.2126, 0.7152, 0.0722][j] *
+            (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        );
+      }, 0.05);
+    const r = lum(a) / lum(b);
+    return Math.max(r, 1 / r);
+  }
+  function cleanLook({ name, fonts, palette }) {
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.length > 80 ||
+      !Object.hasOwn(fontStyles, fonts) ||
+      typeof fonts !== "string" ||
+      !Array.isArray(palette) ||
+      palette.length !== 3 ||
+      !palette.every(goodHex) ||
+      colorContrast(...palette) < 4.5
+    )
+      throw Error("Use a name, three colors and at least 4.5:1 text contrast.");
+    return { name: name.trim(), fonts, palette: palette.slice() };
+  }
+  const lookStyle = ({ fonts, palette: [paper, ink, accent] }) =>
+    `--surface:${paper};--type:${ink};--spot:${accent};--family:${fontStyles[fonts]}`;
+  function showLook(d) {
+    const ratio = colorContrast(...d.palette);
+    return `<div class="ref-print" style="${lookStyle(d)}">
+    <div>${icon("sparkle", 22)} ${escapeText(d.name)} · 01</div>
+    <strong>${escapeText(briefAnswer(activeAnswer(24), 82) || "Make it yours.")}</strong>
+    <div>${escapeText(briefAnswer(activeAnswer(0), 65) || "Your personal brand")} ${icon("arrow", 20)}</div></div>
+    <h3>${d.fonts} · ${ratio.toFixed(2)}:1</h3>
+    <p>${ratio < 4.5 ? "Increase the contrast between paper and ink to at least 4.5:1." : "Readable body text. Use the accent for lines, shapes and emphasis."}</p>
+    <small>Bold headline · Regular body · Generous margins · One idea per slide</small>`;
+  }
+  function visualPage() {
+    const d = visualState();
+    return `<div class="ref-lab visual">${refHeader("visual")}
+    <div class="ref-grid"><section class="by-sheet">
+    <h3>01 · Pick a reference</h3>
+    <div class="ref-presets">${refLooks.map(([name, fonts, ...palette], i) => button(`<b>Aa</b>${name}<i></i>`, "reflook-" + i, "", `style="${lookStyle({ fonts, palette })}" aria-pressed="${palette.join() === d.palette.join() && fonts === d.fonts}"`)).join("")}</div>
+    <label class="by-field">Or sample up to 5 reference images<input type="file" multiple data-ref-image accept="image/png,image/jpeg,image/webp"></label>
+    <small>PNG, JPEG or WebP · 8 MB each. Images stay on this device. We combine their colors and suggest a font family. Choose the closest match below.</small>
+    <div class="ref-status" role="status"></div>
+    ${d.swatches ? `<div class="ref-swatches">${d.swatches.map((v, k) => button("", "refswatch-" + k, "", `style="background:${v}" aria-label="Use ${v} as accent" title="${v}"`)).join("")}</div><small>${d.images} reference images · Tap a sampled color to use it as your accent.</small>` : ""}
+    <h3>02 · Match your typography</h3>
+    <div class="st-choices">${Object.keys(fontStyles)
+      .map((f, i) =>
+        button(
+          "Aa · " + f,
+          "reffont-" + i,
+          "",
+          `style="font-family:${fontStyles[f]}" aria-pressed="${d.fonts === f}"`,
+        ),
+      )
+      .join("")}</div>
+    <label class="by-field">Match a font file<input data-ref-font type="file" accept=".ttf,.otf,.woff,.woff2"></label>
+    <small class="ref-font-status" role="status">Compare a local font to these three families. Only the selected family transfers to Studio.</small>
+    <h3>03 · Fine-tune your colors</h3>
+    <div class="ref-colors">${d.palette.map((v, i) => `<label>${["Paper", "Ink", "Accent"][i]}<input type="color" data-ref-color="${i}" value="${v}"><small>${v}</small></label>`).join("")}</div>
+    ${lightbutton("Swap paper & ink", "refswap")}
+    </section><section class="by-sheet">
+    <label class="by-field">System name<input data-ref="name" maxlength="80" value="${escapeText(d.name)}"></label>
+    <div class="ref-preview">${showLook(d)}</div>
+    <div class="by-actions">${primary("Save design system", "refsavedesign", "check")}${smallCT("Review import", "refreview")}</div><small role="status" class="ref-design-msg"></small>
+    </section></div></div>`;
+  }
+  async function sampleLook(input) {
+    const files = Array.from(input.files);
+    if (!files.length) return;
+    const status = page.querySelector(".ref-status");
+    try {
+      if (
+        files.length > 5 ||
+        files.some(
+          (f) =>
+            !/^image\/(png|webp|jpeg)$/.test(f.type) ||
+            f.size > 8 * 1024 * 1024,
+        )
+      )
+        throw Error();
+      const counts = new Map(),
+        canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 96;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      for (const file of files) {
+        const bitmap = await createImageBitmap(file);
+        ctx.clearRect(0, 0, 96, 96);
+        ctx.drawImage(bitmap, 0, 0, 96, 96);
+        bitmap.close();
+        const pixels = ctx.getImageData(0, 0, 96, 96).data;
+        for (let j = 0; j < pixels.length; j += 4) {
+          if (pixels[j + 3] < 160) continue;
+          const rgb = [pixels[j], pixels[j + 1], pixels[j + 2]],
+            k = rgb.map((x) => x >> 5).join(",");
+          const bin = counts.get(k) || [0, 0, 0, 0];
+          rgb.forEach((x, i) => (bin[i] += x));
+          bin[3]++;
+          counts.set(k, bin);
+        }
+      }
+      if (!counts.size) throw Error();
+      if (!input.isConnected) return;
+      const colors = [...counts.values()]
+        .sort((a, b) => b[3] - a[3])
+        .slice(0, 12)
+        .map(
+          (bin) =>
+            "#" +
+            bin
+              .slice(0, 3)
+              .map((v) =>
+                Math.round(v / bin[3])
+                  .toString(16)
+                  .padStart(2, "0"),
+              )
+              .join(""),
+        );
+      const paper = colors[0],
+        ink =
+          colors.find((c) => colorContrast(paper, c) >= 4.5) ||
+          (colorContrast(paper, "#ffffff") >= 4.5 ? "#ffffff" : "#000000");
+      const saturation = (c) => {
+        const rgb = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+        return Math.max(...rgb) - Math.min(...rgb);
+      };
+      const accent =
+        colors
+          .filter((c) => c !== ink && colorContrast(paper, c) > 1.45)
+          .sort((a, b) => saturation(b) - saturation(a))[0] ||
+        (colorContrast(paper, "#fe6946") >= 2 ? "#fe6946" : "#6243af");
+      const fonts =
+        saturation(paper) > 70
+          ? "Sans"
+          : saturation(accent) < 35
+            ? "Mono"
+            : "Serif";
+      refState().look = {
+        name: "My reference palette",
+        fonts,
+        palette: [paper, ink, accent],
+        images: files.length,
+        swatches: colors,
+      };
+      render();
+      store();
+      page.querySelector(".ref-status").textContent =
+        "Palette generated. A contrasting ink or accent was added where needed.";
+    } catch {
+      status.textContent =
+        "Choose up to five readable PNG, JPEG or WebP files under 8 MB each.";
+    }
+  }
+
+  // Compare glyph measurements locally. The font itself never enters the saved design.
+  async function matchFont(el) {
+    const file = el.files[0],
+      status = page.querySelector(".ref-font-status");
+    if (!file) return;
+    let face;
+    try {
+      if (!/\.(ttf|otf|woff2?)$/i.test(file.name) || file.size > 8000000)
+        throw Error();
+      face = new FontFace("Reference" + Date.now(), await file.arrayBuffer());
+      await face.load();
+      if (!el.isConnected) return;
+      document.fonts.add(face);
+      const canvas = document.createElement("canvas");
+      canvas.width = 180;
+      canvas.height = 160;
+      const ctx = canvas.getContext("2d");
+      ctx.font = "120px " + face.family;
+      const width = (ch) => ctx.measureText(ch).width;
+      const fixed = Math.abs(width("iiii") - width("WWWW")) < 0.1;
+      ctx.fillText("I", 12, 120);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const rows = [];
+      for (let y = 0; y < canvas.height; y++) {
+        let count = 0;
+        for (let x = 0; x < canvas.width; x++)
+          if (pixels[4 * (y * canvas.width + x) + 3] > 90) count++;
+        if (count) rows.push(count);
+      }
+      if (!rows.length) throw Error();
+      const mid = rows[Math.floor(rows.length / 2)],
+        foot = Math.max(...rows.slice(-Math.ceil(rows.length / 5)));
+      const family = fixed ? "Mono" : foot > mid * 1.55 ? "Serif" : "Sans";
+      visualState().fonts = family;
+      render();
+      store();
+      page.querySelector(".ref-font-status").textContent =
+        family +
+        " suggested from letter widths and stroke shapes. Check the preview and adjust if needed.";
+    } catch {
+      status.textContent =
+        "Choose a valid TTF, OTF, WOFF or WOFF2 file up to 8 MB.";
+    } finally {
+      if (face) document.fonts.delete(face);
+    }
+  }
+
   // This is a strategy brief. The Studio composer owns drafting, credits and consent.
   const attention = [
     [
@@ -5692,7 +6553,10 @@ export function mountGuide(root, studioBridge) {
           ? {
               revision: studioBridge.brainRevision,
               account: studioBridge.account,
-              notes: brainNotes().notes,
+              notes: { ...brainNotes().notes, ...refNotes() },
+              kitRevision: page.querySelector("[data-use-design]")?.checked
+                ? studioBridge.kitRevision
+                : undefined,
             }
           : undefined,
         customer: customer
@@ -5704,6 +6568,7 @@ export function mountGuide(root, studioBridge) {
         return;
       }
       studioBridge.revision = saved.revision;
+      if (saved.kitRevision) studioBridge.kitRevision = saved.kitRevision;
       if (saved.customer) {
         m.syncedCustomer = saved.customer;
         m.syncedAudience = brand.audienceSummary;
@@ -5764,7 +6629,12 @@ export function mountGuide(root, studioBridge) {
     for (const id of Object.values(avatarKeys))
       if (b.forAudience?.[id] && b.forAudience[id] !== a[4]) delete a[id];
     const profile = m.avatar?.who === a[4] ? m.avatar : undefined;
-    const kit = { guide: 1, answers: a, avatar: profile };
+    const kit = {
+      guide: 1,
+      answers: a,
+      avatar: profile,
+      references: refNotes(),
+    };
     return `<details ${data.view === "brainreview" ? "open" : ""}><summary>Move answers to Studio</summary><p>1. Copy your saved answers. Drafts and history stay here.</p><textarea readonly data-kit rows="4" aria-label="Guide data">${escapeText(JSON.stringify(kit))}</textarea>${lightbutton("Copy saved answers", "copyguide")}<p>2. <a href="https://www.infinitecreatorstudio.io/guide#brain" target="_blank" rel="noopener noreferrer">Open Infinite Creator Studio ↗</a> and sign in.</p><p>3. In an empty Brand Brain, choose “Bring in a standalone Guide”, paste your answers and review the import.</p></details>`;
   }
   async function moveGuide(key, el) {
@@ -5774,7 +6644,8 @@ export function mountGuide(root, studioBridge) {
     if (key === "copyguide") return copyField(field, note);
     if (!studioBridge || brandCount()) return;
     try {
-      const { guide, answers, avatar } = JSON.parse(field.value);
+      const { guide, answers, avatar, references } = JSON.parse(field.value);
+      const refs = checkReferenceKit(references ?? {});
       if (
         guide !== 1 ||
         !answers ||
@@ -5807,6 +6678,7 @@ export function mountGuide(root, studioBridge) {
         throw Error();
       for (const [k, v] of list)
         recordBrand(+k, v.trim(), "From my standalone Guide.", "idea");
+      loadReferences(refs);
       if (avatar)
         member().avatar = {
           who: answers[4],
@@ -5995,8 +6867,11 @@ export function mountGuide(root, studioBridge) {
           ),
     );
   } catch {}
-  if (studioBridge && location.hash === "#brain") {
-    data.view = "brain";
+  if (
+    studioBridge &&
+    ["#brain", "#research", "#visual", "#refreview"].includes(location.hash)
+  ) {
+    data.view = location.hash.slice(1);
     history.replaceState(
       history.state,
       "",
@@ -6011,6 +6886,16 @@ export function mountGuide(root, studioBridge) {
     const snap = JSON.parse(
       JSON.stringify(data, (k, v) => (k === "photo" ? undefined : v)),
     );
+    for (const profile of [snap.demo, snap.learner]) {
+      const study = profile?.refs?.study;
+      if (study) {
+        delete study.csv;
+        if (study.posts.length > 12) {
+          study.posts = [];
+          study.notice = "Reload the post sample to resume analysis.";
+        }
+      }
+    }
     const fits = () => new Blob([JSON.stringify(snap)]).size < 15500;
     if (fits()) return snap;
     // The embedded client has a size limit. Preserve milestones and short entries.
@@ -6044,6 +6929,12 @@ export function mountGuide(root, studioBridge) {
           }
           lab.saved = clip(lab.saved);
         }
+        if (profile.refs?.study) {
+          profile.refs.study.posts = [];
+          clipFields(profile.refs.study);
+        }
+        if (profile.refs?.research)
+          profile.refs.research = clip(profile.refs.research);
         clipFields(profile.story);
         clipFields(profile.sales?.notes);
         clipFields(profile.entries);
@@ -6361,7 +7252,7 @@ export function mountGuide(root, studioBridge) {
         <section class="by-sheet">
           <h3>In this chapter</h3>${lessonRows(c)}
         </section>
-        ${c === 0 ? storyLink() : c === 5 ? salesLink() : ""}${mini(guides[c].type + " · " + guides[c].time + " min", c, guides[c].name, "guide", pic(c, "thumb"))}
+        ${c === 0 ? storyLink() : c === 5 ? salesLink() : c === 1 ? refLinks() : ""}${mini(guides[c].type + " · " + guides[c].time + " min", c, guides[c].name, "guide", pic(c, "thumb"))}
       </div>
     </div>`;
   }
@@ -6581,6 +7472,9 @@ export function mountGuide(root, studioBridge) {
     }
     let active = name;
     const views = {
+      research: researchPage,
+      visual: visualPage,
+      refreview: refReview,
       sales: () => salesPage(i),
       story: () => storyPage(i),
       position: () => positioning(i),
@@ -6640,6 +7534,9 @@ export function mountGuide(root, studioBridge) {
       active = "journey";
     if (
       [
+        "research",
+        "visual",
+        "refreview",
         "story",
         "position",
         "positionchat",
@@ -6705,7 +7602,13 @@ export function mountGuide(root, studioBridge) {
       readPortrait(el.files[0]);
       return;
     }
-    if (el.matches("[data-sales]")) {
+    if (
+      el.matches(
+        "[data-ref],[data-ref-file],[data-ref-image],[data-ref-font],[data-ref-color]",
+      )
+    )
+      refInput(el);
+    else if (el.matches("[data-sales]")) {
       salesState().notes[el.dataset.sales] = el.value;
       brief().salesIncluded = false;
     } else if (el.matches("[data-story]")) storyInput(el);
@@ -6781,6 +7684,11 @@ export function mountGuide(root, studioBridge) {
     const key = el.dataset.go,
       [action, val] = key.split("-"),
       i = Number(val);
+    if (
+      action.startsWith("ref") &&
+      !["refreview", "refineavatar"].includes(action)
+    )
+      return referenceAction(key, action, i, el);
     if (action === "respond") return respondToBuyer(i);
     if (action === "startstory" || action === "startsales") {
       const destination = action === "startstory" ? "story-0" : "sales-0";
@@ -7080,7 +7988,7 @@ export function mountGuide(root, studioBridge) {
         );
       data.signup = { name: "", goal: 0, person: "" };
       return go(
-        ["story-0", "sales-0"].includes(f.destination)
+        ["story-0", "sales-0", "research", "visual"].includes(f.destination)
           ? f.destination
           : "brand",
       );

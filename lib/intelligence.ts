@@ -1,3 +1,4 @@
+import { designSchema, contrast } from "./design";
 import { forecastLog } from "./forecast-log";
 import { taste } from "./creator-taste";
 import { dnaSchema } from "./creative-dna";
@@ -28,6 +29,26 @@ export const brain = z.object({
   muted: z.array(z.string().max(24)).max(26).optional(),
   since: z.iso.datetime().optional(),
   autoOpenings: z.boolean().optional(),
+  researchLinks: z
+    .array(
+      z.strictObject({
+        handle: z.string().regex(/^[a-z0-9._]{1,30}$/),
+        url: z
+          .string()
+          .max(350)
+          .regex(
+            /^https:\/\/(?:www\.)?instagram\.com\/(?:p|tv|reel)\/[\w-]+\/?$/,
+          ),
+      }),
+    )
+    .max(10)
+    .optional(),
+  research: z.string().trim().max(1800).optional(),
+  guideDesign: designSchema
+    .pick({ name: true, fonts: true, palette: true })
+    .strict()
+    .refine((d) => contrast(d.palette) >= 4.5)
+    .optional(),
   styleNotes: text.optional(),
   previous: z.array(text).max(3).optional(),
 });
@@ -144,6 +165,7 @@ export function guidance(memory: Brain | null) {
     avoid,
     objections,
     styleNotes: memory.styleNotes,
+    ...(memory.research ? { researchHypotheses: memory.research } : {}),
   };
 }
 

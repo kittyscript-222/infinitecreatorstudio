@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { localBenchmark } from "../scripts/local-benchmark";
 import { pool, provision } from "../lib/db/scoped";
+import { accountKits } from "../lib/db/kits";
+import { guidance } from "../lib/intelligence";
 import { intelligence } from "../lib/db/intelligence";
 import { studio } from "../lib/db/studio";
 import { integrateGuide } from "../lib/db/guide";
@@ -143,6 +145,101 @@ test("Guide sends a scoped patch and rolls back both writes on conflict", async 
   assert.equal(latest.value?.adaptCopy, true);
   assert.equal(latest.value?.goal, "Saves");
   assert.equal(latest.value?.avoid, "Unproven claims");
+  const kit = accountKits(person.id, id, active);
+  const design = {
+    name: "Spring",
+    palette: ["#fffbee", "#311111", "#dd5656"],
+    fonts: "Serif" as const,
+  };
+  const refs = {
+    workspaceId: id,
+    userId: person.id,
+    revision: 5,
+    brain: {
+      account: active,
+      revision: 3,
+      notes: {
+        research: "Test a numbered opening.",
+        researchLinks: [
+          { handle: "cook", url: "https://www.instagram.com/p/source/" },
+        ],
+        guideDesign: design,
+      },
+      kitRevision: 0,
+    },
+  };
+  assert.ok(
+    "error" in
+      (await send({
+        ...refs,
+        brain: {
+          ...refs.brain,
+          notes: {
+            guideDesign: {
+              ...design,
+              palette: ["#FFFFFF", "#eeeeee", "#111111"],
+            },
+          },
+        },
+      })),
+  );
+  assert.ok(
+    "error" in
+      (await send({
+        ...refs,
+        brain: {
+          ...refs.brain,
+          notes: {
+            research: "Test",
+            researchLinks: [
+              { handle: "cook", url: "https://other.example/p/source/" },
+            ],
+          },
+        },
+      })),
+  );
+  const added = await send(refs);
+  assert.ok("kitRevision" in added && added.kitRevision === 1);
+  assert.equal((await s.profile()).revision, 5);
+  assert.equal((await kit.read()).kit?.design.name, "Spring");
+  const savedBrain = (await store.read()).value;
+  assert.deepEqual(savedBrain?.guideDesign, design);
+  assert.deepEqual(savedBrain?.researchLinks, refs.brain.notes.researchLinks);
+  assert.ok(!JSON.stringify(guidance(savedBrain)).includes("instagram.com"));
+  assert.equal(
+    guidance(savedBrain)?.researchHypotheses,
+    "Test a numbered opening.",
+  );
+  assert.equal(guidance({ ...savedBrain!, useAI: false }), undefined);
+  assert.ok(
+    await kit.save(
+      {
+        design: { ...design, systemText: "Test design" },
+        reader: "Weekend cooks",
+        voice: "Direct",
+      },
+      1,
+    ),
+  );
+  const update = {
+    ...refs,
+    brand: { niche: "Winter" },
+    brain: {
+      ...refs.brain,
+      revision: 4,
+      notes: { guideDesign: { ...design, name: "Winter" } },
+    },
+  };
+  assert.ok("error" in (await send(update)));
+  assert.equal((await store.read()).revision, 4);
+  assert.equal((await s.profile()).revision, 5);
+  assert.ok(
+    "kitRevision" in
+      (await send({ ...refs, brain: { ...update.brain, kitRevision: 2 } })),
+  );
+  assert.equal((await kit.read()).kit?.reader, "Weekend cooks");
+  assert.equal((await kit.read()).kit?.voice, "Direct");
+  assert.equal((await kit.read()).kit?.design.name, "Winter");
   await root.query(
     "update memberships set role='member' where workspace_id=$1",
     [id],

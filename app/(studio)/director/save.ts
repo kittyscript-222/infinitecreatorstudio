@@ -131,6 +131,10 @@ export async function updateDirector(
           brain.parse({
             ...input,
             previous,
+            guideDesign: old.value?.guideDesign,
+            researchLinks:
+              input.research === "" ? [] : old.value?.researchLinks,
+            research: String(input.research ?? old.value?.research ?? ""),
             styleNotes: current,
             useAI: input.useAI === "on",
             adaptCopy: input.adaptCopy === "on",

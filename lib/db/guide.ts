@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { brainInTransaction } from "./intelligence";
 import { brain } from "../intelligence";
@@ -37,12 +37,13 @@ const input = z.strictObject({
   workspaceId: z.uuid(),
   userId: z.uuid(),
   revision: z.int().nonnegative(),
-  brand,
+  brand: brand.optional(),
   customer: customerInput.optional(),
   brain: z
     .strictObject({
       account: z.string().nullable(),
       revision: z.int().nonnegative(),
+      kitRevision: z.int().nonnegative().optional(),
       notes: brain
         .pick({
           audience: true,
@@ -52,12 +53,17 @@ const input = z.strictObject({
           avoid: true,
           objections: true,
           styleNotes: true,
+          research: true,
+          researchLinks: true,
+          guideDesign: true,
         })
         .partial()
         .strict()
         .refine(
           (v) =>
-            Object.values(v).some(Boolean) && Object.values(v).every(Boolean),
+            (v.researchLinks == null || !!v.research) &&
+            Object.values(v).some(Boolean) &&
+            Object.values(v).every(Boolean),
         ),
     })
     .optional(),
@@ -77,6 +83,20 @@ export async function integrateGuide(
       error: "Check the length and format of the brand and customer fields.",
     };
   const data = parsed.data;
+  if (
+    !data.brand &&
+    (data.customer ||
+      !data.brain ||
+      Object.keys(data.brain.notes).some(
+        (k) => !["research", "researchLinks", "guideDesign"].includes(k),
+      ))
+  )
+    return { error: "Check your Brand Brain selections." };
+  if (
+    data.brain?.kitRevision != null &&
+    (!activeAccount || !data.brain.notes.guideDesign)
+  )
+    return { error: "Choose a profile and design." };
   if (data.workspaceId !== workspaceId || data.userId !== userId)
     return { error: "Your account or workspace changed. Reload the Guide." };
   if (data.brain && data.brain.account !== activeAccount)
@@ -90,21 +110,23 @@ export async function integrateGuide(
         return {
           error: "Only workspace managers can update the shared brand.",
         };
-      const [updated] = await tx
-        .update(profiles)
-        .set({ ...data.brand, revision: data.revision + 1 })
-        .where(
-          and(
-            eq(profiles.workspaceId, workspaceId),
-            eq(profiles.revision, data.revision),
-          ),
-        )
-        .returning({ revision: profiles.revision });
-      if (!updated)
-        throw new Conflict(
-          "Brand Voice changed. Reload and review it before sending again.",
-        );
-      let brainRevision: number | undefined;
+      if (data.brand) {
+        const [updated] = await tx
+          .update(profiles)
+          .set({ ...data.brand, revision: data.revision + 1 })
+          .where(
+            and(
+              eq(profiles.workspaceId, workspaceId),
+              eq(profiles.revision, data.revision),
+            ),
+          )
+          .returning({ revision: profiles.revision });
+        if (!updated)
+          throw new Conflict(
+            "Brand Voice changed. Reload and review it before sending again.",
+          );
+      }
+      let brainRevision: number | undefined, kitRevision: number | undefined;
       if (data.brain) {
         const store = brainInTransaction(
           tx,
@@ -128,13 +150,37 @@ export async function integrateGuide(
           avoid: "",
           objections: "",
           ...current.value,
+          ...(data.brain.notes.research ? { researchLinks: [] } : {}),
           ...data.brain.notes,
         });
         if (!(await store.save(merged, current.revision)))
           throw new Conflict(conflict);
         brainRevision = current.revision + 1;
+        const design = data.brain.notes.guideDesign,
+          rev = data.brain.kitRevision;
+        if (design && rev != null && activeAccount) {
+          const [paper, ink, accent] = design.palette;
+          const value = JSON.stringify({
+            ...design,
+            systemText: `Use ${design.fonts} headings and matching body type. Background ${paper}, text ${ink}. Reserve ${accent} for rules and emphasis. Use generous margins and one idea per slide.`,
+          });
+          const updated = await tx.execute<{ revision: number }>(
+            rev === 0
+              ? sql`insert into account_kits(workspace_id,brand,kit) values(${workspaceId},${activeAccount},jsonb_build_object('design',${value}::jsonb,'voice','','reader','')) on conflict do nothing returning revision`
+              : sql`update account_kits set kit=jsonb_build_object('voice','','reader','') || kit || jsonb_build_object('design',${value}::jsonb), revision=revision+1 where workspace_id=${workspaceId} and brand=${activeAccount} and revision=${rev} returning revision`,
+          );
+          kitRevision = updated.rows[0]?.revision;
+          if (!kitRevision)
+            throw new Conflict(
+              "The design changed. Reload and review it again. No changes saved.",
+            );
+        }
       }
-      const receipt = { revision: updated.revision, brainRevision };
+      const receipt = {
+        revision: data.revision + (data.brand ? 1 : 0),
+        brainRevision,
+        kitRevision,
+      };
       if (!data.customer) return { ...receipt, customer: null };
       const { name, id, revision, answers } = data.customer;
       if (!id) {
@@ -173,7 +219,7 @@ export async function integrateGuide(
             desire: answers.desire,
             tried: answers.tried || prior.answers.tried,
             language: answers.language,
-            stage: data.brand.audienceStage ?? prior.answers.stage,
+            stage: data.brand?.audienceStage ?? prior.answers.stage,
           },
         })
         .where(scope)

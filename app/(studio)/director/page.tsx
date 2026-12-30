@@ -750,6 +750,71 @@ export default async function Director({
                     </label>
                   ))}
                 </div>
+                <h3>Creator research</h3>
+                <label>
+                  Patterns to test · shared with the writer only when Brand
+                  Brain sharing is on
+                  <textarea
+                    name="research"
+                    maxLength={1800}
+                    defaultValue={brain.value?.research ?? ""}
+                  />
+                </label>
+                {!!brain.value?.researchLinks?.length && (
+                  <details>
+                    <summary>
+                      Reference posts · {brain.value.researchLinks.length}
+                    </summary>
+                    {brain.value.researchLinks.map(({ handle, url }, i) => (
+                      <p key={i}>
+                        <a
+                          href={url}
+                          className="blue"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          @{handle} ↗
+                        </a>
+                      </p>
+                    ))}
+                  </details>
+                )}
+                <Link className="blue" href="/guide#research">
+                  Research creators →
+                </Link>
+                <h3>Design reference</h3>
+                {brain.value?.guideDesign && (
+                  <div className="inset">
+                    <strong>
+                      {brain.value.guideDesign.name} ·{" "}
+                      {brain.value.guideDesign.fonts}
+                    </strong>
+                    <p>
+                      {brain.value.guideDesign.palette.map((hex, i) => (
+                        <span key={i}>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              backgroundColor: hex,
+                              width: 20,
+                              height: 20,
+                              border: "1px solid currentColor",
+                              borderRadius: 5,
+                              verticalAlign: "middle",
+                            }}
+                          />{" "}
+                          {["Paper", "Ink", "Accent"][i]} {hex}{" "}
+                        </span>
+                      ))}
+                    </p>
+                    <Link className="blue" href="/settings/design">
+                      Review active design →
+                    </Link>
+                  </div>
+                )}
+                <Link className="blue" href="/guide#visual">
+                  Build a design system →
+                </Link>
                 <h3>Your writing style</h3>
                 <Memory initial={brain.value} patterns={patterns} />
                 <h3>How Claude uses these notes</h3>

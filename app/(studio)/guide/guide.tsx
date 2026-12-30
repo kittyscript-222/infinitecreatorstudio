@@ -2,12 +2,13 @@
 import { useRef, useEffect } from "react";
 import { mountGuide } from "./builder";
 import { stageGuide } from "@/lib/guide-transfer";
-import { sendBrand } from "./save";
+import { sendBrand, researchCreators } from "./save";
 
 type Settings = {
   account: string | null;
   accountLabel: string;
   brainRevision: number;
+  kitRevision: number;
   brainSharing: boolean;
   userId: string;
   workspaceId: string;
@@ -32,6 +33,7 @@ export default function Guide({ settings }: { settings: Settings }) {
     const dispose = mountGuide(root, {
       ...initial.current,
       save: sendBrand,
+      discover: researchCreators,
       launch(
         kind: "reel" | "carousel",
         topic: string,

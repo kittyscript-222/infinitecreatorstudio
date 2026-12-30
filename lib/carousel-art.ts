@@ -236,13 +236,15 @@ export function drawArt(
         c.rotate(0.09);
         c.fillStyle = "#fff";
         c.fillRect(-112, -83, 224, 182);
-        const crop = Math.min(img.width, img.height) * 0.83;
+        const crop = Math.min(img.width / 208, img.height / 150) * 0.93;
+        const w = 208 * crop,
+          h = 150 * crop;
         c.drawImage(
           img,
-          ((img.width - crop) * focusX) / 100,
-          ((img.height - crop) * focusY) / 100,
-          crop,
-          crop,
+          ((img.width - w) * focusX) / 100,
+          ((img.height - h) * (d.style.layouts?.[i]?.focusY ?? 25)) / 100,
+          w,
+          h,
           -104,
           -75,
           208,
@@ -307,12 +309,18 @@ export function drawArt(
     position === "top" ? 0 : position === "bottom" ? 1 : dark ? 0.97 : 0.5;
   let y = top + (bottom - top - height) * placement;
   if (chat) {
+    if (!dark) {
+      c.shadowColor = "#1511212e";
+      c.shadowBlur = 48;
+      c.shadowOffsetY = 10;
+    }
     rounded(c, 86, y - 93, 908, height + 167, 58, paper);
     c.beginPath();
     c.moveTo(170, y + height + 56);
     c.quadraticCurveTo(155, y + height + 108, 90, y + height + 114);
     c.lineTo(252, y + height + 63);
     c.fill();
+    c.shadowColor = "transparent";
     for (let k = 0; k < 3; k++)
       rounded(c, 145 + k * 30, y - 56, 16, 16, 8, color);
     sticker(c, 914, y - 72, "#e8809b");

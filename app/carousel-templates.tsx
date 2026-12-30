@@ -39,19 +39,37 @@ export default function TemplatePicker({
       collections.forEach((template, k) => {
         const preview = refs.current[k];
         if (!preview) return;
-        draw(
-          canvas,
-          { ...deck, style: { ...style, template, layouts: undefined } },
-          index,
-        );
-        preview.getContext("2d")?.drawImage(canvas, 0, 0, 216, 270);
+        const ctx = preview.getContext("2d")!;
+        const sample = {
+          ...deck,
+          style: { ...style, template, layouts: undefined },
+        };
+        if (template === "Studio mix") {
+          ctx.clearRect(0, 0, 216, 270);
+          const last = lines.length - 1;
+          [0, Math.min(1, last), Math.min(2, last), last].forEach(
+            (slide, j) => {
+              draw(canvas, sample, slide);
+              ctx.drawImage(
+                canvas,
+                (j % 2) * 110,
+                Math.floor(j / 2) * 138,
+                106,
+                132,
+              );
+            },
+          );
+        } else {
+          draw(canvas, sample, index);
+          ctx.drawImage(canvas, 0, 0, 216, 270);
+        }
       });
     }, 100);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [expanded, deck, index, style]);
+  }, [expanded, deck, index, style, lines]);
   return (
     <details className="panel" onToggle={(e) => expand(e.currentTarget.open)}>
       <summary>Carousel templates · {selected}</summary>
@@ -138,8 +156,9 @@ export default function TemplatePicker({
           )}
           <small>
             For a custom headline, put it on the first of two lines or the
-            middle of three. Previews use your colors. The main canvas shows
-            your photo.
+            middle of three. Thumbnails show the type and colors. Studio mix
+            alternates photo and paper slides. Photo strip uses three crops of
+            one photo.
           </small>
           <div className="actions-inline">
             {[

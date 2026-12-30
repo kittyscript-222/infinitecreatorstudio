@@ -5163,9 +5163,9 @@ export function mountGuide(root, studioBridge) {
   const storyBeats = [
     {
       name: "Scene",
-      title: "Start inside a moment",
+      title: "Set the",
       lesson:
-        "Give people a detail they can picture. A familiar place, action or sound helps the right viewer recognize their own experience.",
+        "Choose one detail your viewer can picture, like the sound of keys hitting the counter after a long shift.",
       quiz: "Which opening puts you in the room?",
       options: [
         "Weeknight cooking used to be hard for me.",
@@ -5173,14 +5173,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 1,
       why: "The time and the badge tell us it was a long shift. We can picture the person before we hear the lesson.",
-      ask: "Where were you, and what could we see or hear?",
-      cue: "One real moment your audience would recognize…",
+      ask: "Where were you, and what did you notice?",
+      cue: "I was … when I noticed …",
     },
     {
       name: "Tension",
-      title: "Give them a reason to stay",
+      title: "Build the",
       lesson:
-        "Show what someone wants and what could get in the way. That gap gives the viewer a question to follow. Small, everyday stakes are enough.",
+        "Let the viewer see what’s at stake. Give them a reason to wonder what happens next.",
       quiz: "Which detail sets up a question?",
       options: [
         "I wanted dinner before bed, but even choosing a recipe felt like work.",
@@ -5188,14 +5188,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 0,
       why: "A list shows what’s available. Adding the obstacle makes us wonder whether dinner will happen at all.",
-      ask: "What did you want, and what stood in the way?",
+      ask: "What did you want, and what got in the way?",
       cue: "I wanted … but …",
     },
     {
       name: "Choice",
-      title: "Find the decision that changed things",
+      title: "Show the",
       lesson:
-        "A turning point gives the audience something they can try. Name one choice that responded to the obstacle. Connect it to what happened next.",
+        "Show the decision that broke the pattern. Pick one action your viewer could repeat.",
       quiz: "Which choice addresses the hard part?",
       options: [
         "I kept scrolling through recipes.",
@@ -5203,14 +5203,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 1,
       why: "The second choice takes the decision out of dinner. The viewer can repeat it with different ingredients.",
-      ask: "What did you do differently, and why?",
-      cue: "Because of that, I chose to…",
+      ask: "What did you decide to do differently?",
+      cue: "Instead of … I decided to …",
     },
     {
       name: "Result",
-      title: "Pay off the opening question",
+      title: "Reveal the",
       lesson:
-        "Return to the scene and show what actually changed. A small, observable outcome earns trust. A setback works too, if you explain what it revealed.",
+        "Return to the opening scene. A visible change or an honest setback makes the ending believable.",
       quiz: "Which ending answers the dinner question?",
       options: [
         "I sat down with hot pesto rice. One pan was in the sink.",
@@ -5218,14 +5218,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 0,
       why: "Seeing the meal resolves the tension. It tells us what happened once without promising everyone the same result.",
-      ask: "What happened that someone could verify?",
-      cue: "The visible result or the honest setback…",
+      ask: "What changed after that choice?",
+      cue: "The first sign was …",
     },
     {
       name: "Takeaway",
-      title: "Hand the story to your viewer",
+      title: "Give them a",
       lesson:
-        "Give the viewer a way to use the lesson in their own situation. Choose one action that fits their constraints. Make it easy to tell whether it helped.",
+        "Give your viewer one small action that fits their situation and a way to see if it worked.",
       quiz: "Which takeaway could a tired cook use tonight?",
       options: [
         "Try harder to plan ahead next week.",
@@ -5233,8 +5233,8 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 1,
       why: "A single decision fits the energy the viewer has left. They can immediately check if they have a dinner plan.",
-      ask: "What can your viewer try, and how will they know it helped?",
-      cue: "One step they can take when this happens to them…",
+      ask: "What can someone try today?",
+      cue: "Next time you … try …",
     },
   ];
   function narrative() {
@@ -5286,31 +5286,97 @@ export function mountGuide(root, studioBridge) {
       ${storyBeats.map(({ name }, k) => button(`<span>${d.values[k]?.trim() ? icon("check", 15) : k + 1}</span>${name}`, "arcstep-" + k, "", `style="left:${stops[k][0]}%;top:${stops[k][1]}%" ${d.pick === k ? 'aria-current="step"' : ""}`)).join("")}
     </div>
     <div class="arc-outline">${storyBeats.map(({ name }, k) => button(`<b>${name}</b><span>${escapeText(d.values[k]?.trim() || "Add note")}</span>${icon("write", 15)}`, "arcstep-" + k, "by-lessonrow", d.pick === k ? 'aria-current="step"' : "")).join("")}</div>
-    ${d.pick < 5 && beatCount(d) === 5 ? smallCT("Review story brief", "arcstep-5") : ""}`;
+    ${d.pick < 5 && beatCount(d) === 5 ? smallCT("Review brief", "arcstep-5") : ""}`;
+  }
+  function arcDestination(d) {
+    // Skip filled beats, including when returning to edit from review.
+    for (let n = 1; n < storyBeats.length; n++) {
+      const k = (d.pick + n) % storyBeats.length;
+      if (!d.values[k]?.trim()) return k;
+    }
+    return storyBeats.length;
+  }
+  const arcSlate = `<svg class="arc-slate" viewBox="0 0 114 98" aria-hidden="true">
+  <circle cx="58" cy="51" r="39" fill="#c9afff"/>
+  <g transform="rotate(9 55 50)" stroke="#1b1920" stroke-width="2.5" stroke-linejoin="round">
+    <rect x="22" y="40" width="65" height="44" rx="5" fill="#26232d" stroke="#fffcf6" stroke-width="6"/>
+    <path fill="#26232d" d="M22 40h65v40q0 4-4 4H26q-4 0-4-4z"/>
+    <g fill="#fffaf2" stroke="none">
+      <path d="M25 42h11l-6 9h-8zm21 0h11l-6 9H40zm21 0h11l-6 9H61z"/>
+      <path d="M30 60h49m-49 8h49M45 68v9m20-9v9" stroke="#fffaf2" stroke-width="2"/>
+    </g>
+    <g transform="rotate(-24 22 40)">
+      <rect x="22" y="28" width="65" height="12" rx="2" fill="#24222a" stroke="#fffcf6" stroke-width="5"/>
+      <path fill="#fffaf2" stroke="none" d="M25 30h10l6 8H31zm20 0h10l6 8H51zm20 0h10l6 8H71z"/>
+    </g>
+    <circle cx="24" cy="41" r="5" fill="#ff693f"/>
+  </g>
+  <path d="M94 10q0 17 15 17-15 0-15 18 0-18-15-18 15 0 15-17" fill="#ff784c" stroke="#201d22" stroke-width="2"/>
+  <path d="M12 50V36m-7 7h14" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+</svg>`;
+  function arcSource() {
+    const story = activeAnswer(2).trim();
+    if (story.length <= 250) return story;
+    const sample = story.slice(0, 250);
+    const end = sample.search(/[.!?]\s+[^.!?]*$/);
+    return end >= 0 ? sample.slice(0, end + 1) : sample.replace(/\s+\S*$/, "");
+  }
+  function arcFeedback(beat, choice) {
+    return choice != null
+      ? `<p><b>${choice === beat.best ? "Why it works" : "Compare with " + (beat.best ? "B" : "A")}</b> · ${beat.why}</p>`
+      : "";
   }
   function beatPractice(d) {
     const i = d.pick,
       beat = storyBeats[i],
-      choice = d.answers[i];
+      choice = d.answers[i],
+      text = d.values[i] || "";
     const context =
       i === 0
-        ? activeAnswer(2)
+        ? arcSource()
         : i === 1
           ? activeAnswer(8)
           : i === 4
             ? activeAnswer(4)
             : "";
-    return `${meta("Step " + num(i + 1) + " of 05 · " + beat.name)}
-    <h2>${beat.title}</h2><p>${beat.lesson}</p>
-    <div class="arc-quiz"><small>Practice with Maya’s story</small>
-      <h3>${beat.quiz}</h3>
-      ${beat.options.map((option, k) => button(`<span>${k ? "B" : "A"}</span>${option}`, "arcanswer-" + k, "by-choice", `aria-pressed="${choice === k}"`)).join("")}
-      <div role="status">${choice != null ? `<p><b>${choice === beat.best ? "Why it works" : "Compare with " + (beat.best ? "B" : "A")}</b> · ${beat.why}</p>` : ""}</div>
+    const next = storyBeats[arcDestination(d)];
+    return `<div class="arc-heading">
+      <div>
+        <div class="arc-steps">Step ${num(i + 1)} of 05
+          <div>${storyBeats.map(({ name }, k) => button("", "arcstep-" + k, "", `aria-label="Go to ${name}" title="${name}" ${i === k ? 'aria-current="step"' : d.values[k]?.trim() ? "data-filled" : ""}`)).join("")}</div>
+        </div>
+        <h2>${beat.title} <em>${beat.name.toLowerCase()}</em></h2>
+      </div>${arcSlate}
     </div>
-    ${context ? `<div class="position-context"><b>${i === 0 ? "From your brand story" : i === 1 ? "Your audience’s obstacle" : "Your ideal viewer"}</b>${escapeText(briefAnswer(context, 200))}</div>` : ""}
-    <label class="by-field">${beat.ask}<textarea rows="3" maxlength="250" data-arc="${i}" placeholder="${beat.cue}">${escapeText(d.values[i])}</textarea></label>
-    <small>Use notes in your own words. Omit private details and get permission for anyone else’s story.</small>
-    <div class="by-actions">${primary(i === 4 ? "Review story brief" : "Next · " + storyBeats[i + 1].name, "arcnext")}${i > 0 ? prev("Back", "arcstep-" + (i - 1)) : ""}</div>`;
+    <p>${beat.lesson}</p>
+    ${
+      context
+        ? `<div class="arc-source">
+      <div>${icon("book", 16)}${i === 0 ? "Your brand story" : i === 1 ? "Your audience’s obstacle" : "Your ideal viewer"}
+        ${i === 0 ? button("Use text" + icon("plus", 14), "arcuse", "", text.trim() ? "hidden" : "") : ""}
+      </div>
+      <p>${escapeText(briefAnswer(context, 250))}</p>
+    </div>`
+        : ""
+    }
+    <label class="by-field" for="arc-note">${beat.ask}</label>
+    <div class="arc-editor">
+      <textarea id="arc-note" rows="3" maxlength="250" data-arc="${i}" placeholder="${beat.cue}" aria-describedby="arc-hint">${escapeText(text)}</textarea>
+      <div class="by-between"><small id="arc-hint">${icon(text.trim() ? "check" : "write", 14)} ${text.trim() ? "Added to your arc" : "One or two sentences"}</small><small data-limit>${text.length} / 250</small></div>
+    </div>
+    <small role="status" class="bm-error"></small>
+    <div class="by-actions">
+      ${i > 0 ? prev("Back", "arcstep-" + (i - 1)) : "<small>Use your own words and leave out private details.</small>"}
+      ${primary(next ? "Next · " + next.name : "Review brief", "arcnext")}
+    </div>
+    <details class="arc-practice">
+      <summary>${extra(0, "by-portrait")}Practice with Maya ${icon("down", 18)}</summary>
+      <div class="arc-quiz">
+        <h3>${beat.quiz}</h3>
+        ${beat.options.map((option, k) => button(`<span>${k ? "B" : "A"}</span>${option}`, "arcanswer-" + k, "by-choice", `aria-pressed="${choice === k}"`)).join("")}
+        <div role="status">${arcFeedback(beat, choice)}</div>
+      </div>
+    </details>`;
   }
   function arcReview(d) {
     const missing = storyBeats.findIndex((_, k) => !d.values[k]?.trim());
@@ -5345,7 +5411,7 @@ export function mountGuide(root, studioBridge) {
       <p>Build a story around one decision. Show what changed and why it matters to your viewer.</p>
     </div>${pic(3, "by-wide")}</div>
     <div class="arc-layout">
-      <section class="by-sheet st-main">${d.pick === 5 ? arcReview(d) : beatPractice(d)}<small role="status" class="bm-error"></small></section>
+      <section class="by-sheet st-main">${d.pick === 5 ? arcReview(d) : beatPractice(d)}${d.pick === 5 ? '<small role="status" class="bm-error"></small>' : ""}</section>
       <aside><nav class="by-sheet" aria-label="Your story outline">${arcMap(d)}</nav>
         ${d.pick === 0 ? `<details class="by-sheet"><summary>Where can I find a story?</summary><p>Think of a small mistake, a time you changed your mind or something you wish you’d known sooner. Pick one scene from your own experience.</p>${smallCT("Explore your hero’s journey", "story-0")}</details>` : ""}
       </aside>
@@ -5356,6 +5422,16 @@ export function mountGuide(root, studioBridge) {
   function arcInput(el) {
     const d = narrative();
     d.values[d.pick] = el.value;
+    const filled = !!el.value.trim(),
+      use = page.querySelector('[data-go="arcuse"]');
+    if (use) use.hidden = filled;
+    page.querySelector("[data-limit]").textContent = el.value.length + " / 250";
+    page.querySelector("#arc-hint").innerHTML =
+      icon(filled ? "check" : "write", 14) +
+      (filled ? " Added to your arc" : " One or two sentences");
+    page
+      .querySelector(".arc-steps [aria-current]")
+      .toggleAttribute("data-filled", filled);
     delete unitState().done[storyModule];
     page.querySelector('.arc nav[aria-label="Your story outline"]').innerHTML =
       arcMap(d);
@@ -5366,14 +5442,35 @@ export function mountGuide(root, studioBridge) {
     const d = narrative(),
       note = page.querySelector(".arc .bm-error");
     if (action === "arcstep") d.pick = i;
-    if (action === "arcanswer") d.answers[d.pick] = i;
+    if (action === "arcuse") {
+      const field = page.querySelector("[data-arc]"),
+        source = arcSource();
+      if (d.pick !== 0 || field.value.trim() || source.length > field.maxLength)
+        return;
+      field.value = source;
+      arcInput(field);
+      store();
+      field.focus();
+      return;
+    }
+    if (action === "arcanswer") {
+      d.answers[d.pick] = i;
+      const quiz = el.closest(".arc-quiz"),
+        beat = storyBeats[d.pick];
+      quiz
+        .querySelectorAll("button")
+        .forEach((b) => b.setAttribute("aria-pressed", b === el));
+      quiz.querySelector("[role=status]").innerHTML = arcFeedback(beat, i);
+      store();
+      return;
+    }
     if (action === "arcnext") {
       if (!d.values[d.pick]?.trim()) {
         note.textContent = "Add your own note to continue.";
         page.querySelector("[data-arc]").focus();
         return;
       }
-      d.pick++;
+      d.pick = arcDestination(d);
     }
     if (action === "arcformat" && i !== d.format) {
       d.format = i;
@@ -5406,19 +5503,21 @@ export function mountGuide(root, studioBridge) {
     }
     store();
     render();
-    if (action === "arcanswer" || action === "arcformat") {
+    if (action === "arcformat") {
       page
         .querySelector('[data-go="' + el.dataset.go + '"]')
         .focus({ preventScroll: true });
-      if (action === "arcanswer")
-        say(page.querySelector(".arc-quiz p").innerText);
     } else {
       const title = page.querySelector(".arc .st-main h2");
-      if (
-        title.getBoundingClientRect().top < 0 ||
-        title.getBoundingClientRect().top > window.innerHeight / 2
-      )
-        title.scrollIntoView({ block: "center" });
+      const panel = title.closest("section"),
+        top = panel.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight * 0.3)
+        panel.scrollIntoView({ block: "start" });
+      const field = page.querySelector("[data-arc]");
+      title.tabIndex = -1;
+      (field && matchMedia("(pointer:fine)").matches ? field : title).focus({
+        preventScroll: true,
+      });
       say(title.textContent);
     }
   }

@@ -6028,6 +6028,254 @@
   }
 }
 
+#icg-studio .by-shell .arc-layout {
+  --iris: light-dark(#67449b, #d6bcff);
+  & .st-main:has(.arc-heading) {
+    align-self: start;
+    padding: clamp(22px, 2.5cqw, 34px);
+  }
+  & .arc-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  & .st-main {
+    scroll-margin-top: 16px;
+  }
+  & .arc-slate {
+    width: clamp(68px, 8cqw, 98px);
+    height: auto;
+    transform: rotate(-5deg);
+  }
+  & .arc-steps,
+  & .arc-steps div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  & .arc-steps {
+    color: var(--iris);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    font-weight: 730;
+    text-transform: uppercase;
+  }
+  & .arc-steps div {
+    gap: 0;
+  }
+  & .arc-steps button {
+    width: 25px;
+    height: 26px;
+    padding: 0 2px;
+  }
+  & .arc-steps button::before {
+    content: "";
+    width: 100%;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--line);
+  }
+  & .arc-steps button[data-filled]::before {
+    background: var(--ok);
+  }
+  & .arc-steps button:is(:hover, [aria-current])::before {
+    background: var(--iris);
+  }
+  & .arc-heading h2 {
+    margin: 7px 0 4px;
+    font-size: clamp(31px, 3.1cqw, 42px);
+  }
+  & .arc-heading h2 em {
+    color: var(--iris);
+    margin: 0;
+  }
+  & .arc-heading + p {
+    margin: 10px 0 20px;
+    font-size: 16px;
+  }
+  & .arc-source {
+    background: light-dark(#f5f0ff, #35303f);
+    padding: 12px 16px 15px;
+    border-radius: 14px;
+  }
+  & .arc-source > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    color: var(--iris);
+    font-size: 14px;
+    font-weight: 700;
+    min-height: 30px;
+  }
+  & .arc-source button {
+    font-size: 13px;
+    margin-left: auto;
+    gap: 4px;
+    border-radius: 20px;
+    padding: 6px 10px;
+    background: light-dark(#e8ddfa, #4b405d);
+  }
+  & .arc-source button:hover {
+    background: var(--iris);
+    color: var(--paper);
+  }
+  & .arc-source p {
+    font-size: 15px;
+    line-height: 1.5;
+    margin-top: 5px;
+    color: var(--ink);
+  }
+  & .st-main label[for="arc-note"] {
+    font-size: 17px;
+    letter-spacing: -0.025em;
+    font-weight: 660;
+    margin-bottom: 10px;
+  }
+  & .arc-editor {
+    background: var(--paper);
+    border-radius: 14px;
+    border: 1px solid var(--line);
+  }
+  & .arc-editor:focus-within {
+    border-color: var(--iris);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--iris) 14%, transparent);
+  }
+  & .arc-editor textarea {
+    border: none;
+    outline: none;
+    background: none;
+    margin: 0;
+    min-height: 86px;
+    padding: 14px 16px 0;
+    resize: vertical;
+  }
+  & .arc-editor textarea::placeholder {
+    color: var(--muted);
+  }
+  & .arc-editor .by-between {
+    padding: 8px 16px 12px;
+    gap: 8px;
+  }
+  & .arc-editor small {
+    font-size: 13px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  & [data-limit] {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  & .arc-editor:has(textarea:not(:placeholder-shown)) #arc-hint {
+    color: var(--ok);
+  }
+  & .arc-heading ~ .by-actions {
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+  }
+  & .arc-heading ~ .by-actions small {
+    font-size: 13px;
+    max-width: 26ch;
+  }
+  & .arc-heading ~ .by-actions .by-primary {
+    margin-left: auto;
+  }
+  & .arc-practice {
+    border-top: 1px solid var(--line);
+    margin-top: 22px;
+    padding-top: 16px;
+  }
+  & .arc-practice summary {
+    display: flex;
+    gap: 11px;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 600;
+    list-style: none;
+  }
+  & .arc-practice summary::-webkit-details-marker {
+    display: none;
+  }
+  & .arc-practice .by-portrait {
+    width: 32px;
+    height: 32px;
+    flex: none;
+  }
+  & .arc-practice summary svg {
+    margin-left: auto;
+  }
+  & .arc-practice[open] summary svg {
+    transform: rotate(180deg);
+  }
+  & .arc-quiz {
+    margin-bottom: 0;
+  }
+  & .arc-quiz .by-choice[aria-pressed="true"] {
+    background: var(--light);
+  }
+  @container icg (max-width:510px) or (811px <= width <= 990px) {
+    & .arc-steps {
+      gap: 4px;
+      font-size: 11px;
+    }
+    & .arc-steps button {
+      width: 24px;
+    }
+    & .arc-heading ~ .by-actions small {
+      max-width: none;
+    }
+    & .arc-heading ~ .by-actions .by-primary {
+      padding-inline: 16px;
+    }
+    & .arc-heading ~ .by-actions small + button {
+      width: 100%;
+    }
+    & .arc-source > div {
+      font-size: 13px;
+    }
+    & .arc-heading + p {
+      font-size: 15px;
+    }
+  }
+  @container icg (max-width:410px) {
+    & .st-main:has(.arc-heading) {
+      padding: 17px;
+    }
+    & .arc-heading {
+      position: relative;
+    }
+    & .arc-steps button {
+      width: clamp(19px, 6cqw, 24px);
+    }
+    & .arc-slate {
+      position: absolute;
+      right: 0;
+      top: -5px;
+      width: 54px;
+    }
+    & .arc-heading h2 {
+      font-size: 28px;
+      margin-top: 17px;
+    }
+    & .arc-source {
+      padding: 10px 12px 12px;
+    }
+    & .arc-source button {
+      padding: 7px 9px;
+    }
+    & .arc-editor .by-between {
+      padding-inline: 11px;
+    }
+    & .arc-editor small {
+      font-size: 12px;
+    }
+  }
+}
+
 #icg-studio .by-shell {
   & .sales .position-hero {
     background: linear-gradient(108deg, #ffecaf, #ffceae 67%);

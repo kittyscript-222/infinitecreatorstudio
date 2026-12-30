@@ -6,6 +6,7 @@ const transfer = z.object({
   kind: z.enum(["carousel", "reel"]),
   topic: z.string().trim().min(2).max(1800),
   intent: z.enum(["Grow", "Brand"]),
+  avatarId: z.uuid().optional(),
   expires: z.number(),
 });
 type Scope = { workspaceId: string; userId: string; account: string | null };
@@ -16,6 +17,7 @@ export function stageGuide(
   kind: "carousel" | "reel",
   topic: string,
   intent: "Grow" | "Brand",
+  avatarId?: string,
 ) {
   const data = transfer.parse({
     workspaceId: scope.workspaceId,
@@ -24,6 +26,7 @@ export function stageGuide(
     kind,
     topic,
     intent,
+    avatarId,
     expires: Date.now() + 300000,
   });
   storage.setItem(entry, JSON.stringify(data));
@@ -43,5 +46,9 @@ export function takeGuide(storage: Storage, scope: Scope, kind: string) {
     data.expires <= Date.now()
   )
     return;
-  return { topic: data.topic, intent: data.intent };
+  return {
+    topic: data.topic,
+    intent: data.intent,
+    ...(data.avatarId ? { avatarId: data.avatarId } : {}),
+  };
 }

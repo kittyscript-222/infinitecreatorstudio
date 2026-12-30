@@ -4,13 +4,16 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Activity } from "../director-plan";
 import { records } from "../intelligence";
-import { scopedDb } from "./scoped";
+import { scopedDb, type Tx } from "./scoped";
 import { limits } from "./tier";
 
 // Reserved keys cannot collide with connected UUIDs or manual: handles.
 // Reuse the manager-only, revisioned account kit store without changing design kits.
-export function intelligence(user: string, id: string, account?: string) {
-  const { run } = scopedDb(user, id);
+function recordsFor(
+  run: ReturnType<typeof scopedDb>["run"],
+  id: string,
+  account?: string,
+) {
   const key = (kind: keyof typeof records) =>
     "studio/" + kind + "/" + (account ?? "all");
   function table<K extends keyof typeof records>(kind: K, brand = key(kind)) {
@@ -59,6 +62,21 @@ export function intelligence(user: string, id: string, account?: string) {
         }),
     };
   }
+  return table;
+}
+
+// Allow a Guide import to share the Brand Voice and customer transaction.
+export function brainInTransaction(
+  tx: Tx,
+  role: string,
+  id: string,
+  account?: string,
+) {
+  return recordsFor((fn) => fn(tx, role), id, account)("brain");
+}
+export function intelligence(user: string, id: string, account?: string) {
+  const { run } = scopedDb(user, id);
+  const table = recordsFor(run, id, account);
   return {
     forecastLog: table("forecastLog"),
     taste: table("taste"),

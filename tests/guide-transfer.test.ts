@@ -38,6 +38,9 @@ test("a brief belongs to one Studio editor, in one account, for one use", () => 
     );
     assert.equal(takeGuide(storage, scope, "reel"), undefined);
   }
+  const avatarId = randomUUID();
+  stageGuide(storage, scope, "carousel", "Ingredients", "Brand", avatarId);
+  assert.equal(takeGuide(storage, scope, "carousel")?.avatarId, avatarId);
   assert.throws(() =>
     stageGuide(storage, scope, "reel", " ".repeat(5), "Grow"),
   );

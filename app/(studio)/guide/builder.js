@@ -1003,7 +1003,7 @@ export function mountGuide(root, studioBridge) {
     <div class="trail-data">${igLink()}${button(icon("trophy", 20) + rewards() + " / 6 badges", "badges", "by-light trophy-btn")}${ring()}</div></div>
     <div class="ig-mobile">${igLink("Instagram Lab · 12 challenges")}</div>
     <div class="trail-layout">${mapAndDetail()}</div>
-    ${brandShortcut()}${courseLink()}${toolsRow()}
+    ${brandShortcut()}${brainLink()}${courseLink()}${toolsRow()}
     <div class="trail-foot">${data.profile === "demo" ? `<span>Exploring Maya’s sample journey</span>${data.learner ? smallCT("Resume my journey", "learner") : ""}` : `<span>${escapeText(member().name)}’s journey</span>${smallCT("See my workbook", "workbook")}`}</div>`;
   }
   function mapAndDetail() {
@@ -2080,7 +2080,14 @@ export function mountGuide(root, studioBridge) {
     const b = model(),
       old = b.a[i] || "",
       before = b.kind[i] || "idea";
-    if (text !== old || before !== tag || reason) {
+    if (
+      text !== old ||
+      before !== tag ||
+      reason ||
+      (Object.values(avatarKeys).includes(i) &&
+        b.forAudience?.[i] !== undefined &&
+        b.forAudience[i] !== b.a[4])
+    ) {
       if (i === 4 && text !== old) {
         if (old && !member().planOwner) member().planOwner = old;
         b.forAudience ??= {};
@@ -2244,9 +2251,9 @@ export function mountGuide(root, studioBridge) {
   </div></div>
   ${sample ? '<div class="bm-sample">Sample profile · Explore Maya’s answers or start your own.</div>' : ""}
   ${b.notice ? `<div class="bm-notice" role="status">${check}${escapeText(b.notice)} ${smallCT("View change", "history")}${brandConnections() ? smallCT("Check what changed", "statement") : ""}</div>` : ""}
-  <div class="bm-pair">${identityCard()}${brandCoach()}</div>${brandCount() === 28 ? handoffPanel() : ""}
+  <div class="bm-pair">${identityCard()}${brandCoach()}</div>${brainLink()}
   <div class="bm-section"><h2>Brand foundations</h2>${smallCT("Customer avatar", "lesson-0")}</div>
-  ${brandTiles()}${courseLink()}${brandCount() === 28 ? "" : handoffPanel()}
+  ${brandTiles()}${courseLink()}
   <div class="bm-section"><h2>How my brand is evolving</h2>${smallCT("Full history", "history")}</div>
   ${b.log.length ? brandChange(b.log[0], 0, false) : "<p>Save your first answer to start your timeline.</p>"}`;
   }
@@ -2364,10 +2371,12 @@ export function mountGuide(root, studioBridge) {
     ],
   ];
   function shapeAnswer(i) {
+    const brainEdit = data.view.startsWith("brainedit-");
     const b = model(),
       q = questions[i],
       k = qGroup(i),
-      current = b.draft[i] ?? b.a[i] ?? "",
+      current =
+        b.draft[i] ?? (brainEdit ? brainStatus().answers[i] : b.a[i]) ?? "",
       options = candidates(i);
     const tone =
       i === 16
@@ -2398,7 +2407,7 @@ export function mountGuide(root, studioBridge) {
     const linked = [q[3], 4, 8, 12]
       .filter((v, j, r) => v != null && b.a[v] && v !== i && r.indexOf(v) === j)
       .slice(0, 3);
-    return `${prev("My brand", "brand")}
+    return `${brainEdit ? prev("Brand Brain", "brain") : prev("My brand", "brand")}
   <div class="by-two bm-editor">
     <section>${meta(brandAreas[k][0] + " · " + num((i % 4) + 1) + " of 04")}
     <h1>${coachQuestion(i)}</h1><p class="by-lead">${q[2]}</p>
@@ -2407,7 +2416,7 @@ export function mountGuide(root, studioBridge) {
     ${i === 4 ? avatarPanel(current, false) : ""}
     <div class="bm-pills">${["Working idea", "Firsthand evidence"].map((x, j) => button(x, "bkind-" + j, "", `aria-pressed="${(b.status[i] || b.kind[i] || "idea") === (j ? "observed" : "idea")}"`)).join("")}</div>
     <label class="by-field">What led to this answer? (optional)<textarea rows="2" data-bwhy="${i}" maxlength="300" placeholder="A conversation, a test or a change in direction…">${escapeText(b.why[i] || "")}</textarea></label>
-    <div class="bm-buttons">${primary(b.a[i] ? "Save changes" : "Add to brand", "bsave-" + i, "check")}${smallCT("All prompts", "questions")}</div>
+    <div class="bm-buttons">${primary(brainEdit ? "Save to Brand Brain" : b.a[i] ? "Save changes" : "Add to brand", "bsave-" + i, "check")}${smallCT("All prompts", "questions")}</div>
     ${data.profile !== "demo" ? button(icon("sparkle", 17) + " Work through this in ChatGPT", "coedit-" + i, "by-link bm-assist") : ""}
     <small class="bm-error" role="status"></small></section>
     <aside><section class="by-sheet bm-build">${meta(icon("sparkle") + " Build it together")}<h2>Start with two details</h2>
@@ -2519,7 +2528,7 @@ export function mountGuide(root, studioBridge) {
       ${primary(review ? "Review " + questions[review.target][0].toLowerCase() : missing != null ? "Answer this" : "Review my evidence", "shape-" + (review?.target ?? missing ?? 15))}${review ? button("Still fits my brand", "bkeep", "by-link bm-assist") : ""}</section>
       <section class="by-sheet bm-source"><h3>Plan with ChatGPT</h3><p>${data.profile === "demo" ? "Maya’s sample brand stays out of prompts. Start your own profile to include your answers." : "Review your answers before you share them. Choose the brand profile option on the next screen."}</p>
       ${data.profile === "demo" ? smallCT(data.learner ? "Open my profile" : "Start my own", data.learner ? "learnerbrand" : "signup") : smallCT("Review strategy prompt", "prompt-1")}</section>
-      ${handoffPanel()}${smallCT("See brand evolution", "history")}</aside></div>`;
+      ${brainLink()}${brainStatus().open.length ? handoffPanel() : ""}${smallCT("See brand evolution", "history")}</aside></div>`;
   }
   function brandConnections() {
     const b = model();
@@ -2619,6 +2628,7 @@ export function mountGuide(root, studioBridge) {
       );
       if (b.parts) delete b.parts[i];
       b.cursor = nextBrand();
+      if (data.view.startsWith("brainedit-")) return go("brain");
       go("brand");
       if (b.version !== version) {
         b.notice = questions[i][0] + " updated · " + briefAnswer(text, 95);
@@ -4581,6 +4591,183 @@ export function mountGuide(root, studioBridge) {
     ${member().done[i] ? button("Continue · " + label + icon("arrow", 16), following < 0 ? "workbook" : "lesson-" + following, "by-link") : "<strong>Up next · " + label + "</strong>"}</div>`;
   }
 
+  // The checklist uses approved answers for the current audience, never workbook drafts.
+  const brainGroups = [
+    ["Positioning", 0, [4, 8, 12]],
+    ["Messaging", 2, [24, 16]],
+    ["Creator fundamentals", 3, [0, 20, 21]],
+  ];
+  const brainLabels = {
+    4: "Audience",
+    8: "Problem",
+    12: "Method",
+    24: "Promise",
+    16: "Voice",
+    0: "Identity",
+    20: "Pillars",
+    21: "Formats",
+  };
+  function brainAvatar() {
+    const a = member().avatar;
+    return a && a.who === model().a[4] ? [a.name, a.stage].join("|") : "";
+  }
+  function brainStatus() {
+    const a = model().a,
+      p = audienceProfile(),
+      receipt = member().brainReceipt;
+    const answers = {
+      ...a,
+      8:
+        p.problem === a[8] &&
+        (!model().forAudience?.[8] || model().forAudience[8] === a[4])
+          ? p.problem
+          : "",
+      12: p.method,
+      20: a[20]
+        ?.split(/[•\n]+/)
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .join(" • "),
+    };
+    const ids = brainGroups.flatMap((g) => g[2]),
+      open = ids.filter((i) => !answers[i]?.trim());
+    const current =
+      !!receipt &&
+      !open.length &&
+      receipt.version === model().version &&
+      receipt.avatar === brainAvatar() &&
+      (studioBridge
+        ? receipt.account === studioBridge.account &&
+          receipt.voice === studioBridge.revision &&
+          receipt.brain === studioBridge.brainRevision &&
+          (!receipt.customer ||
+            studioBridge.profiles.some(
+              (x) =>
+                x.id === receipt.customer.id &&
+                x.revision === receipt.customer.revision,
+            ))
+        : data.profile === "demo" && receipt.sample);
+    return {
+      answers,
+      open,
+      count: ids.length - open.length,
+      total: ids.length,
+      current,
+    };
+  }
+  function brainNotes() {
+    const a = model().a,
+      p = audienceProfile();
+    const rows = [
+      ["audience", [4], p.who],
+      ["language", [7], p.language],
+      ["stories", [2], a[2]],
+      ["beliefs", [3, 19], [a[3], a[19]].filter(Boolean).join("\n")],
+      ["avoid", [17], a[17]],
+      ["objections", [11], p.concern],
+      ["styleNotes", [16, 21], [a[16], a[21]].filter(Boolean).join("\n")],
+    ].filter(([, , v]) => v?.trim());
+    return {
+      notes: Object.fromEntries(rows.map(([k, , v]) => [k, v])),
+      long: rows.find(([, , v]) => v.length > 500),
+    };
+  }
+  function brainLink() {
+    const { open, count, total, current } = brainStatus();
+    const action = current
+      ? "Choose a format in Studio"
+      : open.length
+        ? "Next · " + questions[open[0]][0]
+        : "Ready to import into Infinite Creator Studio";
+    return button(
+      `${pic(0, "thumb")}<span><b>Brand Brain · ${count} of ${total} essentials</b><small>${action}</small></span>${icon("arrow", 19)}`,
+      "brain",
+      "by-mini brain-link",
+    );
+  }
+  function brainPage() {
+    const { open, count, total, current, answers } = brainStatus(),
+      demo = data.profile === "demo",
+      next = open[0];
+    const ready = !open.length,
+      imported = current && !demo;
+    return `<div class="brain">
+    <div class="pl-nav">${prev("My brand", "brand")}${demo ? button(data.learner ? "My own profile" : "Start my own", data.learner ? "learnerbrand" : "signup", "by-link") : smallCT("My brand brief", "statement")}</div>
+    <div class="brain-heading"><div>${meta(escapeText(creatorName()) + " · " + (demo ? "Sample profile" : "Brand version " + model().version))}
+      <h1>Your Brand <em>Brain${underline}</em></h1></div>
+      <div class="by-progress"><span class="by-donut" style="--portion:${Math.round((count / total) * 100)}%"><b>${Math.round((count / total) * 100)}%</b></span><span class="by-donuttxt">${count} of ${total} essentials<small>${imported ? "Imported into Studio" : ready ? "Ready for Studio" : "In progress"}</small></span></div>
+    </div>
+    <section class="brain-launch by-hero">
+      <div>${meta(infinity + " Infinite Creator Studio")}
+      <h2>${current ? (demo ? "Preview your next step" : "Brand Brain imported") : ready ? (member().brainReceipt ? "Update your Brand Brain" : "Import your Brand Brain") : "Next · " + questions[next][0]}</h2>
+      <p>${current ? (demo ? "Try the next step with sample answers. Nothing has been sent to Studio." : "Your brand is saved. Choose a format and review your brief in Studio before generating.") : ready ? "Bring your audience, voice and content pillars into Studio to generate Reels and carousels." : escapeText(coachQuestion(next))}</p>
+      </div>
+      <div class="brain-controls">${
+        current
+          ? `<div>${primary("Reel", "brainformat-0", "film")}${primary("Carousel", "brainformat-1", "stack")}</div>${imported ? '<a href="/director#brain">View in Studio ↗</a>' : smallCT("Back to import preview", "brainreset")}`
+          : !ready
+            ? primary("Continue building", "brainanswer-" + next)
+            : demo
+              ? primary("Preview import", "brainpreview")
+              : studioBridge
+                ? primary("Review import", "brainreview")
+                : primary("Move to Studio", "brainreview")
+      }
+      </div>
+    </section>
+    ${!studioBridge && demo && !current ? '<small class="brain-foot">Preview with Maya’s sample brand. Start your own profile to import your answers.</small>' : ""}
+    ${studioBridge && !brandCount() ? `<section class="av-sync">${transferKit()}<p role="status"></p></section>` : ""}
+    ${imported ? `<p class="brain-foot">${studioBridge.brainSharing ? "Claude can use your Brand Brain notes." : "Turn on Brand Brain sharing in Studio to use these notes in Claude drafts."} <a href="/director#brain">Review sharing settings</a></p>` : ""}
+    <div class="brain-cards">${brainGroups
+      .map(([title, art, ids], k) => {
+        const done = ids.filter((i) => !open.includes(i)).length;
+        return `<section class="brain-group">${pic(art, "by-wide")}<div>${meta("0" + (k + 1) + " · " + done + " of " + ids.length + " complete" + (done === ids.length ? check : ""))}
+      <h2>${title}</h2>
+      ${ids.map((i) => button(`<span><b>${brainLabels[i]}</b><small>${escapeText(briefAnswer(answers[i], 135) || "Add " + questions[i][0].toLowerCase())}</small></span>${icon(answers[i] ? "write" : "plus", 15)}`, "brainanswer-" + i, "brain-row" + (i === next ? " missing" : ""))).join("")}
+      </div></section>`;
+      })
+      .join("")}</div>
+  </div>`;
+  }
+  function brainReview() {
+    const { open } = brainStatus();
+    if (open.length) return brainPage();
+    const { notes, long } = brainNotes(),
+      demo = data.profile === "demo";
+    return `<div class="brain">${prev("Brand Brain", "brain")}<h1>Review your <em>import${underline}</em></h1>
+  <div class="pl-grid brain-review">
+    <section class="by-sheet av-sync">${meta(icon("sparkle", 17) + " Brand Brain")}
+    <h3>${escapeText(studioBridge?.accountLabel || creatorName())}</h3>
+    <p>${studioBridge ? "These notes replace matching fields for this Studio profile. Your Claude sharing setting stays " + (studioBridge.brainSharing ? "on." : "off.") : "Your notes guide Claude drafts when Brand Brain sharing is on."}</p>
+    <dl>${Object.entries(notes)
+      .map(([k, v]) => `<dt>${readableKey(k)}</dt><dd>${escapeText(v)}</dd>`)
+      .join("")}</dl>
+    ${long ? `<p>Shorten ${readableKey(long[0])} to 500 characters. Currently ${long[2].length}.</p>${long[1].map((i) => smallCT("Edit " + questions[i][0], "brainanswer-" + i)).join("")}` : ""}
+    </section>
+    <aside>${handoffPanel(true)}
+    ${demo ? `<p>Sample only. This preview stays in the Guide.</p>${primary("Try sample import", "braintrial")}` : ""}
+    </aside>
+  </div></div>`;
+  }
+  function brainAction(action, i) {
+    if (action === "brainanswer") return go("brainedit-" + i);
+    if (action === "brainpreview") return go("brainreview");
+    if (action === "braintrial" && data.profile === "demo")
+      member().brainReceipt = {
+        version: model().version,
+        avatar: brainAvatar(),
+        sample: true,
+      };
+    if (action === "brainreset" && data.profile === "demo")
+      delete member().brainReceipt;
+    if (action === "brainformat") {
+      const it = contentIntent();
+      it.format = i;
+      return go("unit-6");
+    }
+    go("brain");
+  }
+
   // This is a strategy brief. The Studio composer owns drafting, credits and consent.
   const attention = [
     [
@@ -4632,8 +4819,8 @@ export function mountGuide(root, studioBridge) {
     return (
       [
         it.topic,
-        unitState().work[8]?.values[1],
-        b[20]?.split("•")[0],
+        brainStatus().current ? null : unitState().work[8]?.values[1],
+        b[20]?.split(/[•\n]/)[0],
         a.problem,
         a.desire,
         b[24],
@@ -4648,7 +4835,7 @@ export function mountGuide(root, studioBridge) {
       b = model().a,
       project = unitState().work[8]?.values;
     const focus = intentFocus();
-    const person = project?.[0] || a.who;
+    const person = brainStatus().current ? a.who : project?.[0] || a.who;
     const rows = [
       ["", focus],
       ["Viewer", person],
@@ -4658,14 +4845,16 @@ export function mountGuide(root, studioBridge) {
       ["Relevant detail", it.details[it.angle]],
       ["Desired response", responsesWanted[it.aim][0]],
       ["Voice", b[16]],
+      ["Promise", b[24]],
     ];
     return rows
       .filter(([, v]) => v?.trim())
-      .map(([k, v]) => (k ? k + " · " : "") + briefAnswer(v.trim(), 235))
+      .map(([k, v]) => (k ? k + " · " : "") + briefAnswer(v.trim(), 220))
       .join("\n");
   }
   function studioCta() {
-    const it = contentIntent();
+    const it = contentIntent(),
+      status = brainStatus();
     const link =
       "https://www.infinitecreatorstudio.io/" +
       (it.format ? "carousels" : "reels");
@@ -4673,6 +4862,7 @@ export function mountGuide(root, studioBridge) {
   ${meta("4 · Infinite Creator Studio")}<h2>${it.format ? "Create a carousel" : "Create a Reel"}</h2>
   <div class="pl-fit">${["Reel", "Carousel"].map((x, k) => button(icon(k ? "stack" : "film", 16) + x, "iformat-" + k, "", `aria-pressed="${it.format === k}"`)).join("")}</div>
   <p>${it.format ? "Give people space to revisit each idea. Studio turns your brief into editable slides." : "Use motion to make the change easy to see. Studio writes the script. Record with the CapCut teleprompter, then edit in Studio."}</p>
+  ${status.current ? smallCT(data.profile === "demo" ? "Sample Brand Brain" : "Brand Brain imported", "brain") : smallCT(status.open.length ? "Finish your Brand Brain" : "Import your Brand Brain", "brain")}
   <details ${studioBridge ? "" : "open"}><summary>Review your brief</summary><textarea rows="5" aria-label="Studio brief" readonly>${escapeText(intentText())}</textarea>${button(icon("copy", 15) + " Copy brief", "icopy", "by-link")}</details>
   <p class="intent-note">${studioBridge ? "Your brief opens in Studio for review before generation." : "Copy the brief, then paste it in your signed-in Studio workspace."}</p>
   ${studioBridge ? primary("Continue in Infinite Creator Studio", "istart", "jump") : `<a class="by-primary" data-launch href="${link}" target="_blank" rel="noopener noreferrer">Open Infinite Creator Studio ${icon("jump")}</a>`}
@@ -4761,7 +4951,14 @@ export function mountGuide(root, studioBridge) {
         : "Back to course";
       if (action === "ilaunch") return;
       try {
-        studioBridge.launch(k, topic, it.aim === 0 ? "Grow" : "Brand");
+        studioBridge.launch(
+          k,
+          topic,
+          it.aim === 0 ? "Grow" : "Brand",
+          brainStatus().current
+            ? member().brainReceipt?.customer?.id
+            : undefined,
+        );
       } catch {
         box.querySelector("details").open = true;
         box.querySelector(".intent-status").textContent =
@@ -4821,8 +5018,10 @@ export function mountGuide(root, studioBridge) {
     const brand = Object.fromEntries(
       Object.entries(fields).filter(([, v]) => v?.length),
     );
-    const tooLong = Object.keys(brand).find(
-      (k) => String(brand[k]).length > 2000,
+    const tooLong = Object.keys(brand).find((k) =>
+      Array.isArray(brand[k])
+        ? brand[k].join(", ").length > 2000 || brand[k].length > 100
+        : brand[k].length > 2000,
     );
     const answers = {
       who: p.who,
@@ -4871,14 +5070,18 @@ export function mountGuide(root, studioBridge) {
   function readableKey(k) {
     return leadUpper(k.replace(/([A-Z])/g, (s) => " " + s.toLowerCase()));
   }
-  function handoffPanel() {
+  function handoffPanel(importing = false) {
     const { brand, customer, reason, tooLong } = studioPayload();
     const active = studioBridge && data.profile === "learner";
     const canSend = active && studioBridge.canEdit;
+    const blocked = importing && brainNotes().long;
     const target = customer
       ? "Brand Voice and Customer Profiles"
-      : "Brand Voice only";
-    const linked = member().syncedCustomer;
+      : "Brand Voice";
+    const linked =
+      member().syncedAudience === brand.audienceSummary
+        ? member().syncedCustomer
+        : null;
     const profiles = studioBridge?.profiles || [];
     const stale =
       linked &&
@@ -4902,7 +5105,7 @@ export function mountGuide(root, studioBridge) {
         ". Send from the Guide inside your signed-in Studio workspace.";
     return `<section class="by-sheet av-sync">
     ${meta(icon("plane", 16) + " Infinite Creator Studio")}
-    <h3>Bring your brand into Studio</h3><p>${note}</p>
+    <h3>${importing ? "Brand Voice" : "Send a partial Brand Voice update"}</h3><p>${note}</p>
     ${reason ? `<p>To include a Customer Profile, open your avatar and refine the missing details. ${escapeText(reason)}</p>${smallCT("Open customer avatar", "lesson-0")}` : ""}
     ${
       Object.keys(brand).length
@@ -4915,11 +5118,11 @@ export function mountGuide(root, studioBridge) {
       .join("")}
     ${customer ? `<dt>Customer profile</dt><dd>${escapeText(customer.name)} · ${avatarStages[customer.answers.stage]}</dd>` : ""}</dl></details>
     ${destination}
-    ${tooLong ? `<p>Shorten ${readableKey(tooLong)} to 2,000 characters before sending.</p>` : canSend ? primary("Send to Infinite Creator Studio", "sendguide", "plane") : active ? "<p>Only workspace owners and admins can send a brand.</p>" : ""}`
+    ${tooLong ? `<p>Shorten ${readableKey(tooLong)} to 2,000 characters${tooLong === "pillars" ? " and 100 pillars" : ""} before sending.</p>` : blocked ? "" : canSend ? primary(importing ? "Import Brand Brain" : "Send Brand Voice", "sendguide", "plane") : active ? "<p>Only workspace owners and admins can send a brand.</p>" : ""}`
         : ""
     }
-    ${transferKit()}
-    <p role="status"></p>${smallCT("Create content in Studio", "unit-6")}
+    ${!importing || !studioBridge ? transferKit() : ""}
+    <p role="status"></p>${importing ? "" : smallCT("Open Brand Brain", "brain")}
   </section>`;
   }
   let sendingGuide = false;
@@ -4928,7 +5131,15 @@ export function mountGuide(root, studioBridge) {
       return;
     const { brand, customer, tooLong } = studioPayload(),
       m = member();
-    if (tooLong || !Object.keys(brand).length) return;
+    const importing = data.view === "brainreview",
+      version = model().version,
+      avatar = brainAvatar();
+    if (
+      tooLong ||
+      !Object.keys(brand).length ||
+      (importing && (brainStatus().open.length || brainNotes().long))
+    )
+      return;
     const note = el.closest(".av-sync").querySelector("[role=status]");
     const select = el.closest(".av-sync").querySelector("[data-customer]");
     if (select?.value === "review") {
@@ -4948,6 +5159,13 @@ export function mountGuide(root, studioBridge) {
         userId,
         revision,
         brand,
+        brain: importing
+          ? {
+              revision: studioBridge.brainRevision,
+              account: studioBridge.account,
+              notes: brainNotes().notes,
+            }
+          : undefined,
         customer: customer
           ? { revision: target?.revision ?? 0, id: target?.id, ...customer }
           : undefined,
@@ -4959,6 +5177,7 @@ export function mountGuide(root, studioBridge) {
       studioBridge.revision = saved.revision;
       if (saved.customer) {
         m.syncedCustomer = saved.customer;
+        m.syncedAudience = brand.audienceSummary;
         studioBridge.profiles = [
           ...studioBridge.profiles.filter((x) => x.id !== saved.customer.id),
           { ...saved.customer, name: customer.name },
@@ -4967,6 +5186,22 @@ export function mountGuide(root, studioBridge) {
           if (!target) select.add(new Option("", saved.customer.id));
           select.value = saved.customer.id;
           select.selectedOptions[0].textContent = "Update " + customer.name;
+        }
+      }
+      if (importing && saved.brainRevision) {
+        studioBridge.brainRevision = saved.brainRevision;
+        m.brainReceipt = {
+          version,
+          avatar,
+          voice: saved.revision,
+          brain: saved.brainRevision,
+          account: studioBridge.account,
+          customer: saved.customer,
+        };
+        if (data.view === "brainreview") {
+          go("brain");
+          say("Brand Brain imported. Choose a Reel or carousel.");
+          return;
         }
       }
       store();
@@ -5001,7 +5236,7 @@ export function mountGuide(root, studioBridge) {
       if (b.forAudience?.[id] && b.forAudience[id] !== a[4]) delete a[id];
     const profile = m.avatar?.who === a[4] ? m.avatar : undefined;
     const kit = { guide: 1, answers: a, avatar: profile };
-    return `<details><summary>Move answers to Studio</summary><p>Copy saved answers into “Bring in a standalone Guide” in an empty Studio Guide. Your history and drafts stay here.</p><textarea readonly data-kit rows="4" aria-label="Guide data">${escapeText(JSON.stringify(kit))}</textarea>${lightbutton("Copy saved answers", "copyguide")}</details>`;
+    return `<details ${data.view === "brainreview" ? "open" : ""}><summary>Move answers to Studio</summary><p>1. Copy your saved answers. Drafts and history stay here.</p><textarea readonly data-kit rows="4" aria-label="Guide data">${escapeText(JSON.stringify(kit))}</textarea>${lightbutton("Copy saved answers", "copyguide")}<p>2. <a href="https://www.infinitecreatorstudio.io/guide#brain" target="_blank" rel="noopener noreferrer">Open Infinite Creator Studio ↗</a> and sign in.</p><p>3. In an empty Brand Brain, choose “Bring in a standalone Guide”, paste your answers and review the import.</p></details>`;
   }
   async function moveGuide(key, el) {
     const section = el.closest(".av-sync"),
@@ -5026,6 +5261,7 @@ export function mountGuide(root, studioBridge) {
             !questions[+k] ||
             String(+k) !== k ||
             typeof v !== "string" ||
+            !v.trim() ||
             v.length > 1200,
         )
       )
@@ -5048,7 +5284,7 @@ export function mountGuide(root, studioBridge) {
           name: avatar.name,
           stage: avatar.stage,
         };
-      go("brand");
+      go("brain");
       say("Saved answers loaded as working ideas. Review before sending.");
     } catch {
       note.textContent = "Paste a complete copy of your saved Guide answers.";
@@ -5230,6 +5466,14 @@ export function mountGuide(root, studioBridge) {
           ),
     );
   } catch {}
+  if (studioBridge && location.hash === "#brain") {
+    data.view = "brain";
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
+  }
   function warnSaving(note = "") {
     storageNote.hidden = !note;
     storageNote.textContent = note;
@@ -5629,7 +5873,7 @@ export function mountGuide(root, studioBridge) {
     <h1>${finished ? "Journey complete!" : chapterCount(l.chapter) === 4 ? "Chapter complete!" : "Lesson complete!"}</h1>
     <p>${finished ? "Pro level reached! You’ve built a brand promise, a publishing routine and an offer to test. Open your workbook to plan your next experiment." : `${counter()} of ${L} lessons complete. Up next, <b>${lessons[next].title}</b>.`}</p>
     <div class="by-ref">${meta(l.output)}<p>${escapeText(member().entries[i])}</p></div>
-    ${[7, 11, 15].includes(i) ? studioInvite() : ""}<div class="by-actions">${primary(finished ? "Open workbook" : "Next · " + lessons[next].title, finished ? "workbook" : "lesson-" + next)}
+    ${[3, 7, 11, 15].includes(i) ? brainLink() : ""}<div class="by-actions">${primary(finished ? "Open workbook" : "Next · " + lessons[next].title, finished ? "workbook" : "lesson-" + next)}
     ${lightbutton("Journey map", "journey")}${bookFields.has(i) ? smallCT("Review my brand", "shape-" + bookFields.get(i)) : ""}${finished ? smallCT("My badges", "badges") : ""}</div></div>`;
   }
   function workbook() {
@@ -5645,7 +5889,7 @@ export function mountGuide(root, studioBridge) {
     <h2>${entries[3] ? "My brand promise" : "Start with your audience"}</h2>
     <p>${escapeText(entries[3] || entries[0] || "Describe one person you can help. Their needs will shape the rest of your work.")}</p>
     ${smallCT(entries[3] ? "Edit promise" : entries[0] ? "Continue writing" : "Start writing", "lesson-" + (entries[3] ? 3 : 0))}</div></div>
-  ${brandShortcut()}${strategyWorkbook()}${courseLink()}${igBanner()}<div class="by-work">${courses
+  ${brandShortcut()}${brainLink()}${strategyWorkbook()}${courseLink()}${igBanner()}<div class="by-work">${courses
     .map(
       (c, n) => `<section>
     <div class="by-worktitle">${pic(n, "thumb")}<div><small>Chapter ${num(n + 1)}</small><h3>${c.name}</h3></div></div>
@@ -5806,6 +6050,9 @@ export function mountGuide(root, studioBridge) {
     }
     let active = name;
     const views = {
+      brain: brainPage,
+      brainreview: brainReview,
+      brainedit: () => shapeAnswer(i),
       home,
       journey,
       workbook,
@@ -5856,9 +6103,17 @@ export function mountGuide(root, studioBridge) {
     )
       active = "journey";
     if (
-      ["coedit", "history", "questions", "area", "shape", "statement"].includes(
-        name,
-      )
+      [
+        "brain",
+        "brainreview",
+        "brainedit",
+        "coedit",
+        "history",
+        "questions",
+        "area",
+        "shape",
+        "statement",
+      ].includes(name)
     )
       active = "brand";
     if (name === "guide") active = "library";
@@ -6013,6 +6268,16 @@ export function mountGuide(root, studioBridge) {
       return planAction(action, i, el);
     if (action === "refineavatar") return editAvatar(el);
     if (action === "saveavatar") return saveAvatar();
+    if (
+      [
+        "brainanswer",
+        "brainpreview",
+        "braintrial",
+        "brainreset",
+        "brainformat",
+      ].includes(action)
+    )
+      return brainAction(action, i);
     if (action === "sendguide") return sendGuide(el);
     if (key === "copyguide" || key === "loadguide") return moveGuide(key, el);
     if (

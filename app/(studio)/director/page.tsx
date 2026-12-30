@@ -582,6 +582,9 @@ export default async function Director({
           <Pane name="brain">
             <section id="brain">
               <h2>Brand Brain</h2>
+              <Link className="blue" href="/guide#brain">
+                Import from Infinite Creator Guide →
+              </Link>
               {counts && (
                 <details className="inset">
                   <summary>Recurring audience questions · 30 days</summary>

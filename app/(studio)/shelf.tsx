@@ -150,6 +150,7 @@ export default function Shelf({
       }
       write(imported.topic);
       aim(imported.intent);
+      if (imported.avatarId) target(imported.avatarId);
       setChannel("Instagram");
       setGuide("ready");
       document

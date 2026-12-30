@@ -5461,3 +5461,216 @@
     }
   }
 }
+
+#icg-studio .by-shell {
+  & .brain-link {
+    margin: 18px 0;
+    border-color: var(--line);
+    background: linear-gradient(
+      110deg,
+      var(--panel),
+      light-dark(#f3ebff, #332b41)
+    );
+  }
+  & .brain-link small {
+    margin: 5px 0 0;
+  }
+  & .brain-heading,
+  & .brain-launch,
+  & .brain-controls > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  & .brain-heading {
+    margin: 5px 0 24px;
+  }
+  & .brain-heading .by-meta {
+    color: var(--muted);
+  }
+  & .brain h1 {
+    margin: 8px 0;
+    padding-right: 10px;
+    letter-spacing: -0.06em;
+    font-size: clamp(36px, 5.1cqw, 66px);
+  }
+  & .brain .by-donut {
+    width: 62px;
+    height: 62px;
+    --orange: var(--ok);
+  }
+  & .brain-cards {
+    margin-top: 24px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  & .brain-group {
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  & .brain-group > div {
+    padding: clamp(15px, 1.9cqw, 24px) clamp(15px, 1.9cqw, 24px) 10px;
+  }
+  & .brain-group .by-meta {
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  & .brain-group h2 {
+    font-size: clamp(18px, 2.14cqw, 27px);
+    margin: 7px 0 12px;
+    letter-spacing: -0.046em;
+  }
+  & .brain-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding-block: 11px;
+    border-top: 1px solid var(--line);
+  }
+  & .brain-row svg {
+    color: var(--muted);
+  }
+  & .brain-row b {
+    font-weight: 700;
+    font-size: 14px;
+  }
+  & .brain-row small {
+    font-size: 13px;
+    line-height: 1.42;
+    color: var(--sub);
+    margin-top: 3px;
+  }
+  & .brain-row.missing small,
+  & .brain-row:hover b {
+    color: var(--lightink);
+  }
+  & .brain-launch {
+    flex-direction: row;
+    padding: clamp(21px, 2.7cqw, 34px);
+    margin-top: 22px;
+    background: linear-gradient(120deg, #ffd9be, #f8cde4 49%, #c4b2ff);
+  }
+  & .brain-launch > div:first-child {
+    flex: 1 1 355px;
+  }
+  & .brain-launch .infinity {
+    width: 30px;
+    height: 22px;
+    color: #c73618;
+  }
+  & .brain-launch h2 {
+    font-size: clamp(25px, 3.3cqw, 42px);
+    margin: 10px 0;
+  }
+  & .brain-launch p {
+    max-width: 53ch;
+    text-wrap: pretty;
+    font-size: 16px;
+  }
+  & .brain .brain-controls {
+    display: grid;
+    gap: 14px;
+    justify-items: center;
+  }
+  & .brain-controls > div {
+    gap: 9px;
+    justify-content: start;
+  }
+  & .brain a {
+    font-size: 14px;
+    color: inherit;
+    font-weight: 620;
+    text-decoration: underline;
+  }
+  & .brain-foot {
+    margin: 14px auto 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  & .brain-review .av-sync {
+    margin-block: 18px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(18px, 2.5cqw, 30px);
+  }
+  & .brain-review dl {
+    font-size: 15px;
+    margin: 0;
+    max-width: 100%;
+  }
+  & .brain-review dd {
+    color: var(--sub);
+  }
+  & .brain-review .by-meta {
+    color: var(--lightink);
+  }
+  & .brain-review h3 {
+    font-size: 23px;
+  }
+  @container icg (max-width:750px) {
+    & .brain-cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .brain-group {
+      display: grid;
+      grid-template-columns: 32% minmax(0, 1fr);
+    }
+    & .brain-group .by-wide {
+      aspect-ratio: 1.1;
+      background-size: 370% 303%;
+      --x: 15%;
+      margin-top: 17px;
+      border-radius: 0 14px 14px 0;
+    }
+    & .brain-group .phase-3 {
+      --x: 85%;
+    }
+    & .brain-heading {
+      gap: 12px;
+    }
+    & .brain-launch .by-primary {
+      gap: 8px;
+      padding-inline: 15px;
+    }
+    & .brain .by-donut {
+      width: 50px;
+      height: 50px;
+    }
+  }
+  @container icg (max-width:480px) {
+    & .brain-group {
+      display: block;
+      position: relative;
+    }
+    & .brain-group .by-wide {
+      position: absolute;
+      right: 16px;
+      top: 15px;
+      margin: 0;
+      width: 46px;
+      border-radius: 12px;
+      aspect-ratio: 1;
+    }
+    & .brain-group .by-meta,
+    & .brain-group h2 {
+      margin-right: 54px;
+    }
+    & .brain-group .by-meta {
+      justify-content: start;
+      font-size: 10px;
+    }
+    & .brain-group h2 {
+      font-size: 18px;
+    }
+    & .brain-row {
+      padding-block: 9px;
+    }
+  }
+}

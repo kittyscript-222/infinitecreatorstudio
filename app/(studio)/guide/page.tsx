@@ -1,3 +1,4 @@
+import { intelligence } from "@/lib/db/intelligence";
 import { currentAccount } from "@/lib/account";
 import { requireWorkspace } from "@/lib/auth";
 import { customerProfiles } from "@/lib/db/customers";
@@ -10,18 +11,23 @@ export const metadata = workspacePage("Infinite Creator Guide");
 
 export default async function GuidePage() {
   const { workspace, user } = await requireWorkspace();
-  const [brand, profiles] = await Promise.all([
+  const { active } = await currentAccount();
+  const [brand, profiles, brain] = await Promise.all([
     studio(user.id, workspace.id).profile(),
     workspace.role === "member"
       ? []
       : customerProfiles(user.id, workspace.id).list(),
+    intelligence(user.id, workspace.id, active?.id).brain.read(),
   ]);
   return (
     <Guide
-      key={user.id + workspace.id}
+      key={user.id + workspace.id + (active?.id ?? "")}
       settings={{
         userId: user.id,
-        account: (await currentAccount()).active?.id ?? null,
+        account: active?.id ?? null,
+        accountLabel: active ? "@" + active.handle : "Unassigned drafts",
+        brainRevision: brain.revision,
+        brainSharing: !!brain.value?.useAI,
         workspaceId: workspace.id,
         workspaceName: workspace.name,
         canEdit: workspace.role !== "member",

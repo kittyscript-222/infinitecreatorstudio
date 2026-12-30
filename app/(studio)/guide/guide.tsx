@@ -6,6 +6,9 @@ import { sendBrand } from "./save";
 
 type Settings = {
   account: string | null;
+  accountLabel: string;
+  brainRevision: number;
+  brainSharing: boolean;
   userId: string;
   workspaceId: string;
   workspaceName: string;
@@ -33,8 +36,16 @@ export default function Guide({ settings }: { settings: Settings }) {
         kind: "reel" | "carousel",
         topic: string,
         intent: "Brand" | "Grow",
+        avatarId?: string,
       ) {
-        stageGuide(sessionStorage, initial.current, kind, topic, intent);
+        stageGuide(
+          sessionStorage,
+          initial.current,
+          kind,
+          topic,
+          intent,
+          avatarId,
+        );
         window.location.assign(
           kind === "reel" ? "/reels#guide" : "/carousels#guide",
         );

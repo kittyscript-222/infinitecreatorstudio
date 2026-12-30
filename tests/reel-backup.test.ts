@@ -69,3 +69,14 @@ test("reject unsafe edit settings and out-of-range captions before download", ()
   input.finish.settings = { ...defaults, speed: 0 };
   assert.throws(() => packReel(input, true));
 });
+test("reel backups keep the effect and independent level", async () => {
+  const input = example();
+  input.finish.settings = {
+    ...defaults,
+    accents: true,
+    effect: "Soft mix",
+    effectVolume: 37,
+  };
+  const { meta } = await unpackReel(packReel(input, true), true);
+  assert.deepEqual(meta.settings, input.finish.settings);
+});

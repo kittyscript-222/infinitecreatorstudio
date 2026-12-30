@@ -1,8 +1,9 @@
 "use client";
+import TemplatePicker from "@/app/carousel-templates";
 import { reportFailure } from "@/lib/failures";
 import { useState, useRef, useEffect } from "react";
 import { ArrowLeft, ArrowRight, Download, Plus, Trash2 } from "lucide-react";
-import { download, draw, exportSlides } from "@/lib/render";
+import { download, draw, exportSlides, prepareDeck } from "@/lib/render";
 import { themes } from "@/lib/themes";
 import {
   example,
@@ -29,7 +30,7 @@ export default function Designer() {
   useLeaveWarning(dirty);
   useEffect(() => {
     let active = true;
-    void document.fonts.ready.then(() => {
+    void prepareDeck(deck).then(() => {
       if (active && canvas.current) draw(canvas.current, deck, i, photo);
     });
     return () => {
@@ -46,10 +47,19 @@ export default function Designer() {
   function restyle(patch: Partial<Deck["style"]>) {
     change({ style: { ...style, ...patch } });
   }
+  function reorder(ids: number[]) {
+    change({
+      lines: ids.map((j) => lines[j] ?? ""),
+      style: {
+        ...style,
+        layouts: style.layouts && ids.map((j) => style.layouts?.[j] ?? null),
+      },
+    });
+  }
   function move(to: number) {
-    const next = [...lines];
+    const next = lines.map((_, j) => j);
     next.splice(to, 0, ...next.splice(i, 1));
-    change({ lines: next });
+    reorder(next);
     select(to);
   }
   function canReplace() {
@@ -181,9 +191,9 @@ export default function Designer() {
             className="secondary"
             disabled={lines.length === 10}
             onClick={() => {
-              const next = [...lines];
-              next.splice(i + 1, 0, "");
-              change({ lines: next });
+              const next = lines.map((_, j) => j);
+              next.splice(i + 1, 0, -1);
+              reorder(next);
               select(i + 1);
             }}
           >
@@ -233,13 +243,14 @@ export default function Designer() {
                 !window.confirm("Remove slide " + (i + 1) + "?")
               )
                 return;
-              change({ lines: lines.filter((_, n) => n !== i) });
+              reorder(lines.map((_, j) => j).filter((n) => n !== i));
               select(Math.min(i, lines.length - 2));
             }}
           >
             <Trash2 size={17} />
           </button>
         </div>
+        <TemplatePicker deck={deck} index={i} change={restyle} />
         <div className="pair">
           <label>
             Slide label

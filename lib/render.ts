@@ -1,3 +1,5 @@
+import { compositionAt } from "./carousel-templates";
+import { drawArt, loadArtFonts } from "./carousel-art";
 import { layoutAt } from "./draft-edits";
 import { beats, type Draft } from "./ai/model";
 export function download(file: Blob, name: string) {
@@ -9,8 +11,13 @@ export function download(file: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 type Deck = Pick<Draft, "style" | "lines" | "mode" | "caption">;
-export async function picture(d: Deck) {
+export async function prepareDeck(d: Deck) {
+  if (d.lines.some((_, i) => compositionAt(d, i) !== "Classic"))
+    await loadArtFonts();
   await document.fonts.ready;
+}
+export async function picture(d: Deck) {
+  await prepareDeck(d);
   if (!d.style.photo) return;
   const img = new Image();
   img.src = "/api/images/" + d.style.photo;
@@ -38,7 +45,15 @@ export function draw(
     } = layoutAt(d, i);
   c.fillStyle = palette[0];
   c.fillRect(0, 0, 1080, canvas.height);
-  if (img) {
+  const kind = compositionAt(d, i);
+  // Keep a paper break between photo-heavy layouts in the mixed collection.
+  if (
+    d.style.template === "Studio mix" &&
+    !d.style.layouts?.[i]?.template &&
+    kind === "Highlight"
+  )
+    img = undefined;
+  if (img && kind !== "Photo strip" && kind !== "Notebook") {
     const s = Math.max(1080 / img.width, canvas.height / img.height);
     c.drawImage(
       img,
@@ -47,10 +62,24 @@ export function draw(
       img.width * s,
       img.height * s,
     );
-    c.fillStyle = "rgba(0,0,0," + (shade === 67 ? 2 / 3 : shade / 100) + ")";
+    if (kind === "Classic")
+      c.fillStyle = "rgba(0,0,0," + (shade === 67 ? 2 / 3 : shade / 100) + ")";
+    else {
+      const gradient = c.createLinearGradient(0, 0, 0, canvas.height);
+      const opacity = shade / 100;
+      gradient.addColorStop(0, "rgba(0,0,0," + opacity * 0.76 + ")");
+      gradient.addColorStop(
+        0.31,
+        "rgba(0,0,0," + opacity * (position === "middle" ? 0.24 : 0.75) + ")",
+      );
+      gradient.addColorStop(0.78, "rgba(0,0,0," + opacity + ")");
+      gradient.addColorStop(1, "rgba(0,0,0," + opacity * 0.8 + ")");
+      c.fillStyle = gradient;
+    }
     c.fillRect(0, 0, 1080, canvas.height);
   }
   if (story) c.translate(0, 285);
+  if (kind !== "Classic") return drawArt(c, d, i, kind, img);
   const ink = img ? "white" : palette[1],
     accent = img ? "white" : palette[2];
   c.fillStyle = ink;
@@ -118,7 +147,7 @@ export async function exportSlides(
     files: Record<string, Uint8Array> = {
       "caption.txt": new TextEncoder().encode(d.caption),
     };
-  await document.fonts.ready;
+  if (background) await prepareDeck(d);
   const img = background ?? (await picture(d)),
     canvas = document.createElement("canvas");
   for (let i = 0; i < d.lines.length; i++) {

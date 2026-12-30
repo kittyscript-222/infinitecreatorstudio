@@ -1,3 +1,4 @@
+import { effects } from "./reel-effects";
 import { z } from "zod";
 
 // Only reusable presentation and pacing choices belong in a saved style.
@@ -8,6 +9,8 @@ export const reelStyle = z.object({
   editorial: z.boolean().default(false),
   roomReduction: z.boolean().optional(),
   accents: z.boolean().optional(),
+  effect: z.enum(effects).optional(),
+  effectVolume: z.number().min(0).max(100).optional(),
   voiceBalance: z.boolean().default(false),
   format: z
     .enum(["portrait", "square", "feed", "landscape"])
@@ -38,6 +41,8 @@ export const styleHistory = z
         speed: true,
         roomReduction: true,
         accents: true,
+        effect: true,
+        effectVolume: true,
         preservePauses: true,
         faces: true,
         track: true,
@@ -95,7 +100,7 @@ export const groups = {
   Captions: ["captionZone", "highlight"],
   Framing: ["track", "faces"],
   Pacing: ["speed", "silence", "preservePauses", "editorial", "transition"],
-  Sound: ["voiceBalance", "roomReduction", "accents"],
+  Sound: ["voiceBalance", "roomReduction", "accents", "effect", "effectVolume"],
 } as const;
 export const ignoredGroups = z
   .array(z.enum(["Color", "Captions", "Framing", "Pacing", "Sound"]))
@@ -137,7 +142,11 @@ export function learnedEdits(history: History, ignored: Group[] = []) {
     v ? "reduce room noise" : "keep room tone",
   );
   preference("transition", (v) => v + " transitions");
-  preference("accents", (v) => (v ? "soft transitions" : "no sound effects"));
+  preference("accents", (v) => (v ? "sound effects" : "no sound effects"));
+  if (change.accents) {
+    preference("effect", (v) => v);
+    if (change.effect) preference("effectVolume", (v) => v + "% effects");
+  }
   preference("track", (v) => (v ? "follow movement" : "fixed framing"));
   if (change.track)
     preference("faces", (v) => (v ? "prioritize faces" : "follow detail"));

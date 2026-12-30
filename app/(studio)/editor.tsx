@@ -1,4 +1,5 @@
 "use client";
+import TemplatePicker from "@/app/carousel-templates";
 import DeckDirection from "./deck-direction";
 import EditorialReview from "./editorial-review";
 import { editorialDesk } from "@/lib/editorial-desk";
@@ -496,6 +497,12 @@ export default function Editor({
       </div>
       {!reel && (
         <>
+          <TemplatePicker
+            deck={d}
+            index={i}
+            change={restyle}
+            disabled={locked}
+          />
           <DeckDirection
             draft={d}
             keep={keep}
@@ -509,7 +516,17 @@ export default function Editor({
             story={stories}
             disabled={busy || !!latest}
             apply={(v) =>
-              set({ ...d, style: { ...v, layouts: style.layouts } }, "")
+              set(
+                {
+                  ...d,
+                  style: {
+                    ...v,
+                    template: style.template,
+                    layouts: style.layouts,
+                  },
+                },
+                "",
+              )
             }
           />
         </>

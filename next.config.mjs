@@ -1,5 +1,12 @@
 const config = {
-  outputFileTracingIncludes: { "/*": ["./supabase-ca.crt"] },
+  outputFileTracingIncludes: {
+    "/*": [
+      "./supabase-ca.crt",
+      "./node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-*.woff2",
+      "./node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2",
+      "./node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+    ],
+  },
   serverExternalPackages: ["@napi-rs/canvas"],
   logging: {
     incomingRequests: {

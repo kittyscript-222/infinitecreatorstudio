@@ -5871,6 +5871,11 @@
   & .arc .position-hero h1 {
     font-size: clamp(39px, 5.5cqw, 76px);
   }
+  & .arc .position-hero strong {
+    display: block;
+    font-size: 1.12em;
+    margin-bottom: 5px;
+  }
   & .arc .position-hero em {
     margin: 0;
   }

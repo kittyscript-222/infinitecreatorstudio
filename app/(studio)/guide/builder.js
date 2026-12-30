@@ -5165,7 +5165,7 @@ export function mountGuide(root, studioBridge) {
       name: "Scene",
       title: "Set the",
       lesson:
-        "Pick a detail that puts your viewer in the room. A time, a sound or a familiar object can do it.",
+        "Start just before things got tricky. One detail you still remember can make someone think, “I’ve been there.”",
       quiz: "Which opening puts you in the room?",
       options: [
         "Weeknight cooking used to be hard for me.",
@@ -5173,14 +5173,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 1,
       why: "The time and the badge tell us it was a long shift. We can picture the person before we hear the lesson.",
-      ask: "Where were you, and what did you notice?",
+      ask: "Where were you and what were you doing?",
       cue: "I was … when I noticed …",
     },
     {
       name: "Tension",
-      title: "Build the",
+      title: "Name the",
       lesson:
-        "Let the viewer see what’s at stake. Give them a reason to wonder what happens next.",
+        "Name the obstacle. Maybe you ran out of time or started doubting yourself.",
       quiz: "Which detail sets up a question?",
       options: [
         "I wanted dinner before bed, but even choosing a recipe felt like work.",
@@ -5188,14 +5188,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 0,
       why: "A list shows what’s available. Adding the obstacle makes us wonder whether dinner will happen at all.",
-      ask: "What did you want, and what got in the way?",
-      cue: "I wanted … but …",
+      ask: "What were you trying to do? What made it hard?",
+      cue: "I wanted to … but …",
     },
     {
       name: "Choice",
-      title: "Show the",
+      title: "Explain your",
       lesson:
-        "Show the decision that broke the pattern. Pick one action your viewer could repeat.",
+        "Picture the first thing you did to get unstuck. Even asking for help counts.",
       quiz: "Which choice addresses the hard part?",
       options: [
         "I kept scrolling through recipes.",
@@ -5203,14 +5203,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 1,
       why: "The second choice takes the decision out of dinner. The viewer can repeat it with different ingredients.",
-      ask: "What did you decide to do differently?",
-      cue: "Instead of … I decided to …",
+      ask: "What did you do next, and why?",
+      cue: "I chose to … because …",
     },
     {
       name: "Result",
-      title: "Reveal the",
+      title: "Share the",
       lesson:
-        "Return to the opening scene. A visible change or an honest setback makes the ending believable.",
+        "Tell us what you actually saw or heard. If it didn’t work, what went wrong?",
       quiz: "Which ending answers the dinner question?",
       options: [
         "I sat down with hot pesto rice. One pan was in the sink.",
@@ -5218,14 +5218,14 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 0,
       why: "Seeing the meal resolves the tension. It tells us what happened once without promising everyone the same result.",
-      ask: "What changed after that choice?",
-      cue: "The first sign was …",
+      ask: "What happened after you tried that?",
+      cue: "After I …, I noticed …",
     },
     {
       name: "Takeaway",
       title: "Give them a",
       lesson:
-        "Give your viewer one small action that fits their situation and a way to see if it worked.",
+        "Picture someone facing the same problem. Give them one small step they can try today.",
       quiz: "Which takeaway could a tired cook use tonight?",
       options: [
         "Try harder to plan ahead next week.",
@@ -5233,8 +5233,8 @@ export function mountGuide(root, studioBridge) {
       ],
       best: 1,
       why: "A single decision fits the energy the viewer has left. They can immediately check if they have a dinner plan.",
-      ask: "What can someone try today?",
-      cue: "Next time you … try …",
+      ask: "What do you wish someone had told you then?",
+      cue: "If you’re struggling with …, try … because …",
     },
   ];
   function narrative() {
@@ -5540,14 +5540,16 @@ export function mountGuide(root, studioBridge) {
       beat = storyBeats[i],
       choice = d.answers[i],
       text = d.values[i] || "";
+    const last = d.values[i - 1]?.trim();
     const context =
-      i === 0
+      last ||
+      (i === 0
         ? arcSource()
         : i === 1
           ? activeAnswer(8)
           : i === 4
             ? activeAnswer(4)
-            : "";
+            : "");
     const next = storyBeats[arcDestination(d)];
     return `<div class="arc-heading">
       <div>
@@ -5562,7 +5564,7 @@ export function mountGuide(root, studioBridge) {
     ${
       context
         ? `<div class="arc-source">
-      <div>${icon("book", 16)}${i === 0 ? "Your brand story" : i === 1 ? "Your audience’s obstacle" : "Your ideal viewer"}
+      <div>${icon("book", 16)}${last ? "Your " + storyBeats[i - 1].name.toLowerCase() : i === 0 ? "Your brand story" : i === 1 ? "Your audience’s obstacle" : "Your ideal viewer"}
         ${i === 0 ? button("Use text" + icon("plus", 14), "arcuse", "", text.trim() ? "hidden" : "") : ""}
       </div>
       <p>${escapeText(briefAnswer(context, 250))}</p>
@@ -5576,7 +5578,7 @@ export function mountGuide(root, studioBridge) {
     </div>
     <small role="status" class="bm-error"></small>
     <div class="by-actions">
-      ${i > 0 ? prev("Back", "arcstep-" + (i - 1)) : "<small>Use your own words and leave out private details.</small>"}
+      ${i > 0 ? prev("Back", "arcstep-" + (i - 1)) : "<small>You can be honest and keep details private.</small>"}
       ${primary(next ? "Next · " + next.name : "Review brief", "arcnext")}
     </div>
     <details class="arc-practice">
@@ -5595,8 +5597,8 @@ export function mountGuide(root, studioBridge) {
     const done = unitState().done[storyModule],
       next = nextProject(storyModule);
     return `${meta(done ? check + " Storytelling complete" : "Review · Five steps filled in")}
-    <h2>Would the ending satisfy the viewer?</h2>
-    <p>Read the scene and result together. Does the choice explain the change? Use the story arc to edit any step.</p>
+    <h2>Does this sound like you?</h2>
+    <p>Read it aloud as if you’re talking to a friend. Can they picture what happened? Do they know what to try next? Tap any step to edit.</p>
     <div class="st-choices">${["Reel", "Carousel"].map((v, i) => button(icon(i ? "stack" : "film", 16) + v, "arcformat-" + i, "", `aria-pressed="${i === d.format}"`)).join("")}</div>
     <p>${d.format ? "Give each slide one job. Carry the question across the swipe and answer it before the last card." : "Let the viewer see the choice happen. Hold the result on screen long enough to compare it with the opening shot."}</p>
     <label class="by-field">Story brief for Infinite Creator Studio<textarea rows="8" readonly data-arcbrief>${escapeText(narrativeBrief(d))}</textarea></label>
@@ -5618,12 +5620,12 @@ export function mountGuide(root, studioBridge) {
     <div class="position-hero by-hero"><div class="by-heroCopy">
       ${meta(icon("film", 16) + " Module " + num(ownerIndex(storyModule) + 1) + " of " + num(projects.length) + " · 10 min")}
       <h1>Story<em>telling${underline}</em></h1>
-      <p>Build a story around one decision. Show what changed and why it matters to your viewer.</p>
+      <p><strong>Your authenticity is your superpower.</strong> No one can take your stories away from you. Pick a lesson your audience needs and take them back to the day you learned it.</p>
     </div>${pic(3, "by-wide")}</div>
     <div class="arc-layout">
       <section class="by-sheet st-main">${d.pick === 5 ? arcReview(d) : beatPractice(d)}${d.pick === 5 ? '<small role="status" class="bm-error"></small>' : ""}</section>
       <aside><nav class="by-sheet" aria-label="Your story outline">${arcMap(d)}</nav>
-        ${d.pick === 0 ? `<details class="by-sheet"><summary>Where can I find a story?</summary><p>Think of a small mistake, a time you changed your mind or something you wish you’d known sooner. Pick one scene from your own experience.</p>${smallCT("Explore your hero’s journey", "story-0")}</details>` : ""}
+        ${d.pick === 0 ? `<details class="by-sheet"><summary>Where can I find a story?</summary><p>Think of a mistake you can laugh about now or a time you changed your mind. What detail would you tell a friend?</p>${smallCT("Explore your hero’s journey", "story-0")}</details>` : ""}
       </aside>
     </div>
     ${courseTrack(ownerIndex(storyModule))}

@@ -6276,6 +6276,86 @@
   }
 }
 
+#icg-studio .by-shell .arc-layout .arc-example {
+  margin: 0 0 18px;
+  padding: 11px 16px;
+  background: var(--soft);
+  border-radius: 14px;
+  & .arc-pick {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  & button,
+  & a {
+    font-size: 14px;
+    color: var(--sub);
+    gap: 5px;
+    min-height: 32px;
+  }
+  & button:hover,
+  & a:hover {
+    color: var(--iris);
+  }
+  & button[aria-pressed] {
+    border-bottom: 2px solid transparent;
+  }
+  & button[aria-pressed="true"] {
+    color: var(--ink);
+    border-color: var(--orange);
+  }
+  & select {
+    margin-left: auto;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 8px;
+    padding: 6px;
+    color: var(--ink);
+    font: 600 14px var(--s);
+    cursor: pointer;
+  }
+  & p {
+    font-size: 16px;
+    margin: 12px 0;
+    line-height: 1.45;
+  }
+  & b {
+    display: block;
+    font-size: 13px;
+  }
+  & .arc-now {
+    color: var(--ink);
+    border-left: 2px solid var(--orange);
+    padding-left: 12px;
+  }
+  & .by-between {
+    flex-wrap: wrap;
+  }
+  & .by-between button:last-child {
+    color: var(--iris);
+  }
+  @container icg (max-width:510px) or (811px <= width <= 950px) {
+    padding: 10px 12px;
+    & .arc-pick {
+      gap: 8px;
+    }
+    & select,
+    & button,
+    & a {
+      font-size: 13px;
+    }
+    & p {
+      font-size: 15px;
+    }
+  }
+  @container icg (max-width:410px) {
+    & select {
+      width: 100%;
+    }
+  }
+}
+
 #icg-studio .by-shell {
   & .sales .position-hero {
     background: linear-gradient(108deg, #ffecaf, #ffceae 67%);

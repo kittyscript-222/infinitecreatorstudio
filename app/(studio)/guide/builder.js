@@ -5165,7 +5165,7 @@ export function mountGuide(root, studioBridge) {
       name: "Scene",
       title: "Set the",
       lesson:
-        "Choose one detail your viewer can picture, like the sound of keys hitting the counter after a long shift.",
+        "Pick a detail that puts your viewer in the room. A time, a sound or a familiar object can do it.",
       quiz: "Which opening puts you in the room?",
       options: [
         "Weeknight cooking used to be hard for me.",
@@ -5326,6 +5326,215 @@ export function mountGuide(root, studioBridge) {
       ? `<p><b>${choice === beat.best ? "Why it works" : "Compare with " + (beat.best ? "B" : "A")}</b> · ${beat.why}</p>`
       : "";
   }
+  // Each practice row ties a concrete moment to one obstacle, action and observable result.
+  // Keep first-person demonstrations separate from documented events and creator notes.
+  const arcTopics = [
+    [
+      "Creating",
+      /reel|video|creat|insta|post|film|camera/i,
+      [
+        "By take 14",
+        "my tea was cold and the record light was still on",
+        "to share one tip",
+        "I kept forgetting the script",
+        "pinned one viewer question beside the lens and answered it",
+        "I got through the whole answer in one take",
+        "Try answering one comment on camera without a script.",
+        "The cold tea makes fourteen takes feel like a long time. The single take pays off that detail.",
+      ],
+      [
+        "On the train home",
+        "I scrolled past 63 untouched ideas in my notes",
+        "to post tonight",
+        "every idea felt too big",
+        "picked the last question someone had asked me",
+        "I had a one-minute demo to film when I got home",
+        "Look through your questions for one you could answer with a demo.",
+        "The train ride gives the decision a deadline. One question shrinks the task.",
+      ],
+    ],
+    [
+      "Cooking",
+      /cook|food|grocer|meal|kitchen|dinner|recipe/i,
+      [
+        "At 8 pm",
+        "I found a wilted bunch of basil behind the milk",
+        "fresh herbs for dinner",
+        "half the leaves had gone black",
+        "froze the good leaves in olive oil in an ice tray",
+        "On Friday I dropped a basil cube straight into the soup",
+        "Freeze one herb you usually throw away and try it in your next soup.",
+        "The basil appears twice. The reader sees exactly where the missing ingredient ended up.",
+      ],
+      [
+        "On Sunday",
+        "I lined up five identical lunch boxes",
+        "easy lunches",
+        "by Wednesday I dreaded opening another box",
+        "packed plain rice and vegetables with two different dressings",
+        "I used the same vegetables for a sesame bowl one day and a lemon salad the next",
+        "Pack two sauces separately and see which lunch you look forward to.",
+        "Five identical boxes explain the boredom before the narrator names it.",
+      ],
+    ],
+    [
+      "Design",
+      /design|artist|illustrat|drawing|logo|portfolio|photo/i,
+      [
+        "At my first art fair",
+        "people leaned in to read my tiny price tags",
+        "people to ask about the prints",
+        "they kept walking away",
+        "wrote one large price sign and stood across the aisle to check it",
+        "The next visitor pointed at the sign and asked which sizes were available",
+        "Read your sign from the spot where people first see it.",
+        "The sign appears in both the problem and the result. Watch what the visitor does differently.",
+      ],
+      [
+        "During a portfolio review",
+        "my friend clicked the same thumbnail twice",
+        "visitors to see my process",
+        "the sketches were buried below the final image",
+        "put a pencil sketch beside the finished logo",
+        "My friend spotted the changed lettering without scrolling",
+        "Show one early sketch beside the final piece and ask what changed.",
+        "The friend’s reaction shows whether the layout worked.",
+      ],
+    ],
+    [
+      "Business",
+      /client|business|freelanc|consult|sales|founder|coach/i,
+      [
+        "On a client call",
+        "we spent ten minutes defining “done”",
+        "to give a clear quote",
+        "we pictured different deliverables",
+        "sketched the final page on a shared screen",
+        "We caught a missing booking form before I sent the estimate",
+        "Show a rough version before you price the work.",
+        "A missing form makes the cost of a vague agreement easy to picture.",
+      ],
+      [
+        "On Friday",
+        "I opened a third email asking when orders ship",
+        "fewer repeat questions",
+        "my delivery policy was four clicks away",
+        "put the dispatch date beside the buy button",
+        "A shopper could now check the date without leaving the product page",
+        "Try finding your shipping date on a phone in one tap.",
+        "Four clicks become zero. That contrast makes the improvement easy to check.",
+      ],
+    ],
+    [
+      "Learning",
+      /study|student|school|teach|exam|learn/i,
+      [
+        "At the library",
+        "my entire page was yellow with highlighter",
+        "to remember the chapter",
+        "I couldn’t explain it with the book shut",
+        "drew the process from memory",
+        "One blank arrow showed me which step to reread",
+        "Close your notes and sketch one process from memory.",
+        "A blank arrow pinpoints a gap that a page of highlighting hid.",
+      ],
+      [
+        "At rehearsal",
+        "I stopped at the same bar for the fourth time",
+        "a clean ending",
+        "starting from the top left no time for it",
+        "practiced just the two bars around the pause",
+        "I played through the transition without stopping",
+        "Isolate the smallest part that keeps interrupting you.",
+        "The same two bars let us hear the difference after practice.",
+      ],
+    ],
+    [
+      "Movement",
+      /fitness|gym|run|workout|sport|walk/i,
+      [
+        "After work",
+        "my walking shoes were still under my desk",
+        "a walk before dark",
+        "I kept opening my laptop again",
+        "left my shoes beside the front door",
+        "That night I made it around the block before sunset",
+        "Put a reminder where you usually make the decision.",
+        "Moving the shoes changes the moment the decision happens.",
+      ],
+      [
+        "At the gym",
+        "I stood by the door staring at a row of machines",
+        "to get started",
+        "I couldn’t remember how to adjust the seat",
+        "asked a trainer to show me and noted the settings",
+        "The next visit I set up the seat on my own",
+        "Write down one setup detail you’d otherwise forget.",
+        "The second visit shows what the learner can now do alone.",
+      ],
+    ],
+  ];
+  const arcCases = [
+    [
+      "Airbnb",
+      "https://paulgraham.com/airbnbs.html",
+      "In early 2009, New York stood out in Airbnb’s search data.",
+      "People were searching there, but the founders needed to make the listings more appealing.",
+      "Brian Chesky and Joe Gebbia rented a camera and photographed hosts’ homes themselves.",
+      "The visits improved the listings and revealed why many hosts signed up. They needed the income to pay rent.",
+      "Meet someone who uses your work. Ask what they’re counting on it to do.",
+      "The search data points to a city. The visit reveals the people behind those searches.",
+    ],
+    [
+      "Patagonia",
+      "https://www.patagonia.com/stories/planet/activism/dont-buy-this-jacket-black-friday-and-the-new-york-times/story-18615.html",
+      "On Black Friday in 2011, Patagonia ran a jacket ad in The New York Times.",
+      "The company earned its living selling clothes and wanted customers to consume less.",
+      "It put “Don’t Buy This Jacket” in the headline.",
+      "The campaign invited readers to repair what they owned and pledged to help them do it.",
+      "Name a tension in your business and show one practical way you act on your values.",
+      "The shopping holiday makes the headline surprising. The repair pledge gives it credibility.",
+    ],
+  ];
+  function arcExample(d) {
+    const match = [4, 8, 2]
+      .map((i) => arcTopics.findIndex((t) => t[1].test(activeAnswer(i))))
+      .find((x) => x >= 0);
+    const real = d.real ?? match == null,
+      options = real ? arcCases : arcTopics;
+    const index = real ? d.caseId || 0 : (d.topicId ?? match ?? 0);
+    const item = options[index];
+    const example = real ? item : item[2 + (d.variation || 0)];
+    const lesson = example.at(-1);
+    let lines;
+    if (real) lines = item.slice(2, 7);
+    else {
+      const [when, scene, want, barrier, choice, result, tip] = example;
+      lines = [
+        `${when}, ${scene}.`,
+        `I wanted ${want}, but ${barrier}.`,
+        `I ${choice}.`,
+        result + ".",
+        tip,
+      ];
+    }
+    return `<div class="arc-pick">
+    ${["Practice example", "Real story"].map((name, k) => button(name, "arcmode-" + k, "", `aria-pressed="${real === !!k}"`)).join("")}
+    <select aria-label="${real ? "Real story" : "Example topic"}" data-arcpick data-key="${real ? "caseId" : "topicId"}">${options.map(([title], n) => `<option value="${n}" ${index === n ? "selected" : ""}>${title}</option>`).join("")}</select>
+    </div>
+    <div aria-live="polite">${lines.map((line, k) => (d.fullArc || d.pick === k ? `<p ${k === d.pick ? 'class="arc-now"' : ""}>${d.fullArc ? `<b>${storyBeats[k].name}</b> ` : ""}${line}</p>` : "")).join("")}</div>
+    ${d.fullArc ? `<small>Why it works · ${lesson}</small>` : ""}
+    <div class="by-between">
+      ${button((d.fullArc ? "One step" : "Full story") + icon(d.fullArc ? "up" : "down", 15), "arcexpand", "", `aria-expanded="${!!d.fullArc}"`)}
+      ${real ? `<a href="${item[1]}" target="_blank" rel="noopener noreferrer">Source ${icon("jump", 14)}</a>` : button(icon("sparkle", 15) + " Generate another", "arcsample")}
+    </div>`;
+  }
+  function arcShow(d, focus) {
+    const box = page.querySelector(".arc-example");
+    box.innerHTML = arcExample(d);
+    box.querySelector(focus).focus({ preventScroll: true });
+    store();
+  }
   function beatPractice(d) {
     const i = d.pick,
       beat = storyBeats[i],
@@ -5349,6 +5558,7 @@ export function mountGuide(root, studioBridge) {
       </div>${arcSlate}
     </div>
     <p>${beat.lesson}</p>
+    <section class="arc-example" aria-label="Story example">${arcExample(d)}</section>
     ${
       context
         ? `<div class="arc-source">
@@ -5441,6 +5651,12 @@ export function mountGuide(root, studioBridge) {
   function arcAction(action, i, el) {
     const d = narrative(),
       note = page.querySelector(".arc .bm-error");
+    if (["arcmode", "arcexpand", "arcsample"].includes(action)) {
+      if (action === "arcmode") d.real = !!i;
+      if (action === "arcexpand") d.fullArc = !d.fullArc;
+      if (action === "arcsample") d.variation = d.variation ? 0 : 1;
+      return arcShow(d, '[data-go="' + el.dataset.go + '"]');
+    }
     if (action === "arcstep") d.pick = i;
     if (action === "arcuse") {
       const field = page.querySelector("[data-arc]"),
@@ -7987,6 +8203,13 @@ export function mountGuide(root, studioBridge) {
         .querySelector(`[data-go="${focus}"]`)
         ?.focus({ preventScroll: true });
   }
+  page.addEventListener("change", (e) => {
+    if (!e.target.matches("[data-arcpick]")) return;
+    const d = narrative();
+    if (e.target.dataset.key === "caseId") d.caseId = +e.target.value;
+    else d.topicId = +e.target.value;
+    arcShow(d, "[data-arcpick]");
+  });
   page.addEventListener("input", (e) => {
     const el = e.target;
     if (el.matches("[data-avatar]")) {

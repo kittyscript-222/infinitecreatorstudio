@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account";
 import { requireWorkspace } from "@/lib/auth";
 import { customerProfiles } from "@/lib/db/customers";
 import { studio } from "@/lib/db/studio";
@@ -20,6 +21,7 @@ export default async function GuidePage() {
       key={user.id + workspace.id}
       settings={{
         userId: user.id,
+        account: (await currentAccount()).active?.id ?? null,
         workspaceId: workspace.id,
         workspaceName: workspace.name,
         canEdit: workspace.role !== "member",

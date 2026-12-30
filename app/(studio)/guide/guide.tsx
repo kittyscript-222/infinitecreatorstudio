@@ -1,9 +1,11 @@
 "use client";
 import { useRef, useEffect } from "react";
 import { mountGuide } from "./builder";
+import { stageGuide } from "@/lib/guide-transfer";
 import { sendBrand } from "./save";
 
 type Settings = {
+  account: string | null;
   userId: string;
   workspaceId: string;
   workspaceName: string;
@@ -24,7 +26,20 @@ export default function Guide({ settings }: { settings: Settings }) {
     root.innerHTML =
       '<div class="by-shell"><div class="save-note" role="status" hidden></div><div id="icg-page"></div><div class="by-live" role="status" aria-live="polite" aria-atomic="true"></div></div>';
     host.replaceChildren(root);
-    const dispose = mountGuide(root, { ...initial.current, save: sendBrand });
+    const dispose = mountGuide(root, {
+      ...initial.current,
+      save: sendBrand,
+      launch(
+        kind: "reel" | "carousel",
+        topic: string,
+        intent: "Brand" | "Grow",
+      ) {
+        stageGuide(sessionStorage, initial.current, kind, topic, intent);
+        window.location.assign(
+          kind === "reel" ? "/reels#guide" : "/carousels#guide",
+        );
+      },
+    });
     return () => {
       dispose();
       root.remove();

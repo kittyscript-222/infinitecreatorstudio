@@ -1,4 +1,5 @@
 "use client";
+import { takeGuide } from "@/lib/guide-transfer";
 import { openingIssue, takeOpening } from "@/lib/creative-transfer";
 import { reportFailure } from "@/lib/failures";
 import CustomerPicker from "@/app/customer-picker";
@@ -123,6 +124,43 @@ export default function Shelf({
   const [opening, editOpening] = useState<string>();
   const [expired, setExpired] = useState(false);
   const taken = useRef(false);
+  const [guide, setGuide] = useState<"ready" | "expired">();
+  const transferred = useRef(false);
+  useEffect(() => {
+    if (
+      transferred.current ||
+      location.hash !== "#guide" ||
+      brief ||
+      seed ||
+      winner ||
+      openingKey ||
+      (kind !== "reel" && kind !== "carousel")
+    )
+      return;
+    transferred.current = true;
+    try {
+      const imported = takeGuide(
+        sessionStorage,
+        { userId, workspaceId: id, account: account ?? null },
+        kind,
+      );
+      if (!imported) {
+        setGuide("expired");
+        return;
+      }
+      write(imported.topic);
+      aim(imported.intent);
+      setChannel("Instagram");
+      setGuide("ready");
+      document
+        .querySelector<HTMLTextAreaElement>(
+          'form.composer textarea[name="topic"]',
+        )
+        ?.focus();
+    } catch {
+      setGuide("expired");
+    }
+  }, [userId, id, account, kind, brief, seed, winner, openingKey]);
   useEffect(() => {
     if (!openingKey || taken.current) return;
     taken.current = true;
@@ -438,6 +476,16 @@ export default function Shelf({
                 </div>
               )}
               {brief && <div className="inset">{brief.description}</div>}
+              {guide && (
+                <div className="inset" role="status">
+                  {guide === "ready"
+                    ? "Your direction is ready. Review the brief, reader and generation settings."
+                    : "The handoff expired or the workspace changed. Reopen your brief."}{" "}
+                  <Link href="/guide" className="blue">
+                    Return to Infinite Creator Guide →
+                  </Link>
+                </div>
+              )}
               <div className="row">
                 <div className="eyebrow blue">
                   {winner
@@ -446,7 +494,9 @@ export default function Shelf({
                       ? "From Trend Radar"
                       : seed
                         ? "From your idea"
-                        : "From a prompt"}
+                        : guide === "ready"
+                          ? "From Infinite Creator Guide"
+                          : "From a prompt"}
                 </div>
                 <Link className="blue text-sm" href="/onboarding">
                   {reader ? reader.slice(0, 65) : "Define your reader →"}

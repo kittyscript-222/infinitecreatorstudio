@@ -8,8 +8,14 @@ export default async function Onboarding() {
   const s = await context();
   return (
     <Shell active="/onboarding">
-      <Link className="blue mr-6" href="/guide">
-        Infinite Creator Guide →
+      <a
+        className="blue mr-6"
+        href="https://infinite-creator-guide.vercel.app/"
+      >
+        Infinite Creator Guide ↗
+      </a>
+      <Link className="blue mr-6" href="/guide#brain">
+        Review Guide imports →
       </Link>
       <Link className="blue mr-6" href="/customers">
         Customer profiles →

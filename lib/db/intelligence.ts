@@ -3,7 +3,7 @@ import type { CopyEdit } from "../creative-memory";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Activity } from "../director-plan";
-import { records } from "../intelligence";
+import { records, storedBrain } from "../intelligence";
 import { scopedDb, type Tx } from "./scoped";
 import { limits } from "./tier";
 
@@ -29,7 +29,11 @@ function recordsFor(
             )
           ).rows[0];
           return {
-            value: row ? parse(row.kit.value) : null,
+            value: row
+              ? kind === "brain"
+                ? (storedBrain.parse(row.kit.value) as Value)
+                : parse(row.kit.value)
+              : null,
             revision: row?.revision ?? 0,
           };
         }),

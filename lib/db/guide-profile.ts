@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { brain } from "../intelligence";
+import { storedBrain } from "../intelligence";
 import { guideProfile, type GuideProfile } from "../guide-profile";
 import { scopedDb, type Tx } from "./scoped";
 
@@ -42,7 +42,7 @@ export function readGuideBrain(
     );
     const row = rows.find((r) => r.brand === main);
     return {
-      value: row ? brain.parse(row.kit.value) : null,
+      value: row ? storedBrain.parse(row.kit.value) : null,
       revision: row?.revision ?? 0,
       guide: unpack(rows, account),
       previous: unpack(rows, account, true),

@@ -5470,7 +5470,7 @@ export function mountGuide(root, studioBridge) {
     <div class="by-ref">${meta("Approved topic")}<p>${escapeText(p.topic)}</p>${smallCT("Review or change my plan", "flow-47")}</div>
     <details><summary>View the Studio brief</summary><textarea data-path-brief readonly rows="5" aria-label="Project brief">${escapeText(pathBrief())}</textarea>${button(icon("copy", 15) + "Copy brief", "pathcopy", "by-link")}</details>
     <small role="status" class="fp-status"></small>
-    <p>${canImport ? "Review what goes into your workspace, then open this brief in the Studio editor." : studioBridge ? "You’ll review the brief in Studio before generating." : "Copy your brand into the signed-in Guide or paste this brief into Studio. This preview can’t sync directly."}</p>
+    <p>${canImport ? "Review what goes into your workspace, then open this brief in the Studio editor." : studioBridge ? "You’ll review the brief in Studio before generating." : "Review your brand and product, then sign in to Studio to bring them into Brand Brain."}</p>
     <div class="fp-actions">${studioBridge ? (canImport ? primary("Review Brand Brain import", "pathimport") : primary("Open " + (carousel ? "carousel" : "Reel") + " in Studio", "pathlaunch", "jump")) : primary("Move my brand to Studio", "pathimport")}</div>
     ${!studioBridge && canCreate() ? `<a class="by-link" href="https://www.infinitecreatorstudio.io/${carousel ? "carousels" : "reels"}" target="_blank" rel="noopener noreferrer">Open Studio with a copied brief ↗</a>` : ""}
     ${smallCT("Review brand, offer and product", "flow-37")}`;
@@ -9732,9 +9732,11 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
         " · " +
         target +
         ". Other Brand Voice fields stay as they are."
-      : "Preview · " +
-        target +
-        ". Send from the Guide inside your signed-in Studio workspace.";
+      : hostedGuide
+        ? "Check the fields below before sending them to Studio."
+        : "Preview · " +
+          target +
+          ". Send from the Guide inside your signed-in Studio workspace.";
     return `<section class="by-sheet av-sync">
     ${meta(icon("plane", 16) + " Infinite Creator Studio")}
     <h3>Brand Voice</h3><p>${note}</p>
@@ -9922,6 +9924,12 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
       };
     } else if (p.terms?.some(Boolean))
       kit.terms = Array.from({ length: 4 }, (_, i) => p.terms[i] || "");
+    if (hostedGuide && location.origin === guideOrigin)
+      return `<p>Send your brand answers, references, offer, product pages and workshop plans to a new Studio tab. You’ll review them there before anything goes into Brand Brain. Your private notes stay here.</p>
+    ${primary("Send to Studio", "connectguide", "jump")}
+    <p>If you need to sign in, return here afterward and select “Send to Studio” again.</p>
+    <details><summary>Copy answers manually</summary><p>In <a href="${studioOrigin}/guide#brain" target="_blank" rel="noopener noreferrer">Studio ↗</a>, choose “Bring in a standalone Guide” on an empty profile and paste this copy.</p>
+    <textarea readonly data-kit rows="4" aria-label="Guide data">${escapeText(JSON.stringify(kit))}</textarea>${lightbutton("Copy saved answers", "copyguide")}</details>`;
     return `<details ${data.view === "brainreview" ? "open" : ""}><summary>Move answers to Studio</summary><p>1. Copy your saved answers${complete ? " including your offer, complete product, story outline, Instagram profile and workshop plans" : kit.plan ? " including your offer and approved product" : kit.terms ? " including your saved offer terms" : ""}. Other drafts and history stay here. Your product pages and workshop plans stay in the signed-in Guide on this device. Choose separately whether to use your story outline in the Studio brief. You’ll review the full answers before saving them to Brand Brain.</p><textarea readonly data-kit rows="4" aria-label="Guide data">${escapeText(JSON.stringify(kit))}</textarea>${lightbutton("Copy saved answers", "copyguide")}<p>2. <a href="https://www.infinitecreatorstudio.io/guide#brain" target="_blank" rel="noopener noreferrer">Open Infinite Creator Studio ↗</a> and sign in.</p><p>3. In an empty Brand Brain, choose “Bring in a standalone Guide”, paste your answers and review the import.</p></details>`;
   }
   async function moveGuide(key, el) {
@@ -10082,6 +10090,110 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     }
   }
 
+  // Transfer only the reviewed package. No answers in URLs or third-party storage.
+  const guideOrigin = "https://infinite-creator-guide.vercel.app";
+  const studioOrigin = "https://www.infinitecreatorstudio.io";
+  let pendingStudio;
+  function connectGuide(el) {
+    if (
+      !hostedGuide ||
+      location.origin !== guideOrigin ||
+      !studioReady() ||
+      data.profile !== "learner" ||
+      data.view !== "brainreview"
+    )
+      return;
+    const section = el.closest(".av-sync"),
+      note = section.querySelector("[role=status]");
+    const win = window.open(studioOrigin + "/guide#guide-import", "_blank");
+    pendingStudio = win ? { win, section, expires: Date.now() + 120000 } : null;
+    note.textContent = win
+      ? "If Studio asks you to sign in, finish signing in, then come back and select “Send to Studio” again."
+      : "Allow a new tab for Studio or copy your answers below.";
+  }
+  function listenForGuide() {
+    const signal = lifecycle.signal;
+    if (hostedGuide && location.origin === guideOrigin) {
+      window.addEventListener(
+        "message",
+        (e) => {
+          const request = pendingStudio;
+          if (
+            e.origin !== studioOrigin ||
+            !request ||
+            e.source !== request.win ||
+            !["guide-ready", "guide-busy"].includes(e.data)
+          )
+            return;
+          pendingStudio = null;
+          if (
+            !request.section.isConnected ||
+            request.expires < Date.now() ||
+            !studioReady()
+          )
+            return;
+          const note = request.section.querySelector("[role=status]");
+          if (e.data === "guide-busy") {
+            note.textContent =
+              "This Studio profile already has Guide answers or can’t import them. Check the selected profile in Studio. Your work here is safe.";
+            return;
+          }
+          request.win.postMessage(
+            {
+              type: "guide-review",
+              kit: request.section.querySelector("[data-kit]").value,
+            },
+            studioOrigin,
+          );
+          note.textContent =
+            "Review your answers in the Studio tab before saving to Brand Brain.";
+        },
+        { signal },
+      );
+    }
+    if (
+      !studioBridge ||
+      !receivingGuide ||
+      location.origin !== studioOrigin ||
+      !window.opener
+    )
+      return;
+    const opener = window.opener;
+    const field = page.querySelector("[data-kit]");
+    if (!studioBridge.canEdit || brandCount() || !field) {
+      opener.postMessage("guide-busy", guideOrigin);
+      say("Check your active profile. Existing Guide answers stay in place.");
+      return;
+    }
+    let received = false;
+    window.addEventListener(
+      "message",
+      (e) => {
+        if (
+          received ||
+          e.origin !== guideOrigin ||
+          e.source !== opener ||
+          e.data?.type !== "guide-review" ||
+          typeof e.data.kit !== "string" ||
+          !field.isConnected ||
+          field.value
+        )
+          return;
+        received = true;
+        field.value = e.data.kit;
+        const details = field.closest("details");
+        details.open = true;
+        details.querySelector("summary").textContent =
+          "Your answers from Infinite Creator Guide";
+        details.querySelector("p").textContent =
+          "Load these answers into this browser to review your plan. You’ll choose what to save to Brand Brain.";
+        details.querySelector("button").focus();
+      },
+      { signal },
+    );
+    opener.postMessage("guide-ready", guideOrigin);
+  }
+
   const art = {
     history: '<path d="M3 11a9 9 0 1 1 3 7M3 5v6h6m3-4v5l3 2"/>',
     instagram:
@@ -10232,6 +10344,8 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
   const current = () =>
     member().done[member().next] ? firstPending() : member().next;
   const hasSaved = (i) => member().saved.includes(i);
+  const hostedGuide =
+    !studioBridge && document.documentElement.dataset.hosted === "guide";
   const mockHost = studioBridge ? null : window.openai;
   if (studioBridge || data.view === "path") {
     data.profile = "learner";
@@ -10281,6 +10395,15 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
   try {
     restore(mockHost ? mockHost.widgetState?.privateContent : readGuideState());
   } catch {}
+  const receivingGuide = studioBridge && location.hash === "#guide-import";
+  if (receivingGuide) {
+    data.view = "brain";
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
+  }
   if (
     studioBridge &&
     ["#path", "#brain", "#research", "#visual", "#refreview"].includes(
@@ -10555,11 +10678,11 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
       ${button(icon(menu ? "close" : "menu", 22), "togglemenu", "by-icon by-menubtn", `aria-label="Navigation" aria-expanded="${menu}"`)}
       ${
         opened
-          ? `<div class="by-menu"><div class="by-person"><strong>${escapeText(member().name)}</strong><small>${data.profile === "demo" ? "Sample account" : "Preview account"}</small></div>
+          ? `<div class="by-menu"><div class="by-person"><strong>${escapeText(member().name)}</strong><small>${data.profile === "demo" ? "Sample account" : hostedGuide ? "Saved in this browser" : "Preview account"}</small></div>
         ${button(icon("user") + "My profile", "account")}
-        ${button(icon("plus") + "Preview onboarding", "signup")}
+        ${hostedGuide ? "" : button(icon("plus") + "Preview onboarding", "signup")}
         ${data.profile === "learner" ? button(icon("path") + "Switch to Maya", "demo") : data.learner ? button(icon("path") + "Resume my journey", "learner") : ""}
-        ${button(icon("logout") + "Sign out", "login")}
+        ${hostedGuide ? button(icon("book") + "My workbook", "workbook") : button(icon("logout") + "Sign out", "login")}
         </div>`
           : ""
       }
@@ -10838,7 +10961,7 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
       ${extra(s.art, "by-recordpic")}
       ${meta(icon("headset", 16) + " Audio planned · " + s.time + " min")}
       <h3>${s.type}</h3>
-      <p>This preview includes the written practice. Audio and a full transcript will be available here.</p>
+      <p>Start with the written practice. You can come back to it before you record.</p>
     </aside>
   </div>`;
   }
@@ -10860,10 +10983,14 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
   }
   function account() {
     return `${prev("Back home", "home")}
-    <div class="by-sheet by-profile"><div class="by-personlarge">${photo()}<div>${meta("Profile · Design preview")}<h1>${escapeText(member().name)}</h1></div></div>
+    <div class="by-sheet by-profile"><div class="by-personlarge">${photo()}<div>${meta(hostedGuide ? "My profile" : "Profile · Design preview")}<h1>${escapeText(member().name)}</h1></div></div>
     <div class="by-profrow"><span>My goal</span><strong>${goals[member().goal]}</strong>${button("Edit goal", "focusedit", "by-link")}</div>${ring()}
-    <p>Explore a new creator’s first steps or sign back in to a sample journey. Accounts and email links are simulated in this preview.</p>
-    <div class="by-actions">${primary("Preview onboarding", "signup")}${lightbutton("Sign out", "login")}</div></div>`;
+    ${
+      hostedGuide
+        ? `<p>Your progress stays in this browser. Clearing site data removes your drafts. Keep a copy of your answers in your workbook. When your plan is ready, you can review it in Infinite Creator Studio.</p>${primary("My workbook", "workbook")}`
+        : `<p>Explore a new creator’s first steps or sign back in to a sample journey. Accounts and email links are simulated in this preview.</p>
+    <div class="by-actions">${primary("Preview onboarding", "signup")}${lightbutton("Sign out", "login")}</div>`
+    }</div>`;
   }
   function auth(screen) {
     const isNew = screen === "signup",
@@ -10907,6 +11034,8 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
   </div>`;
   }
   function footer() {
+    if (hostedGuide)
+      return `<footer class="by-wrap"><span>${star} Progress saves in this browser</span>${smallCT("My workbook", "workbook")}</footer>`;
     if (studioBridge)
       return `<footer class="by-wrap"><span>Guide drafts save in this browser · ${escapeText(studioBridge.workspaceName)}</span>${studioReady() ? '<a href="/onboarding">Back to Studio</a>' : smallCT("My journey", "path")}</footer>`;
     return `<footer class="by-wrap"><span>${star} Infinite Creator Guide <span class="by-sep">/</span> Design preview</span>${button("Preview onboarding" + icon("jump", 15), "signup", "by-link")}</footer>`;
@@ -11311,6 +11440,7 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     }
     if (action === "syncload") return syncLoad();
     if (action === "sendguide") return sendGuide(el);
+    if (key === "connectguide") return connectGuide(el);
     if (key === "copyguide" || key === "loadguide") return moveGuide(key, el);
     if (
       [
@@ -11627,6 +11757,7 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     { signal: lifecycle.signal },
   );
   render();
+  listenForGuide();
   const styleOptions = {
     corners: 18,
     headlines: "Editorial",

@@ -52,6 +52,18 @@ export const brain = z.object({
   styleNotes: text.optional(),
   previous: z.array(text).max(3).optional(),
 });
+// Some existing accounts only saved learning preferences. Normalize on
+// read, without rewriting their settings or relaxing validation on new saves.
+export const storedBrain = brain.extend({
+  goal: brain.shape.goal.catch("Engagement"),
+  audience: text.default(""),
+  language: text.default(""),
+  stories: text.default(""),
+  beliefs: text.default(""),
+  avoid: text.default(""),
+  objections: text.default(""),
+  useAI: brain.shape.useAI.default(false),
+});
 export const costs = z.object({
   lead: z.string().trim().max(70),
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),

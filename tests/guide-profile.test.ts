@@ -27,6 +27,44 @@ test("Brand Brain round-trips full answers separately from writing notes, under 
   const submit = (payload: unknown) =>
     integrateGuide(userId, id, payload, account);
   const store = intelligence(userId, id, account).brain;
+  // A legacy preference-only record must open and accept the first Guide import.
+  const legacy = {
+    useAI: false,
+    adaptCopy: true,
+    styleNotes: "Keep examples short.",
+  };
+  await root.query(
+    "insert into account_kits(workspace_id,brand,kit) values($1,'studio/brain/all',$2)",
+    [id, { value: legacy }],
+  );
+  const existing = await readGuideBrain(userId, id);
+  assert.equal(existing.value?.goal, "Engagement");
+  assert.equal(existing.value?.audience, "");
+  assert.equal(existing.value?.adaptCopy, true);
+  assert.deepEqual(
+    existing.value,
+    (await intelligence(userId, id).brain.read()).value,
+  );
+  const imported = await integrateGuide(
+    userId,
+    id,
+    {
+      userId,
+      workspaceId: id,
+      revision: 0,
+      brain: {
+        account: null,
+        revision: 1,
+        notes: { research: "Independent designers" },
+      },
+    },
+    null,
+  );
+  assert.ok("brainRevision" in imported);
+  const merged = (await readGuideBrain(userId, id)).value;
+  assert.equal(merged?.research, "Independent designers");
+  assert.equal(merged?.useAI, false);
+  assert.equal(merged?.styleNotes, legacy.styleNotes);
   const fields = Object.fromEntries(
     guideFields.map((_, i) => [
       i,

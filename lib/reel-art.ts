@@ -1,4 +1,4 @@
-import { isPhotoStyle } from "./tiered-hooks";
+import { isPhotoStyle, drawPhotos } from "./tiered-hooks";
 import type { StarletFrame } from "./starlet";
 import {
   templateNames,
@@ -54,12 +54,24 @@ export const movements = [
   "Pan left",
   "Pan right",
 ] as const;
+const offset = z.object({
+  x: z.number().min(-1).max(1),
+  y: z.number().min(-1).max(1),
+});
+export type Offset = z.infer<typeof offset>;
 export const sectionSchema = z.object({
   text: z.string().max(90),
   duration: z.number().min(0.5).max(60),
   motion: z.enum(movements),
   graphic: z.enum(motifs),
   position: z.enum(["Top", "Center", "Bottom"]),
+  textOffset: offset.optional(),
+  captionOffset: offset.optional(),
+  photoOffsets: z
+    .array(offset.extend({ scale: z.number().min(0.15).max(1).optional() }))
+    .max(5)
+    .optional(),
+  hookOffsets: z.array(offset).max(5).optional(),
   photos: z.array(z.custom<File>((v) => v instanceof File)).max(5),
 });
 export type Section = z.infer<typeof sectionSchema>;
@@ -301,6 +313,10 @@ export function makeSections(
     motion: previous[i]?.motion ?? movements[1 + (i % 4)],
     position: previous[i]?.position ?? (i ? "Center" : "Top"),
     text: lines[i] ?? previous[i]?.text ?? "",
+    textOffset: previous[i]?.textOffset,
+    captionOffset: previous[i]?.captionOffset,
+    photoOffsets: previous[i]?.photoOffsets,
+    hookOffsets: previous[i]?.hookOffsets,
     photos: previous[i]?.photos ?? [],
   }));
 }
@@ -334,11 +350,23 @@ export function paintSection(
   zone = "lower",
   frames: readonly Frame[] = [],
   starlet?: StarletFrame,
+  textPen: Pen = c,
 ) {
   const { section: s, index, p, elapsed } = part;
   const u = p * s.photos.length - part.slot;
   c.save();
   if (image) {
+    const photo = s.photoOffsets?.[part.slot];
+    const size = photo?.scale ?? 1;
+    c.save();
+    c.translate(
+      w * ((photo?.x ?? 0) + (1 - size) / 2),
+      h * ((photo?.y ?? 0) + (1 - size) / 2),
+    );
+    c.scale(size, size);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
     const amount =
       s.motion === "Zoom in"
         ? u
@@ -362,7 +390,12 @@ export function paintSection(
       c.fillStyle = grad;
       c.fillRect(0, 0, w, h);
     }
+    c.restore();
   }
+  const dx = s.textOffset?.x ?? 0,
+    dy = s.textOffset?.y ?? 0;
+  if (s.graphic === "Underline" || s.graphic === "Orbit")
+    c.translate(dx * w, dy * h);
   const y =
     s.position === "Top"
       ? zone === "upper"
@@ -426,23 +459,42 @@ export function paintSection(
   c.stroke();
   c.restore();
   const words = index === 0 ? art.hook.trim() || s.text : s.text;
+  const photoHook = !index && isPhotoStyle(art.animation);
+  const clock = photoHook ? elapsed : Math.max(elapsed, p * 2);
+  if (!index && isPhotoStyle(art.animation)) {
+    drawPhotos(
+      c,
+      w,
+      h,
+      art.animation,
+      frames,
+      clock,
+      part.end - part.begin,
+      s.hookOffsets,
+    );
+  }
+  textPen.save();
+  textPen.translate(dx * w, dy * h);
+  const crown = image ? undefined : starlet?.crown;
   title(
-    c,
+    textPen,
     w,
     h,
     index ? face : hookFace(art, face),
     index ? { ...art, animation: "Fade" } : art,
     words,
-    !index && art.animation === "Flash Five"
-      ? elapsed
-      : Math.max(elapsed, p * 2),
+    clock,
     y,
     index ? 1 : 0,
-    image && !isPhotoStyle(art.animation) ? [image] : frames,
+    photoHook ? [] : image ? [image] : frames,
     {
       ...starlet,
-      crown: image ? undefined : starlet?.crown,
+      crown:
+        crown && (dx || dy)
+          ? { ...crown, points: crown.points.map(([x, y]) => [x - dx, y - dy]) }
+          : crown,
       span: part.end - part.begin,
     },
   );
+  textPen.restore();
 }

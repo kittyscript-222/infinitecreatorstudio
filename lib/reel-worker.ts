@@ -633,6 +633,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         isPhotoStyle(job.art.animation) &&
         job.art.hookPhotos?.some(Boolean);
       if (!photoIntro) {
+        c.save();
+        const offset = section?.section.captionOffset;
+        if (offset) c.translate(fw * offset.x, fh * offset.y);
         if (clean) clean(t);
         else
           captions(
@@ -651,6 +654,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
               ),
             ),
           );
+        c.restore();
       }
       if (job.art && showingHook)
         title(

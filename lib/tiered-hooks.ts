@@ -112,6 +112,7 @@ export function drawPhotos(
   frames: readonly (HTMLCanvasElement | OffscreenCanvas | ImageBitmap)[],
   t: number,
   span = 3,
+  offsets?: readonly { x: number; y: number }[],
 ) {
   if (span <= 0 || t >= span) return;
   const u = Math.min(w / 1080, h / 1920);
@@ -120,7 +121,9 @@ export function drawPhotos(
   c.scale(u, u);
   placements[name].forEach(([x, y, width, height], i) => {
     const img = frames[i];
-    if (!img) return;
+    if (!img?.width) return;
+    x += ((offsets?.[i]?.x ?? 0) * w) / u;
+    y += ((offsets?.[i]?.y ?? 0) * h) / u;
     const flash = name === "Flash Five";
     const delay =
       name === "Paper portrait"

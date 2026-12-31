@@ -40,6 +40,8 @@ import {
 } from "@/lib/hook-templates";
 import {
   basicMotions,
+  locate,
+  paintSection,
   palettes,
   hookFace,
   title,
@@ -64,6 +66,7 @@ type Props = FontControls &
     showCaptions: () => void;
     opening?: string;
     timelineStart: number;
+    boardDuration: number;
     openingStart: number;
     openingLength: number;
     clip?: string;
@@ -184,6 +187,7 @@ export function ArtControls({
   edit,
   opening,
   timelineStart,
+  boardDuration,
   openingStart,
   openingLength,
   clip,
@@ -230,13 +234,23 @@ export function ArtControls({
       video,
       start,
       timelineStart,
+      boardDuration,
       focus,
       track: monitor?.track,
       span,
       label,
       clip,
     }),
-    [start, timelineStart, focus, monitor?.track, span, label, clip],
+    [
+      start,
+      timelineStart,
+      boardDuration,
+      focus,
+      monitor?.track,
+      span,
+      label,
+      clip,
+    ],
   );
   const edited = monitor?.url;
   const choice = presets.find(
@@ -352,7 +366,8 @@ export function ArtControls({
                       style={{ objectPosition: focus + "% center" }}
                     />
 
-                    {(label ||
+                    {(art.sections.length > 0 ||
+                      label ||
                       monitor?.speech ||
                       (isPhotoStyle(art.animation) &&
                         art.hookPhotos?.some(Boolean))) && (
@@ -360,7 +375,11 @@ export function ArtControls({
                         playback={playback}
                         overlay
                         value={value}
-                        art={{ ...art, hook: previewText }}
+                        art={
+                          art.sections.length
+                            ? art
+                            : { ...art, hook: previewText }
+                        }
                       />
                     )}
                   </>
@@ -862,6 +881,7 @@ type Playback = {
   video: React.RefObject<HTMLVideoElement | null>;
   start: number;
   timelineStart: number;
+  boardDuration: number;
   focus: number;
   track?: Monitor["track"];
   span: number;
@@ -956,6 +976,8 @@ export function HookCanvas({
   overlay?: boolean;
   preview?: string;
 }) {
+  const board = playback && art.sections.length ? art : undefined;
+  const captionFont = board ? value : undefined;
   value = hookFace(art, value);
   const ref = useRef<HTMLCanvasElement>(null);
   const { animation, color, hook, automatic, hookPhotos, customFont } = art;
@@ -966,6 +988,9 @@ export function HookCanvas({
       disposed = false,
       unsubscribe: (() => void) | undefined;
     let images: ImageBitmap[] = [];
+    let bitmap: ImageBitmap | undefined,
+      requested: File | undefined,
+      latest = 0;
     const trackHead =
       isDepth(animation) && typeof OffscreenCanvas !== "undefined"
         ? crownTracker()
@@ -978,6 +1003,61 @@ export function HookCanvas({
       background?: HTMLCanvasElement,
       poster = false,
     ) => {
+      if (board && playback && captionFont && playback.boardDuration > 0) {
+        c.clearRect(0, 0, canvas.width, canvas.height);
+        if (t < 0 || t > playback.boardDuration) return;
+        latest = t;
+        const parts = locate(board.sections, t, playback.boardDuration);
+        const part = parts.find((s) => s.end > t) ?? parts[parts.length - 1];
+        const file = part.section.photos[part.slot];
+        if (file !== requested) {
+          requested = file;
+          bitmap?.close();
+          bitmap = undefined;
+          if (file)
+            void createImageBitmap(file)
+              .then((image) => {
+                if (disposed || requested !== file) {
+                  image.close();
+                  return;
+                }
+                bitmap?.close();
+                bitmap = image;
+                draw(latest);
+              })
+              .catch(() => {});
+        }
+        if (
+          !part.index &&
+          background &&
+          hasPortraitLayout(animation) &&
+          typeof OffscreenCanvas !== "undefined"
+        ) {
+          framing ??= starletFrame(
+            faceMeter()(background, 0, 0.5) ?? undefined,
+          );
+          if (trackHead) framing.crown = trackHead(background, t);
+        }
+        paintSection(
+          c,
+          canvas.width,
+          canvas.height,
+          captionFont,
+          board,
+          part,
+          bitmap,
+          playback.track?.settings.captionZone ?? "lower",
+          images,
+          framing,
+        );
+        c.save();
+        const offset = part.section.captionOffset;
+        if (offset)
+          c.translate(canvas.width * offset.x, canvas.height * offset.y);
+        captions?.(t);
+        c.restore();
+        return;
+      }
       if (
         playback &&
         (t < 0 ||
@@ -1023,11 +1103,16 @@ export function HookCanvas({
         if (playback.track?.words.length)
           captions = previewCaptions(c, {
             ...playback.track,
-            art: { animation, color, hook, automatic, sections: [] },
+            art: board ?? { animation, color, hook, automatic, sections: [] },
           });
         unsubscribe = followPlayer(
           playback.video.current,
-          playback,
+          board
+            ? {
+                ...playback,
+                span: locate(board.sections, 0, playback.boardDuration)[0].end,
+              }
+            : playback,
           hasPortraitLayout(animation),
           draw,
         );
@@ -1049,6 +1134,7 @@ export function HookCanvas({
     void Promise.all([
       Promise.allSettled([
         prepareTypeface(value),
+        captionFont && prepareTypeface(captionFont),
         prepareHook(animation),
         playback?.track && prepareTypeface(playback.track.draft.style.fonts),
         playback?.track?.draft.style.fonts === "Barlow 700"
@@ -1068,6 +1154,7 @@ export function HookCanvas({
       disposed = true;
       cancelAnimationFrame(timer);
       unsubscribe?.();
+      bitmap?.close();
       images.forEach((image) => image.close());
     };
   }, [
@@ -1077,6 +1164,8 @@ export function HookCanvas({
     automatic,
     hookPhotos,
     customFont,
+    board,
+    captionFont,
     value,
     overlay,
     preview,

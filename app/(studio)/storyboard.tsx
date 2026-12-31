@@ -11,7 +11,11 @@ import {
   type Art,
 } from "@/lib/reel-art";
 import { prepareHook } from "@/lib/hook-templates";
-import { prepareTypeface } from "@/lib/typefaces";
+import { decodePhotos, isPhotoStyle, placements } from "@/lib/tiered-hooks";
+import { previewCaptions, type CaptionTrack } from "@/lib/reel-captions";
+import type { Shot, Source } from "@/lib/rough-cut";
+import type { Offset } from "@/lib/reel-art";
+import { canvasTypeface, prepareTypeface } from "@/lib/typefaces";
 import type { ArtProps } from "./art-controls";
 import css from "./storyboard.module.css";
 
@@ -42,19 +46,126 @@ function Photo({ file }: { file: File }) {
   }, [file]);
   return <canvas ref={ref} width={92} height={84} aria-label={file.name} />;
 }
+type Footage = {
+  track?: CaptionTrack;
+  shots: readonly Shot[];
+  sources: readonly Source[];
+  focus: number;
+};
+type Layer = "text" | "caption" | "image" | number;
+type Box = { left: number; top: number; width: number; height: number };
+const zero = { x: 0, y: 0 };
+function offsets(list: Offset[] | undefined, index: number, point: Offset) {
+  const next = [...(list ?? [])];
+  while (next.length <= index) next.push(zero);
+  next[index] = point;
+  return next;
+}
+function bounds(ctx: CanvasRenderingContext2D): Box | undefined {
+  const { width, height } = ctx.canvas;
+  const data = ctx.getImageData(0, 0, width, height).data;
+  let x0 = width,
+    y0 = height,
+    x1 = -1,
+    y1 = -1;
+  for (let y = 0; y < height; y += 3)
+    for (let x = 0; x < width; x += 3) {
+      if (data[4 * (y * width + x) + 3] < 48) continue;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  if (x1 < 0) return;
+  return {
+    left: x0 / width,
+    top: y0 / height,
+    width: (x1 - x0 + 3) / width,
+    height: (y1 - y0 + 3) / height,
+  };
+}
 function BoardPreview({
   art,
   value,
   time,
   total,
   playing,
-}: {
+  patch,
+  add,
+  disabled,
+  track,
+  shots,
+  sources,
+  focus,
+}: Footage & {
   art: Art;
   value: string;
   time: number;
   total: number;
   playing: boolean;
+  disabled: boolean;
+  patch: (change: Partial<Section>) => void;
+  add: (files: File[]) => Promise<void>;
 }) {
+  const video = useRef<HTMLVideoElement>(null);
+  let local = time;
+  const shot =
+    shots.find((s) => {
+      if (local < s.length) return true;
+      local -= s.length;
+      return false;
+    }) ?? shots.at(-1);
+  const src = shot && sources[shot.source]?.url;
+  const at = shot
+    ? shot.start +
+      Math.min(shot.length - 0.001, time >= total ? shot.length : local)
+    : 0;
+  useEffect(() => {
+    const v = video.current;
+    if (!v || !src) return;
+    function seek() {
+      if (v && Math.abs(v.currentTime - at) > 0.035)
+        v.currentTime = Math.max(0, at);
+    }
+    if (v.readyState) seek();
+    else v.addEventListener("loadedmetadata", seek);
+    return () => v.removeEventListener("loadedmetadata", seek);
+  }, [src, at]);
+  const textCanvas = useRef<HTMLCanvasElement>(null),
+    captionCanvas = useRef<HTMLCanvasElement>(null);
+  const [selected, choose] = useState<Layer>("text");
+  const opening =
+    art.sections[0] && time < locate(art.sections, time, total)[0].end;
+  const [frames, setFrames] = useState<ImageBitmap[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const targets = useRef(new Map<Layer, Box>());
+  const grab = useRef<{
+    id: number;
+    key: Layer;
+    left: number;
+    top: number;
+    origin: Offset;
+    box: Box;
+  } | null>(null);
+  useEffect(() => {
+    if (!opening) return;
+    let live = true,
+      images: ImageBitmap[] = [];
+    void decodePhotos(art.animation, art.hookPhotos)
+      .then((result) => {
+        images = result;
+        if (live) setFrames(result);
+        else result.forEach((b) => b.close());
+      })
+      .catch(() => {
+        if (live) setFrames([]);
+      });
+    return () => {
+      live = false;
+      images.forEach((b) => b.close());
+    };
+  }, [art.animation, art.hookPhotos, opening]);
+
   const ref = useRef<HTMLCanvasElement>(null);
   const current = locate(art.sections, time, total);
   const part = current.find((p) => p.end > time) ?? current[current.length - 1];
@@ -95,39 +206,382 @@ function BoardPreview({
       image?.close();
     };
   }, [file]);
+  const s = part.section;
+  const photo = s.photoOffsets?.[part.slot];
+  const scale = photo?.scale ?? 1;
+  const locked = disabled || playing;
+  const hookBoxes =
+    !part.index && isPhotoStyle(art.animation) ? placements[art.animation] : [];
+  const layers = new Map<Layer, string>([
+    ["text", part.index ? "Text" : "Hook"],
+    ["caption", "Caption"],
+  ]);
+  hookBoxes.forEach((_, j) => {
+    if (art.hookPhotos?.[j]) layers.set(j, "Hook photo " + (j + 1));
+  });
+  if (file) layers.set("image", "Image " + (part.slot + 1));
+  const active = layers.has(selected) ? selected : "text";
+  const offset = (key: Layer) =>
+    (key === "text"
+      ? s.textOffset
+      : key === "caption"
+        ? s.captionOffset
+        : key === "image"
+          ? photo
+          : s.hookOffsets?.[key]) ?? zero;
+  function place(key: Layer, point: Offset, size = scale) {
+    if (key === "text") patch({ textOffset: point });
+    else if (key === "caption") patch({ captionOffset: point });
+    else if (key === "image") {
+      const next = [...(s.photoOffsets ?? [])];
+      while (next.length <= part.slot) next.push(zero);
+      next[part.slot] = { ...point, scale: size };
+      patch({ photoOffsets: next });
+    } else patch({ hookOffsets: offsets(s.hookOffsets, key, point) });
+  }
+  function shift(key: Layer, origin: Offset, b: Box, x: number, y: number) {
+    if (key === "text" || key === "caption") {
+      x = Math.max(-b.left, Math.min(1 - b.left - b.width, x));
+      y = Math.max(-b.top, Math.min(1 - b.top - b.height, y));
+    }
+    const clamp = (a: number) => Math.min(1, Math.max(-1, a));
+    place(key, {
+      x: clamp(
+        origin.x +
+          Math.max(
+            -b.left - Math.max(0, b.width - 0.08),
+            Math.min(1 - b.left - 0.08, x),
+          ),
+      ),
+      y: clamp(
+        origin.y +
+          Math.max(
+            -b.top - Math.max(0, b.height - 0.05),
+            Math.min(1 - b.top - 0.05, y),
+          ),
+      ),
+    });
+  }
   useEffect(() => {
-    const ctx = ref.current?.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, 540, 960);
+    const ctx = ref.current?.getContext("2d"),
+      text = textCanvas.current?.getContext("2d", { willReadFrequently: true }),
+      caption = captionCanvas.current?.getContext("2d", {
+        willReadFrequently: true,
+      });
+    if (!ctx || !text || !caption) return;
+    for (const c of [ctx, text, caption]) c.clearRect(0, 0, 540, 960);
+    const boxes = targets.current;
+    boxes.clear();
+    if (file)
+      boxes.set("image", {
+        left: (1 - scale) / 2 + (photo?.x ?? 0),
+        top: (1 - scale) / 2 + (photo?.y ?? 0),
+        width: scale,
+        height: scale,
+      });
+    hookBoxes.forEach(([x, y, w, h], j) => {
+      if (art.hookPhotos?.[j])
+        boxes.set(j, {
+          left: x / 1080 + (s.hookOffsets?.[j]?.x ?? 0),
+          top: y / 1920 + (s.hookOffsets?.[j]?.y ?? 0),
+          width: w / 1080,
+          height: h / 1920,
+        });
+    });
+    const span = part.end - part.begin;
+    const still = Math.min(2, span * 0.85);
+    const preview = playing
+      ? part
+      : {
+          ...part,
+          elapsed: still,
+          p: s.photos.length
+            ? (part.slot + 0.5) / s.photos.length
+            : Math.min(0.5, span * 0.42),
+        };
+    const image =
+      picture?.file === file && picture?.image.width
+        ? picture.image
+        : undefined;
     paintSection(
       ctx,
       540,
       960,
       value,
       art,
-      playing
-        ? part
-        : {
-            ...part,
-            elapsed: 1,
-            p: Math.max(
-              part.p,
-              Math.min(0.35, 0.5 / Math.max(1, part.section.photos.length)),
-            ),
-          },
-      picture && picture.file === file && picture.image.width
-        ? picture.image
-        : undefined,
+      preview,
+      image,
+      track?.settings.captionZone ?? "lower",
+      frames,
+      undefined,
+      text,
     );
-  }, [playing, part, picture, file, art, value, loaded]);
+    if (!playing && !s.text.trim() && (part.index || !art.hook.trim())) {
+      text.save();
+      text.translate(
+        540 * (s.textOffset?.x ?? 0),
+        960 * (s.textOffset?.y ?? 0),
+      );
+      text.fillStyle = "white";
+      text.textAlign = "center";
+      text.font = "600 36px sans-serif";
+      text.fillText(
+        part.index ? "Section text" : "Opening hook",
+        270,
+        960 *
+          (s.position === "Top"
+            ? 0.255
+            : s.position === "Bottom"
+              ? 0.57
+              : 0.45),
+      );
+      text.restore();
+    }
+    caption.save();
+    caption.translate(
+      (s.captionOffset?.x ?? 0) * 540,
+      (s.captionOffset?.y ?? 0) * 960,
+    );
+    if (track?.words.length) {
+      const draw = previewCaptions(caption, { ...track, art });
+      const nearby = track.words.find(
+        (word) => word.end > time && word.start < part.end,
+      );
+      draw(!playing && nearby ? Math.max(time, nearby.start + 0.001) : time);
+    }
+    if (!playing && !bounds(caption)) {
+      caption.fillStyle = "white";
+      caption.textAlign = "center";
+      caption.font = canvasTypeface(value, 32, "600 32px sans-serif", 1);
+      caption.fillText(
+        "Caption preview",
+        270,
+        960 *
+          (track?.settings.captionZone === "upper"
+            ? 0.19
+            : track?.settings.captionZone === "middle"
+              ? 0.5
+              : 0.755),
+      );
+    }
+    caption.restore();
+    if (playing) return;
+    for (const [key, layer] of [
+      ["text", text],
+      ["caption", caption],
+    ] as const) {
+      const b = bounds(layer);
+      if (b) boxes.set(key, b);
+    }
+    const box = boxes.get(active);
+    if (box) {
+      caption.save();
+      caption.lineWidth = 2.5;
+      caption.strokeStyle = dragging ? "#ffecb0" : "#ffffffce";
+      caption.setLineDash([8, 6]);
+      caption.strokeRect(
+        Math.max(2, box.left * 540 - 7),
+        Math.max(2, box.top * 960 - 7),
+        Math.min(535, box.width * 540 + 14),
+        Math.min(955, box.height * 960 + 14),
+      );
+      caption.restore();
+    }
+  }, [
+    active,
+    art,
+    dragging,
+    file,
+    frames,
+    hookBoxes,
+    loaded,
+    part,
+    photo,
+    picture,
+    playing,
+    s,
+    scale,
+    time,
+    track,
+    value,
+  ]);
+  const end = () => {
+    grab.current = null;
+    setDragging(false);
+  };
   return (
-    <canvas
-      ref={ref}
-      className={css.screen}
-      width={540}
-      height={960}
-      aria-label="Storyboard preview"
-    />
+    <>
+      <div
+        className={css.stage}
+        data-locked={locked}
+        data-dragging={dragging}
+        role="group"
+        aria-label="Storyboard placement"
+        tabIndex={locked ? -1 : 0}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!locked) void add(Array.from(e.dataTransfer.files));
+        }}
+        onPointerDown={(e) => {
+          if (locked || !e.isPrimary || e.button !== 0) return;
+          const el = e.currentTarget,
+            r = el.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width,
+            y = (e.clientY - r.top) / r.height;
+          const hits = [...targets.current.entries()]
+            .reverse()
+            .filter(
+              ([, b]) =>
+                x >= b.left - 0.025 &&
+                x <= b.left + b.width + 0.025 &&
+                y >= b.top - 0.02 &&
+                y <= b.top + b.height + 0.02,
+            );
+          const hit =
+            hits.find(([key]) => key === active && key !== "image") ?? hits[0];
+          if (!hit) return;
+          const [key, box] = hit;
+          el.focus({ preventScroll: true });
+          el.setPointerCapture(e.pointerId);
+          grab.current = {
+            id: e.pointerId,
+            key,
+            box,
+            origin: offset(key),
+            left: e.clientX,
+            top: e.clientY,
+          };
+          choose(key);
+          setDragging(true);
+        }}
+        onPointerMove={(e) => {
+          const d = grab.current;
+          if (locked || !d || e.pointerId !== d.id) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          shift(
+            d.key,
+            d.origin,
+            d.box,
+            (e.clientX - d.left) / r.width,
+            (e.clientY - d.top) / r.height,
+          );
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
+        onKeyDown={(e) => {
+          if (
+            locked ||
+            !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
+          )
+            return;
+          e.preventDefault();
+          const n = e.shiftKey ? 20 : 4,
+            b = targets.current.get(active);
+          if (b)
+            shift(
+              active,
+              offset(active),
+              b,
+              e.key === "ArrowLeft"
+                ? -n / 540
+                : e.key === "ArrowRight"
+                  ? n / 540
+                  : 0,
+              e.key === "ArrowUp"
+                ? -n / 960
+                : e.key === "ArrowDown"
+                  ? n / 960
+                  : 0,
+            );
+        }}
+      >
+        {src && (
+          <video
+            ref={video}
+            src={src}
+            muted
+            playsInline
+            preload="auto"
+            style={{ objectPosition: focus + "% center" }}
+          />
+        )}
+        <canvas
+          ref={ref}
+          width={540}
+          height={960}
+          aria-label="Storyboard preview"
+        />
+        <canvas ref={textCanvas} width={540} height={960} aria-hidden="true" />
+        <canvas
+          ref={captionCanvas}
+          width={540}
+          height={960}
+          aria-hidden="true"
+        />
+      </div>
+      {!playing && (
+        <>
+          <div className={css.layers} aria-label="Move a layer" role="group">
+            {[...layers].map(([key, name]) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={active === key}
+                onClick={(e) => {
+                  choose(key);
+                  e.currentTarget.parentElement?.previousElementSibling?.scrollIntoView(
+                    { block: "nearest" },
+                  );
+                  ref.current?.parentElement?.focus({ preventScroll: true });
+                }}
+              >
+                {name}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label={"Reset " + layers.get(active) + " position"}
+              onClick={() => place(active, zero)}
+            >
+              Reset
+            </button>
+          </div>
+          {file && (
+            <label className={css.size}>
+              Image size · {Math.round(scale * 100)}%
+              <input
+                type="range"
+                min={15}
+                max={100}
+                value={Math.round(scale * 100)}
+                onChange={(e) => {
+                  choose("image");
+                  const n = +e.target.value / 100,
+                    limit = (1 + n) / 2 - 0.08;
+                  const bound = (v: number) =>
+                    Math.min(limit, Math.max(-limit, v));
+                  place(
+                    "image",
+                    { x: bound(photo?.x ?? 0), y: bound(photo?.y ?? 0) },
+                    n,
+                  );
+                }}
+              />
+            </label>
+          )}
+          <small>
+            Drag a layer or use the arrow keys. Drop an image here to add it.
+            Sample text stays out of your export.
+          </small>
+        </>
+      )}
+    </>
   );
 }
 
@@ -144,7 +598,12 @@ export default function Storyboard({
   seconds,
   brief,
   transcript,
-}: ArtProps & { seconds: number; brief: string; transcript: () => string }) {
+  track,
+  shots,
+  sources,
+  focus,
+}: ArtProps &
+  Footage & { seconds: number; brief: string; transcript: () => string }) {
   const [script, write] = useState("");
   const [error, fail] = useState("");
   const [pending, busy] = useState(false);
@@ -191,6 +650,15 @@ export default function Storyboard({
     changeArt({
       ...art,
       sections: sections.map((s, j) => (i === j ? { ...s, ...changes } : s)),
+    });
+  }
+  function reorder(j: number, k: number) {
+    const positions = section.photos.map(
+      (_, n) => section.photoOffsets?.[n] ?? zero,
+    );
+    patch({
+      photos: move(section.photos, j, k),
+      photoOffsets: move(positions, j, k),
     });
   }
   function generate() {
@@ -296,6 +764,9 @@ export default function Storyboard({
           <div className={css.work}>
             <div className={css.player}>
               <BoardPreview
+                key={i}
+                {...{ patch, add, track, shots, sources, focus }}
+                disabled={disabled || pending}
                 playing={playing}
                 art={art}
                 value={value}
@@ -351,6 +822,7 @@ export default function Storyboard({
                       value={section.position}
                       onChange={(e) =>
                         patch({
+                          textOffset: undefined,
                           position: e.target.value as Section["position"],
                         })
                       }
@@ -467,9 +939,7 @@ export default function Storyboard({
                       type="button"
                       disabled={!j}
                       aria-label={"Move image " + (j + 1) + " earlier"}
-                      onClick={() =>
-                        patch({ photos: move(section.photos, j, j - 1) })
-                      }
+                      onClick={() => reorder(j, j - 1)}
                     >
                       ↑
                     </button>
@@ -478,9 +948,7 @@ export default function Storyboard({
                       type="button"
                       disabled={j === section.photos.length - 1}
                       aria-label={"Move image " + (j + 1) + " later"}
-                      onClick={() =>
-                        patch({ photos: move(section.photos, j, j + 1) })
-                      }
+                      onClick={() => reorder(j, j + 1)}
                     >
                       ↓
                     </button>
@@ -490,6 +958,9 @@ export default function Storyboard({
                       aria-label={"Remove image " + (j + 1)}
                       onClick={() =>
                         patch({
+                          photoOffsets: section.photoOffsets?.filter(
+                            (_, n) => n !== j,
+                          ),
                           photos: section.photos.filter((_, n) => n !== j),
                         })
                       }
@@ -522,7 +993,15 @@ export default function Storyboard({
                       save(
                         [
                           ...sections.slice(0, i + 1),
-                          { ...section, text: "", photos: [] },
+                          {
+                            ...section,
+                            text: "",
+                            photos: [],
+                            photoOffsets: undefined,
+                            hookOffsets: undefined,
+                            textOffset: undefined,
+                            captionOffset: undefined,
+                          },
                           ...sections.slice(i + 1),
                         ],
                         i + 1,

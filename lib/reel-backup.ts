@@ -22,6 +22,17 @@ const manifest = z
     quick: z.boolean(),
     art: artSchema
       .extend({
+        hookPhotos: z
+          .array(
+            fileInfo
+              .extend({
+                type: z.string().regex(/^image\/(jpeg|png|webp)$/),
+                size: z.number().int().positive().max(16000000),
+              })
+              .nullable(),
+          )
+          .max(5)
+          .optional(),
         sections: z
           .array(
             sectionSchema.extend({
@@ -138,6 +149,9 @@ export function packReel(project: ReelProject, quick: boolean) {
     settings: finish.settings,
     art: finish.art && {
       ...finish.art,
+      hookPhotos: finish.art.hookPhotos?.map((file) =>
+        file ? describe(file) : null,
+      ),
       sections: finish.art.sections.map((s) => ({
         ...s,
         photos: s.photos.map(describe),
@@ -152,6 +166,7 @@ export function packReel(project: ReelProject, quick: boolean) {
   const length = new DataView(new ArrayBuffer(4));
   length.setUint32(0, json.length);
   if (finish.music) files.push(finish.music);
+  for (const file of finish.art?.hookPhotos ?? []) if (file) files.push(file);
   for (const section of finish.art?.sections ?? [])
     files.push(...section.photos);
   return new Blob([magic, length.buffer, json, ...files], {
@@ -182,6 +197,7 @@ export async function unpackReel(blob: Blob, quick: boolean) {
   const music = meta.music && read(meta.music);
   const art = meta.art && {
     ...meta.art,
+    hookPhotos: meta.art.hookPhotos?.map((file) => (file ? read(file) : null)),
     sections: meta.art.sections.map((s) => ({
       ...s,
       photos: s.photos.map(read),

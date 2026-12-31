@@ -91,12 +91,62 @@
   align-self: start;
   justify-items: center;
 }
-.screen {
-  background: linear-gradient(145deg, #65778f, #ab9b8d);
-  border-radius: 12px;
-  width: min(100%, 230px);
+.stage {
+  position: relative;
+  width: min(100%, 280px);
   aspect-ratio: 9/16;
+  overflow: hidden;
+  background: linear-gradient(145deg, #45566c, #968676);
+  border-radius: 12px;
+  user-select: none;
+  -webkit-user-select: none;
 }
+.stage[data-locked="false"] {
+  touch-action: none;
+  cursor: grab;
+}
+.stage[data-dragging="true"] {
+  cursor: grabbing;
+}
+.stage:focus-visible {
+  outline: 3px solid #395bce;
+  outline-offset: 3px;
+}
+.stage canvas,
+.stage video {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: transparent;
+}
+.layers {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.board .layers button {
+  font-size: 12px;
+  min-height: 34px;
+  min-width: 0;
+  padding: 6px 10px;
+  background: white;
+  color: #344259;
+  border: 1px solid #dbe2ec;
+  border-radius: 9px;
+}
+.board .layers button[aria-pressed="true"] {
+  color: #274bb9;
+  background: #edf3ff;
+  border-color: #8da5f4;
+}
+.size {
+  width: 100%;
+}
+
 .player input {
   padding: 0;
 }

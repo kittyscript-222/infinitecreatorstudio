@@ -69,3 +69,49 @@ test("reject unsafe edit settings and out-of-range captions before download", ()
   input.finish.settings = { ...defaults, speed: 0 };
   assert.throws(() => packReel(input, true));
 });
+
+test("storyboard positions and hook images survive backup and restore", async () => {
+  const input = example();
+  const image = new File(["test"], "photo.png", { type: "image/png" });
+  input.finish.art = {
+    hook: "Title",
+    animation: "Flash Five",
+    color: "Champagne",
+    hookPhotos: [null, image],
+    sections: [
+      {
+        duration: 2,
+        graphic: "None",
+        motion: "Still",
+        position: "Top",
+        text: "Intro",
+        photos: [image],
+        textOffset: { x: 0.1, y: 0.3 },
+        captionOffset: { x: 0, y: -0.2 },
+        photoOffsets: [{ x: -0.2, y: 0.1, scale: 0.4 }],
+        hookOffsets: [
+          { x: 0, y: 0 },
+          { x: 0.02, y: -0.13 },
+        ],
+      },
+    ],
+  };
+  const { art } = await unpackReel(packReel(input, true), true);
+  assert.equal(await art?.hookPhotos?.[1]?.text(), "test");
+  assert.deepEqual(
+    art?.sections[0].hookOffsets,
+    input.finish.art.sections[0].hookOffsets,
+  );
+  assert.deepEqual(
+    art?.sections[0].textOffset,
+    input.finish.art.sections[0].textOffset,
+  );
+  assert.deepEqual(
+    art?.sections[0].captionOffset,
+    input.finish.art.sections[0].captionOffset,
+  );
+  assert.deepEqual(
+    art?.sections[0].photoOffsets,
+    input.finish.art.sections[0].photoOffsets,
+  );
+});

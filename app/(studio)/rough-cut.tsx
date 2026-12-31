@@ -776,6 +776,7 @@ export default function RoughCut({
             }}
           >
             <ArtControls
+              boardDuration={duration}
               record={() => camera.current?.click()}
               preset={(next, fonts) => {
                 setArt(next);
@@ -862,6 +863,8 @@ export default function RoughCut({
             </summary>
             {quick && (
               <Storyboard
+                track={monitor.track}
+                {...{ shots, sources, focus }}
                 {...fontControls}
                 changeArt={changeArt}
                 seconds={duration || draft.duration}

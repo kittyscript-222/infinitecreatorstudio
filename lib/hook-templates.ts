@@ -20,15 +20,24 @@ export const templates = {
   "Type lift": "The final phrase rises through a moving mask.",
   "Paper portrait":
     "A torn paper edge peels back to reveal a portrait and headline.",
-  "Photo fan": "Three instant prints swing open above a caption.",
-  "Split cover": "Two panels part to reveal a split magazine cover.",
-  "Marker swipe": "A translucent highlighter follows the key phrase.",
-  "Iris cover": "A circular window opens onto the footage beside the title.",
-  "Margin notes": "A handwritten note and curved arrow annotate a headline.",
-  "Focus pull": "Letter spacing tightens as the crop marks come into focus.",
-  "Film strip": "Three opening frames roll into a film contact sheet.",
-  Staircase: "The words step down in staggered, alternating type.",
-  "Pen loop": "A hand-drawn ellipse doubles back around the final phrase.",
+  "Photo fan":
+    "Left-aligned small caps, a tall serif headline and a tucked italic finish.",
+  "Split cover":
+    "A strong opening at upper left and an italic reply below the speaker.",
+  "Marker swipe":
+    "A compact sans opening and a wide, bold headline with a soft serif ending.",
+  "Iris cover":
+    "Right-aligned italic type above a large display serif, with a small closing line.",
+  "Margin notes":
+    "A quiet line above the speaker followed by a larger left-aligned statement below.",
+  "Focus pull":
+    "A centered stack of fine serif type, with a small italic lead and a light sans close.",
+  "Film strip":
+    "A crisp opening above the face, then a condensed title and italic close below.",
+  Staircase:
+    "A large serif lead with two gently indented lines, all above the speaker.",
+  "Pen loop":
+    "A bold line flows into a larger italic phrase, set low and clear of the eyes.",
 } as const;
 export const classic = {
   "Hard cut": "Two sharp title cuts with a contrasting final phrase.",
@@ -36,8 +45,10 @@ export const classic = {
   Rosewater: "A pale rose wash blooms behind delicate serif type.",
   "Off centre":
     "A large asymmetric heading meets a right-aligned italic reply.",
-  "Soft focus": "A soft glow fades away as the words come into focus.",
-  "New classic": "A serif title resolves between two growing hairlines.",
+  "Soft focus":
+    "A narrow italic lead and high-contrast serif headline resolve above an understated closing phrase.",
+  "New classic":
+    "A tall magazine headline with a short, widely spaced introduction and an italic sign-off.",
   Afterthought: "A second thought appears as a handwritten postscript.",
   "Two levels": "A small upper line floats above a bold oversized baseline.",
   "Film titles": "Widely spaced credits dissolve into the main title.",
@@ -52,9 +63,7 @@ export function isTemplate(name: string): name is Template {
   return Object.hasOwn(templates, name) || Object.hasOwn(classic, name);
 }
 export function usesPhoto(name: string) {
-  return ["Film strip", "Photo fan", "Paper portrait", "Iris cover"].includes(
-    name,
-  );
+  return name === "Paper portrait";
 }
 const script = "Damion 400",
   serif = "Instrument Serif 400 italic",
@@ -124,13 +133,7 @@ export function composeHook(
   const parts = hookPhrases(text);
   const n = parts.length;
   const trio = selection(font).length === 3;
-  const stacked = ["Headline pop", "Staircase", "Step cut"].includes(name);
-  const single = [
-    "Photo fan",
-    "Film strip",
-    "Focus pull",
-    "Soft focus",
-  ].includes(name);
+  const stacked = ["Headline pop", "Step cut"].includes(name);
   const three = trio && n === 3;
   const words = text.trim().split(/\s+/),
     cut = words.length < 2 ? 0 : Math.ceil(words.length / 2);
@@ -339,7 +342,7 @@ export function composeHook(
   const firstLine = phrase(Math.max(0, n - 2)),
     lastLine = phrase(n - 1);
   if (colors[0] === "#201d1b") box(-439, -240, 878, 480, paper, 0.92);
-  if (three && !single && !stacked) {
+  if (three && !stacked) {
     phrase(0)(
       parts[0].toUpperCase(),
       0,
@@ -355,20 +358,14 @@ export function composeHook(
     c.translate(0, 36);
     c.scale(0.95, 0.86);
   }
-  function photoCaption() {
-    if (three) phrase(0)(parts[0], 0, -231, 50, 680, note, accent, a);
-    if (n > 1) firstLine(parts[n - 2], 0, 132, 75, 755, font, ink, b);
-    lastLine(end, 0, n === 1 ? 156 : 209, 76, 740, alt, accent, d, -0.035);
-  }
   switch (name) {
     case "Headline pop":
-    case "Staircase":
     case "Step cut":
       parts.forEach((part, i) => {
         const t =
           name === "Step cut" ? Number(time >= i * 0.19) : ease(i * 0.17, 0.34);
         const pos = i - (parts.length - 1) / 2;
-        const x = name === "Staircase" ? pos * 104 : i % 2 ? 60 : -60;
+        const x = i % 2 ? 60 : -60;
         const cy = pos * 135;
         if (name === "Step cut")
           box(-348, cy - 62, 696 * t, 124, i % 2 ? accent : paper);
@@ -411,120 +408,6 @@ export function composeHook(
       lastLine(end, 150, 49, 110, 450, alt, "#222735", d);
       c.restore();
       break;
-    case "Photo fan":
-      for (const i of [0, 2, 1])
-        photo(
-          i,
-          (i - 1) * 189 * b,
-          -87 + (i === 1 ? 0 : 31) + 370 * (1 - a),
-          148 + 22 * a,
-          203,
-          (i - 1) * 0.22 * b,
-          10,
-        );
-      if (trio) photoCaption();
-      else type(text, 0, 163, 100, 793, script, ink, d, -0.045);
-      break;
-    case "Split cover":
-      box(-412, -159, 412, 318 * a, paper, 0.91);
-      box(0, 159, 412, -318 * b, accent);
-      firstLine(lead, -205, 70 * (1 - b), 113, 370, font, ink, b);
-      lastLine(end, 204, -70 * (1 - d), 139, 362, alt, paper, d);
-      break;
-    case "Marker swipe":
-      firstLine(lead, 0, -75, 118, 760, font, ink, a);
-      c.save();
-      c.rotate(-0.043);
-      box(-378, 14, 756 * b, 122, accent, 0.91);
-      box(-389, 25, 750 * b, 117, accent, 0.52);
-      lastLine(end, 0, 72, 118, 696, font, paper, d);
-      c.restore();
-      break;
-    case "Iris cover":
-      c.save();
-      c.beginPath();
-      c.arc(-205, 0, 172 * a, 0, 2 * pi);
-      c.clip();
-      photo(0, -205, 0, 350, 350);
-      c.restore();
-      ring(-205, 0, 187, 187, 0, b);
-      firstLine(lead, 183, -51, 65, 386, note, accent, b);
-      lastLine(end, 187, 49, 125, 402, alt, ink, d);
-      break;
-    case "Margin notes":
-      firstLine(lead, -55, 41, 154, 706, font, ink, a);
-      lastLine(end, 136, -115, 111, 470, script, accent, b, -0.1);
-      reveal(-340, -175, 390 * d, 160, () => {
-        c.strokeStyle = accent;
-        c.lineWidth = 5;
-        c.beginPath();
-        c.moveTo(-109, -106);
-        c.quadraticCurveTo(-243, -159, -289, -33);
-        c.stroke();
-        line([-301, -71, -289, -33, -253, -57]);
-      });
-      break;
-    case "Focus pull":
-    case "Soft focus":
-      c.save();
-      if (a < 0.998) c.filter = "blur(" + 12 * (1 - a) * unit + "px)";
-      if (trio)
-        parts.forEach((part, i) =>
-          phrase(i)(
-            part,
-            0,
-            (i - (n - 1) / 2) * 86,
-            i === 0 && three ? 56 : 89,
-            720,
-            font,
-            i === n - 1 ? accent : ink,
-            a,
-            0,
-            22 * (1 - b),
-          ),
-        );
-      else
-        type(
-          text,
-          0,
-          0,
-          125,
-          735,
-          name === "Soft focus" ? alt : font,
-          ink,
-          a,
-          0,
-          32 * (1 - b),
-        );
-      c.restore();
-      if (name === "Focus pull")
-        for (const side of [-1, 1])
-          for (const v of [-1, 1]) {
-            const x = side * (407 + 46 * (1 - b)),
-              cy = v * (149 + 33 * (1 - b));
-            line([x - side * 70, cy, x, cy, x, cy - v * 54], accent, 4);
-          }
-      break;
-    case "Film strip":
-      c.save();
-      c.translate(740 * (1 - a), trio ? -51 : -52);
-      if (trio) c.scale(0.87, 0.76);
-      c.rotate(-0.065);
-      box(-390, -148, 780, 296, "#141314");
-      for (let i = 0; i < 3; i++) photo(i, (i - 1) * 252, 0, 238, 218);
-      for (let i = 0; i < 22; i++)
-        for (const k of [-1, 1])
-          box(-379 + i * 35, k * 129 - 6, 19, 12, "#f2eadb");
-      c.restore();
-      if (trio) photoCaption();
-      else type(text.toUpperCase(), 0, 166, 72, 778, note, ink, b, 0, 4);
-      break;
-    case "Pen loop":
-      firstLine(lead, 0, -93, 92, 751, font, ink, a);
-      lastLine(end, 0, 59, 133, 639, alt, ink, b);
-      ring(0, 63, 388, 111, -0.045, d, accent, 6);
-      ring(4, 68, 396, 109, -0.07, f * 0.43, accent, 3);
-      break;
     case "Hard cut":
       firstLine(lead.toUpperCase(), 0, -69, 130, 782);
       if (time > 0.23) lastLine(end, 0, 69, 145, 774, alt, accent);
@@ -543,12 +426,6 @@ export function composeHook(
     case "Off centre":
       firstLine(lead, -91, -55, 147, 609, font, ink, a);
       lastLine(end, 142, 70 + 72 * (1 - b), 111, 487, alt, accent, b);
-      break;
-    case "New classic":
-      for (const k of [-1, 1])
-        line([-369 * a, 152 * k, 369 * a, 152 * k], accent, 3);
-      firstLine(lead.toUpperCase(), 0, -65, 49, 688, note, ink, a, 0, 8);
-      lastLine(end, 0, 42, 151, 736, serif, ink, b);
       break;
     case "Afterthought":
       firstLine(lead, -42, -55, 122, 707, font, ink, a);

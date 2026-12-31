@@ -576,3 +576,83 @@ test("low portrait pairs keep all title ink above both photos", () => {
     assert.equal(boxes[0][1] === boxes[1][1], animation === "Twin Frame");
   }
 });
+
+test("editorial replacements leave the face clear and paint only type", () => {
+  const names = [
+    "Photo fan",
+    "Split cover",
+    "Marker swipe",
+    "Iris cover",
+    "Margin notes",
+    "Focus pull",
+    "Film strip",
+    "Staircase",
+    "Pen loop",
+    "Soft focus",
+    "New classic",
+  ] as const;
+  const decoration = () => assert.fail("Unexpected ornament or repeated photo");
+  assert.equal(new Set(names.map(motionName)).size, 11);
+  for (const animation of names) {
+    assert.notEqual(motionName(animation), animation);
+    let y = 0,
+      k = 1;
+    const stack: number[][] = [];
+    const lines: string[] = [];
+    const ctx = new Proxy(
+      {
+        save() {
+          stack.push([y, k]);
+        },
+        restore() {
+          [y, k] = stack.pop()!;
+        },
+        translate(_: number, dy: number) {
+          y += dy * k;
+        },
+        scale(_: number, sy: number) {
+          k *= sy;
+        },
+        measureText(s: string) {
+          return {
+            width: 120 * s.length,
+            actualBoundingBoxAscent: 170,
+            actualBoundingBoxDescent: 30,
+          };
+        },
+        fillText(s: string, _: number, dy: number) {
+          const top = y + (dy - 170) * k,
+            bottom = y + (dy + 30) * k;
+          assert.ok(
+            bottom <= 490 || top >= 1200,
+            animation + " " + top + " " + bottom,
+          );
+          lines.push(s.toLowerCase());
+        },
+        fillRect: decoration,
+        drawImage: decoration,
+        stroke: decoration,
+        fill: decoration,
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    title(
+      ctx,
+      1080,
+      1920,
+      "Barlow 700",
+      { ...initialArt, animation },
+      starletSample,
+      1.6,
+      0.28,
+      0,
+      [],
+      { chin: 0.6 },
+    );
+    assert.equal(lines.join(" "), starletSample.toLowerCase());
+  }
+});

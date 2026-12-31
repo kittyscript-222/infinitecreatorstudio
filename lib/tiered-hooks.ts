@@ -148,8 +148,20 @@ export function drawPhotos(
   });
   c.restore();
 }
-// Retain the six original saved animation keys, including references in editing presets.
+// Retain the original saved animation keys, including references in editing presets.
 const editions = {
+  "Photo fan": "Byline",
+  "Split cover": "Dialogue",
+  "Marker swipe": "Edition",
+  "Iris cover": "Muse",
+  "Margin notes": "Aside",
+  "Focus pull": "Stillpoint",
+  "Film strip": "Sequence",
+  Staircase: "Offset",
+  "Pen loop": "Cadence",
+  "Soft focus": "Poise",
+  "New classic": "Monograph",
+
   "Cover story": "Folio",
   "Spine flip": "High Rise",
   "Corner duet": "Crossfade",
@@ -183,9 +195,9 @@ export const tiered = {
   "Grid shift":
     "A wide headline gives way to a descending staircase of smaller phrases.",
 } as const;
-type Layout = keyof typeof tiered;
+type Layout = keyof typeof tiered | Edition;
 export function isTiered(name: string): name is Layout {
-  return Object.hasOwn(tiered, name);
+  return Object.hasOwn(tiered, name) || isEdition(name);
 }
 export function hasPortraitLayout(name?: string) {
   return (
@@ -194,6 +206,38 @@ export function hasPortraitLayout(name?: string) {
   );
 }
 const defaults = {
+  "Photo fan": ["ReelDisplay", "Instrument Serif 400 italic", "Figtree 600"],
+  "Split cover": ["Barlow 700", "Newsreader 500 italic", "Work Sans 400"],
+  "Marker swipe": [
+    "Barlow Semi Condensed 700",
+    "Spectral 400 italic",
+    "Figtree 600",
+  ],
+  "Iris cover": [
+    "Playfair Display 700",
+    "Instrument Serif 400 italic",
+    "Newsreader 500 italic",
+  ],
+  "Margin notes": [
+    "Instrument Serif 400 italic",
+    "Barlow 700",
+    "Work Sans 400",
+  ],
+  "Focus pull": ["Cormorant Garamond 700", "Figtree 400", "Petrona 400 italic"],
+  "Film strip": ["Oswald 600", "EB Garamond 500 italic", "IBM Plex Mono 400"],
+  Staircase: ["ReelDisplay", "Newsreader 500 italic", "Barlow 700"],
+  "Pen loop": ["Barlow 700", "Instrument Serif 400 italic", "Figtree 400"],
+  "Soft focus": [
+    "Playfair Display 700",
+    "Figtree 600",
+    "Bodoni Moda 400 italic",
+  ],
+  "New classic": [
+    "League Gothic 400",
+    "EB Garamond 500 italic",
+    "Work Sans 400",
+  ],
+
   "Cover story": [
     "ReelDisplay",
     "Instrument Serif 400 italic",
@@ -234,6 +278,7 @@ type LineSpec = [
   cap?: boolean,
 ];
 type Composition = {
+  motion?: "lift" | "glide" | "cut" | "drift";
   above: number;
   top: number;
   lower: number;
@@ -241,6 +286,150 @@ type Composition = {
   lines: LineSpec[];
 };
 const compositions: Record<Edition, Composition> = {
+  "Photo fan": {
+    above: 4,
+    top: 277,
+    lower: 0,
+    gap: 23,
+    motion: "lift",
+    lines: [
+      [-1, 47, 730, 2, 0, true],
+      [-1, 157, 885, 0, 0.16],
+      [-1, 92, 760, 0, 0.28],
+      [-0.52, 108, 782, 1, 0.4],
+    ],
+  },
+  "Split cover": {
+    above: 2,
+    top: 266,
+    lower: 1240,
+    gap: 20,
+    motion: "glide",
+    lines: [
+      [-1, 65, 685, 2, 0],
+      [-1, 175, 868, 0, 0.14],
+      [1, 73, 725, 2, 0.42],
+      [1, 154, 850, 1, 0.58],
+    ],
+  },
+  "Marker swipe": {
+    above: 4,
+    top: 295,
+    lower: 0,
+    gap: 23,
+    motion: "cut",
+    lines: [
+      [0, 62, 745, 2, 0],
+      [0, 162, 890, 0, 0.12, true],
+      [0, 93, 816, 0, 0.23, true],
+      [0, 89, 790, 1, 0.37],
+    ],
+  },
+  "Iris cover": {
+    above: 4,
+    top: 294,
+    lower: 0,
+    gap: 19,
+    motion: "drift",
+    lines: [
+      [0.95, 79, 727, 2, 0],
+      [0.95, 145, 864, 0, 0.19],
+      [0.95, 94, 800, 0, 0.27],
+      [0.95, 82, 760, 1, 0.43],
+    ],
+  },
+  "Margin notes": {
+    above: 1,
+    top: 249,
+    lower: 1300,
+    gap: 18,
+    motion: "lift",
+    lines: [
+      [-0.72, 69, 850, 2, 0, true],
+      [-1, 157, 861, 0, 0.26],
+      [-1, 102, 813, 0, 0.42],
+      [-1, 116, 832, 1, 0.58],
+    ],
+  },
+  "Focus pull": {
+    above: 4,
+    top: 285,
+    lower: 0,
+    gap: 20,
+    motion: "drift",
+    lines: [
+      [0, 81, 765, 2, 0],
+      [0, 147, 856, 0, 0.19],
+      [0, 104, 799, 0, 0.3],
+      [0, 60, 745, 1, 0.46],
+    ],
+  },
+  "Film strip": {
+    above: 2,
+    top: 280,
+    lower: 1300,
+    gap: 21,
+    motion: "cut",
+    lines: [
+      [0, 47, 700, 2, 0, true],
+      [0, 134, 805, 0, 0.15, true],
+      [-0.5, 145, 835, 0, 0.43, true],
+      [0.72, 113, 806, 1, 0.59],
+    ],
+  },
+  Staircase: {
+    above: 4,
+    top: 286,
+    lower: 0,
+    gap: 17,
+    motion: "glide",
+    lines: [
+      [-0.99, 61, 720, 2, 0],
+      [-0.46, 157, 845, 0, 0.17],
+      [0.15, 98, 758, 0, 0.28],
+      [0.86, 98, 786, 1, 0.4],
+    ],
+  },
+  "Pen loop": {
+    above: 0,
+    top: 0,
+    lower: 1280,
+    gap: 21,
+    motion: "lift",
+    lines: [
+      [0.05, 66, 754, 2, 0],
+      [0.05, 131, 862, 0, 0.13],
+      [0.05, 105, 781, 0, 0.28],
+      [0.05, 163, 856, 1, 0.46],
+    ],
+  },
+  "Soft focus": {
+    above: 2,
+    top: 250,
+    lower: 1250,
+    gap: 22,
+    motion: "drift",
+    lines: [
+      [0.72, 85, 718, 2, 0],
+      [-0.48, 144, 869, 0, 0.21],
+      [-0.16, 104, 805, 0, 0.51],
+      [0.53, 70, 762, 1, 0.65],
+    ],
+  },
+  "New classic": {
+    above: 4,
+    top: 284,
+    lower: 0,
+    gap: 19,
+    motion: "lift",
+    lines: [
+      [0, 47, 717, 2, 0, true],
+      [0, 172, 846, 0, 0.2, true],
+      [0, 104, 800, 0, 0.29, true],
+      [0, 81, 793, 1, 0.44],
+    ],
+  },
+
   "Cover story": {
     above: 2,
     top: 300,
@@ -373,21 +562,33 @@ export function drawTiered(
 ) {
   const span = frame.span ?? 3;
   if (t >= span || span <= 0) return;
+  const layout = isEdition(style) ? compositions[style] : undefined;
   const words = text.trim().split(/\s+/),
     starts = groups(words);
   // Keep the closing phrase in the header, with a balanced break for long titles.
   if (
-    frame.titleAbove &&
+    (frame.titleAbove || layout?.motion) &&
     starts.length === 4 &&
     words.slice(starts[2]).join(" ").length <= 20
   )
     starts.pop();
+  // Keep a short opening together when it stands alone above the speaker.
+  if (
+    layout?.motion &&
+    layout.above === 1 &&
+    starts.length === 3 &&
+    words.length >= 4 &&
+    starts[1] === 1 &&
+    starts[2] === 2
+  ) {
+    starts[1] = 2;
+    starts[2] = 3;
+  }
   const rows = starts.map((start, i) =>
     words.slice(start, starts[i + 1]).join(" "),
   );
   const n = rows.length,
     silk = style === "Silk & Ink";
-  const layout = isEdition(style) ? compositions[style] : undefined;
   const lineIndexes =
     n === 4 ? [0, 1, 2, 3] : n === 3 ? [0, 1, 3] : n === 2 ? [1, 3] : [1];
   const selected = selection(font),
@@ -489,13 +690,15 @@ export function drawTiered(
     if (time < 0) return;
     const p = ease(
       time /
-        (style === "Halo type"
-          ? 0.63
-          : style === "Bias cut"
-            ? 0.21
-            : silk || style === "Cover story"
-              ? 0.57
-              : 0.32),
+        (layout?.motion
+          ? { lift: 0.49, glide: 0.52, cut: 0.19, drift: 0.64 }[layout.motion]
+          : style === "Halo type"
+            ? 0.63
+            : style === "Bias cut"
+              ? 0.21
+              : silk || style === "Cover story"
+                ? 0.57
+                : 0.32),
     );
     c.save();
     c.translate(x, y);
@@ -504,7 +707,16 @@ export function drawTiered(
     c.rect(-24, -20, r.width + 48, r.height + 40);
     c.clip();
     c.globalAlpha *= ease(time / (silk ? 0.29 : 0.14));
-    if (layout) {
+    if (layout?.motion) {
+      const rest = 1 - p;
+      if (layout.motion === "lift") c.translate(0, rest * (r.height + 21));
+      if (layout.motion === "glide") c.translate(side * rest * 106, rest * 9);
+      if (layout.motion === "drift") {
+        c.translate(0, rest * 26);
+        c.globalAlpha *= p;
+      }
+      if (layout.motion === "cut") c.translate(0, rest * 12);
+    } else if (layout) {
       const rest = 1 - p;
       switch (style) {
         case "Cover story":
@@ -603,7 +815,14 @@ export function drawTiered(
     return;
   }
   if (layout) {
-    const cut = n < 3 ? 1 : Math.min(layout.above, n - 1);
+    const cut =
+      layout.above === 4
+        ? n
+        : layout.above === 0
+          ? 0
+          : n < 3
+            ? 1
+            : Math.min(layout.above, n - 1);
     const runs = lineIndexes.map((j, i) => {
       const [align, height, width, role, , cap] = layout.lines[j];
       const face = n === 4 ? role : n === 3 ? [2, 0, 1][i] : i;
@@ -653,6 +872,7 @@ export function drawTiered(
         },
       }));
     });
+    const editorial = !!layout.motion;
     function block(
       items: (typeof runs)[number],
       center: number,
@@ -667,8 +887,15 @@ export function drawTiered(
         ? Math.min(0.82, 270 / total)
         : Math.min(
             1,
-            (center < 800 ? Math.min(460, 2 * (center - 111)) : 518) / total,
+            (center < 800
+              ? Math.min(editorial ? 380 : 460, 2 * (center - 111))
+              : 518) / total,
           );
+      if (editorial && center > 800) {
+        const half = (total * shrink) / 2;
+        const chin = (frame.chin ?? 0.655) * 1920;
+        center = Math.min(1660 - half, Math.max(center, chin + 52 + half));
+      }
       c.save();
       c.translate(0, center);
       c.scale(shrink, shrink);

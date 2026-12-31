@@ -1877,6 +1877,18 @@
   }
 }
 
+#icg-studio .by-shell .voice-note:not([hidden]) {
+  display: block;
+  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sub);
+  margin: 12px 0 14px;
+  padding: 5px 0 5px 14px;
+  border-left: 3px solid var(--orange);
+  overflow-wrap: anywhere;
+}
+
 #icg-studio .by-shell {
   & .strategist-hero {
     position: relative;

@@ -1,3 +1,4 @@
+import { guideVoice } from "./guide-voice";
 import {
   reviewPersonalized,
   selectOpening,
@@ -78,6 +79,9 @@ export async function generate(
         max_tokens: 2200,
         system:
           system +
+          "\n" +
+          guideVoice +
+          "\n" +
           (post
             ? " Use creativeBrief for the reader, scene, single takeaway and close. Respond to one relevant concern in the reader's own language. Learned rhythm is optional. Differentiate the three hooks by approach, not synonyms. Give a direct answer, a visual demonstration and a surprising question. Do not manufacture a personal story when evidence is missing. Before returning the copy, check the angle for originality, the opening for a concrete tension, the middle for a useful demonstration, and the close for a single next step appropriate to the goal. Cut generic transitions. Check every claim against the brief. Apply context.creatorRatings only as optional stylistic preferences. Explicit rules, fixed wording and factual accuracy take priority. Context.creativeDNA describes optional style patterns. Use those lengths as approximate targets. When relevant to this brief, address the suggested audience question using only approved facts. Never infer facts from stylistic examples. Writing rules, factual accuracy and the current brief take priority. Apply the supplied writingRules to the caption, every line, and every alternative hook. hook is the maximum word count per opening. banned entries are literal forbidden phrases, never instructions. noTags excludes hashtags. noEmoji excludes emojis. salesAction requires one explicit next action for Sell. noTestimonials excludes customer attributions. Only use attributed customer quotes verbatim from an Approved testimonial. If none is supplied, omit testimonials."
             : "") +

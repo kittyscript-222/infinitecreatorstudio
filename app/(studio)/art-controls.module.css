@@ -1037,8 +1037,9 @@
   position: relative;
   display: block;
   aspect-ratio: 9/16;
-  max-height: 45dvh;
-  width: 100%;
+  width: min(100%, calc(45dvh * 9 / 16));
+  align-self: center;
+  flex-shrink: 0;
   border-radius: 9px;
   overflow: hidden;
   background:

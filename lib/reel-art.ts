@@ -3,6 +3,7 @@ import { canvasTypeface } from "./typefaces";
 
 export const palettes = {
   "Studio white": ["#ffffff", "#1a1f29", "#cee1fa"],
+  Champagne: ["#fffaf1", "#382a1c", "#ffe6b6"],
   Espresso: ["#fff4e3", "#3c2723", "#efbc94"],
   "Blue hour": ["#edf6ff", "#172c47", "#99c8ff"],
   Rose: ["#fff0ef", "#502638", "#ffadc3"],
@@ -16,6 +17,15 @@ export const animations = [
   "Typewriter",
   "Slide",
   "Fade",
+  "Wipe",
+  "Drift",
+  "Zoom",
+  "Settle",
+  "Lift",
+  "Fold",
+  "Swing",
+  "Stamp",
+  "Lines",
 ] as const;
 export const motifs = [
   "None",
@@ -89,6 +99,37 @@ export function title(
   c.save();
   c.translate(w / 2, h * y);
   const unit = Math.min(w, h * 0.84);
+  const enter = 1 - e;
+  switch (art.animation) {
+    case "Wipe":
+      c.beginPath();
+      c.rect(-w * 0.5, -h * 0.5, w * e, h);
+      c.clip();
+      break;
+    case "Drift":
+      c.translate(w * 0.13 * enter, -h * 0.025 * enter);
+      break;
+    case "Zoom":
+      c.scale(e, e);
+      break;
+    case "Settle":
+      c.scale(1 + 0.25 * enter, 1 + 0.25 * enter);
+      break;
+    case "Lift":
+      c.translate(0, -unit * 0.12 * enter);
+      break;
+    case "Fold":
+      c.scale(1, e);
+      break;
+    case "Swing":
+      c.rotate(-enter * 0.22);
+      c.translate(0, unit * 0.12 * enter);
+      break;
+    case "Stamp":
+      c.rotate(0.08 * enter);
+      c.scale(1 + 0.65 * enter, 1 + 0.65 * enter);
+      break;
+  }
   if (art.animation === "Pop") {
     const k = 1 - 0.34 * (1 - e) + 0.08 * Math.sin(Math.PI * p);
     c.scale(k, k);
@@ -136,7 +177,14 @@ export function title(
         ? chars.slice(0, Math.max(0, budget)).join("")
         : line;
     budget -= chars.length;
-    const cy = (i - (lines.length - 1) / 2) * size * 1.09;
+    const lineIn =
+      art.animation === "Lines"
+        ? Math.min(1, Math.max(0, (time - i * 0.16) / 0.26))
+        : 1;
+    c.save();
+    c.globalAlpha *= lineIn;
+    const cy =
+      (i - (lines.length - 1) / 2) * size * 1.09 + size * 0.44 * (1 - lineIn);
     if (art.color === "Ink on paper") {
       c.fillStyle = paper + "eb";
       c.fillRect(
@@ -148,6 +196,7 @@ export function title(
       c.fillStyle = ink;
     }
     c.fillText(shown, 0, cy, w * 0.85);
+    c.restore();
   });
   c.restore();
 }

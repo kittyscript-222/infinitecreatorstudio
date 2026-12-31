@@ -225,7 +225,14 @@ export default function RoughCut({
   const busy = !!task || rendering || storageBusy || finding;
   const [sample, editSample] = useState("");
   const [art, setArt] = useState<Art>(
-    quick ? { ...initialArt, animation: "Fade", automatic: true } : initialArt,
+    quick
+      ? {
+          ...initialArt,
+          animation: "Typewriter",
+          color: "Champagne",
+          automatic: true,
+        }
+      : initialArt,
   );
   function changeArt(next: Art) {
     setArt(next);
@@ -753,6 +760,18 @@ export default function RoughCut({
             }}
           >
             <ArtControls
+              record={() => camera.current?.click()}
+              preset={(next, fonts) => {
+                setArt(next);
+                restoreDraft({
+                  ...draft,
+                  style: {
+                    ...draft.style,
+                    fonts,
+                    palette: [...palettes[next.color]],
+                  },
+                });
+              }}
               monitor={
                 shot
                   ? advanced
@@ -797,10 +816,15 @@ export default function RoughCut({
                     void arrange(Array.from(e.dataTransfer.files));
                   }}
                 >
-                  <Upload size={16} />
+                  <Upload size={sources.length ? 16 : 26} />
                   <strong>
-                    {sources.length ? "Replace footage" : "Add video"}
+                    {sources.length
+                      ? "Replace footage"
+                      : "Drop a clip or choose a video"}
                   </strong>
+                  {!sources.length && (
+                    <small>Up to 10 clips · Automatic first cut</small>
+                  )}
                 </button>
               }
             />
@@ -964,10 +988,11 @@ export default function RoughCut({
         <button
           type="button"
           className={layout.more}
+          aria-label="Advanced editing"
           aria-expanded={advanced}
           onClick={() => expand(!advanced)}
         >
-          Advanced editing<span aria-hidden="true">{advanced ? "−" : "+"}</span>
+          Customize edit<span aria-hidden="true">{advanced ? "−" : "+"}</span>
         </button>
       )}
       <div style={{ display: quick && !advanced ? "none" : "contents" }}>
@@ -988,6 +1013,17 @@ export default function RoughCut({
             {" "}
             <div className={layout.options}>
               {setup}{" "}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!art.automatic}
+                  disabled={busy}
+                  onChange={(e) =>
+                    changeArt({ ...art, automatic: e.target.checked })
+                  }
+                />
+                Automatic hook and accents
+              </label>
               <div className="camera-capture">
                 <input
                   hidden

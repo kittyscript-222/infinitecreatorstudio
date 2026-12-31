@@ -1,4 +1,5 @@
 "use client";
+import { ScrollText } from "lucide-react";
 import { useState } from "react";
 import type { Draft } from "@/lib/ai/model";
 import css from "./art-controls.module.css";
@@ -22,7 +23,7 @@ const initial: Draft = {
   style: {
     fonts: "Barlow 700",
     alignment: "center",
-    palette: ["#ffffff", "#171c2c", "#3459df"],
+    palette: ["#fffaf1", "#382a1c", "#ffe6b6"],
     size: 76,
   },
 };
@@ -52,7 +53,19 @@ export default function QuickCut({
     >
       <div className={css.heading}>
         {guest ? <h1>Reel Studio</h1> : <h2>Quick cut</h2>}
-        <span>Private on this device</span>
+        {guest ? (
+          <nav className={css.links}>
+            <a href="/planner" target="_blank" rel="noreferrer">
+              Plan a shoot
+            </a>
+            <a href="/reels#script" target="_blank" rel="noreferrer">
+              <ScrollText size={18} />
+              Reel scripts
+            </a>
+          </nav>
+        ) : (
+          <span>Private on this device</span>
+        )}
       </div>{" "}
       <RoughCut
         setup={

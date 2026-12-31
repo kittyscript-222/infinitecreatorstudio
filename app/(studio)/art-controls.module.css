@@ -1,4 +1,5 @@
 .root:global(.quick-cut) {
+  container-type: inline-size;
   margin: 18px 0;
   min-width: 0;
   gap: 14px;
@@ -488,5 +489,365 @@
   }
   .panel .actions button {
     padding: 8px 10px;
+  }
+}
+.links,
+.links a,
+.features span,
+.panel .toggle,
+.panel .preset b,
+.twins strong,
+.list strong,
+.drop .record {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.links {
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.links a {
+  font-size: 15px;
+  color: var(--blue);
+  text-decoration: none;
+}
+.links a:last-child {
+  padding: 11px 15px;
+  border: 1px solid #e1e5eb;
+  border-radius: 9px;
+  color: #212733;
+  box-shadow: 0 2px 5px #2638540c;
+  background: white;
+}
+.root .heading h1 {
+  font-size: clamp(28px, 4cqw, 40px);
+}
+.root .heading {
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.root .workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 3.7cqw;
+  padding: 2.75cqw;
+  border-radius: 15px;
+  box-shadow: none;
+}
+.media {
+  position: sticky;
+  top: 24px;
+  min-width: 0;
+}
+.drop {
+  display: grid;
+  position: relative;
+  aspect-ratio: 1.13;
+  background: linear-gradient(150deg, #f7f9ff, #edf0ff);
+  border: 1px dashed #9cade0;
+  border-radius: 21px;
+  overflow: hidden;
+}
+.drop button.upload,
+.drop button.record,
+.panel button.toggle {
+  background: none;
+  color: #3559cf;
+  border: 0;
+  box-shadow: none;
+}
+.drop button.upload {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 8px;
+  font-size: clamp(16px, 2.12cqw, 23px);
+  letter-spacing: -0.035em;
+  color: #1b2334;
+  white-space: normal;
+  line-height: 1.25;
+  text-align: center;
+}
+.drop button.upload:hover {
+  background: #4163d008;
+}
+.drop .upload svg {
+  background: white;
+  box-sizing: content-box;
+  padding: 15px;
+  border-radius: 16px;
+  color: #385cd3;
+  box-shadow: 0 6px 22px #344b9310;
+}
+.drop .record {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 6px;
+  font-size: 15px;
+}
+.root .workspace small {
+  display: block;
+  color: #656f83;
+  font-size: clamp(13px, 1.45cqw, 15px);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.38;
+}
+.media .viewer {
+  border-radius: 16px;
+  padding: 14px;
+}
+.media .actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.media .actions button {
+  font-size: 14px;
+  padding: 10px 12px;
+}
+.media .actions button.toggle {
+  padding: 4px;
+  background: none;
+  color: var(--blue);
+  border: 0;
+  box-shadow: none;
+}
+.root .panel {
+  padding: 0;
+  gap: clamp(16px, 2.1cqw, 25px);
+  font-size: 16px;
+}
+.panel .title {
+  font-size: clamp(23px, 2.8cqw, 30px);
+}
+.panel .explain {
+  margin-top: 4px;
+  font-size: clamp(14px, 1.65cqw, 17px);
+}
+.workspace .panel :is(.preset, .twins button, .list button) {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-start;
+  background: white;
+  color: #202531;
+  border-radius: 14px;
+  border: 1px solid #e0e5ec;
+  box-shadow: none;
+  padding: clamp(10px, 1.4cqw, 16px);
+  gap: 12px;
+  text-align: left;
+  line-height: 1.35;
+  font-size: 16px;
+}
+.workspace .panel button.preset {
+  background: linear-gradient(115deg, #f1f4ff, #fff);
+}
+.panel .preset svg,
+.panel .preset b,
+.twins b,
+.features svg {
+  color: #385bd0;
+}
+.preset b {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 4px;
+}
+.twins,
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.workspace .panel .twins button,
+.workspace .panel .list button {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+.root .workspace .twins small,
+.headline label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.twins b {
+  font-size: 21px;
+  line-height: 1;
+}
+.twins strong span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel strong {
+  font-weight: 600;
+}
+.panel i {
+  display: block;
+  border-radius: 100%;
+  width: 21px;
+  height: 21px;
+  box-shadow: 0 0 0 1px #bdc2ce;
+  flex: none;
+}
+.panel i + i {
+  margin-left: -15px;
+}
+.list {
+  max-height: 275px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 7px;
+  padding: 2px;
+}
+.workspace .panel .list button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  padding: 10px;
+}
+.workspace .panel .list button[aria-pressed="true"],
+.workspace .panel :is(.list, .twins) button:hover,
+.workspace .panel button.preset:hover {
+  background: #f1f5ff;
+  border-color: #5576d5;
+}
+.panel .headline input {
+  font-size: 16px;
+  min-height: 50px;
+  width: 100%;
+  margin: 8px 0;
+}
+.panel .line:not(:first-child) {
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 16px;
+}
+.panel button.toggle {
+  font-size: 14px;
+  padding: 3px 0;
+  gap: 4px;
+}
+.hook {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-radius: 13px;
+  background: #f8f9fc;
+  padding: 11px;
+  margin-top: -9px;
+}
+.mini {
+  position: relative;
+  aspect-ratio: 9/16;
+  width: 28%;
+  max-width: 115px;
+  overflow: hidden;
+  border-radius: 10px;
+  flex: none;
+}
+.hook small {
+  margin: 5px 0 10px;
+}
+.features {
+  display: grid;
+  gap: 12px;
+  font-size: 15px;
+  margin-top: 12px;
+}
+.features span {
+  gap: 14px;
+}
+.features svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+@container (max-width:790px) {
+  .root .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 20px;
+  }
+  .media {
+    position: static;
+  }
+  .drop {
+    aspect-ratio: auto;
+    height: 235px;
+  }
+  .drop .record {
+    bottom: 3%;
+    font-size: 14px;
+  }
+  .drop button.upload {
+    gap: 10px;
+    padding-bottom: 38px;
+    font-size: 18px;
+  }
+  .drop .upload svg {
+    padding: 10px;
+  }
+  .media .viewer {
+    position: static;
+  }
+  .media .portrait {
+    width: min(52%, 220px);
+  }
+  .twins {
+    gap: 8px;
+  }
+  .workspace .panel .twins button {
+    font-size: 14px;
+    padding: 10px 8px;
+  }
+  .twins strong {
+    gap: 6px;
+  }
+  .panel i {
+    width: 16px;
+    height: 16px;
+  }
+  .root .links {
+    gap: 12px;
+  }
+  .root .links a {
+    font-size: 13px;
+  }
+  .root .links a:last-child {
+    padding: 6px 9px;
+  }
+  .root .heading {
+    gap: 8px;
+    margin-bottom: 0;
+  }
+}
+@container (max-width:360px) {
+  .panel .twins,
+  .panel .list {
+    grid-template-columns: 1fr;
+  }
+  .panel .preset svg {
+    display: none;
+  }
+  .panel .preset b {
+    font-size: 12px;
+  }
+  .workspace .panel button.preset {
+    gap: 4px;
   }
 }

@@ -14,24 +14,31 @@ import type { ArtProps } from "./art-controls";
 import css from "./storyboard.module.css";
 
 function Photo({ file }: { file: File }) {
-  const ref=useRef<HTMLCanvasElement>(null);
-useEffect(()=>{
- const canvas=ref.current;
- const c=canvas?.getContext("2d");
- if(!canvas||!c)return;
- let active=true;
- c.clearRect(0,0,92,84);
- void createImageBitmap(file,{resizeWidth:128}).then(image=>{
- if(active){
- const scale=Math.max(92/image.width,84/image.height);
- const w=image.width*scale,h=image.height*scale;
- c.drawImage(image,(92-w)/2,(84-h)/2,w,h);
- }
- image.close();
- }).catch(()=>{if(active)c.fillText("Photo",10,44)});
- return ()=>{active=false};
-},[file]);
-return <canvas ref={ref} width={92} height={84} aria-label={file.name}/>;
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const c = canvas?.getContext("2d");
+    if (!canvas || !c) return;
+    let active = true;
+    c.clearRect(0, 0, 92, 84);
+    void createImageBitmap(file, { resizeWidth: 128 })
+      .then((image) => {
+        if (active) {
+          const scale = Math.max(92 / image.width, 84 / image.height);
+          const w = image.width * scale,
+            h = image.height * scale;
+          c.drawImage(image, (92 - w) / 2, (84 - h) / 2, w, h);
+        }
+        image.close();
+      })
+      .catch(() => {
+        if (active) c.fillText("Photo", 10, 44);
+      });
+    return () => {
+      active = false;
+    };
+  }, [file]);
+  return <canvas ref={ref} width={92} height={84} aria-label={file.name} />;
 }
 function BoardPreview({
   art,
@@ -138,8 +145,10 @@ export default function Storyboard({
     [playing, play] = useState(false);
   const { sections } = art,
     total = Math.max(0.25, seconds);
-  const time=fraction*total;
-  function seek(seconds:number){setFraction(Math.min(1,seconds/total))}
+  const time = fraction * total;
+  function seek(seconds: number) {
+    setFraction(Math.min(1, seconds / total));
+  }
   const parts = locate(sections, Math.min(time, total), total);
   const active = parts.find((p) => p.end > time) ?? parts.at(-1);
   const i = active?.index ?? 0,
@@ -155,7 +164,7 @@ export default function Storyboard({
         position.current + (now - last) / 1000,
       );
       last = now;
-      setFraction(position.current/total);
+      setFraction(position.current / total);
       if (position.current >= total) play(false);
       else frame = requestAnimationFrame(tick);
     };

@@ -1,8 +1,10 @@
+import {isDepth} from "./depth-hooks";
 import type { Pen } from "./reel-art";
 import { prepareStarlet, type StarletFrame } from "./starlet";
 import { selection, canvasTypeface, prepareTypeface } from "./typefaces";
 
 export const photoStyles = {
+ "Flash Five":"Five photos pop in one at a time around the speaker. Drop all five into the first frame or fill each spot.",
   "Still Life": "A wide photograph opens beneath a serif headline.",
   "Double Take": "Two portraits slide in on either side of the speaker.",
   "Contact Sheet": "Three photographs appear in sequence below the title.",
@@ -11,6 +13,7 @@ type PhotoStyle = keyof typeof photoStyles;
 type Box = readonly [number, number, number, number];
 // Shared portrait coordinates for the actual render and the gallery hit targets.
 export const placements: Record<PhotoStyle, readonly Box[]> = {
+  "Flash Five":[[46,774,268,347],[763,728,268,347],[51,1158,268,347],[755,1245,268,347],[405,1340,268,347]],
   "Still Life": [[215, 1390, 650, 352]],
   "Double Take": [
     [52, 537, 264, 365],
@@ -59,11 +62,17 @@ export function drawPhotos(
   placements[name].forEach(([x, y, width, height], i) => {
     const img = frames[i];
     if (!img) return;
-    const elapsed = t / Math.min(1, span / 2.2) - 0.21 - i * 0.14;
+    const flash=name==="Flash Five";const elapsed = t / Math.min(1, span / 2.2) - (flash?0.32+i*0.27:0.21+i*0.14);
     if (elapsed <= 0) return;
-    const p = 1 - Math.pow(1 - Math.min(1, elapsed / 0.52), 4);
+    const p = 1 - Math.pow(1 - Math.min(1, elapsed / (flash ? .22 : .52)), 4);
     c.save();
     c.globalAlpha *= Math.min(1, (span - t) / 0.22, p * 2);
+    if(flash){
+      const zoom=1-.21*(1-p)+.038*Math.sin(Math.PI*Math.min(1,elapsed/.26));
+      c.translate(x+width/2,y+height/2);c.scale(zoom,zoom);c.translate(-x-width/2,-y-height/2);
+      c.drawImage(img, Math.max(0,(img.width-img.height*width/height)/2),Math.max(0,(img.height-img.width*height/width)/2),Math.min(img.width,img.height*width/height),Math.min(img.height,img.width*height/width),x,y,width,height);
+      c.restore();return;
+    }
     if (name === "Double Take") x += (i ? 1 : -1) * 110 * (1 - p);
     if (name === "Contact Sheet") y += 76 * (1 - p);
     c.beginPath();
@@ -103,7 +112,7 @@ export function isTiered(name: string): name is Layout {
 }
 export function hasPortraitLayout(name?: string) {
   return (
-    name === "Starlet" || (!!name && (isTiered(name) || isPhotoStyle(name)))
+    name === "Starlet" || (!!name && (isDepth(name)||isTiered(name) || isPhotoStyle(name)))
   );
 }
 const defaults = {

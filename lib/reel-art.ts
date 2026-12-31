@@ -69,7 +69,7 @@ export const artSchema = z.object({
   animation: z.enum(animations),
   hookPhotos: z
     .array(z.custom<File>((v) => v instanceof File).nullable())
-    .max(3)
+    .max(5)
     .optional(),
   hook: z.string().max(90),
   sections: z.array(sectionSchema).max(20),
@@ -422,10 +422,10 @@ export function paintSection(
     face,
     index ? { ...art, animation: "Fade" } : art,
     words,
-    Math.max(elapsed, p * 2),
+    !index && art.animation==="Flash Five"?elapsed:Math.max(elapsed, p * 2),
     y,
     index ? 1 : 0,
     image && !isPhotoStyle(art.animation) ? [image] : frames,
-    { ...starlet, span: part.end - part.begin },
+    { ...starlet,crown:image?undefined:starlet?.crown, span: part.end - part.begin },
   );
 }

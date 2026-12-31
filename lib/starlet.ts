@@ -173,6 +173,7 @@ function pin(c: Pen, x: number, y: number, size: number, time: number) {
   glint(c, x - size * 0.34, y - size * 0.34, size * 0.86, (time - 0.07) / 0.48);
 }
 export type StarletFrame = {
+ crown?:import("./depth-hooks").Crown;
   high?: boolean;
   chin?: number;
   span?: number;

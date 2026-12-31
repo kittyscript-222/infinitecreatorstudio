@@ -317,7 +317,7 @@ export function ArtControls({
                         }
                         overlay
                         value={value}
-                        art={art}
+                        art={{ ...art, hook: previewText }}
                       />
                     )}
                   </>

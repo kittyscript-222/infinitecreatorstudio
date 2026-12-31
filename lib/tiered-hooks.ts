@@ -1,6 +1,6 @@
 import { isDepth } from "./depth-hooks";
 import type { Pen } from "./reel-art";
-import { prepareStarlet, type StarletFrame } from "./starlet";
+import { hookTypeface, prepareStarlet, type StarletFrame } from "./starlet";
 import { selection, canvasTypeface, prepareTypeface } from "./typefaces";
 
 const quartets = {
@@ -27,10 +27,16 @@ export const photoStyles = {
   "Still Life": "A wide photograph opens beneath a serif headline.",
   "Contact Sheet": "Three photographs appear in sequence below the title.",
 } as const;
-type PhotoStyle = keyof typeof photoStyles;
+type PhotoStyle = keyof typeof photoStyles | "Paper portrait";
 type Box = readonly [number, number, number, number];
 // Shared portrait coordinates for the actual render and the gallery hit targets.
 export const placements: Record<PhotoStyle, readonly Box[]> = {
+  "Paper portrait": [
+    [52, 1030, 258, 288],
+    [770, 1030, 258, 288],
+    [52, 1338, 258, 288],
+    [770, 1338, 258, 288],
+  ],
   "Flash Five": [
     [46, 774, 268, 347],
     [763, 728, 268, 347],
@@ -116,15 +122,18 @@ export function drawPhotos(
     const img = frames[i];
     if (!img) return;
     const flash = name === "Flash Five";
-    const delay = isQuartet(name)
-      ? 0.37 + i * (name === "Cutaway" ? 0.12 : 0.18)
-      : name === "Twin Frame"
-        ? 0.44 + i * 0.1
-        : name === "Afterglow"
-          ? 0.46 + i * 0.26
-          : flash
-            ? 0.32 + i * 0.27
-            : 0.21 + i * 0.14;
+    const delay =
+      name === "Paper portrait"
+        ? 0.48 + i * 0.16
+        : isQuartet(name)
+          ? 0.37 + i * (name === "Cutaway" ? 0.12 : 0.18)
+          : name === "Twin Frame"
+            ? 0.44 + i * 0.1
+            : name === "Afterglow"
+              ? 0.46 + i * 0.26
+              : flash
+                ? 0.32 + i * 0.27
+                : 0.21 + i * 0.14;
     const elapsed = t / Math.min(1, span / 2.2) - delay;
     if (elapsed <= 0) return;
     const p = 1 - Math.pow(1 - Math.min(1, elapsed / (flash ? 0.22 : 0.52)), 4);
@@ -154,7 +163,12 @@ export function drawPhotos(
     }
     if (name === "Cutaway") x += (i % 2 ? 1 : -1) * 94 * (1 - p);
     if (name === "Reverie") y += 53 * (1 - p);
-    if (name === "Afterglow" || name === "Daylight") y += 130 * (1 - p);
+    if (
+      name === "Afterglow" ||
+      name === "Daylight" ||
+      name === "Paper portrait"
+    )
+      y += 130 * (1 - p);
     if (name === "Double Take" || name === "Twin Frame")
       x += (i ? 1 : -1) * 110 * (1 - p);
     if (name === "Contact Sheet") y += 76 * (1 - p);
@@ -210,6 +224,7 @@ function isEdition(name: string): name is Edition {
   return Object.hasOwn(editions, name);
 }
 export function motionName(name: string) {
+  if (name === "Paper portrait") return "Type Lift Photos";
   return isEdition(name) ? editions[name] : name;
 }
 
@@ -702,7 +717,10 @@ export function drawTiered(
     const value = cap ? phrase.toUpperCase() : phrase;
     const size = 240;
     const face = faces[slot];
-    const css = canvasTypeface(face, size, "400 240px ReelDisplay, serif");
+    const css =
+      frame.fontOverride && selected.length !== 3
+        ? hookTypeface(frame.fontOverride, size)
+        : canvasTypeface(face, size, "400 240px ReelDisplay, serif");
     c.font = css;
     const track =
       (selected.length === 3

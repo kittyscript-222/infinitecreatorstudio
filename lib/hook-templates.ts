@@ -20,7 +20,7 @@ export const templates = {
     "Offset phrases land in quick succession with oversized numbers.",
   "Type lift": "The final phrase rises through a moving mask.",
   "Paper portrait":
-    "A torn paper edge peels back to reveal a portrait and headline.",
+    "Type Lift above four photos that rise in pairs along the lower sides.",
   "Photo fan":
     "Left-aligned small caps, a tall serif headline and a tucked italic finish.",
   "Split cover":
@@ -65,7 +65,7 @@ export function isTemplate(name: string): name is Template {
   return Object.hasOwn(templates, name) || Object.hasOwn(classic, name);
 }
 export function usesPhoto(name: string) {
-  return name === "Paper portrait";
+  return isPhotoStyle(name);
 }
 const script = "Damion 400",
   serif = "Instrument Serif 400 italic",
@@ -74,6 +74,7 @@ const script = "Damion 400",
 export function prepareHook(name: string) {
   if (isDepth(name) || name === "Flash Five") return prepareCover(name);
   if (name === "Starlet") return prepareStarlet();
+  if (name === "Paper portrait") name = "Type lift";
   if (isPhotoStyle(name)) return prepareTiered(photoType(name));
   if (isTiered(name)) return prepareTiered(name);
   if (!isTemplate(name)) return Promise.resolve();
@@ -112,6 +113,12 @@ export function composeHook(
   frames: readonly Frame[] = [],
   starlet?: StarletFrame,
 ) {
+  if (name === "Paper portrait") {
+    drawPhotos(c, w, h, name, frames, time, starlet?.span);
+    if (!text.trim()) return;
+    name = "Type lift";
+    y = Math.min(y, 0.25);
+  }
   if (isDepth(name))
     return drawCover(c, w, h, name, font, colors, text, time, starlet);
   if (isPhotoStyle(name)) {
@@ -212,6 +219,7 @@ export function composeHook(
       face = faces[hookRole(position, n, time)];
       alpha *= ease(position * 0.19, 0.32);
     }
+    if (starlet?.fontOverride && !trio) face = font;
     if (!t || alpha <= 0) return;
     c.save();
     c.translate(x, cy);
@@ -273,61 +281,6 @@ export function composeHook(
     draw();
     c.restore();
   }
-  function photo(
-    i: number,
-    x: number,
-    cy: number,
-    width: number,
-    height: number,
-    angle = 0,
-    border = 0,
-  ) {
-    c.save();
-    c.translate(x, cy);
-    c.rotate(angle);
-    c.translate(-width / 2, -height / 2);
-    if (border) {
-      c.shadowColor = "#0005";
-      c.shadowBlur = 10 * unit;
-      box(-border, -border, width + 2 * border, height + 3 * border, "#fffaf0");
-      c.shadowBlur = 0;
-    }
-    const frame = frames[Math.min(i, frames.length - 1)];
-    if (frame && frame.width && frame.height) {
-      const sw = Math.min(frame.width, (frame.height * width) / height),
-        sh = (sw * height) / width;
-      c.drawImage(
-        frame,
-        (frame.width - sw) / 2,
-        (frame.height - sh) * 0.33,
-        sw,
-        sh,
-        0,
-        0,
-        width,
-        height,
-      );
-    } else {
-      const sky = c.createLinearGradient(0, 0, 0, height);
-      sky.addColorStop(0, ["#796251", "#384a65", "#9e735e"][i]);
-      sky.addColorStop(1, "#ffddb0");
-      c.fillStyle = sky;
-      c.fillRect(0, 0, width, height);
-      c.beginPath();
-      c.fillStyle = "#fff1c9";
-      c.arc(width * (0.25 + 0.24 * i), height * 0.48, width * 0.1, 0, 2 * pi);
-      c.fill();
-      c.beginPath();
-      c.moveTo(0, height);
-      c.lineTo(0, height * 0.65);
-      c.lineTo(width * 0.48, height * 0.79);
-      c.lineTo(width, height * 0.52);
-      c.lineTo(width, height);
-      c.fillStyle = "#293448";
-      c.fill();
-    }
-    c.restore();
-  }
   function phrase(index: number) {
     return (
       t: string,
@@ -386,26 +339,6 @@ export function composeHook(
       reveal(-418, -12, 836, 193, () =>
         lastLine(end.toUpperCase(), 0, 70 + 180 * (1 - b), 161, 819, font, ink),
       );
-      break;
-    case "Paper portrait":
-      c.save();
-      c.translate(-235 - 178 * (1 - a), 0);
-      c.rotate(-0.085);
-      photo(0, 0, 0, 273, 350, 0, 15);
-      c.restore();
-      c.save();
-      c.translate(400 * (1 - b), 0);
-      c.fillStyle = "#fff9eb";
-      c.beginPath();
-      c.moveTo(-106, -152);
-      c.lineTo(406, -152);
-      c.lineTo(406, 152);
-      for (let i = 0; i <= 34; i++)
-        c.lineTo(406 - i * 15, 153 + 10 * Math.sin(i * 4));
-      c.fill();
-      firstLine(lead, 150, -51, 65, 444, note, "#222735", b);
-      lastLine(end, 150, 49, 110, 450, alt, "#222735", d);
-      c.restore();
       break;
     case "Hard cut":
       firstLine(lead.toUpperCase(), 0, -69, 130, 782);

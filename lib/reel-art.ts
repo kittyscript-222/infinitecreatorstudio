@@ -65,6 +65,7 @@ export const sectionSchema = z.object({
 export type Section = z.infer<typeof sectionSchema>;
 export const artSchema = z.object({
   automatic: z.boolean().optional(),
+  customFont: z.boolean().optional(),
   color: z.enum(palettesKeys()),
   animation: z.enum(animations),
   hookPhotos: z
@@ -111,7 +112,9 @@ export function title(
       time,
       y,
       frames,
-      starlet,
+      art.customFont || (face !== "Barlow 700" && art.animation !== "Starlet")
+        ? { ...starlet, fontOverride: face }
+        : starlet,
     );
   const p = Math.max(
       0,

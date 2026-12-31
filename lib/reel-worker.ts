@@ -1,7 +1,7 @@
 import { isDepth, crownTracker } from "./depth-hooks";
 import { hasPortraitLayout, decodePhotos, isPhotoStyle } from "./tiered-hooks";
 import { starletFrame, type StarletFrame } from "./starlet";
-import { prepareHook, usesPhoto } from "./hook-templates";
+import { prepareHook } from "./hook-templates";
 import { direction } from "./auto-direction";
 import { palettes, title, locate, paintSection } from "./reel-art";
 import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
@@ -708,31 +708,6 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         c.fillStyle =
           "rgba(0,0,0," + Math.min(1, 1 - (t - clip.at) / 0.18) + ")";
         c.fillRect(0, 0, fw, fh);
-      }
-      if (
-        job.art &&
-        usesPhoto(job.art.animation) &&
-        hookFrames.length < 3 &&
-        t >= hookFrames.length * 0.24
-      ) {
-        const thumb = new OffscreenCanvas(270, 480);
-        const ctx = thumb.getContext("2d");
-        if (ctx) {
-          const sw = Math.min(width, (height * 9) / 16),
-            sh = (sw * 16) / 9;
-          ctx.drawImage(
-            canvas,
-            (width - sw) / 2,
-            (height - sh) / 2,
-            sw,
-            sh,
-            0,
-            0,
-            270,
-            480,
-          );
-          hookFrames.push(thumb);
-        }
       }
       if (job.art && hasPortraitLayout(job.art.animation) && !starlet) {
         const face = faceMeter()(canvas, t, 0.5);

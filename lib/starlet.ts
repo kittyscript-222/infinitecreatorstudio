@@ -1,3 +1,4 @@
+import { canvasTypeface } from "./typefaces";
 import type { Pen } from "./reel-art";
 
 // Golden Script from the Dec 30 production renderer, in its native 1080 × 1920 coordinates.
@@ -47,14 +48,19 @@ export function starletBreaks(words: string[]) {
   if (tail >= 4) indices.push(n - Math.max(1, Math.round(tail * 0.28)));
   return indices.filter((i) => !i || !amountUnit(words[i - 1], words[i]));
 }
-type Face = [string, number, number];
+export function hookTypeface(name: string, size: number, role: 0 | 1 | 2 = 0) {
+  const family =
+    name === "Serif" ? "serif" : name === "Mono" ? "monospace" : "sans-serif";
+  return canvasTypeface(name, size, "bold " + size + "px " + family, role);
+}
+type Face = [string, number, number, string?, (0 | 1 | 2)?];
 const script: Face = ["ReelScript, ReelDisplayItalic, cursive", 164, 0],
   display: Face = ["ReelDisplay, Georgia, serif", 315, -7],
   close: Face = ["ReelDisplay, Georgia, serif", 212, -5];
 function line(
   c: Pen,
   text: string,
-  [family, size, spacing]: Face,
+  [family, size, spacing, override, role]: Face,
   color: string,
   x: number,
   y: number,
@@ -64,7 +70,9 @@ function line(
   reveal = 1,
 ) {
   c.save();
-  c.font = "400 " + size + "px " + family;
+  c.font = override
+    ? hookTypeface(override, size, role)
+    : "400 " + size + "px " + family;
   c.letterSpacing = spacing + "px";
   c.textAlign = "center";
   c.textBaseline = "alphabetic";
@@ -173,6 +181,7 @@ function pin(c: Pen, x: number, y: number, size: number, time: number) {
   glint(c, x - size * 0.34, y - size * 0.34, size * 0.86, (time - 0.07) / 0.48);
 }
 export type StarletFrame = {
+  fontOverride?: string;
   crown?: import("./depth-hooks").Crown;
   high?: boolean;
   chin?: number;
@@ -193,6 +202,13 @@ export function drawStarlet(
   colors: readonly string[],
   frame: StarletFrame = {},
 ) {
+  const styled = ([family, size, spacing]: Face, role: 0 | 1 | 2): Face => [
+    family,
+    size,
+    spacing,
+    frame.fontOverride,
+    role,
+  ];
   const span = frame.span ?? 3;
   if (time >= span || span <= 0) return;
   const words = text.trim().split(/\s+/),
@@ -244,7 +260,7 @@ export function drawStarlet(
     line(
       c,
       rows[0].text,
-      script,
+      styled(script, 1),
       ink,
       540 - width * 0.237,
       top + (split - top) * 0.164,
@@ -263,7 +279,7 @@ export function drawStarlet(
     const box = line(
       c,
       rows[single ? 0 : 1].text.toUpperCase(),
-      display,
+      styled(display, 0),
       accent,
       540,
       y,
@@ -311,7 +327,7 @@ export function drawStarlet(
     const box = line(
       c,
       signature ? text : (lead?.[2] ?? text).toUpperCase(),
-      signature ? close : display,
+      signature ? styled(close, 2) : styled(display, i === 1 ? 2 : 0),
       ink,
       x + (lead ? width * 0.07 : 0),
       y,
@@ -322,7 +338,7 @@ export function drawStarlet(
       line(
         c,
         lead[1],
-        script,
+        styled(script, 1),
         ink,
         x - width * 0.015 - box.w / 2,
         y - rowHeight * 0.13,

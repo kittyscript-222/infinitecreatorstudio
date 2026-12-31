@@ -34,7 +34,6 @@ import {
   classic,
   templateNames,
   prepareHook,
-  usesPhoto,
   isTemplate,
 } from "@/lib/hook-templates";
 import { basicMotions, palettes, title, type Art } from "@/lib/reel-art";
@@ -160,6 +159,12 @@ const presets: {
     )[i % 7],
   })),
 ];
+function sampleTitle(animation: Art["animation"]) {
+  return hasPortraitLayout(animation) && animation !== "Paper portrait"
+    ? starletSample
+    : "your ideas stand out";
+}
+
 export function ArtControls({
   art,
   value,
@@ -192,6 +197,7 @@ export function ArtControls({
     art.sections[0]?.text.trim() ||
     (art.automatic ? monitor?.hook : "");
   const label = hookText || "";
+  const previewText = label || sampleTitle(art.animation);
   const film = useMemo(
     () =>
       opening
@@ -305,7 +311,6 @@ export function ArtControls({
                         art.hookPhotos?.some(Boolean))) && (
                       <HookCanvas
                         film={
-                          usesPhoto(art.animation) ||
                           hasPortraitLayout(art.animation)
                             ? photoSource
                             : undefined
@@ -415,7 +420,12 @@ export function ArtControls({
                 aria-pressed={choice === p}
                 onClick={() => {
                   preset(
-                    { ...art, color: p.color, animation: p.animation },
+                    {
+                      ...art,
+                      customFont: false,
+                      color: p.color,
+                      animation: p.animation,
+                    },
                     p.face,
                   );
                   open(undefined);
@@ -485,7 +495,12 @@ export function ArtControls({
         )}
         {menu === "fonts" && (
           <FontGallery
-            {...{ value, apply, art, disabled, sample, edit }}
+            {...{ value, art, disabled, sample, edit, film, previewText }}
+            apply={(face) => {
+              if (!art.customFont) changeArt({ ...art, customFont: true });
+              if (face !== value) apply(face);
+              play((n) => n + 1);
+            }}
             close={() => open(undefined)}
           />
         )}
@@ -606,17 +621,12 @@ export function ArtControls({
               overlay
               art={art}
               value={value}
-              preview={
-                label ||
-                (hasPortraitLayout(art.animation)
-                  ? starletSample
-                  : "your ideas stand out")
-              }
+              preview={previewText}
             />
           </div>
           <div>
             <strong>
-              {art.animation === "Starlet"
+              {art.animation === "Starlet" && !art.customFont
                 ? "Starlet · Golden Script"
                 : motionName(art.animation) + " title"}
             </strong>
@@ -660,11 +670,7 @@ export function ArtControls({
     </div>
   );
 }
-type Draw = (
-  time: number,
-  background?: HTMLCanvasElement,
-  frames?: readonly HTMLCanvasElement[],
-) => void;
+type Draw = (time: number, background?: HTMLCanvasElement) => void;
 type Film = ReturnType<typeof hookFilm>;
 // All visible choices share a decoder and the same media clock. Never seek the main player.
 function hookFilm(
@@ -683,7 +689,7 @@ function hookFilm(
     canvas.width = 360;
     canvas.height = 640;
     const ctx = canvas.getContext("2d")!;
-    const frames: HTMLCanvasElement[] = [];
+
     let timer = 0,
       disposed = false,
       started = false,
@@ -714,14 +720,7 @@ function hookFilm(
           360,
           640,
         );
-        if (frames.length < 3 && t >= frames.length * 0.24) {
-          const still = document.createElement("canvas");
-          still.width = 270;
-          still.height = 480;
-          still.getContext("2d")!.drawImage(canvas, 0, 0, 270, 480);
-          frames.push(still);
-        }
-        paints.forEach((draw) => draw(t, canvas, frames));
+        paints.forEach((draw) => draw(t, canvas));
       }
       if (t >= stop || video.ended) {
         video.pause();
@@ -740,7 +739,7 @@ function hookFilm(
           if (!disposed) {
             tick();
             cancelAnimationFrame(timer);
-            paints.forEach((draw) => draw(1.4, canvas, frames));
+            paints.forEach((draw) => draw(1.4, canvas));
           }
         },
       );
@@ -793,7 +792,7 @@ export function HookCanvas({
   preview?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { animation, color, hook, automatic, hookPhotos } = art;
+  const { animation, color, hook, automatic, hookPhotos, customFont } = art;
   useEffect(() => {
     const canvas = ref.current!,
       c = canvas.getContext("2d")!;
@@ -806,7 +805,7 @@ export function HookCanvas({
         ? crownTracker()
         : undefined;
     let framing: StarletFrame | undefined;
-    const draw: Draw = (t, background, frames) => {
+    const draw: Draw = (t, background) => {
       if (
         hasPortraitLayout(animation) &&
         background &&
@@ -825,12 +824,12 @@ export function HookCanvas({
         canvas.width,
         canvas.height,
         value,
-        { animation, color, hook, automatic, sections: [] },
+        { animation, color, hook, automatic, customFont, sections: [] },
         preview || hook.trim() || "off script",
         hasPortraitLayout(animation) ? Math.min(t, 2.68) : t,
         preview && !film?.source ? 0.415 : overlay ? 0.28 : 0.5,
         0,
-        isPhotoStyle(animation) ? images : frames,
+        images,
         framing,
       );
     };
@@ -872,6 +871,7 @@ export function HookCanvas({
     hook,
     automatic,
     hookPhotos,
+    customFont,
     value,
     overlay,
     preview,
@@ -962,7 +962,14 @@ function FontGallery({
   sample,
   edit,
   close,
-}: PickProps & Pick<Props, "apply" | "sample" | "edit">) {
+  film,
+  previewText,
+}: PickProps &
+  Pick<Props, "apply" | "sample" | "edit"> & {
+    film?: Film;
+    previewText: string;
+  }) {
+  const source = useMemo(() => film?.fork(), [film]);
   const [face, set] = useState(value);
   const [query, search] = useState("");
   const [filter, group] = useState("All");
@@ -1042,7 +1049,19 @@ function FontGallery({
         )}
       </div>
       <div className={css.pickEnd}>
-        <span>
+        <div
+          className={css.mini}
+          style={{ width: "clamp(64px, 10vh, 110px)", background: "#354050" }}
+        >
+          <HookCanvas
+            film={source}
+            overlay
+            value={face}
+            art={{ ...art, customFont: true }}
+            preview={sample.trim() || previewText}
+          />
+        </div>
+        <span style={{ flex: 1 }}>
           <small>
             {choices.length} {choices.length === 1 ? "option" : "options"} ·
             Selected
@@ -1053,7 +1072,7 @@ function FontGallery({
           disabled={disabled}
           type="button"
           onClick={() => {
-            if (face !== value) apply(face);
+            apply(face);
             close();
           }}
         >
@@ -1206,15 +1225,17 @@ function MotionGallery({
             e.target.value = "";
           }}
         />
-        {category === "Templates" && from <= 9 && (
-          <div className={css.photoHint}>
-            {from === 0
-              ? "Add a talking-head clip for behind-the-head type. Drop five photos on the first + in Flash Five, or tap each frame."
-              : from === 6
-                ? "Drop four photos on +1 or choose each frame. Photos are shared across layouts."
-                : "Drop photos onto the frames or tap + to choose. Photos are shared across photo layouts."}
-          </div>
-        )}
+        {category === "Templates" &&
+          list.slice(from, from + 3).some(isPhotoStyle) && (
+            <div className={css.photoHint}>
+              {from === 0
+                ? "Add a talking-head clip for behind-the-head type. Drop five photos on the first + in Flash Five, or tap each frame."
+                : from === 6 ||
+                    list.slice(from, from + 3).includes("Paper portrait")
+                  ? "Drop four photos on +1 or choose each frame. Photos are shared across layouts."
+                  : "Drop photos onto the frames or tap + to choose. Photos are shared across photo layouts."}
+            </div>
+          )}
         {error && <p role="alert">{error}</p>}
         <div
           role="group"
@@ -1233,12 +1254,7 @@ function MotionGallery({
                   key={run}
                   value={value}
                   overlay
-                  preview={
-                    label ||
-                    (hasPortraitLayout(animation)
-                      ? starletSample
-                      : "your ideas stand out")
-                  }
+                  preview={label || sampleTitle(animation)}
                   art={{ ...art, animation, hookPhotos: photos }}
                 />
                 {isPhotoStyle(animation) &&
@@ -1280,7 +1296,7 @@ function MotionGallery({
                             " photo " +
                             (i + 1) +
                             " in " +
-                            animation
+                            motionName(animation)
                           }
                           disabled={busy}
                           data-filled={filled}
@@ -1291,7 +1307,9 @@ function MotionGallery({
                         >
                           {filled
                             ? null
-                            : isQuartet(animation) || animation === "Flash Five"
+                            : isQuartet(animation) ||
+                                animation === "Flash Five" ||
+                                animation === "Paper portrait"
                               ? "+" + (i + 1)
                               : "+"}
                         </button>
@@ -1299,7 +1317,10 @@ function MotionGallery({
                           <button
                             type="button"
                             aria-label={
-                              "Remove photo " + (i + 1) + " in " + animation
+                              "Remove photo " +
+                              (i + 1) +
+                              " in " +
+                              motionName(animation)
                             }
                             disabled={busy}
                             onClick={() => {

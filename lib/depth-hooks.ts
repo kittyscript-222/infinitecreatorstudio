@@ -1,6 +1,6 @@
 import { faceMeter } from "./face-frame";
 import type { Pen } from "./reel-art";
-import type { StarletFrame } from "./starlet";
+import { hookTypeface, type StarletFrame } from "./starlet";
 import { canvasTypeface, selection, prepareTypeface } from "./typefaces";
 
 export const depthStyles = {
@@ -196,7 +196,10 @@ export function drawCover(
           ? 2
           : role;
     c.save();
-    c.font = canvasTypeface(faces[slot], 220, "bold 220px sans-serif");
+    c.font =
+      frame.fontOverride && selected.length !== 3
+        ? hookTypeface(frame.fontOverride, 220)
+        : canvasTypeface(faces[slot], 220, "bold 220px sans-serif");
     c.letterSpacing =
       (i === 0 && !photo ? 21 : i === 1 && !photo && !classic ? 0 : -5) + "px";
     c.textAlign = "left";

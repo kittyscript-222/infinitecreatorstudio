@@ -678,3 +678,108 @@ test("editorial replacements leave the face clear and paint only type", () => {
     assert.equal(lines.join(" "), starletSample.toLowerCase());
   }
 });
+
+test("explicit single fonts reach every hook, including the default Barlow face", () => {
+  for (const animation of animations) {
+    const seen = new Set<string>();
+    const ctx = new Proxy(
+      {
+        font: "",
+        getTransform() {
+          return { a: 1 };
+        },
+        createLinearGradient() {
+          return { addColorStop() {} };
+        },
+        createRadialGradient() {
+          return { addColorStop() {} };
+        },
+        measureText() {
+          return {
+            width: 100,
+            actualBoundingBoxAscent: 50,
+            actualBoundingBoxDescent: 10,
+            actualBoundingBoxLeft: 50,
+            actualBoundingBoxRight: 50,
+          };
+        },
+        fillText() {
+          seen.add(this.font.split('"')[1]);
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    for (const face of ["Anton 400", "Playfair Display 700", "Barlow 700"]) {
+      seen.clear();
+      title(
+        ctx,
+        720,
+        1280,
+        face,
+        { ...initialArt, animation, customFont: true },
+        "your ideas stand out",
+        1.6,
+        0.28,
+      );
+      assert.deepEqual([...seen], ["Studio " + face], animation + " " + face);
+    }
+  }
+});
+
+test("Type Lift Photos keeps the Type Lift lettering and reveals four lower prints", () => {
+  const text: string[] = [],
+    photos: number[][] = [];
+  const ctx = new Proxy(
+    {
+      font: "",
+      measureText() {
+        return { width: 100 };
+      },
+      fillText(t: string) {
+        text.push(t + " " + this.font);
+      },
+      drawImage(_: unknown, ...args: number[]) {
+        photos.push(args.slice(4));
+      },
+    },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {});
+      },
+    },
+  ) as unknown as Pen;
+  const img = { width: 300, height: 400 } as HTMLCanvasElement;
+  function paint(animation: "Paper portrait" | "Type lift", time: number) {
+    photos.length = 0;
+    text.length = 0;
+    title(
+      ctx,
+      1080,
+      1920,
+      "Barlow 700",
+      { ...initialArt, animation },
+      "your ideas stand out",
+      time,
+      0.28,
+      0,
+      [img, img, img, img],
+    );
+    return [...text];
+  }
+  paint("Paper portrait", 0.55);
+  assert.equal(photos.length, 1);
+  const original = paint("Type lift", 1.6);
+  assert.equal(photos.length, 0);
+  assert.deepEqual(paint("Paper portrait", 1.6), original);
+  assert.equal(photos.length, 4);
+  assert.ok(
+    photos.every(
+      ([x, y, w, h], i) =>
+        y > 1000 && y + h < 1700 && (i % 2 ? x > 720 : x + w < 350),
+    ),
+  );
+});

@@ -614,8 +614,13 @@
   font-size: 14px;
   padding: 10px 12px;
 }
-.media .actions button.toggle {
-  padding: 4px;
+.root .media > button.toggle {
+  display: flex;
+  padding: 6px 0;
+  margin-top: 8px;
+  font-size: 14px;
+  min-height: 36px;
+  font-weight: 500;
   background: none;
   color: var(--blue);
   border: 0;

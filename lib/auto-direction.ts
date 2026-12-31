@@ -23,6 +23,8 @@ export function direction(
       phrase.push(w.word);
       if (/[.!?]$/.test(w.word)) break;
     }
+  // A lone timed caption is not a headline. Keep its original in/out points.
+  if (phrase.length < 2) phrase.length = 0;
   const hook = phrase.join(" ");
   const hold = Math.min(
     duration,

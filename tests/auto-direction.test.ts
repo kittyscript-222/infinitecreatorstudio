@@ -24,3 +24,15 @@ test("audio changes guide punch-ins without inventing speech", () => {
   assert.equal(plan.hook, "");
   assert.deepEqual(plan.beats, [4.1]);
 });
+
+test("a single timed subtitle stays on its own cue", () => {
+  const edit = direction(
+    [{ word: "Crimson", start: 0.35, end: 1.2 }],
+    new Float32Array(200),
+    100,
+    2,
+    [0],
+  );
+  assert.equal(edit.count, 0);
+  assert.equal(edit.hook, "");
+});

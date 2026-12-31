@@ -1,4 +1,4 @@
-import {isDepth,depthStyles,drawCover,prepareCover} from "./depth-hooks";
+import { isDepth, depthStyles, drawCover, prepareCover } from "./depth-hooks";
 import {
   photoStyles,
   photoType,
@@ -67,7 +67,7 @@ const script = "Damion 400",
   mono = "IBM Plex Mono 400",
   tall = "League Gothic 400";
 export function prepareHook(name: string) {
-  if(isDepth(name)||name==="Flash Five")return prepareCover(name);
+  if (isDepth(name) || name === "Flash Five") return prepareCover(name);
   if (name === "Starlet") return prepareStarlet();
   if (isPhotoStyle(name)) return prepareTiered(photoType(name));
   if (isTiered(name)) return prepareTiered(name);
@@ -107,10 +107,12 @@ export function composeHook(
   frames: readonly Frame[] = [],
   starlet?: StarletFrame,
 ) {
-  if(isDepth(name))return drawCover(c,w,h,name,font,colors,text,time,starlet);
+  if (isDepth(name))
+    return drawCover(c, w, h, name, font, colors, text, time, starlet);
   if (isPhotoStyle(name)) {
     drawPhotos(c, w, h, name, frames, time, starlet?.span);
-    if(name==="Flash Five")return drawCover(c,w,h,name,font,colors,text,time,starlet);
+    if (name === "Flash Five")
+      return drawCover(c, w, h, name, font, colors, text, time, starlet);
     if (text.trim())
       drawTiered(c, w, h, photoType(name), font, colors, text, time, {
         ...starlet,

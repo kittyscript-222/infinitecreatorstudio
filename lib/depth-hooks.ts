@@ -4,139 +4,256 @@ import type { StarletFrame } from "./starlet";
 import { canvasTypeface, selection, prepareTypeface } from "./typefaces";
 
 export const depthStyles = {
-  Masthead: "Oversized magazine capitals rise behind your head, followed by an italic closing line.",
-  "Cover Cut": "Bold type slides across the hairline as the final words cut in below.",
+  Masthead:
+    "Oversized magazine capitals rise behind your head, followed by an italic closing line.",
+  "Cover Cut":
+    "Bold type slides across the hairline as the final words cut in below.",
 } as const;
 type DepthName = keyof typeof depthStyles;
-export function isDepth(name:string):name is DepthName {
-  return Object.hasOwn(depthStyles,name);
+export function isDepth(name: string): name is DepthName {
+  return Object.hasOwn(depthStyles, name);
 }
-export type Crown = {points:number[][]; top:number; chin:number};
+export type Crown = { points: number[][]; top: number; chin: number };
 const families = {
-  Masthead:["Playfair Display 700","Newsreader 500 italic","Figtree 600"],
-  "Cover Cut":["Anton 400","Barlow 700","IBM Plex Mono 400"],
-  "Flash Five":["Barlow 700","Outfit 600","Figtree 600"]
+  Masthead: ["Playfair Display 700", "Newsreader 500 italic", "Figtree 600"],
+  "Cover Cut": ["Anton 400", "Barlow 700", "IBM Plex Mono 400"],
+  "Flash Five": ["Barlow 700", "Outfit 600", "Figtree 600"],
 };
-export function prepareCover(name:keyof typeof families){
-  return Promise.all(families[name].map(face=>prepareTypeface(face)));
+export function prepareCover(name: keyof typeof families) {
+  return Promise.all(families[name].map((face) => prepareTypeface(face)));
 }
 
 // Find a continuous edge around the tracked face. Penalize abrupt radius
 // changes so isolated highlights have little influence on the outline.
-export function traceCrown(pixels:Uint8ClampedArray,w:number,h:number,face:{x:number;y:number;size:number}){
-  const cx=face.x*w,cy=face.y*h,r=face.size*w;
-  const steps=81, levels=39;
-  const back=new Uint8Array(steps*levels);
-  const sx:number[]=[],sy:number[]=[];
-  let scores=new Float32Array(levels);
-  for(let i=0;i<steps;i++){
-    const a=Math.PI*i/(steps-1);
-    sx.push(-Math.cos(a)*r*.61);
-    sy.push(-Math.sin(a)*r*.76);
-    const row=new Float32Array(levels);
-    const sample=(j:number)=>{
-      const k=.66+j*.018;
-      const x=Math.min(w-1,Math.max(0,Math.round(cx+sx[i]*k)));
-      const y=Math.min(h-1,Math.max(0,Math.round(cy+sy[i]*k)));
-      return 4*(y*w+x);
+export function traceCrown(
+  pixels: Uint8ClampedArray,
+  w: number,
+  h: number,
+  face: { x: number; y: number; size: number },
+) {
+  const cx = face.x * w,
+    cy = face.y * h,
+    r = face.size * w;
+  const steps = 81,
+    levels = 39;
+  const back = new Uint8Array(steps * levels);
+  const sx: number[] = [],
+    sy: number[] = [];
+  let scores = new Float32Array(levels);
+  for (let i = 0; i < steps; i++) {
+    const a = (Math.PI * i) / (steps - 1);
+    sx.push(-Math.cos(a) * r * 0.61);
+    sy.push(-Math.sin(a) * r * 0.76);
+    const row = new Float32Array(levels);
+    const sample = (j: number) => {
+      const k = 0.66 + j * 0.018;
+      const x = Math.min(w - 1, Math.max(0, Math.round(cx + sx[i] * k)));
+      const y = Math.min(h - 1, Math.max(0, Math.round(cy + sy[i] * k)));
+      return 4 * (y * w + x);
     };
-    for(let j=0;j<levels;j++){
-      const lo=sample(j-1.4),hi=sample(j+1.4);
-      let edge=0;
-      for(let ch=0;ch<3;ch++)edge+=Math.abs(pixels[lo+ch]-pixels[hi+ch]);
-      let best=-Infinity;
-      for(let k=Math.max(0,j-4);k<=Math.min(levels-1,j+4);k++){
-        const cost=scores[k]-4*(j-k)**2;
-        if(cost>best){best=cost;back[i*levels+j]=k}
+    for (let j = 0; j < levels; j++) {
+      const lo = sample(j - 1.4),
+        hi = sample(j + 1.4);
+      let edge = 0;
+      for (let ch = 0; ch < 3; ch++)
+        edge += Math.abs(pixels[lo + ch] - pixels[hi + ch]);
+      let best = -Infinity;
+      for (let k = Math.max(0, j - 4); k <= Math.min(levels - 1, j + 4); k++) {
+        const cost = scores[k] - 4 * (j - k) ** 2;
+        if (cost > best) {
+          best = cost;
+          back[i * levels + j] = k;
+        }
       }
-      row[j]=best+Math.min(110,edge/3)-.13*(j-19)**2;
+      row[j] = best + Math.min(110, edge / 3) - 0.13 * (j - 19) ** 2;
     }
-    scores=row;
+    scores = row;
   }
-  let j=scores.indexOf(Math.max(...scores));
-  const points:number[][]=[];
-  for(let i=steps-1;i>=0;i--){
-    const k=.66+j*.018;
-    points.unshift([(cx+sx[i]*k)/w,(cy+sy[i]*k)/h]);
-    j=back[i*levels+j];
+  let j = scores.indexOf(Math.max(...scores));
+  const points: number[][] = [];
+  for (let i = steps - 1; i >= 0; i--) {
+    const k = 0.66 + j * 0.018;
+    points.unshift([(cx + sx[i] * k) / w, (cy + sy[i] * k) / h]);
+    j = back[i * levels + j];
   }
   return points;
 }
 
-export function crownTracker(){
-  const detect=faceMeter();
-  const canvas=new OffscreenCanvas(270,480);
-  const ctx=canvas.getContext("2d",{willReadFrequently:true})!;
-  let anchor:number|undefined;
-  return (src:OffscreenCanvas|HTMLCanvasElement,t:number):Crown|undefined=>{
-    const face=detect(src,t,.5);
-    if(!face){anchor=undefined;return;}
-    const w=270,h=Math.round(w*src.height/src.width);
-    if(canvas.height!==h)canvas.height=h;
-    ctx.drawImage(src,0,0,w,h);
-    const points=traceCrown(ctx.getImageData(0,0,w,h).data,w,h,face);
-    const top=Math.min(...points.map(p=>p[1]));
-    anchor=anchor===undefined?top:anchor+.17*(top-anchor);
-    return {points,top:anchor,chin:face.y+face.size*w/h*.52};
+export function crownTracker() {
+  const detect = faceMeter();
+  const canvas = new OffscreenCanvas(270, 480);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  let anchor: number | undefined;
+  return (
+    src: OffscreenCanvas | HTMLCanvasElement,
+    t: number,
+  ): Crown | undefined => {
+    const face = detect(src, t, 0.5);
+    if (!face) {
+      anchor = undefined;
+      return;
+    }
+    const w = 270,
+      h = Math.round((w * src.height) / src.width);
+    if (canvas.height !== h) canvas.height = h;
+    ctx.drawImage(src, 0, 0, w, h);
+    const points = traceCrown(ctx.getImageData(0, 0, w, h).data, w, h, face);
+    const top = Math.min(...points.map((p) => p[1]));
+    anchor = anchor === undefined ? top : anchor + 0.17 * (top - anchor);
+    return { points, top: anchor, chin: face.y + ((face.size * w) / h) * 0.52 };
   };
 }
 
-export function drawCover(c:Pen,w:number,h:number,name:keyof typeof families,font:string,colors:readonly string[],text:string,t:number,frame:StarletFrame={}){
-  const span=frame.span??3;
-  if(!text.trim()||t>=span||span<=0)return;
-  const words=text.trim().split(/\s+/),n=words.length;
-  const photo=name==="Flash Five",classic=name==="Masthead";
-  const selected=selection(font),faces=selected.length===3?selected:families[name];
-  let split=n<3?0:photo?Math.max(1,n-Math.min(3,Math.ceil(n*.4))):Math.max(1,Math.floor(n*.28));
-  if(!photo)while(split>0&&split<n-2&&/^(a|the|my|an|this|your|how|to|i|from|and|of|is|can|you|in|for)$/i.test(words[split]))split++;
-  const single=classic||/^(a|an|the|my|your|and|in|on|to|of|for|from)$/i.test(words[split+1]);
-  const end=photo?Math.max(split+1,n-1):n===1?1:Math.min(n-1,split+(single?1:2));
-  const rows=[words.slice(0,split).join(" "),words.slice(split,end).join(" "),words.slice(end).join(" ")];
-  const u=Math.min(w/1080,h/1920),tempo=Math.min(1,span/2.3),clock=t/tempo;
-  const head=frame.crown;
-  const crownY=head?(head.top*h-(h-1920*u)/2)/u:530;
-  const base=photo?625:Math.max(185,Math.min(875,crownY+56));
-  const ease=(v:number)=>1-(1-Math.min(1,Math.max(0,v)))**4;
+export function drawCover(
+  c: Pen,
+  w: number,
+  h: number,
+  name: keyof typeof families,
+  font: string,
+  colors: readonly string[],
+  text: string,
+  t: number,
+  frame: StarletFrame = {},
+) {
+  const span = frame.span ?? 3;
+  if (!text.trim() || t >= span || span <= 0) return;
+  const words = text.trim().split(/\s+/),
+    n = words.length;
+  const photo = name === "Flash Five",
+    classic = name === "Masthead";
+  const selected = selection(font),
+    faces = selected.length === 3 ? selected : families[name];
+  let split =
+    n < 3
+      ? 0
+      : photo
+        ? Math.max(1, n - Math.min(3, Math.ceil(n * 0.4)))
+        : Math.max(1, Math.floor(n * 0.28));
+  if (!photo)
+    while (
+      split > 0 &&
+      split < n - 2 &&
+      /^(a|the|my|an|this|your|how|to|i|from|and|of|is|can|you|in|for)$/i.test(
+        words[split],
+      )
+    )
+      split++;
+  const single =
+    classic ||
+    /^(a|an|the|my|your|and|in|on|to|of|for|from)$/i.test(words[split + 1]);
+  const end = photo
+    ? Math.max(split + 1, n - 1)
+    : n === 1
+      ? 1
+      : Math.min(n - 1, split + (single ? 1 : 2));
+  const rows = [
+    words.slice(0, split).join(" "),
+    words.slice(split, end).join(" "),
+    words.slice(end).join(" "),
+  ];
+  const u = Math.min(w / 1080, h / 1920),
+    tempo = Math.min(1, span / 2.3),
+    clock = t / tempo;
+  const head = frame.crown;
+  const crownY = head ? (head.top * h - (h - 1920 * u) / 2) / u : 530;
+  const base = photo ? 625 : Math.max(185, Math.min(875, crownY + 56));
+  const ease = (v: number) => 1 - (1 - Math.min(1, Math.max(0, v))) ** 4;
   c.save();
-  c.globalAlpha*=ease((span-t)/.25);
-  if(head&&!photo){
-    c.beginPath();c.rect(0,0,w,h);
-    head.points.forEach(([x,y],i)=>i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h));
-    c.lineTo(head.points.at(-1)![0]*w,h);c.lineTo(head.points[0][0]*w,h);c.closePath();
+  c.globalAlpha *= ease((span - t) / 0.25);
+  if (head && !photo) {
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    head.points.forEach(([x, y], i) =>
+      i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h),
+    );
+    c.lineTo(head.points.at(-1)![0] * w, h);
+    c.lineTo(head.points[0][0] * w, h);
+    c.closePath();
     c.clip("evenodd");
   }
-  c.translate((w-1080*u)/2,(h-1920*u)/2);c.scale(u,u);
-  function line(i:number,role:number,bottom:number,maxH:number,maxW:number,color:string,delay:number){
-    if(!rows[i]||clock<delay)return 0;
-    const p=ease((clock-delay)/(classic ? .58 : .36));
-    const value=!photo&&i!==2?rows[i].toUpperCase():rows[i];
-    const slot=n===1?(clock<.45?2:clock<.83?1:0):n===2&&i===1&&clock<.6?2:role;
+  c.translate((w - 1080 * u) / 2, (h - 1920 * u) / 2);
+  c.scale(u, u);
+  function line(
+    i: number,
+    role: number,
+    bottom: number,
+    maxH: number,
+    maxW: number,
+    color: string,
+    delay: number,
+  ) {
+    if (!rows[i] || clock < delay) return 0;
+    const p = ease((clock - delay) / (classic ? 0.58 : 0.36));
+    const value = !photo && i !== 2 ? rows[i].toUpperCase() : rows[i];
+    const slot =
+      n === 1
+        ? clock < 0.45
+          ? 2
+          : clock < 0.83
+            ? 1
+            : 0
+        : n === 2 && i === 1 && clock < 0.6
+          ? 2
+          : role;
     c.save();
-    c.font=canvasTypeface(faces[slot],220,"bold 220px sans-serif");
-    c.letterSpacing=(i===0&&!photo?21:i===1&&!photo&&!classic?0:-5)+"px";
-    c.textAlign="left";c.textBaseline="alphabetic";
-    const m=c.measureText(value),l=m.actualBoundingBoxLeft??0,asc=m.actualBoundingBoxAscent??170,desc=m.actualBoundingBoxDescent??30;
-    const width=Math.max(1,l+(m.actualBoundingBoxRight??m.width)),height=Math.max(1,asc+desc);
-    const scale=Math.min(maxW/width,maxH/height);
-    c.translate((1080-width*scale)/2+(classic||photo?0:(i===2?1:-1)*155*(1-p)),bottom-desc*scale+(classic?85:32)*(1-p));
-    c.scale(scale,scale);c.globalAlpha*=p;c.fillStyle=color;
-    c.shadowColor="#0f0c183d";c.shadowBlur=10*u;c.shadowOffsetY=3*u;
-    c.fillText(value,l,0);c.restore();
-    return height*scale;
+    c.font = canvasTypeface(faces[slot], 220, "bold 220px sans-serif");
+    c.letterSpacing =
+      (i === 0 && !photo ? 21 : i === 1 && !photo && !classic ? 0 : -5) + "px";
+    c.textAlign = "left";
+    c.textBaseline = "alphabetic";
+    const m = c.measureText(value),
+      l = m.actualBoundingBoxLeft ?? 0,
+      asc = m.actualBoundingBoxAscent ?? 170,
+      desc = m.actualBoundingBoxDescent ?? 30;
+    const width = Math.max(1, l + (m.actualBoundingBoxRight ?? m.width)),
+      height = Math.max(1, asc + desc);
+    const scale = Math.min(maxW / width, maxH / height);
+    c.translate(
+      (1080 - width * scale) / 2 +
+        (classic || photo ? 0 : (i === 2 ? 1 : -1) * 155 * (1 - p)),
+      bottom - desc * scale + (classic ? 85 : 32) * (1 - p),
+    );
+    c.scale(scale, scale);
+    c.globalAlpha *= p;
+    c.fillStyle = color;
+    c.shadowColor = "#0f0c183d";
+    c.shadowBlur = 10 * u;
+    c.shadowOffsetY = 3 * u;
+    c.fillText(value, l, 0);
+    c.restore();
+    return height * scale;
   }
-  if(photo){
-    line(2,1,base,125,930,colors[2],.32);
-    line(1,0,base-(rows[2]?150:0),120,930,colors[2],.14);
-    line(0,2,base-(rows[2]?150:0)-155,55,942,colors[0],0);
-  }else{
-    const height=line(1,0,base,Math.min(365,base-110),994,colors[0],0);
-    line(0,2,base-height-30,44,880,colors[2],0);
+  if (photo) {
+    line(2, 1, base, 125, 930, colors[2], 0.32);
+    line(1, 0, base - (rows[2] ? 150 : 0), 120, 930, colors[2], 0.14);
+    line(0, 2, base - (rows[2] ? 150 : 0) - 155, 55, 942, colors[0], 0);
+  } else {
+    const height = line(
+      1,
+      0,
+      base,
+      Math.min(365, base - 110),
+      994,
+      colors[0],
+      0,
+    );
+    line(0, 2, base - height - 30, 44, 880, colors[2], 0);
   }
   c.restore();
-  if(!photo&&rows[2]){
-    c.save();c.translate((w-1080*u)/2,(h-1920*u)/2);c.scale(u,u);
-    c.globalAlpha*=ease((span-t)/.25);
-    line(2,1,Math.min(1450,Math.max(1220,(head?.chin??.5)*1920+240)),classic?165:142,910,colors[2],.56);
+  if (!photo && rows[2]) {
+    c.save();
+    c.translate((w - 1080 * u) / 2, (h - 1920 * u) / 2);
+    c.scale(u, u);
+    c.globalAlpha *= ease((span - t) / 0.25);
+    line(
+      2,
+      1,
+      Math.min(1450, Math.max(1220, (head?.chin ?? 0.5) * 1920 + 240)),
+      classic ? 165 : 142,
+      910,
+      colors[2],
+      0.56,
+    );
     c.restore();
   }
 }

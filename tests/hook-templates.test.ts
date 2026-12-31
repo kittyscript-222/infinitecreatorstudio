@@ -340,29 +340,91 @@ test("photo hooks stay together and preserve empty slots, timing and crop", () =
   assert.ok(Math.abs(draws[0][2] / draws[0][3] - 280 / 310) < 0.001);
 });
 
-import {traceCrown} from "../lib/depth-hooks";
-test("Flash Five adds one photo at a time and clears all five",()=>{
-  assert.deepEqual(templateNames.slice(0,3),["Masthead","Cover Cut","Flash Five"]);
-  const photos=Array.from({length:5},(_,i)=>({width:200+i,height:300} as HTMLCanvasElement));
-  const drawn:HTMLCanvasElement[]=[];
-  const ctx=new Proxy({drawImage(img:HTMLCanvasElement){drawn.push(img)}},{get(target,key){return Reflect.get(target,key)??(()=>{})}}) as unknown as Pen;
-  for(const [i,t] of [0,.4,.68,.95,1.22,1.5,3].entries()){
-    drawn.length=0;
-    title(ctx,1080,1920,"Barlow 700",{...initialArt,animation:"Flash Five"},"",t,.28,0,photos);
-    assert.deepEqual(drawn,photos.slice(0,i===6?0:i));
+import { traceCrown } from "../lib/depth-hooks";
+test("Flash Five adds one photo at a time and clears all five", () => {
+  assert.deepEqual(templateNames.slice(0, 3), [
+    "Masthead",
+    "Cover Cut",
+    "Flash Five",
+  ]);
+  const photos = Array.from(
+    { length: 5 },
+    (_, i) => ({ width: 200 + i, height: 300 }) as HTMLCanvasElement,
+  );
+  const drawn: HTMLCanvasElement[] = [];
+  const ctx = new Proxy(
+    {
+      drawImage(img: HTMLCanvasElement) {
+        drawn.push(img);
+      },
+    },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {});
+      },
+    },
+  ) as unknown as Pen;
+  for (const [i, t] of [0, 0.4, 0.68, 0.95, 1.22, 1.5, 3].entries()) {
+    drawn.length = 0;
+    title(
+      ctx,
+      1080,
+      1920,
+      "Barlow 700",
+      { ...initialArt, animation: "Flash Five" },
+      "",
+      t,
+      0.28,
+      0,
+      photos,
+    );
+    assert.deepEqual(drawn, photos.slice(0, i === 6 ? 0 : i));
   }
 });
-test("the depth mask follows a moving crown and clips both mastheads",()=>{
-  for(const x of [90,145]){
-    const data=new Uint8ClampedArray(240*400*4);
-    for(let y=0;y<400;y++)for(let a=0;a<240;a++)if(((a-x)/53)**2+((y-160)/71)**2>1)data.fill(255,(y*240+a)*4,(y*240+a)*4+3);
-    const points=traceCrown(data,240,400,{x:x/240,y:.4,size:80/240});
-    assert.ok(Math.abs(points[40][1]*400-89)<3);
-    assert.ok(Math.abs(points[0][0]*240-(x-53))<3);
-    for(const animation of ["Masthead","Cover Cut"] as const){
-      let clipped=false;
-      const ctx=new Proxy({clip(mode:string){clipped=mode==="evenodd"},measureText(){return {width:120}}},{get(target,key){return Reflect.get(target,key)??(()=>{})}}) as unknown as Pen;
-      title(ctx,1080,1920,"Barlow 700",{...initialArt,animation},"Your ideas stand out",1.6,.28,0,[],{crown:{points,top:.22,chin:.5}});
+test("the depth mask follows a moving crown and clips both mastheads", () => {
+  for (const x of [90, 145]) {
+    const data = new Uint8ClampedArray(240 * 400 * 4);
+    for (let y = 0; y < 400; y++)
+      for (let a = 0; a < 240; a++)
+        if (((a - x) / 53) ** 2 + ((y - 160) / 71) ** 2 > 1)
+          data.fill(255, (y * 240 + a) * 4, (y * 240 + a) * 4 + 3);
+    const points = traceCrown(data, 240, 400, {
+      x: x / 240,
+      y: 0.4,
+      size: 80 / 240,
+    });
+    assert.ok(Math.abs(points[40][1] * 400 - 89) < 3);
+    assert.ok(Math.abs(points[0][0] * 240 - (x - 53)) < 3);
+    for (const animation of ["Masthead", "Cover Cut"] as const) {
+      let clipped = false;
+      const ctx = new Proxy(
+        {
+          clip(mode: string) {
+            clipped = mode === "evenodd";
+          },
+          measureText() {
+            return { width: 120 };
+          },
+        },
+        {
+          get(target, key) {
+            return Reflect.get(target, key) ?? (() => {});
+          },
+        },
+      ) as unknown as Pen;
+      title(
+        ctx,
+        1080,
+        1920,
+        "Barlow 700",
+        { ...initialArt, animation },
+        "Your ideas stand out",
+        1.6,
+        0.28,
+        0,
+        [],
+        { crown: { points, top: 0.22, chin: 0.5 } },
+      );
       assert.ok(clipped);
     }
   }

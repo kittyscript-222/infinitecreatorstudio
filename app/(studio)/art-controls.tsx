@@ -1,5 +1,5 @@
 "use client";
-import {isDepth,crownTracker} from "@/lib/depth-hooks";
+import { isDepth, crownTracker } from "@/lib/depth-hooks";
 import {
   hasPortraitLayout,
   placements,
@@ -799,7 +799,10 @@ export function HookCanvas({
       disposed = false,
       unsubscribe: (() => void) | undefined;
     let images: ImageBitmap[] = [];
-    const trackHead=isDepth(animation)&&typeof OffscreenCanvas!=="undefined"?crownTracker():undefined;
+    const trackHead =
+      isDepth(animation) && typeof OffscreenCanvas !== "undefined"
+        ? crownTracker()
+        : undefined;
     let framing: StarletFrame | undefined;
     const draw: Draw = (t, background, frames) => {
       if (
@@ -810,7 +813,8 @@ export function HookCanvas({
       ) {
         framing = starletFrame(faceMeter()(background, 0, 0.5) ?? undefined);
       }
-      if(trackHead&&background&&framing)framing.crown=trackHead(background,t);
+      if (trackHead && background && framing)
+        framing.crown = trackHead(background, t);
       c.clearRect(0, 0, canvas.width, canvas.height);
       if (background && preview)
         c.drawImage(background, 0, 0, canvas.width, canvas.height);
@@ -1202,7 +1206,9 @@ function MotionGallery({
         />
         {category === "Templates" && from <= 3 && (
           <div className={css.photoHint}>
-            {from===0?"Add a talking-head clip for behind-the-head type. Drop five photos on the first + in Flash Five, or tap each frame.":"Drop photos onto the frames or tap + to choose. Photos are shared across photo layouts."}
+            {from === 0
+              ? "Add a talking-head clip for behind-the-head type. Drop five photos on the first + in Flash Five, or tap each frame."
+              : "Drop photos onto the frames or tap + to choose. Photos are shared across photo layouts."}
           </div>
         )}
         {error && <p role="alert">{error}</p>}
@@ -1279,7 +1285,11 @@ function MotionGallery({
                             picker.current?.click();
                           }}
                         >
-                          {filled ? null : animation==="Flash Five"?"+"+(i+1):"+"}
+                          {filled
+                            ? null
+                            : animation === "Flash Five"
+                              ? "+" + (i + 1)
+                              : "+"}
                         </button>
                         {filled && (
                           <button

@@ -422,10 +422,16 @@ export function paintSection(
     face,
     index ? { ...art, animation: "Fade" } : art,
     words,
-    !index && art.animation==="Flash Five"?elapsed:Math.max(elapsed, p * 2),
+    !index && art.animation === "Flash Five"
+      ? elapsed
+      : Math.max(elapsed, p * 2),
     y,
     index ? 1 : 0,
     image && !isPhotoStyle(art.animation) ? [image] : frames,
-    { ...starlet,crown:image?undefined:starlet?.crown, span: part.end - part.begin },
+    {
+      ...starlet,
+      crown: image ? undefined : starlet?.crown,
+      span: part.end - part.begin,
+    },
   );
 }

@@ -432,7 +432,12 @@ export default function RoughCut({
         reveal.current = quick;
         setSources(reopened);
         setSnapshot(data.finish);
-        setArt(data.finish.art ?? initialArt);
+        const savedArt = data.finish.art ?? initialArt;
+        setArt(
+          savedArt.customFont && !savedArt.hookFont
+            ? { ...savedArt, hookFont: restored.style.fonts }
+            : savedArt,
+        );
         frame(data.focus);
         zoom(data.punch);
         format(data.mp4);

@@ -9,7 +9,7 @@ import {
   type Frame,
 } from "./hook-templates";
 import { z } from "zod";
-import { canvasTypeface, selection } from "./typefaces";
+import { canvasTypeface, selection, typefaces } from "./typefaces";
 
 export const palettes = {
   "Studio white": ["#ffffff", "#1a1f29", "#cee1fa"],
@@ -66,6 +66,7 @@ export type Section = z.infer<typeof sectionSchema>;
 export const artSchema = z.object({
   automatic: z.boolean().optional(),
   customFont: z.boolean().optional(),
+  hookFont: z.enum(typefaces).optional(),
   color: z.enum(palettesKeys()),
   animation: z.enum(animations),
   hookPhotos: z
@@ -79,6 +80,10 @@ function palettesKeys() {
   return Object.keys(palettes) as (keyof typeof palettes)[];
 }
 export type Art = z.infer<typeof artSchema>;
+// Older projects with an explicit override shared the caption font.
+export function hookFace<T extends string>(art: Art, caption: T) {
+  return art.customFont ? (art.hookFont ?? caption) : "Barlow 700";
+}
 export const initialArt: Art = {
   color: "Studio white",
   animation: "Still",
@@ -425,7 +430,7 @@ export function paintSection(
     c,
     w,
     h,
-    face,
+    index ? face : hookFace(art, face),
     index ? { ...art, animation: "Fade" } : art,
     words,
     !index && art.animation === "Flash Five"

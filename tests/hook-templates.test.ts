@@ -6,11 +6,33 @@ import {
   animations,
   basicMotions,
   artSchema,
+  hookFace,
   initialArt,
   title,
   type Pen,
 } from "../lib/reel-art";
 import { templateNames, usesPhoto, isTemplate } from "../lib/hook-templates";
+test("hook fonts survive project saves and stay independent of captions", () => {
+  for (const animation of animations) {
+    const art = artSchema.parse({
+      ...initialArt,
+      animation,
+      customFont: true,
+      hookFont: "Anton 400",
+    });
+    assert.equal(hookFace(art, "Figtree 600"), "Anton 400");
+    assert.equal(hookFace(art, "Barlow 700"), "Anton 400");
+    assert.equal(
+      hookFace({ ...art, customFont: false }, "Anton 400"),
+      "Barlow 700",
+    );
+    assert.equal(
+      hookFace({ ...art, hookFont: undefined }, "Figtree 600"),
+      "Figtree 600",
+    );
+  }
+});
+
 test("saved edits accept every template and all original transitions", () => {
   assert.equal(templateNames.length, 42);
   assert.equal(basicMotions.length, 15);

@@ -71,7 +71,7 @@ export function FontPresets({
   return (
     <section className={css.panel} aria-label="Font presets">
       <div className={css.row}>
-        <strong>Font presets</strong>
+        <strong>Caption font</strong>
         <div className={css.nav}>
           <button
             type="button"
@@ -111,7 +111,7 @@ export function FontPresets({
         ))}
       </div>
       <select
-        aria-label="Reel font preset"
+        aria-label="Reel caption font preset"
         value={value}
         disabled={disabled}
         onChange={(e) => {

@@ -3,7 +3,7 @@ import { hasPortraitLayout, decodePhotos, isPhotoStyle } from "./tiered-hooks";
 import { starletFrame, type StarletFrame } from "./starlet";
 import { prepareHook } from "./hook-templates";
 import { direction } from "./auto-direction";
-import { palettes, title, locate, paintSection } from "./reel-art";
+import { palettes, title, locate, paintSection, hookFace } from "./reel-art";
 import { captions, naturalCaptions } from "./reel-captions";
 import { prepareTypeface } from "./typefaces";
 import { cutCheck, sceneReview } from "./cut-check";
@@ -246,6 +246,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     await prepareTypeface("Fraunces 500 italic").catch(() => undefined);
   await Promise.all([
     prepareTypeface(job.draft.style.fonts),
+    job.art && prepareTypeface(hookFace(job.art, job.draft.style.fonts)),
     prepareHook(job.art?.animation ?? "Still"),
   ]).catch(() => {
     throw new UserError("Could not load the selected font. Please retry.");
@@ -656,7 +657,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           c,
           fw,
           fh,
-          job.draft.style.fonts,
+          hookFace(job.art, job.draft.style.fonts),
           job.art,
           intro,
           t,

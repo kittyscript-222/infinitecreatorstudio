@@ -38,7 +38,13 @@ import {
   prepareHook,
   isTemplate,
 } from "@/lib/hook-templates";
-import { basicMotions, palettes, title, type Art } from "@/lib/reel-art";
+import {
+  basicMotions,
+  palettes,
+  hookFace,
+  title,
+  type Art,
+} from "@/lib/reel-art";
 import { prepareTypeface } from "@/lib/typefaces";
 import css from "./art-controls.module.css";
 
@@ -193,7 +199,9 @@ export function ArtControls({
   preset,
 }: Props) {
   const [replay, play] = useState(0);
-  const [menu, open] = useState<"motions" | "presets" | "fonts" | "colors">();
+  const [menu, open] = useState<
+    "motions" | "presets" | "fonts" | "captions" | "colors"
+  >();
 
   const video = useRef<HTMLVideoElement>(null);
   const hookText =
@@ -237,8 +245,16 @@ export function ArtControls({
       p.color === art.color &&
       p.animation === art.animation,
   );
-  const nativeType = isTemplate(art.animation) && !art.customFont;
-  const family = selection(value)[0]?.replace(/ \d{3}.*/, "") ?? value;
+  const openingFont = hookFace(art, value);
+  const captionRole =
+    monitor?.track?.settings.highlight ||
+    monitor?.track?.settings.editorial === false
+      ? 0
+      : 1;
+  function family(name: string, role: 0 | 1) {
+    const faces = selection(name);
+    return (faces[role] ?? faces[0])?.replace(/ \d{3}.*/, "") ?? name;
+  }
   const [ink, , accent] = palettes[art.color];
   const toggle = (name: typeof menu) => open(menu === name ? undefined : name);
   useEffect(() => {
@@ -253,7 +269,12 @@ export function ArtControls({
     <div
       className={css.workspace}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && menu !== "fonts" && menu !== "motions")
+        if (
+          e.key === "Escape" &&
+          menu !== "fonts" &&
+          menu !== "captions" &&
+          menu !== "motions"
+        )
           open(undefined);
       }}
     >
@@ -445,6 +466,7 @@ export function ArtControls({
                     {
                       ...art,
                       customFont: false,
+                      hookFont: undefined,
                       color: p.color,
                       animation: p.animation,
                     },
@@ -464,6 +486,7 @@ export function ArtControls({
         <div className={css.twins}>
           <button
             type="button"
+            style={{ gridColumn: "1 / -1" }}
             aria-expanded={menu === "colors"}
             onClick={() => toggle("colors")}
           >
@@ -484,18 +507,30 @@ export function ArtControls({
             onClick={() => toggle("fonts")}
           >
             <small>
-              Font style
+              Hook font
               <ChevronDown size={16} />
             </small>
             <strong>
-              <b style={nativeType ? undefined : style(value, 0)}>Aa</b>
+              <b style={art.customFont ? style(openingFont, 0) : undefined}>
+                Aa
+              </b>
               <span>
-                {nativeType
-                  ? "Template fonts"
-                  : value === "Barlow 700"
-                    ? "Modern sans"
-                    : family}
+                {art.customFont ? family(openingFont, 0) : "Template fonts"}
               </span>
+            </strong>
+          </button>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={menu === "captions"}
+            onClick={() => toggle("captions")}
+          >
+            <small>
+              Caption font <ChevronDown size={16} />
+            </small>
+            <strong>
+              <b style={style(value, captionRole)}>Aa</b>
+              <span>{family(value, captionRole)}</span>
             </strong>
           </button>
         </div>
@@ -521,16 +556,22 @@ export function ArtControls({
             ))}
           </div>
         )}
-        {menu === "fonts" && (
+        {(menu === "fonts" || menu === "captions") && (
           <FontGallery
-            {...{ value, art, disabled, sample, edit, film, previewText }}
+            key={menu}
+            captionRole={menu === "captions" ? captionRole : undefined}
+            value={menu === "captions" ? value : openingFont}
+            {...{ art, disabled, sample, edit, film, previewText }}
             reset={() => {
-              changeArt({ ...art, customFont: false });
+              changeArt({ ...art, customFont: false, hookFont: undefined });
               play((n) => n + 1);
             }}
             apply={(face) => {
-              if (!art.customFont) changeArt({ ...art, customFont: true });
-              if (face !== value) apply(face);
+              if (menu === "captions") {
+                if (face !== value) apply(face);
+                return;
+              }
+              changeArt({ ...art, customFont: true, hookFont: face });
               play((n) => n + 1);
             }}
             close={() => open(undefined)}
@@ -582,6 +623,8 @@ export function ArtControls({
                   ...art,
                   animation,
                   hookPhotos,
+                  hookFont:
+                    animation === art.animation ? art.hookFont : undefined,
                   customFont: animation === art.animation && !!art.customFont,
                 });
               play((n) => n + 1);
@@ -913,7 +956,7 @@ export function HookCanvas({
   overlay?: boolean;
   preview?: string;
 }) {
-  if (isTemplate(art.animation) && !art.customFont) value = "Barlow 700";
+  value = hookFace(art, value);
   const ref = useRef<HTMLCanvasElement>(null);
   const { animation, color, hook, automatic, hookPhotos, customFont } = art;
   useEffect(() => {
@@ -1007,7 +1050,8 @@ export function HookCanvas({
       Promise.allSettled([
         prepareTypeface(value),
         prepareHook(animation),
-        playback?.track && value === "Barlow 700"
+        playback?.track && prepareTypeface(playback.track.draft.style.fonts),
+        playback?.track?.draft.style.fonts === "Barlow 700"
           ? prepareTypeface("Fraunces 500 italic")
           : undefined,
       ]),
@@ -1117,6 +1161,7 @@ function Picker({
   );
 }
 function FontGallery({
+  captionRole,
   reset,
   art,
   value,
@@ -1130,19 +1175,25 @@ function FontGallery({
 }: PickProps &
   Pick<Props, "apply" | "sample" | "edit"> & {
     film?: Film;
+    captionRole?: 0 | 1;
     reset: () => void;
     previewText: string;
   }) {
-  const source = useMemo(() => film?.fork(), [film]);
+  const captions = captionRole !== undefined;
+  const source = useMemo(
+    () => (captions ? undefined : film?.fork()),
+    [film, captions],
+  );
   const [face, set] = useState<Props["value"] | null>(
-    isTemplate(art.animation) && !art.customFont ? null : value,
+    !captions && !art.customFont ? null : value,
   );
   const [query, search] = useState("");
   const [filter, group] = useState("All");
   const grid = useRef<HTMLDivElement>(null);
   // Keep the editorial pairings within reach without changing the active preset.
-  const featured: readonly string[] =
-    art.animation === "Masthead"
+  const featured: readonly string[] = captions
+    ? []
+    : art.animation === "Masthead"
       ? ["Trio 508 · EB Garamond / Open Sans / Chivo"]
       : art.animation === "Cover Cut"
         ? [
@@ -1166,9 +1217,11 @@ function FontGallery({
         .includes(query.toLowerCase().trim())
     );
   });
-  const words = sample.trim() || art.hook.trim() || "Your ideas";
+  const words =
+    sample.trim() ||
+    (captions ? "Your ideas stand out" : art.hook.trim() || "Your ideas");
   return (
-    <Picker heading="Font presets" close={close}>
+    <Picker heading={captions ? "Caption font" : "Hook font"} close={close}>
       <div className={css.searchRow}>
         <input
           type="search"
@@ -1182,7 +1235,9 @@ function FontGallery({
         />
         <input
           aria-label="Font preview text"
-          placeholder={art.hook.trim() || "Try sample text"}
+          placeholder={
+            captions ? "Try a caption" : art.hook.trim() || "Try sample text"
+          }
           value={sample}
           maxLength={60}
           onChange={(e) => edit(e.target.value)}
@@ -1206,7 +1261,7 @@ function FontGallery({
         role="group"
         aria-label="Font choices"
       >
-        {isTemplate(art.animation) && filter === "All" && !query && (
+        {!captions && filter === "All" && !query && (
           <button
             type="button"
             aria-label="Template fonts"
@@ -1227,8 +1282,8 @@ function FontGallery({
             aria-pressed={face === n}
             onClick={() => set(n)}
           >
-            <span style={style(n, 0)}>{words}</span>
-            {selection(n).length === 3 && (
+            <span style={style(n, captionRole ?? 0)}>{words}</span>
+            {!captions && selection(n).length === 3 && (
               <>
                 <em style={style(n, 1)}>Behind the scenes</em>
                 <span style={style(n, 2)}>CREATOR NOTES</span>
@@ -1243,18 +1298,40 @@ function FontGallery({
         )}
       </div>
       <div className={css.pickEnd}>
-        <div
-          className={css.mini}
-          style={{ width: "clamp(64px, 10vh, 110px)", background: "#354050" }}
-        >
-          <HookCanvas
-            film={source}
-            overlay
-            value={face ?? "Barlow 700"}
-            art={{ ...art, customFont: face !== null }}
-            preview={sample.trim() || previewText}
-          />
-        </div>
+        {captions ? (
+          <div
+            aria-label="Caption preview"
+            style={{
+              ...style(face ?? value, captionRole ?? 1),
+              background: "#273142",
+              color: palettes[art.color][0],
+              padding: "12px",
+              borderRadius: 8,
+              textAlign: "center",
+              maxWidth: "38%",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {words.slice(0, 48)}
+          </div>
+        ) : (
+          <div
+            className={css.mini}
+            style={{ width: "clamp(64px, 10vh, 110px)", background: "#354050" }}
+          >
+            <HookCanvas
+              film={source}
+              overlay
+              value={face ?? "Barlow 700"}
+              art={{
+                ...art,
+                customFont: face !== null,
+                hookFont: face ?? undefined,
+              }}
+              preview={sample.trim() || previewText}
+            />
+          </div>
+        )}
         <span style={{ flex: 1 }}>
           <small>
             {choices.length} {choices.length === 1 ? "option" : "options"} ·

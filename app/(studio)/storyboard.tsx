@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
+  hookFace,
   makeSections,
   locate,
   movements,
@@ -59,18 +60,23 @@ function BoardPreview({
   const part = current.find((p) => p.end > time) ?? current[current.length - 1];
   const file = part.section.photos[part.slot];
   const [picture, setPicture] = useState<{ file: File; image: ImageBitmap }>();
+  const openingFont = hookFace(art, value);
   const [loaded, loadedFont] = useState("");
   useEffect(() => {
     let active = true;
-    void Promise.all([prepareTypeface(value), prepareHook(art.animation)])
+    void Promise.all([
+      prepareTypeface(value),
+      prepareTypeface(openingFont),
+      prepareHook(art.animation),
+    ])
       .then(() => {
-        if (active) loadedFont(value + art.animation);
+        if (active) loadedFont(value + art.animation + openingFont);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [value, art.animation]);
+  }, [value, art.animation, openingFont]);
   useEffect(() => {
     if (!file) return;
     let gone = false;

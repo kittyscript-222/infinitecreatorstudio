@@ -6,8 +6,12 @@ import { selection, canvasTypeface, prepareTypeface } from "./typefaces";
 export const photoStyles = {
   "Flash Five":
     "Five photos pop in one at a time around the speaker. Drop all five into the first frame or fill each spot.",
-  "Still Life": "A wide photograph opens beneath a serif headline.",
   "Double Take": "Two portraits slide in on either side of the speaker.",
+  "Twin Frame":
+    "Bold type steps across the top as two portraits slide in at the lower corners.",
+  Afterglow:
+    "A centered serif title opens above two staggered photographs that rise into view.",
+  "Still Life": "A wide photograph opens beneath a serif headline.",
   "Contact Sheet": "Three photographs appear in sequence below the title.",
 } as const;
 type PhotoStyle = keyof typeof photoStyles;
@@ -20,6 +24,14 @@ export const placements: Record<PhotoStyle, readonly Box[]> = {
     [51, 1158, 268, 347],
     [755, 1245, 268, 347],
     [405, 1340, 268, 347],
+  ],
+  "Twin Frame": [
+    [50, 1210, 277, 362],
+    [753, 1210, 277, 362],
+  ],
+  Afterglow: [
+    [58, 1090, 279, 361],
+    [742, 1260, 279, 361],
   ],
   "Still Life": [[215, 1390, 650, 352]],
   "Double Take": [
@@ -50,7 +62,9 @@ export async function decodePhotos(name: string, files?: (File | null)[]) {
   }
 }
 export function photoType(name: PhotoStyle) {
-  return name === "Double Take" ? "Front Page" : "Silk & Ink";
+  return name === "Double Take" || name === "Twin Frame"
+    ? "Front Page"
+    : "Silk & Ink";
 }
 export function drawPhotos(
   c: Pen,
@@ -70,8 +84,15 @@ export function drawPhotos(
     const img = frames[i];
     if (!img) return;
     const flash = name === "Flash Five";
-    const elapsed =
-      t / Math.min(1, span / 2.2) - (flash ? 0.32 + i * 0.27 : 0.21 + i * 0.14);
+    const delay =
+      name === "Twin Frame"
+        ? 0.44 + i * 0.1
+        : name === "Afterglow"
+          ? 0.46 + i * 0.26
+          : flash
+            ? 0.32 + i * 0.27
+            : 0.21 + i * 0.14;
+    const elapsed = t / Math.min(1, span / 2.2) - delay;
     if (elapsed <= 0) return;
     const p = 1 - Math.pow(1 - Math.min(1, elapsed / (flash ? 0.22 : 0.52)), 4);
     c.save();
@@ -98,7 +119,9 @@ export function drawPhotos(
       c.restore();
       return;
     }
-    if (name === "Double Take") x += (i ? 1 : -1) * 110 * (1 - p);
+    if (name === "Afterglow") y += 130 * (1 - p);
+    if (name === "Double Take" || name === "Twin Frame")
+      x += (i ? 1 : -1) * 110 * (1 - p);
     if (name === "Contact Sheet") y += 76 * (1 - p);
     c.beginPath();
     c.rect(x, y, width, name === "Still Life" ? height * p : height);
@@ -346,12 +369,19 @@ export function drawTiered(
   colors: readonly string[],
   text: string,
   t: number,
-  frame: StarletFrame & { photoRow?: boolean } = {},
+  frame: StarletFrame & { photoRow?: boolean; titleAbove?: boolean } = {},
 ) {
   const span = frame.span ?? 3;
   if (t >= span || span <= 0) return;
   const words = text.trim().split(/\s+/),
     starts = groups(words);
+  // Keep the closing phrase in the header, with a balanced break for long titles.
+  if (
+    frame.titleAbove &&
+    starts.length === 4 &&
+    words.slice(starts[2]).join(" ").length <= 20
+  )
+    starts.pop();
   const rows = starts.map((start, i) =>
     words.slice(start, starts[i + 1]).join(" "),
   );
@@ -369,13 +399,15 @@ export function drawTiered(
   const hero = n >= 3 ? 1 : 0,
     lower = hero + 1;
   function elapsed(i: number) {
-    const beats = layout
-      ? lineIndexes.map(
-          (j) => layout.lines[j][4] - layout.lines[lineIndexes[0]][4],
-        )
-      : silk
-        ? [0, 0.17, 0.59, 0.79]
-        : [0, 0.13, 0.52, 0.68];
+    const beats = frame.titleAbove
+      ? [0, 0.16, 0.34, 0.48]
+      : layout
+        ? lineIndexes.map(
+            (j) => layout.lines[j][4] - layout.lines[lineIndexes[0]][4],
+          )
+        : silk
+          ? [0, 0.17, 0.59, 0.79]
+          : [0, 0.13, 0.52, 0.68];
     const cue = frame.ticks?.[starts[i]];
     return (t - Math.min(span * 0.56, cue ?? beats[i] * rate)) / rate;
   }
@@ -521,6 +553,54 @@ export function drawTiered(
     c.shadowColor = ink === "#201d1b" ? "#ffffffad" : "#110d1599";
     c.fillText(r.value, r.x, r.y);
     c.restore();
+  }
+  if (frame.titleAbove) {
+    const lines = rows.map((_, i) => {
+      const lead = n >= 3 && i === 0;
+      const role = lead ? 2 : i === n - 1 && n > 1 ? 1 : 0;
+      const height = lead
+        ? silk
+          ? 47
+          : 68
+        : n === 1
+          ? 210
+          : n === 4
+            ? 97
+            : i === hero
+              ? 151
+              : 101;
+      return setLine(
+        i,
+        role,
+        lead ? 780 : 870,
+        height,
+        lead && silk ? 0.135 : -0.03,
+        lead && silk,
+      );
+    });
+    const gap = silk ? 21 : 22;
+    const total =
+      lines.reduce((sum, line) => sum + line.height, 0) + gap * (n - 1);
+    const scale = Math.min(1, (frame.high ? 275 : 378) / total);
+    c.save();
+    c.translate(0, frame.high ? 215 : 285);
+    c.scale(scale, scale);
+    let top = -total / 2;
+    for (const line of lines) {
+      const align = silk || n === 1 ? 0 : line.i % 2 === 0 ? -0.83 : 0.83;
+      const x = -line.width / 2 + align * (442 - line.width / 2);
+      revealLine(
+        line,
+        x,
+        top,
+        line.i === n - 1 && n > 1 ? accent : ink,
+        align < 0 ? -1 : 1,
+      );
+      top += line.height + gap;
+    }
+    c.restore();
+    c.restore();
+    return;
   }
   if (layout) {
     const cut = n < 3 ? 1 : Math.min(layout.above, n - 1);

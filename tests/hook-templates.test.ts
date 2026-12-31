@@ -12,9 +12,9 @@ import {
 } from "../lib/reel-art";
 import { templateNames, usesPhoto, isTemplate } from "../lib/hook-templates";
 test("saved edits accept every template and all original transitions", () => {
-  assert.equal(templateNames.length, 37);
+  assert.equal(templateNames.length, 39);
   assert.equal(basicMotions.length, 15);
-  assert.equal(new Set(animations).size, 52);
+  assert.equal(new Set(animations).size, 54);
   for (const animation of animations) {
     assert.equal(
       artSchema.parse({ ...initialArt, animation }).animation,
@@ -298,9 +298,11 @@ test("editorial hooks preserve phrasing and animate the type without decorative 
 });
 
 test("photo hooks stay together and preserve empty slots, timing and crop", () => {
-  assert.deepEqual(templateNames.slice(3, 6), [
-    "Still Life",
+  assert.deepEqual(templateNames.slice(3, 8), [
     "Double Take",
+    "Twin Frame",
+    "Afterglow",
+    "Still Life",
     "Contact Sheet",
   ]);
   const draws: number[][] = [];
@@ -431,8 +433,8 @@ test("the depth mask follows a moving crown and clips both mastheads", () => {
 });
 
 import { motionName } from "../lib/tiered-hooks";
-test("gallery slots 10–15 stagger the title across two heights without decoration", () => {
-  const slots = templateNames.slice(9, 15);
+test("editorial slots 12–17 stagger the title across two heights without decoration", () => {
+  const slots = templateNames.slice(11, 17);
   assert.deepEqual(slots.map(motionName), [
     "Folio",
     "High Rise",
@@ -510,4 +512,67 @@ test("gallery slots 10–15 stagger the title across two heights without decorat
     assert.equal(lines.join(" "), long);
   }
   assert.equal(positions.size, 6);
+});
+
+test("low portrait pairs keep all title ink above both photos", () => {
+  for (const animation of ["Twin Frame", "Afterglow"] as const) {
+    const boxes: number[][] = [],
+      words: string[] = [];
+    let y = 0,
+      scale = 1;
+    const stack: number[][] = [];
+    const ctx = new Proxy(
+      {
+        save() {
+          stack.push([y, scale]);
+        },
+        restore() {
+          [y, scale] = stack.pop()!;
+        },
+        translate(_: number, dy: number) {
+          y += dy * scale;
+        },
+        scale(_: number, sy: number) {
+          scale *= sy;
+        },
+        measureText(s: string) {
+          return {
+            width: 120 * s.length,
+            actualBoundingBoxAscent: 170,
+            actualBoundingBoxDescent: 32,
+          };
+        },
+        fillText(s: string, _: number, dy: number) {
+          assert.ok(y + scale * (dy + 32) < 495);
+          words.push(s.toLowerCase());
+        },
+        drawImage(_: unknown, ...v: number[]) {
+          boxes.push(v.slice(4));
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    const img = { width: 300, height: 450 } as HTMLCanvasElement;
+    title(
+      ctx,
+      1080,
+      1920,
+      "Barlow 700",
+      { ...initialArt, animation },
+      starletSample,
+      1.6,
+      0.28,
+      0,
+      [img, img],
+    );
+    assert.equal(words.join(" "), starletSample.toLowerCase());
+    assert.equal(boxes.length, 2);
+    assert.ok(boxes.every(([, top]) => top > 1050));
+    assert.ok(boxes[0][0] + boxes[0][2] < 350 && boxes[1][0] > 720);
+    assert.equal(boxes[0][1] === boxes[1][1], animation === "Twin Frame");
+  }
 });

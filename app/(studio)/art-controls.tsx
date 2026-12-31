@@ -1205,7 +1205,7 @@ function MotionGallery({
             e.target.value = "";
           }}
         />
-        {category === "Templates" && from <= 3 && (
+        {category === "Templates" && from <= 6 && (
           <div className={css.photoHint}>
             {from === 0
               ? "Add a talking-head clip for behind-the-head type. Drop five photos on the first + in Flash Five, or tap each frame."

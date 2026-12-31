@@ -110,6 +110,7 @@ export function composeHook(
     if (text.trim())
       drawTiered(c, w, h, photoType(name), font, colors, text, time, {
         ...starlet,
+        titleAbove: name === "Twin Frame" || name === "Afterglow",
         photoRow: name !== "Double Take",
       });
     return;

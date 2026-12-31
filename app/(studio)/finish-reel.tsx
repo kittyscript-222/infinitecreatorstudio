@@ -1,4 +1,6 @@
 "use client";
+import { chooseCues, type Cues } from "@/lib/auto-cues";
+import { artKey } from "@/lib/reel-art";
 import { shotList } from "@/lib/delivery";
 import { spokenInserts } from "@/lib/reel-stories";
 import CutReview from "./cut-report";
@@ -58,16 +60,30 @@ import {
 } from "@/lib/reel-subtitles";
 import type { FinishState } from "@/lib/reel-project";
 import { chooseOutput, savePicker, writeToDisk } from "@/lib/disk-render";
+import { FontPresets, TypeSample, type FontControls } from "./font-presets";
+import fontCss from "./font-presets.module.css";
 import { download } from "@/lib/render";
 
 const readIgnored = (key: string) =>
   ignoredGroups.parse(
     JSON.parse(localStorage.getItem(key + ":ignored") ?? "[]"),
   );
+export type Monitor = {
+  url?: string;
+  progress?: number;
+  error?: string;
+  speech: boolean;
+  filename?: string;
+};
 export type FinishControls = {
+  build: (automatic: boolean) => void;
+  cancel: () => void;
+  hd: () => void;
   open: (target: "style" | "captions" | "preview" | "export") => void;
 };
 type Props = {
+  monitor?: (value: Monitor) => void;
+  fontControls?: FontControls;
   controls: Ref<FinishControls>;
   recordingScope?: string;
   quick: boolean;
@@ -171,6 +187,8 @@ export function render(
   });
 }
 export default function FinishReel({
+  monitor,
+  fontControls,
   controls,
   quick,
   recordingScope,
@@ -275,7 +293,12 @@ export default function FinishReel({
       : undefined;
   const words =
     transcript?.key === speechKey ? transcript.words : (remapped ?? []);
-  useImperativeHandle(snapshotRef, () => ({ settings, music, words }));
+  useImperativeHandle(snapshotRef, () => ({
+    settings,
+    music,
+    words,
+    art: fontControls?.art,
+  }));
   const [previousCuts, rememberCuts] = useState<{
     before: Word[];
     after: Word[];
@@ -309,13 +332,19 @@ export default function FinishReel({
       );
     }
   }
-  const renderKey = (settings: Settings, words: Word[]) =>
+  const renderKey = (settings: Settings, words: Word[], style = draft.style) =>
     JSON.stringify([
       speechKey,
       shots,
       draft.lines,
       draft.cuts,
-      draft.style,
+      quick &&
+      !words.length &&
+      !fontControls?.art.sections.length &&
+      !fontControls?.art.hook.trim()
+        ? { ...style, fonts: undefined }
+        : style,
+      artKey(fontControls?.art),
       mp4,
       settings,
       punch,
@@ -332,6 +361,18 @@ export default function FinishReel({
     .trim();
   const notes = reviewCut(words, duration, settings);
   const ready = result?.key === key ? result : null;
+  const previewURL = ready?.url,
+    filename = ready?.filename;
+  useEffect(() => {
+    monitor?.({
+      url: previewURL,
+      filename,
+      progress: active ? progress : undefined,
+      error,
+      speech: words.length > 0,
+    });
+  }, [monitor, previewURL, filename, progress, active, error, words.length]);
+  const cueCache = useRef<{ key: string; value?: Cues } | undefined>(undefined);
   const commandInput = useRef<HTMLInputElement>(null);
   const captions = useRef<HTMLDetailsElement>(null);
   const output = useRef<HTMLDivElement>(null);
@@ -345,6 +386,13 @@ export default function FinishReel({
     }
   }, [ready]);
   useImperativeHandle(controls, () => ({
+    build: (automatic) => {
+      if (!disabled && !active) void start("preview", automatic);
+    },
+    cancel: () => controller.current?.abort(),
+    hd: () => {
+      if (!disabled && !active) void start("hd");
+    },
     open(target) {
       if (disabled || active) return;
       if (target === "captions" && captions.current)
@@ -553,6 +601,7 @@ export default function FinishReel({
   async function start(
     mode: Job["action"] | "align" | "captions",
     polish = false,
+    style = draft.style,
   ) {
     const action = mode === "align" || mode === "captions" ? "speech" : mode;
     if (controller.current) return;
@@ -643,9 +692,29 @@ export default function FinishReel({
         outputWords.every((w) => omitWord(w, true))
       )
         throw new UserError("Keep at least one spoken word before polishing.");
+      let cues: Cues | undefined;
+      if (
+        fontControls?.art.automatic &&
+        !fontControls.art.sections.length &&
+        outputWords.length &&
+        (action === "preview" || action === "hd" || action === "4k")
+      ) {
+        const kept = outputWords.filter(
+          (w) => !omitWord(w, outputSettings.fillers),
+        );
+        const cueKey = JSON.stringify(kept);
+        if (cueCache.current?.key !== cueKey)
+          cueCache.current = {
+            key: cueKey,
+            value: await chooseCues(kept, abort.signal),
+          };
+        abort.signal.throwIfAborted();
+        cues = cueCache.current.value;
+      }
       const data = await render(
         {
           action,
+          cues,
           scriptless: quick,
           settings: outputSettings,
           cover: true,
@@ -659,7 +728,8 @@ export default function FinishReel({
           focus,
           punch,
           mp4,
-          draft,
+          draft: { ...draft, style },
+          art: fontControls?.art,
         },
         abort.signal,
         polish && !words.length ? (n) => update(25 + n * 0.75) : update,
@@ -742,7 +812,7 @@ export default function FinishReel({
           report: data.report,
           still: data.still,
           filename,
-          key: renderKey(outputSettings, outputWords),
+          key: renderKey(outputSettings, outputWords, style),
           srt: data.srt,
           duration: data.duration,
         });
@@ -1699,19 +1769,46 @@ export default function FinishReel({
       {ready && (
         <>
           {recordingScope && <Rate area="Edited reel" />}
-          <video
-            className="footage cut-source"
-            style={{
-              aspectRatio: hd.width + "/" + hd.height,
-              objectFit: "contain",
-              maxWidth: hd.width >= hd.height ? 640 : 330,
-            }}
-            aria-label="Edited reel"
-            ref={player}
-            src={ready.url}
-            controls
-            playsInline
-          />
+          <div
+            className={fontCss.result}
+            style={{ maxWidth: hd.width >= hd.height ? 640 : 330 }}
+          >
+            <video
+              className="footage cut-source"
+              style={{
+                aspectRatio: hd.width + "/" + hd.height,
+                objectFit: "contain",
+                maxWidth: hd.width >= hd.height ? 640 : 330,
+              }}
+              aria-label="Edited reel"
+              ref={player}
+              src={ready.url}
+              controls
+              playsInline
+            />
+            {fontControls &&
+              !words.length &&
+              !ready.filename &&
+              !fontControls.art.sections.length &&
+              !fontControls.art.hook.trim() &&
+              fontControls.value !== "Sans" && <TypeSample {...fontControls} />}
+          </div>
+          {fontControls && !ready.filename && (
+            <FontPresets
+              {...fontControls}
+              captioned={words.length > 0}
+              apply={(fonts) => {
+                if (draft.style.fonts === fonts || disabled || active) return;
+                fontControls.apply(fonts);
+                if (
+                  words.length ||
+                  fontControls.art.sections.length ||
+                  fontControls.art.hook.trim()
+                )
+                  void start("preview", false, { ...draft.style, fonts });
+              }}
+            />
+          )}
           <div className="actions-inline">
             <span>{ready.duration.toFixed(2)}s · Edited cut</span>
             {ready.filename && (

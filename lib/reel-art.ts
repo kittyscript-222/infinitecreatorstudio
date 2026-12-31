@@ -1,0 +1,331 @@
+import { z } from "zod";
+import { canvasTypeface } from "./typefaces";
+
+export const palettes = {
+  "Studio white": ["#ffffff", "#1a1f29", "#cee1fa"],
+  Espresso: ["#fff4e3", "#3c2723", "#efbc94"],
+  "Blue hour": ["#edf6ff", "#172c47", "#99c8ff"],
+  Rose: ["#fff0ef", "#502638", "#ffadc3"],
+  Butter: ["#fff1ae", "#29261d", "#ffffff"],
+  "Ink on paper": ["#201d1b", "#faf6ee", "#69432e"],
+} as const;
+export const animations = [
+  "Still",
+  "Rise",
+  "Pop",
+  "Typewriter",
+  "Slide",
+  "Fade",
+] as const;
+export const motifs = [
+  "None",
+  "Underline",
+  "Orbit",
+  "Progress",
+  "Frame",
+  "Counter",
+  "Sparkle",
+] as const;
+export const movements = [
+  "Still",
+  "Zoom in",
+  "Pull back",
+  "Pan left",
+  "Pan right",
+] as const;
+export const sectionSchema = z.object({
+  text: z.string().max(90),
+  duration: z.number().min(0.5).max(60),
+  motion: z.enum(movements),
+  graphic: z.enum(motifs),
+  position: z.enum(["Top", "Center", "Bottom"]),
+  photos: z.array(z.custom<File>((v) => v instanceof File)).max(5),
+});
+export type Section = z.infer<typeof sectionSchema>;
+export const artSchema = z.object({
+  automatic: z.boolean().optional(),
+  color: z.enum(palettesKeys()),
+  animation: z.enum(animations),
+  hook: z.string().max(90),
+  sections: z.array(sectionSchema).max(20),
+});
+function palettesKeys() {
+  return Object.keys(palettes) as (keyof typeof palettes)[];
+}
+export type Art = z.infer<typeof artSchema>;
+export const initialArt: Art = {
+  color: "Studio white",
+  animation: "Still",
+  hook: "",
+  sections: [],
+};
+export type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+export function title(
+  c: Pen,
+  w: number,
+  h: number,
+  face: string,
+  art: Art,
+  text: string,
+  time: number,
+  y: number,
+  role: 0 | 1 = 0,
+) {
+  if (!text.trim()) return;
+  const p = Math.max(
+      0,
+      Math.min(
+        time /
+          (art.automatic && art.animation === "Fade"
+            ? 0.2
+            : art.animation === "Typewriter"
+              ? 0.95
+              : 0.48),
+        1,
+      ),
+    ),
+    e = 1 - (1 - p) ** 3;
+  const [ink, paper] = palettes[art.color];
+  c.save();
+  c.translate(w / 2, h * y);
+  const unit = Math.min(w, h * 0.84);
+  if (art.animation === "Pop") {
+    const k = 1 - 0.34 * (1 - e) + 0.08 * Math.sin(Math.PI * p);
+    c.scale(k, k);
+  }
+  if (art.animation === "Slide") c.translate(-w * 0.25 * (1 - e), 0);
+  if (art.animation === "Rise") c.translate(0, unit * 0.1 * (1 - e));
+  if (!["Typewriter", "Still"].includes(art.animation)) c.globalAlpha *= e;
+  let size = unit * (role === 0 ? 0.123 : 0.086);
+  let lines: string[] = [];
+  for (let i = 0; i < 18; i++) {
+    c.font = canvasTypeface(
+      face,
+      size,
+      "bold " +
+        size +
+        "px " +
+        (face === "Serif"
+          ? "serif"
+          : face === "Mono"
+            ? "monospace"
+            : "sans-serif"),
+      role,
+    );
+    lines = [""];
+    for (const word of text.trim().split(/\s+/)) {
+      const previous = lines.at(-1)!;
+      const next = previous ? previous + " " + word : word;
+      if (previous && c.measureText(next).width > w * 0.83) lines.push(word);
+      else lines[lines.length - 1] = next;
+    }
+    if (lines.length <= 3 && lines.length * size * 1.07 < h * 0.34) break;
+    size *= 0.91;
+  }
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = ink;
+  c.shadowColor = paper + "ad";
+  c.shadowBlur = size * 0.15;
+  c.shadowOffsetY = size * 0.035;
+  let budget = Math.floor(p * Array.from(lines.join("")).length);
+  lines.forEach((line, i) => {
+    const chars = Array.from(line);
+    const shown =
+      art.animation === "Typewriter"
+        ? chars.slice(0, Math.max(0, budget)).join("")
+        : line;
+    budget -= chars.length;
+    const cy = (i - (lines.length - 1) / 2) * size * 1.09;
+    if (art.color === "Ink on paper") {
+      c.fillStyle = paper + "eb";
+      c.fillRect(
+        -Math.min(w * 0.44, c.measureText(line).width / 2 + size * 0.15),
+        cy - size * 0.54,
+        Math.min(w * 0.88, c.measureText(line).width + size * 0.3),
+        size * 1.08,
+      );
+      c.fillStyle = ink;
+    }
+    c.fillText(shown, 0, cy, w * 0.85);
+  });
+  c.restore();
+}
+
+export function artKey(a?: Art) {
+  return (
+    a &&
+    JSON.stringify(a, (_, v) =>
+      typeof File !== "undefined" && v instanceof File
+        ? [v.name, v.lastModified, v.size]
+        : v,
+    )
+  );
+}
+export function makeSections(
+  script: string,
+  seconds: number,
+  previous: Section[] = [],
+) {
+  const parts = script
+    .trim()
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const lines: string[] = [];
+  for (const part of parts) {
+    let rest = part;
+    while (rest.length > 90) {
+      const n = rest.lastIndexOf(" ", 90);
+      const end = n < 1 ? 90 : n;
+      lines.push(rest.slice(0, end));
+      rest = rest.slice(end).trim();
+    }
+    if (rest) lines.push(rest);
+  }
+  if (lines.length > 20)
+    throw Error("Use up to 20 sections of 90 characters each.");
+  const count = Math.max(previous.length, lines.length, 5);
+  return Array.from({ length: count }, (_, i): Section => ({
+    duration:
+      previous[i]?.duration ??
+      Math.max(0.5, Math.min(60, Math.round((seconds / count) * 10) / 10)),
+    graphic: previous[i]?.graphic ?? motifs[[1, 0, 2, 3, 4][i % 5]],
+    motion: previous[i]?.motion ?? movements[1 + (i % 4)],
+    position: previous[i]?.position ?? (i ? "Center" : "Top"),
+    text: lines[i] ?? previous[i]?.text ?? "",
+    photos: previous[i]?.photos ?? [],
+  }));
+}
+export function locate(sections: Section[], t: number, total: number) {
+  const span = sections.reduce((n, s) => n + s.duration, 0);
+  let at = 0;
+  return sections.map((s, i) => {
+    const begin = at;
+    at += (s.duration / span) * total;
+    const elapsed = Math.max(0, t - begin);
+    const p = Math.min(0.999999, elapsed / (at - begin));
+    return {
+      section: s,
+      index: i,
+      begin,
+      end: at,
+      elapsed,
+      p,
+      slot: Math.floor(p * s.photos.length),
+    };
+  });
+}
+export function paintSection(
+  c: Pen,
+  w: number,
+  h: number,
+  face: string,
+  art: Art,
+  part: ReturnType<typeof locate>[number],
+  image?: ImageBitmap,
+  zone = "lower",
+) {
+  const { section: s, index, p, elapsed } = part;
+  const u = p * s.photos.length - part.slot;
+  c.save();
+  if (image) {
+    const amount =
+      s.motion === "Zoom in"
+        ? u
+        : s.motion === "Pull back"
+          ? 1 - u
+          : s.motion === "Still"
+            ? 0
+            : 1;
+    const scale =
+      Math.max(w / image.width, h / image.height) * (1 + 0.14 * amount);
+    const iw = image.width * scale,
+      ih = image.height * scale;
+    const align =
+      s.motion === "Pan left" ? u : s.motion === "Pan right" ? 1 - u : 0.5;
+    c.drawImage(image, (w - iw) * align, (h - ih) / 2, iw, ih);
+    if (s.text || (!index && art.hook)) {
+      const grad = c.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "#0004");
+      grad.addColorStop(0.6, "#0002");
+      grad.addColorStop(1, "#0006");
+      c.fillStyle = grad;
+      c.fillRect(0, 0, w, h);
+    }
+  }
+  const y =
+    s.position === "Top"
+      ? zone === "upper"
+        ? 0.61
+        : 0.255
+      : s.position === "Bottom"
+        ? zone === "lower"
+          ? 0.57
+          : 0.72
+        : 0.45;
+  const unit = Math.min(w, h),
+    k = Math.min(1, p * 4);
+  c.lineWidth = unit * 0.006;
+  c.lineCap = "round";
+  c.strokeStyle = c.fillStyle = palettes[art.color][2];
+  c.shadowColor = "#0005";
+  c.shadowBlur = unit * 0.008;
+  c.beginPath();
+  switch (s.graphic) {
+    case "Underline":
+      c.moveTo(w * 0.3, h * y + unit * 0.14);
+      c.lineTo(w * (0.3 + 0.4 * k), h * y + unit * 0.14);
+      break;
+    case "Orbit":
+      c.ellipse(
+        w / 2,
+        h * y,
+        unit * 0.42,
+        unit * 0.17,
+        -0.1,
+        -0.9,
+        -0.9 + k * 2 * Math.PI,
+      );
+      break;
+    case "Frame":
+      c.lineWidth = unit * 0.003;
+      c.strokeRect(w * 0.06, h * 0.09, w * 0.88 * k, h * 0.8);
+      break;
+    case "Progress":
+      c.fillRect(0.1 * w, h * 0.115, 0.8 * w * p, unit * 0.009);
+      break;
+    case "Counter":
+      c.font = canvasTypeface(
+        face,
+        unit * 0.06,
+        "bold " + unit * 0.06 + "px sans-serif",
+        2,
+      );
+      c.globalAlpha = k;
+      c.fillText(String(index + 1).padStart(2, "0"), w * 0.09, h * 0.135);
+      break;
+    case "Sparkle":
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + p,
+          r = unit * (0.023 + 0.015 * Math.sin(2 * Math.PI * p));
+        c.moveTo(0.83 * w, 0.16 * h);
+        c.lineTo(0.83 * w + r * Math.cos(a), 0.16 * h + r * Math.sin(a));
+      }
+      break;
+  }
+  c.stroke();
+  c.restore();
+  const words = index === 0 ? art.hook.trim() || s.text : s.text;
+  title(
+    c,
+    w,
+    h,
+    face,
+    index ? { ...art, animation: "Fade" } : art,
+    words,
+    Math.max(elapsed, p * 2),
+    y,
+    index ? 1 : 0,
+  );
+}

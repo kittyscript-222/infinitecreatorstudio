@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { typefaces } from "./typefaces";
 import { themes } from "./themes";
 
 export const designSchema = z.object({
   name: z.string().trim().min(1).max(80),
   systemText: z.string().trim().min(1).max(6000),
   palette: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(3),
-  fonts: z.enum(["Sans", "Serif", "Mono"]),
+  fonts: z.enum(typefaces),
 });
 export type Design = z.infer<typeof designSchema>;
 

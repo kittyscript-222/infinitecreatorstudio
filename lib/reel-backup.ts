@@ -1,3 +1,4 @@
+import { artSchema, sectionSchema } from "./reel-art";
 import { z } from "zod";
 import { editable, beats, type Draft } from "./ai/model";
 import { validTimeline, type ReelProject } from "./reel-project";
@@ -19,6 +20,24 @@ const fileInfo = z.object({
 const manifest = z
   .object({
     quick: z.boolean(),
+    art: artSchema
+      .extend({
+        sections: z
+          .array(
+            sectionSchema.extend({
+              photos: z
+                .array(
+                  fileInfo.extend({
+                    type: z.enum(["image/jpeg", "image/png", "image/webp"]),
+                    size: z.number().int().positive().max(16000000),
+                  }),
+                )
+                .max(5),
+            }),
+          )
+          .max(20),
+      })
+      .optional(),
     saved: z.number().int().nonnegative().max(8640000000000000),
     draft: editable,
     sources: z
@@ -117,6 +136,13 @@ export function packReel(project: ReelProject, quick: boolean) {
     punch,
     mp4,
     settings: finish.settings,
+    art: finish.art && {
+      ...finish.art,
+      sections: finish.art.sections.map((s) => ({
+        ...s,
+        photos: s.photos.map(describe),
+      })),
+    },
     words: finish.words,
     sources: files.map(describe),
     music: finish.music && describe(finish.music),
@@ -126,6 +152,8 @@ export function packReel(project: ReelProject, quick: boolean) {
   const length = new DataView(new ArrayBuffer(4));
   length.setUint32(0, json.length);
   if (finish.music) files.push(finish.music);
+  for (const section of finish.art?.sections ?? [])
+    files.push(...section.photos);
   return new Blob([magic, length.buffer, json, ...files], {
     type: "application/octet-stream",
   });
@@ -152,8 +180,15 @@ export async function unpackReel(blob: Blob, quick: boolean) {
   }
   const clips = meta.sources.map(read);
   const music = meta.music && read(meta.music);
+  const art = meta.art && {
+    ...meta.art,
+    sections: meta.art.sections.map((s) => ({
+      ...s,
+      photos: s.photos.map(read),
+    })),
+  };
   if (pos !== blob.size) throw Error("Unexpected trailing data");
-  return { meta, clips, music };
+  return { meta, clips, music, art };
 }
 
 export async function openBackup(
@@ -162,7 +197,7 @@ export async function openBackup(
   quick: boolean,
   signal: AbortSignal,
 ) {
-  const { meta, clips, music } = await unpackReel(blob, quick);
+  const { meta, clips, music, art } = await unpackReel(blob, quick);
   const draft = { ...current, ...meta.draft, cuts: meta.draft.cuts };
   const sources: Source[] = [];
   for (const file of clips) {
@@ -193,7 +228,12 @@ export async function openBackup(
     mp4: meta.mp4,
     focus: meta.focus,
     punch: meta.punch,
-    finish: { settings: meta.settings, words: meta.words, music },
+    finish: {
+      ...(art ? { art } : {}),
+      settings: meta.settings,
+      words: meta.words,
+      music,
+    },
   };
   return { data, draft };
 }

@@ -1,4 +1,5 @@
 import { layoutAt } from "./draft-edits";
+import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
 import { beats, type Draft } from "./ai/model";
 export function download(file: Blob, name: string) {
   const url = URL.createObjectURL(file),
@@ -10,6 +11,7 @@ export function download(file: Blob, name: string) {
 }
 type Deck = Pick<Draft, "style" | "lines" | "mode" | "caption">;
 export async function picture(d: Deck) {
+  await prepareTypeface(d.style.fonts);
   await document.fonts.ready;
   if (!d.style.photo) return;
   const img = new Image();
@@ -57,7 +59,7 @@ export function draw(
   c.globalAlpha = 0.3;
   c.fillRect(88, 92, 904, 2);
   c.globalAlpha = 1;
-  c.font = "24px monospace";
+  c.font = canvasTypeface(fonts, 24, "24px monospace", 2);
   c.fillText(d.mode.toUpperCase().split("").join(" "), 88, 143);
   c.textAlign = "right";
   c.fillText(
@@ -70,7 +72,7 @@ export function draw(
   let rows: string[] = [],
     n = size;
   for (; n >= 20; n -= 2) {
-    c.font =
+    const fallback =
       n +
       "px " +
       (fonts === "Sans"
@@ -78,6 +80,7 @@ export function draw(
         : fonts === "Mono"
           ? "monospace"
           : "serif");
+    c.font = canvasTypeface(fonts, n, fallback, beatRole(i, d.lines.length));
     rows = [""];
     for (const word of d.lines[i].trim().split(/\s+/)) {
       const last = rows.length - 1,
@@ -119,6 +122,7 @@ export async function exportSlides(
       "caption.txt": new TextEncoder().encode(d.caption),
     };
   await document.fonts.ready;
+  await prepareTypeface(d.style.fonts);
   const img = background ?? (await picture(d)),
     canvas = document.createElement("canvas");
   for (let i = 0; i < d.lines.length; i++) {

@@ -56,6 +56,7 @@ async function twoTabs(page: Page, origin: string) {
   }
   try {
     await other.goto(origin + "/editor", { waitUntil: "networkidle" });
+    await other.getByRole("button", { name: "Advanced editing" }).click();
     await other.getByRole("button", { name: open }).click();
     await other.getByText("Opened the device copy").waitFor();
     for (const action of [save, "Delete local copy"]) {
@@ -120,6 +121,7 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
       sent.push(request.method());
   };
   page.context().on("request", watch);
+  await page.getByRole("button", { name: "Advanced editing" }).click();
   await page.getByLabel("Select footage").setInputFiles(clip);
   await page
     .getByText(/Single take in recording order/)

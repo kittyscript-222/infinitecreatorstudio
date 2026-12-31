@@ -1,4 +1,5 @@
 "use client";
+import { canvasTypeface, prepareTypeface } from "@/lib/typefaces";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CutReport } from "@/lib/cut-check";
 import { download } from "@/lib/render";
@@ -94,7 +95,7 @@ export default function CutReview({
           return;
         }
         const size = Math.min(w * 0.075, h * 0.078);
-        c.font =
+        const fallback =
           "bold " +
           size +
           "px " +
@@ -103,6 +104,9 @@ export default function CutReview({
             : fonts === "Serif"
               ? "serif"
               : "sans-serif");
+        await prepareTypeface(fonts);
+        if (gone) return;
+        c.font = canvasTypeface(fonts, size, fallback);
         const lines: string[] = [];
         for (const token of heading.trim().split(/\s+/)) {
           const next = lines.at(-1) + " " + token;

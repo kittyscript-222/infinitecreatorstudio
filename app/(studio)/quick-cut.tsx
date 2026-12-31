@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Draft } from "@/lib/ai/model";
+import css from "./art-controls.module.css";
 import RoughCut from "./rough-cut";
 
 // Timing labels are local only. They are never burned into the video.
@@ -19,7 +20,7 @@ const initial: Draft = {
   variants: ["Opening", "Main", "Close"],
   duration: 15,
   style: {
-    fonts: "Sans",
+    fonts: "Barlow 700",
     alignment: "center",
     palette: ["#ffffff", "#171c2c", "#3459df"],
     size: 76,
@@ -46,50 +47,58 @@ export default function QuickCut({
   return (
     <section
       id="quick-cut"
-      className="panel fields preview-pane quick-cut"
+      className={css.root + " fields preview-pane quick-cut"}
       aria-label="Quick cut"
     >
-      <div className="row">
-        <h2>Quick cut</h2>
-        <label>
-          Target length
-          <select
-            disabled={busy}
-            value={draft.duration}
-            onChange={(e) => setDraft({ ...draft, duration: +e.target.value })}
-          >
-            {[15, 30, 45, 60].map((n) => (
-              <option key={n} value={n}>
-                {n} seconds
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p>
-        Drop one long video (1 minute to 2 hours) for multiple ranked Reel
-        picks. Short takes stay in order. Multiple clips become a montage.
-      </p>
-      <label>
-        Editing brief (optional)
-        <input
-          disabled={busy}
-          maxLength={200}
-          placeholder="Open on the finish line, then show the crowd"
-          value={
-            draft.caption.startsWith("Brief:") ? draft.caption.slice(6) : ""
-          }
-          onChange={(e) =>
-            setDraft({ ...draft, caption: "Brief:" + e.target.value })
-          }
-        />
-      </label>
-      <p className="hint">
-        {cloudScenes
-          ? "Drop clips for a local rough cut. Choose Edit with Claude below the preview to match shots to your brief."
-          : "The brief guides scene selection on browsers with image AI. Otherwise, the editor uses visual quality and variety. Rebuild after changing the brief."}
-      </p>
+      <div className={css.heading}>
+        {guest ? <h1>Reel Studio</h1> : <h2>Quick cut</h2>}
+        <span>Private on this device</span>
+      </div>{" "}
       <RoughCut
+        setup={
+          <div className={css.setup}>
+            <div className={css.setupRow}>
+              {" "}
+              <label>
+                Target length
+                <select
+                  disabled={busy}
+                  value={draft.duration}
+                  onChange={(e) =>
+                    setDraft({ ...draft, duration: +e.target.value })
+                  }
+                >
+                  {[15, 30, 45, 60].map((n) => (
+                    <option key={n} value={n}>
+                      {n} seconds
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Editing brief (optional)
+                <input
+                  disabled={busy}
+                  maxLength={200}
+                  placeholder="Open on the finish line, then show the crowd"
+                  value={
+                    draft.caption.startsWith("Brief:")
+                      ? draft.caption.slice(6)
+                      : ""
+                  }
+                  onChange={(e) =>
+                    setDraft({ ...draft, caption: "Brief:" + e.target.value })
+                  }
+                />
+              </label>
+            </div>
+            <p className="hint">
+              {cloudScenes
+                ? "Drop clips for a local rough cut. Choose Edit with Claude below the preview to match shots to your brief."
+                : "The brief guides scene selection on browsers with image AI. Otherwise, the editor uses visual quality and variety. Rebuild after changing the brief."}
+            </p>
+          </div>
+        }
         account={account}
         key={workspace + userId}
         draft={draft}
@@ -104,13 +113,13 @@ export default function QuickCut({
         disabled={false}
         quick
       />
-      <p className="hint">
+      <small className={css.note}>
         {guest
-          ? "Anyone using this browser profile can open the guest copy. Use Download backup instead on shared devices. Clearing browser storage deletes the guest copy."
+          ? "Device saves are visible to anyone using this browser profile. Use Download backup on shared devices."
           : account
-            ? "This browser saves one quick cut for this profile. Choose All accounts in My studio to reopen a workspace cut."
-            : "This browser saves one quick cut for All accounts. Select a profile in My studio to open its own cut."}
-      </p>
+            ? "One saved cut per profile on this device."
+            : "One saved cut for All accounts on this device."}
+      </small>
     </section>
   );
 }

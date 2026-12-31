@@ -1,3 +1,381 @@
+@font-face {
+  font-family: "Studio Alegreya Sans 400";
+  src: url("/typefaces/AlegreyaSans.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Anton 400";
+  src: url("/typefaces/anton-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Barlow 700";
+  src: url("/typefaces/Barlow-Bold.ttf");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Barlow Semi Condensed 700";
+  src: url("/typefaces/barlow-semi-condensed-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Besley 500 italic";
+  src: url("/typefaces/besley-500-italic.woff2");
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Bodoni Moda 400 italic";
+  src: url("/typefaces/bodoni-moda-400-italic.woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Bricolage Grotesque 800";
+  src: url("/typefaces/bricolage-grotesque-800.woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Chivo 500";
+  src: url("/typefaces/Chivo.ttf");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Cinzel 500";
+  src: url("/typefaces/Cinzel.ttf");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Comfortaa 700";
+  src: url("/typefaces/comfortaa-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Cormorant Garamond 600";
+  src: url("/typefaces/cormorant-garamond-600.woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Cormorant Garamond 700";
+  src: url("/typefaces/cormorant-garamond-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio DM Sans 700";
+  src: url("/typefaces/dm-sans-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Damion 400";
+  src: url("/typefaces/damion-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Dancing Script 700";
+  src: url("/typefaces/dancing-script-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio EB Garamond 400";
+  src: url("/typefaces/eb-garamond-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio EB Garamond 500 italic";
+  src: url("/typefaces/eb-garamond-500-italic.woff2");
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Figtree 400";
+  src: url("/typefaces/figtree-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Figtree 600";
+  src: url("/typefaces/figtree-600.woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Fraunces 500 italic";
+  src: url("/typefaces/fraunces-500-italic.woff2");
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Gochi Hand 400";
+  src: url("/typefaces/gochi-hand-400.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio IBM Plex Mono 400";
+  src: url("/typefaces/ibm-plex-mono-400.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio IBM Plex Sans 400";
+  src: url("/typefaces/ibm-plex-sans-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Instrument Serif 400 italic";
+  src: url("/typefaces/instrument-serif-400-italic.woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio JetBrains Mono 400";
+  src: url("/typefaces/jetbrains-mono-400.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Josefin Sans 700";
+  src: url("/typefaces/josefin-sans-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Jost 400";
+  src: url("/typefaces/jost-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Kalam 700";
+  src: url("/typefaces/kalam-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Karla 400";
+  src: url("/typefaces/karla-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio League Gothic 400";
+  src: url("/typefaces/LeagueGothic.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio League Spartan 500";
+  src: url("/typefaces/LeagueSpartan.ttf");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Libre Franklin 500";
+  src: url("/typefaces/LibreFranklin.ttf");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Lora 500";
+  src: url("/typefaces/lora-500.woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Manrope 400";
+  src: url("/typefaces/manrope-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Montserrat 700";
+  src: url("/typefaces/montserrat-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Mulish 400";
+  src: url("/typefaces/mulish-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Newsreader 500 italic";
+  src: url("/typefaces/newsreader-500-italic.woff2");
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Onest 600";
+  src: url("/typefaces/onest-600.woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Open Sans 500";
+  src: url("/typefaces/OpenSans.ttf");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Oswald 600";
+  src: url("/typefaces/oswald-600.woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Outfit 600";
+  src: url("/typefaces/outfit-600.woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Petrona 400 italic";
+  src: url("/typefaces/petrona-400-italic.woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Playfair Display 700";
+  src: url("/typefaces/playfair-display-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Plus Jakarta Sans 400";
+  src: url("/typefaces/plus-jakarta-sans-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Plus Jakarta Sans 700";
+  src: url("/typefaces/plus-jakarta-sans-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Prata 400";
+  src: url("/typefaces/prata-400.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Public Sans 400";
+  src: url("/typefaces/public-sans-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Red Hat Display 600";
+  src: url("/typefaces/red-hat-display-600.woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Roboto Condensed 700";
+  src: url("/typefaces/roboto-condensed-700.woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Sacramento 400";
+  src: url("/typefaces/sacramento-400.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Space Mono 400";
+  src: url("/typefaces/space-mono-400.ttf");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Spectral 400 italic";
+  src: url("/typefaces/spectral-400-italic.woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio TikTok Sans 600";
+  src: url("/typefaces/tiktok-sans-600.woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Studio Work Sans 400";
+  src: url("/typefaces/work-sans-400.woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 /* Local equivalents of the uploaded stylesheet’s Google Fonts import. */
 @font-face {
   font-family: "Caveat";

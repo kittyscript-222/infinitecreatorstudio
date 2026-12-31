@@ -1,4 +1,4 @@
-import {isDepth,crownTracker} from "./depth-hooks";
+import { isDepth, crownTracker } from "./depth-hooks";
 import { hasPortraitLayout, decodePhotos, isPhotoStyle } from "./tiered-hooks";
 import { starletFrame, type StarletFrame } from "./starlet";
 import { prepareHook, usesPhoto } from "./hook-templates";
@@ -520,7 +520,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   let targetX = focus,
     targetY = vertical;
   const frameCount = Math.round(duration * fps);
-  const trackHead=job.art&&isDepth(job.art.animation)?crownTracker():undefined;
+  const trackHead =
+    job.art && isDepth(job.art.animation) ? crownTracker() : undefined;
   let starlet: StarletFrame | undefined;
   const hookFrames: (OffscreenCanvas | ImageBitmap)[] = await decodePhotos(
     job.art?.animation ?? "",
@@ -743,7 +744,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
             : words.slice(0, auto?.count ?? 0).map((word) => word.start),
         };
       }
-      if(trackHead&&starlet&&t<(board[0]?.end??starlet.span??3)) starlet.crown=trackHead(canvas,t);
+      if (trackHead && starlet && t < (board[0]?.end ?? starlet.span ?? 3))
+        starlet.crown = trackHead(canvas, t);
       const section = board.find((s) => s.end > t) ?? board.at(-1);
       if (job.art && section) {
         const elapsed = Math.max(0, t - section.begin),

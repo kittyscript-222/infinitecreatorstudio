@@ -73,6 +73,7 @@ export const defaults: Settings = {
   limit: 60,
 };
 export type Job = {
+  art?: import("./reel-art").Art;
   cover?: boolean;
   scriptless?: boolean;
   files: File[];

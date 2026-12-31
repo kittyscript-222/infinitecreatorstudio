@@ -6,7 +6,12 @@ import type { Shot, Source } from "./rough-cut";
 import type { Settings, Word } from "./edit";
 import { z } from "zod";
 
-export type FinishState = { settings: Settings; music?: File; words: Word[] };
+export type FinishState = {
+  art?: import("./reel-art").Art;
+  settings: Settings;
+  music?: File;
+  words: Word[];
+};
 export type ReelProject = {
   version: 1;
   saved: number;

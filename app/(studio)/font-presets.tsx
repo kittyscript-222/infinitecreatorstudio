@@ -1,4 +1,5 @@
 "use client";
+import { palettes } from "@/lib/reel-art";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Check } from "lucide-react";
 import { previewStyle, selection, trios, typefaces } from "@/lib/typefaces";
@@ -7,6 +8,7 @@ import css from "./font-presets.module.css";
 
 type Name = Draft["style"]["fonts"];
 export type FontControls = {
+  art: import("@/lib/reel-art").Art;
   value: Name;
   apply: (name: Name) => void;
   disabled: boolean;
@@ -36,10 +38,18 @@ function style(name: Name, role: 0 | 1 | 2) {
 export function TypeSample({
   value,
   sample,
-}: Pick<FontControls, "value" | "sample">) {
+  art,
+}: Pick<FontControls, "value" | "sample" | "art">) {
   return (
-    <div className={css.sample} aria-label="Font preview" role="group">
-      <span style={style(value, 2)}>CREATOR NOTES</span>
+    <div
+      style={{ color: palettes[art.color][0] }}
+      className={css.sample}
+      aria-label="Font preview"
+      role="group"
+    >
+      <span style={{ ...style(value, 2), color: palettes[art.color][2] }}>
+        CREATOR NOTES
+      </span>
       <strong style={style(value, 0)}>{sample.trim() || "off script"}</strong>
       <i style={style(value, 1)}>behind the scenes</i>
     </div>

@@ -1,3 +1,4 @@
+import { palettes, title, locate, paintSection } from "./reel-art";
 import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
 import { cutCheck, sceneReview, readableInk } from "./cut-check";
 import { deliveryBeats, emphasisAt } from "./delivery";
@@ -146,7 +147,7 @@ function naturalCaptions(
           : height * (height > width ? 0.755 : 0.83);
     c.lineWidth = fontSize * 0.083;
     c.strokeStyle = "rgba(0,0,0,.68)";
-    c.fillStyle = "#fff";
+    c.fillStyle = job.art ? palettes[job.art.color][0] : "#fff";
     for (const [i, text] of cue.lines.entries()) {
       const y = baseline - (cue.lines.length - 1 - i) * fontSize * 1.14;
       c.shadowColor = "rgba(0,0,0,.8)";
@@ -245,12 +246,16 @@ function captions(
     for (const { i, w } of row) {
       const lit = job.settings.highlight && i === current;
       if (lit) {
-        c.fillStyle = "#fded75";
+        c.fillStyle = job.art ? palettes[job.art.color][2] : "#fded75";
         c.beginPath();
         c.roundRect(x - 3, y - n * 0.94, w, n * 1.17, 10);
         c.fill();
       }
-      c.fillStyle = lit ? "#161925" : readableInk(palette[1], palette[0]);
+      c.fillStyle = lit
+        ? job.art
+          ? palettes[job.art.color][1]
+          : "#161925"
+        : readableInk(palette[1], palette[0]);
       c.fillText(line[i], x + n * 0.08, y, w - n * 0.16);
       x += w;
     }
@@ -473,6 +478,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   let targetX = focus,
     targetY = vertical;
   const frameCount = Math.round(duration * fps);
+  const board = locate(job.art?.sections ?? [], 0, duration);
+  let previousPhoto: File | undefined;
+  let bitmap: ImageBitmap | undefined;
   const moves = cameraMoves(clips);
   const report = cutCheck(sound, rate, words, clips);
   const inspect = sceneReview(report);
@@ -649,6 +657,29 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           "rgba(0,0,0," + Math.min(1, 1 - (t - clip.at) / 0.18) + ")";
         c.fillRect(0, 0, fw, fh);
       }
+      const section = board.find((s) => s.end > t) ?? board.at(-1);
+      if (job.art && section) {
+        const elapsed = Math.max(0, t - section.begin),
+          p = Math.min(0.999999, elapsed / (section.end - section.begin));
+        const slot = Math.floor(p * section.section.photos.length),
+          photo = section.section.photos[slot];
+        if (photo !== previousPhoto) {
+          bitmap?.close();
+          bitmap = undefined;
+          if (photo) bitmap = await createImageBitmap(photo);
+          previousPhoto = photo;
+        }
+        paintSection(
+          c,
+          fw,
+          fh,
+          job.draft.style.fonts,
+          job.art,
+          { ...section, p, elapsed, slot },
+          bitmap,
+          settings.captionZone ?? "lower",
+        );
+      }
       if (job.cover && (!frame || (report.cover === t && captured !== t))) {
         still ??= new OffscreenCanvas(
           Math.min(width, fw),
@@ -679,6 +710,17 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
             ),
           ),
         );
+      if (job.art && !board.length && t < Math.min(3, duration))
+        title(
+          c,
+          fw,
+          fh,
+          job.draft.style.fonts,
+          job.art,
+          job.art.hook,
+          t,
+          settings.captionZone === "upper" ? 0.68 : 0.28,
+        );
       await video.add(t, 1 / fps);
       frame++;
       const until = Math.min(sound.length, Math.round((frame * rate) / fps));
@@ -705,6 +747,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     if (frame !== last) throw new UserError("Incomplete video track.");
   }
   if (frame !== frameCount) throw new UserError("Incomplete timeline.");
+  bitmap?.close();
   await output.finalize();
   postMessage({
     file:

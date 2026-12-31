@@ -1,4 +1,7 @@
 "use client";
+import Storyboard from "./storyboard";
+import { artKey, initialArt, type Art, palettes } from "@/lib/reel-art";
+import { ArtControls, HookCanvas } from "./art-controls";
 import { FontPresets, TypeSample, type FontControls } from "./font-presets";
 import fontCss from "./font-presets.module.css";
 import { reportFailure } from "@/lib/failures";
@@ -212,7 +215,17 @@ export default function RoughCut({
   const [finding, setFinding] = useState(false);
   const busy = !!task || rendering || storageBusy || finding;
   const [sample, editSample] = useState("");
+  const [art, setArt] = useState<Art>(initialArt);
+  function changeArt(next: Art) {
+    setArt(next);
+    if (art.color !== next.color)
+      restoreDraft({
+        ...draft,
+        style: { ...draft.style, palette: [...palettes[next.color]] },
+      });
+  }
   const fontControls: FontControls = {
+    art,
     value: draft.style.fonts,
     sample,
     edit: editSample,
@@ -251,6 +264,7 @@ export default function RoughCut({
       mp4,
       state?.settings,
       state?.words,
+      artKey(state?.art),
     ]);
   }
   function unsaved() {
@@ -393,6 +407,7 @@ export default function RoughCut({
         reveal.current = quick;
         setSources(reopened);
         setSnapshot(data.finish);
+        setArt(data.finish.art ?? initialArt);
         frame(data.focus);
         zoom(data.punch);
         format(data.mp4);
@@ -736,6 +751,21 @@ export default function RoughCut({
           </div>
           <FontPresets {...fontControls} />
         </div>
+      )}
+      {quick && <ArtControls {...fontControls} changeArt={changeArt} />}
+      {quick && (
+        <Storyboard
+          {...fontControls}
+          changeArt={changeArt}
+          seconds={duration || draft.duration}
+          brief={brief}
+          transcript={() =>
+            finish.current?.words
+              .filter((w) => w.decision !== "cut")
+              .map((w) => w.word)
+              .join(" ") ?? ""
+          }
+        />
       )}
       <div className="camera-capture">
         <input
@@ -1110,8 +1140,13 @@ export default function RoughCut({
                     style={{ objectPosition: focus + "% center" }}
                   />
                 )}
-                {quick && draft.style.fonts !== "Sans" && (
-                  <TypeSample {...fontControls} />
+                {quick && art.hook.trim() ? (
+                  <HookCanvas overlay value={draft.style.fonts} art={art} />
+                ) : (
+                  quick &&
+                  draft.style.fonts !== "Sans" && (
+                    <TypeSample {...fontControls} />
+                  )
                 )}
               </div>
               {quick && (

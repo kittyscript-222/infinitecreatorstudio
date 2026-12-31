@@ -1,0 +1,101 @@
+.controls {
+  min-width: 0;
+  border: 1px solid #dbe2ec;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 0;
+  background: #fff;
+  color: #1b2538;
+}
+.controls legend {
+  font-size: 15px;
+  font-weight: 650;
+  padding: 0 6px;
+}
+.split {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width:570px) {
+  .split {
+    grid-template-columns: minmax(180px, 1fr) minmax(300px, 1.25fr);
+  }
+}
+.inputs,
+.inputs label {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+  min-width: 0;
+}
+.inputs small {
+  line-height: 1.45;
+  color: #627186;
+  font-size: 12px;
+}
+.inputs select,
+.inputs input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  font-size: 14px;
+}
+.row {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.row label {
+  flex: 1;
+  min-width: 130px;
+}
+.row button {
+  min-height: 40px;
+}
+.demo {
+  display: block;
+  border-radius: 12px;
+  width: 100%;
+  max-height: 265px;
+  object-fit: contain;
+  background: linear-gradient(145deg, #677485, #b4a391 68%, #725e4d);
+}
+.overlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 3px;
+}
+.inputs .swatches button {
+  padding: 6px 0;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  gap: 4px;
+  border: 1px solid #0001;
+  font-size: 15px;
+  border-radius: 8px;
+}
+.swatches span {
+  display: block;
+  width: 20px;
+  height: 3px;
+  border-radius: 5px;
+}
+.swatches button[aria-pressed="true"] {
+  outline: 2px solid #4165d8;
+  outline-offset: 2px;
+}

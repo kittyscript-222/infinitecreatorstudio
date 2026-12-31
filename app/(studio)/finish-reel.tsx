@@ -1,4 +1,5 @@
 "use client";
+import { artKey } from "@/lib/reel-art";
 import { shotList } from "@/lib/delivery";
 import { spokenInserts } from "@/lib/reel-stories";
 import CutReview from "./cut-report";
@@ -279,7 +280,12 @@ export default function FinishReel({
       : undefined;
   const words =
     transcript?.key === speechKey ? transcript.words : (remapped ?? []);
-  useImperativeHandle(snapshotRef, () => ({ settings, music, words }));
+  useImperativeHandle(snapshotRef, () => ({
+    settings,
+    music,
+    words,
+    art: fontControls?.art,
+  }));
   const [previousCuts, rememberCuts] = useState<{
     before: Word[];
     after: Word[];
@@ -319,7 +325,13 @@ export default function FinishReel({
       shots,
       draft.lines,
       draft.cuts,
-      quick && !words.length ? { ...style, fonts: undefined } : style,
+      quick &&
+      !words.length &&
+      !fontControls?.art.sections.length &&
+      !fontControls?.art.hook.trim()
+        ? { ...style, fonts: undefined }
+        : style,
+      artKey(fontControls?.art),
       mp4,
       settings,
       punch,
@@ -665,6 +677,7 @@ export default function FinishReel({
           punch,
           mp4,
           draft: { ...draft, style },
+          art: fontControls?.art,
         },
         abort.signal,
         polish && !words.length ? (n) => update(25 + n * 0.75) : update,
@@ -1724,6 +1737,8 @@ export default function FinishReel({
             {fontControls &&
               !words.length &&
               !ready.filename &&
+              !fontControls.art.sections.length &&
+              !fontControls.art.hook.trim() &&
               fontControls.value !== "Sans" && <TypeSample {...fontControls} />}
           </div>
           {fontControls && !ready.filename && (
@@ -1733,7 +1748,11 @@ export default function FinishReel({
               apply={(fonts) => {
                 if (draft.style.fonts === fonts || disabled || active) return;
                 fontControls.apply(fonts);
-                if (words.length)
+                if (
+                  words.length ||
+                  fontControls.art.sections.length ||
+                  fontControls.art.hook.trim()
+                )
                   void start("preview", false, { ...draft.style, fonts });
               }}
             />

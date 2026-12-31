@@ -181,6 +181,7 @@ function pin(c: Pen, x: number, y: number, size: number, time: number) {
   glint(c, x - size * 0.34, y - size * 0.34, size * 0.86, (time - 0.07) / 0.48);
 }
 export type StarletFrame = {
+  layer?: "top" | "bottom";
   fontOverride?: string;
   crown?: import("./depth-hooks").Crown;
   high?: boolean;
@@ -256,7 +257,8 @@ export function drawStarlet(
     fade = u * u * (3 - 2 * u);
   c.globalAlpha *= fade;
   c.translate(0, -32 * (1 - fade));
-  if (!single)
+  const splitPair = rows.length === 2;
+  if (!single && frame.layer !== "bottom")
     line(
       c,
       rows[0].text,
@@ -271,7 +273,10 @@ export function drawStarlet(
     );
   const heroTime = part(single ? 0 : 1),
     progress = ease((heroTime + 0.015) / 0.31);
-  if (progress > 0) {
+  if (
+    progress > 0 &&
+    (!frame.layer || frame.layer === (splitPair ? "bottom" : "top"))
+  ) {
     const y =
       top + (split - top) * (single ? 0.5 : 0.664) + 27 * (1 - progress);
     c.save();
@@ -300,61 +305,64 @@ export function drawStarlet(
   const height = to - from,
     sign = lower.length === 3,
     mainHeight = height * (sign ? 0.48 : lower.length === 2 ? 0.56 : 0.88);
-  lower.forEach(({ text }, i) => {
-    const elapsed = part(i + 2);
-    if (elapsed < 0) return;
-    const p = ease((elapsed + 0.01) / 0.26),
-      signature = i === 2;
-    const rowHeight =
-      i === 0
-        ? mainHeight
-        : i === 1
-          ? height * (sign ? 0.31 : 0.38)
-          : height * 0.185;
-    const y =
-      from +
-      (i === 0
-        ? mainHeight / 2
-        : i === 1
-          ? mainHeight + height * 0.033 + rowHeight / 2
-          : height - rowHeight / 2);
-    const x = 540 + width * (signature ? 0.234 : i === 1 ? -0.055 : 0);
-    c.save();
-    c.globalAlpha *= p;
-    c.translate((1 - p) * (i === 1 ? 42 : -32), 14 * (1 - p));
-    const lead =
-      i === 1 ? text.match(/^(my|the|to|a|your|in|on|for|with) (.+)$/i) : null;
-    const box = line(
-      c,
-      signature ? text : (lead?.[2] ?? text).toUpperCase(),
-      signature ? styled(close, 2) : styled(display, i === 1 ? 2 : 0),
-      ink,
-      x + (lead ? width * 0.07 : 0),
-      y,
-      width * (signature ? 0.47 : lead ? 0.69 : 0.88),
-      rowHeight,
-    );
-    if (lead)
-      line(
+  if (frame.layer !== "top")
+    lower.forEach(({ text }, i) => {
+      const elapsed = part(i + 2);
+      if (elapsed < 0) return;
+      const p = ease((elapsed + 0.01) / 0.26),
+        signature = i === 2;
+      const rowHeight =
+        i === 0
+          ? mainHeight
+          : i === 1
+            ? height * (sign ? 0.31 : 0.38)
+            : height * 0.185;
+      const y =
+        from +
+        (i === 0
+          ? mainHeight / 2
+          : i === 1
+            ? mainHeight + height * 0.033 + rowHeight / 2
+            : height - rowHeight / 2);
+      const x = 540 + width * (signature ? 0.234 : i === 1 ? -0.055 : 0);
+      c.save();
+      c.globalAlpha *= p;
+      c.translate((1 - p) * (i === 1 ? 42 : -32), 14 * (1 - p));
+      const lead =
+        i === 1
+          ? text.match(/^(my|the|to|a|your|in|on|for|with) (.+)$/i)
+          : null;
+      const box = line(
         c,
-        lead[1],
-        styled(script, 1),
+        signature ? text : (lead?.[2] ?? text).toUpperCase(),
+        signature ? styled(close, 2) : styled(display, i === 1 ? 2 : 0),
         ink,
-        x - width * 0.015 - box.w / 2,
-        y - rowHeight * 0.13,
-        width * 0.135,
-        rowHeight * 0.65,
-        -0.16,
+        x + (lead ? width * 0.07 : 0),
+        y,
+        width * (signature ? 0.47 : lead ? 0.69 : 0.88),
+        rowHeight,
       );
-    if (i === 1)
-      pin(
-        c,
-        x + (lead ? width * 0.07 : 0) + box.w * 0.5 + rowHeight * 0.15,
-        y - rowHeight * 0.26,
-        rowHeight * 0.18,
-        elapsed - 0.05,
-      );
-    c.restore();
-  });
+      if (lead)
+        line(
+          c,
+          lead[1],
+          styled(script, 1),
+          ink,
+          x - width * 0.015 - box.w / 2,
+          y - rowHeight * 0.13,
+          width * 0.135,
+          rowHeight * 0.65,
+          -0.16,
+        );
+      if (i === 1)
+        pin(
+          c,
+          x + (lead ? width * 0.07 : 0) + box.w * 0.5 + rowHeight * 0.15,
+          y - rowHeight * 0.26,
+          rowHeight * 0.18,
+          elapsed - 0.05,
+        );
+      c.restore();
+    });
   c.restore();
 }

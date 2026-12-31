@@ -761,6 +761,14 @@ export function drawTiered(
     side: number,
     slant = false,
   ) {
+    const boundary =
+      !frame.titleAbove && layout && layout.above > 0 && layout.above < n
+        ? n < 3
+          ? 1
+          : layout.above
+        : Math.ceil(n / 2);
+    if (frame.layer && frame.layer !== (r.i < boundary ? "top" : "bottom"))
+      return;
     const time = elapsed(r.i);
     if (time < 0) return;
     const p = ease(

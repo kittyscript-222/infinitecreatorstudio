@@ -79,6 +79,13 @@ export const artSchema = z.object({
   automatic: z.boolean().optional(),
   customFont: z.boolean().optional(),
   hookFont: z.enum(typefaces).optional(),
+  hookLayout: z
+    .object({
+      top: offset.optional(),
+      bottom: offset.optional(),
+      images: z.array(offset).max(5).optional(),
+    })
+    .optional(),
   color: z.enum(palettesKeys()),
   animation: z.enum(animations),
   hookPhotos: z
@@ -117,6 +124,53 @@ export function title(
   starlet?: StarletFrame,
 ) {
   if (!text.trim() && !isPhotoStyle(art.animation)) return;
+  // Translate the whole animated pass so masks, wipes and ornaments travel with their text.
+  if (!role && art.hookLayout && !starlet?.layer) {
+    const yPosition = y;
+    const photo = isPhotoStyle(art.animation);
+    if (isPhotoStyle(art.animation) && frames.length)
+      drawPhotos(
+        c,
+        w,
+        h,
+        art.animation,
+        frames,
+        time,
+        starlet?.span,
+        art.hookLayout.images,
+      );
+    for (const layer of ["top", "bottom"] as const) {
+      const { x, y } = art.hookLayout[layer] ?? { x: 0, y: 0 };
+      const crown = starlet?.crown;
+      c.save();
+      c.translate(w * x, h * y);
+      title(
+        c,
+        w,
+        h,
+        face,
+        art,
+        text,
+        time,
+        yPosition,
+        role,
+        photo ? [] : frames,
+        {
+          ...starlet,
+          layer,
+          crown:
+            crown && (x || y)
+              ? {
+                  ...crown,
+                  points: crown.points.map(([a, b]) => [a - x, b - y]),
+                }
+              : crown,
+        },
+      );
+      c.restore();
+    }
+    return;
+  }
   if (isTemplate(art.animation)) {
     // A template owns its typesetting. Caption fonts stay independent when browsing.
     if (art.customFont === false) face = "Barlow 700";
@@ -246,6 +300,11 @@ export function title(
         ? chars.slice(0, Math.max(0, budget)).join("")
         : line;
     budget -= chars.length;
+    if (
+      starlet?.layer &&
+      starlet.layer !== (i < Math.ceil(lines.length / 2) ? "top" : "bottom")
+    )
+      return;
     const lineIn =
       art.animation === "Lines" ||
       (trio && art.animation !== "Still" && art.animation !== "Typewriter")
@@ -470,7 +529,7 @@ export function paintSection(
       frames,
       clock,
       part.end - part.begin,
-      s.hookOffsets,
+      s.hookOffsets ?? art.hookLayout?.images,
     );
   }
   textPen.save();

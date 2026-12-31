@@ -220,6 +220,9 @@ export function composeHook(
       alpha *= ease(position * 0.19, 0.32);
     }
     if (starlet?.fontOverride && !trio) face = font;
+    const bottom =
+      name === "Autograph" ? position !== n - 1 : position === n - 1 && n > 1;
+    if (starlet?.layer && starlet.layer !== (bottom ? "bottom" : "top")) return;
     if (!t || alpha <= 0) return;
     c.save();
     c.translate(x, cy);
@@ -297,7 +300,8 @@ export function composeHook(
   }
   const firstLine = phrase(Math.max(0, n - 2)),
     lastLine = phrase(n - 1);
-  if (colors[0] === "#201d1b") box(-439, -240, 878, 480, paper, 0.92);
+  if (starlet?.layer !== "bottom" && colors[0] === "#201d1b")
+    box(-439, -240, 878, 480, paper, 0.92);
   if (three && !stacked) {
     phrase(0)(
       parts[0].toUpperCase(),
@@ -351,7 +355,8 @@ export function composeHook(
       );
       break;
     case "Rosewater":
-      ring(0, 0, 251 * a, 158 * a, -0.2, 1, "#f3aab538", 97);
+      if (starlet?.layer !== "bottom")
+        ring(0, 0, 251 * a, 158 * a, -0.2, 1, "#f3aab538", 97);
       firstLine(lead, 0, -79, 76, 601, alt, ink, a);
       lastLine(end, 0, 42, 141, 728, serif, ink, b);
       break;
@@ -362,7 +367,7 @@ export function composeHook(
     case "Afterthought":
       firstLine(lead, -42, -55, 122, 707, font, ink, a);
       lastLine(end, 112, 89, 111, 542, script, accent, d, -0.12);
-      line([0, 175, 360 * f, 143], accent, 3);
+      if (starlet?.layer !== "top") line([0, 175, 360 * f, 143], accent, 3);
       break;
     case "Two levels":
       firstLine(lead, 0, -96, 59, 595, alt, accent, a, 0, 4);

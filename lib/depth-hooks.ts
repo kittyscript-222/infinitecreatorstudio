@@ -274,6 +274,8 @@ export function drawCover(
     phrase = rows[i],
   ) {
     if (!phrase || (!cut && clock < delay)) return 0;
+    const layer =
+      i === 2 || (i === 1 && rows[0] && !rows[2]) ? "bottom" : "top";
     const p = ease((clock - delay) / (classic ? 0.58 : cut ? 0.51 : 0.36));
     const value = !photo && i !== 2 ? phrase.toUpperCase() : phrase;
     const slot =
@@ -304,7 +306,7 @@ export function drawCover(
     const scale = Math.min(maxW / width, maxH / height);
     const overlap =
       head && !photo && i === 1 ? Math.min(60, height * scale * 0.205) : 0;
-    if (clock < delay) {
+    if (clock < delay || (frame.layer && frame.layer !== layer)) {
       c.restore();
       return height * scale - overlap;
     }

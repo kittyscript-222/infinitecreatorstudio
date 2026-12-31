@@ -49,67 +49,71 @@ test("saved edits accept every template and all original transitions", () => {
   }
 });
 test("each template paints the complete hook and restores the canvas", () => {
-  for (const animation of templateNames) {
-    let depth = 0,
-      photos = 0;
-    const words: string[] = [];
-    const ctx = new Proxy(
-      {
-        getTransform() {
-          return { a: 1 };
+  for (const animation of templateNames)
+    for (const hookLayout of [
+      undefined,
+      { top: { x: 0, y: -0.04 }, bottom: { x: 0.02, y: 0.05 } },
+    ]) {
+      let depth = 0,
+        photos = 0;
+      const words: string[] = [];
+      const ctx = new Proxy(
+        {
+          getTransform() {
+            return { a: 1 };
+          },
+          createLinearGradient() {
+            return { addColorStop() {} };
+          },
+          createRadialGradient() {
+            return { addColorStop() {} };
+          },
+          save() {
+            depth++;
+          },
+          restore() {
+            depth--;
+          },
+          measureText() {
+            return { width: 100 };
+          },
+          drawImage() {
+            photos++;
+          },
+          fillText(t: string) {
+            words.push(t.toLowerCase());
+          },
         },
-        createLinearGradient() {
-          return { addColorStop() {} };
+        {
+          get(target, key) {
+            return Reflect.get(target, key) ?? (() => {});
+          },
         },
-        createRadialGradient() {
-          return { addColorStop() {} };
-        },
-        save() {
-          depth++;
-        },
-        restore() {
-          depth--;
-        },
-        measureText() {
-          return { width: 100 };
-        },
-        drawImage() {
-          photos++;
-        },
-        fillText(t: string) {
-          words.push(t.toLowerCase());
-        },
-      },
-      {
-        get(target, key) {
-          return Reflect.get(target, key) ?? (() => {});
-        },
-      },
-    ) as unknown as Pen;
-    title(
-      ctx,
-      720,
-      1280,
-      "Barlow 700",
-      { ...initialArt, animation },
-      "Your ideas stand out",
-      1.4,
-      0.28,
-      0,
-      [{ width: 360, height: 640 } as HTMLCanvasElement],
-    );
-    assert.equal(depth, 0, animation);
-    assert.equal(
-      photos > 0,
-      usesPhoto(animation) || isPhotoStyle(animation),
-      animation,
-    );
-    assert.deepEqual(
-      words.join(" ").split(" ").sort(),
-      ["ideas", "out", "stand", "your"],
-      animation,
-    );
-  }
+      ) as unknown as Pen;
+      title(
+        ctx,
+        720,
+        1280,
+        "Barlow 700",
+        { ...initialArt, animation, hookLayout },
+        "Your ideas stand out",
+        1.4,
+        0.28,
+        0,
+        [{ width: 360, height: 640 } as HTMLCanvasElement],
+      );
+      assert.equal(depth, 0, animation);
+      assert.equal(
+        photos > 0,
+        usesPhoto(animation) || isPhotoStyle(animation),
+        animation,
+      );
+      assert.deepEqual(
+        words.join(" ").split(" ").sort(),
+        ["ideas", "out", "stand", "your"],
+        animation,
+      );
+    }
 });
 
 import { trios, canvasTypeface } from "../lib/typefaces";
@@ -938,4 +942,51 @@ test("browsing restores native hook fonts while an explicit selection stays avai
       animation,
     );
   }
+});
+
+test("Typewriter lines retain individual positions and move together after saving", () => {
+  function render(top: number, bottom: number) {
+    const art = artSchema.parse({
+      ...initialArt,
+      animation: "Typewriter",
+      hookLayout: { top: { x: 0, y: top }, bottom: { x: 0, y: bottom } },
+    });
+    let y = 0;
+    const stack: number[] = [],
+      rows: number[] = [];
+    const ctx = new Proxy(
+      {
+        save() {
+          stack.push(y);
+        },
+        restore() {
+          y = stack.pop()!;
+        },
+        translate(_: number, d: number) {
+          y += d;
+        },
+        measureText(t: string) {
+          return { width: t.length * 40 };
+        },
+        fillText(t: string, _: number, v: number) {
+          if (t) rows.push(Math.round(y + v));
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    title(ctx, 720, 1280, "Barlow 700", art, "your ideas stand out", 2, 0.28);
+    return rows;
+  }
+  const rows = render(0, 0);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(render(0, 0.125), [rows[0], rows[1] + 160]);
+  assert.deepEqual(render(-0.125, 0), [rows[0] - 160, rows[1]]);
+  assert.deepEqual(
+    render(0.125, 0.125),
+    rows.map((y) => y + 160),
+  );
 });

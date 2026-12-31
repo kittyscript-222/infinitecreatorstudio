@@ -4,6 +4,7 @@ import { hookHold } from "@/lib/auto-direction";
 import { isDepth, crownTracker } from "@/lib/depth-hooks";
 import {
   hasPortraitLayout,
+  drawPhotos,
   isQuartet,
   motionName,
   placements,
@@ -177,6 +178,231 @@ function sampleTitle(animation: Art["animation"]) {
     : "your ideas stand out";
 }
 
+type Layout = NonNullable<Art["hookLayout"]>;
+type Piece = "top" | "bottom" | "both" | number;
+type Rect = { x: number; y: number; r: number; b: number };
+type PaintHook = (
+  layout: Layout,
+  mask?: { ctx: CanvasRenderingContext2D; layer: "top" | "bottom" },
+) => void;
+function textBounds(
+  paint: PaintHook,
+  layout: Layout,
+  layer: "top" | "bottom",
+): Rect | undefined {
+  const canvas = document.createElement("canvas");
+  canvas.width = 270;
+  canvas.height = 480;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  paint(layout, { ctx, layer });
+  const pixels = ctx.getImageData(0, 0, 270, 480).data;
+  let left = 270,
+    right = -1,
+    top = 480,
+    bottom = -1;
+  for (let i = 3; i < pixels.length; i += 4) {
+    if (pixels[i] < 60) continue;
+    const k = (i - 3) / 4,
+      x = k % 270,
+      y = Math.floor(k / 270);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  if (right < 0) return;
+  return {
+    x: left / 270,
+    y: top / 480,
+    r: (right + 1) / 270,
+    b: (bottom + 1) / 480,
+  };
+}
+function useHookPlacement(
+  art: Art,
+  change: (art: Art) => void,
+  disabled: boolean,
+) {
+  const paint = useRef<PaintHook | null>(null);
+  const [mode, setMode] = useState<"top" | "bottom" | "both" | null>(null);
+  const [held, hold] = useState<Piece | null>(null);
+  const drag = useRef<{
+    piece: Piece;
+    id: number;
+    left: number;
+    top: number;
+    box: Rect;
+    initial: Layout;
+    next: Layout;
+  } | null>(null);
+  const layout = {
+    ...art.hookLayout,
+    images: art.sections[0]?.hookOffsets ?? art.hookLayout?.images,
+  };
+  function save(next: Layout) {
+    const sections = art.sections.map((s, i) =>
+      i === 0 && s.hookOffsets ? { ...s, hookOffsets: undefined } : s,
+    );
+    change({ ...art, sections, hookLayout: next });
+  }
+  function pick(x: number, y: number): { piece: Piece; box: Rect } | undefined {
+    if (!paint.current) return;
+    const a = textBounds(paint.current, layout, "top"),
+      b = textBounds(paint.current, layout, "bottom");
+    const both =
+      a && b
+        ? {
+            x: Math.min(a.x, b.x),
+            y: Math.min(a.y, b.y),
+            r: Math.max(a.r, b.r),
+            b: Math.max(a.b, b.b),
+          }
+        : (a ?? b);
+    const candidates = new Map<Piece, Rect>();
+    if (a) candidates.set("top", a);
+    if (b) candidates.set("bottom", b);
+    if (isPhotoStyle(art.animation))
+      placements[art.animation].forEach(([l, t, w, h], i) => {
+        if (!art.hookPhotos?.[i]) return;
+        const x = l / 1080 + (layout.images?.[i]?.x ?? 0),
+          y = t / 1920 + (layout.images?.[i]?.y ?? 0);
+        candidates.set(i, { x, y, r: x + w / 1080, b: y + h / 1920 });
+      });
+    if (mode === "both" && both) return { piece: mode, box: both };
+    if (mode && candidates.has(mode))
+      return { piece: mode, box: candidates.get(mode)! };
+    let best: { piece: Piece; box: Rect } | undefined,
+      min = Infinity;
+    for (const [piece, box] of candidates) {
+      const dx = Math.max(0, box.x - x, x - box.r),
+        dy = Math.max(0, box.y - y, y - box.b);
+      const score = Math.hypot(dx, (dy * 16) / 9);
+      if (score < min) {
+        best = { piece, box };
+        min = score;
+      }
+    }
+    return best;
+  }
+  function move(
+    piece: Piece,
+    box: Rect,
+    start: Layout,
+    dx: number,
+    dy: number,
+  ) {
+    const clamp = (n: number, min: number, max: number) =>
+      Math.min(max, Math.max(min, n));
+    const x = clamp(dx, -box.x, 1 - box.r),
+      y = clamp(dy, -box.y, 1 - box.b);
+    const shift = (p?: { x: number; y: number }) => ({
+      x: clamp((p?.x ?? 0) + x, -1, 1),
+      y: clamp((p?.y ?? 0) + y, -1, 1),
+    });
+    const next = { ...start };
+    if (piece === "top" || piece === "both") next.top = shift(start.top);
+    if (piece === "bottom" || piece === "both")
+      next.bottom = shift(start.bottom);
+    if (typeof piece === "number") {
+      const images = [...(start.images ?? [])];
+      while (images.length <= piece) images.push({ x: 0, y: 0 });
+      images[piece] = shift(images[piece]);
+      next.images = images;
+    }
+    paint.current?.(next);
+    return next;
+  }
+  function release(cancel = false) {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    hold(null);
+    if (cancel) paint.current?.(d.initial);
+    else if (d.next !== d.initial) save(d.next);
+  }
+  const handlers: React.HTMLAttributes<HTMLDivElement> = {
+    role: "group",
+    tabIndex: disabled ? -1 : 0,
+    "aria-label": "Reposition hook text and photos",
+    onPointerDown(e) {
+      if (disabled || !e.isPrimary || e.button !== 0) return;
+      const el = e.currentTarget,
+        r = el.getBoundingClientRect();
+      const hit = pick(
+        (e.clientX - r.left) / r.width,
+        (e.clientY - r.top) / r.height,
+      );
+      if (!hit) return;
+      el.setPointerCapture(e.pointerId);
+      el.focus({ preventScroll: true });
+      drag.current = {
+        ...hit,
+        id: e.pointerId,
+        left: e.clientX,
+        top: e.clientY,
+        initial: layout,
+        next: layout,
+      };
+      hold(hit.piece);
+    },
+    onPointerMove(e) {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      d.next = move(
+        d.piece,
+        d.box,
+        d.initial,
+        (e.clientX - d.left) / r.width,
+        (e.clientY - d.top) / r.height,
+      );
+    },
+    onPointerUp: () => release(),
+    onPointerCancel: () => release(true),
+    onLostPointerCapture: () => release(),
+    onKeyDown(e) {
+      if (e.key === "Escape") {
+        release(true);
+        return;
+      }
+      if (disabled || !e.key.startsWith("Arrow")) return;
+      e.preventDefault();
+      const hit = pick(0.5, 0.25);
+      if (!hit) return;
+      const step = e.shiftKey ? 24 : 5;
+      save(
+        move(
+          hit.piece,
+          hit.box,
+          layout,
+          e.key === "ArrowLeft"
+            ? -step / 720
+            : e.key === "ArrowRight"
+              ? step / 720
+              : 0,
+          e.key === "ArrowUp"
+            ? -step / 1280
+            : e.key === "ArrowDown"
+              ? step / 1280
+              : 0,
+        ),
+      );
+    },
+  };
+  return {
+    paint,
+    handlers,
+    mode,
+    held,
+    setMode,
+    reset: () => {
+      setMode(null);
+      save({});
+      paint.current?.({});
+    },
+  };
+}
+
 export function ArtControls({
   art,
   value,
@@ -203,6 +429,7 @@ export function ArtControls({
   preset,
 }: Props) {
   const [replay, play] = useState(0);
+  const placement = useHookPlacement(art, changeArt, disabled);
   const [menu, open] = useState<
     "motions" | "presets" | "fonts" | "captions" | "colors"
   >();
@@ -488,6 +715,7 @@ export function ArtControls({
                       hookFont: undefined,
                       color: p.color,
                       animation: p.animation,
+                      hookLayout: undefined,
                     },
                     p.face,
                   );
@@ -641,6 +869,8 @@ export function ArtControls({
                 changeArt({
                   ...art,
                   animation,
+                  hookLayout:
+                    animation === art.animation ? art.hookLayout : undefined,
                   hookPhotos,
                   hookFont:
                     animation === art.animation ? art.hookFont : undefined,
@@ -651,7 +881,11 @@ export function ArtControls({
           />
         )}
         <div className={css.hook}>
-          <div className={css.mini}>
+          <div
+            className={css.mini + " " + css.dragHook}
+            {...placement.handlers}
+            data-moving={placement.held !== null}
+          >
             {!film && (
               <svg
                 className={css.scene}
@@ -716,6 +950,7 @@ export function ArtControls({
             )}
             <HookCanvas
               film={film}
+              editor={placement.paint}
               key={replay}
               overlay
               art={art}
@@ -729,7 +964,46 @@ export function ArtControls({
                 ? "Starlet · Golden Script"
                 : motionName(art.animation) + " title"}
             </strong>
-            <small>{hookText ? "Opening title" : "Sample title"}</small>
+            <small>
+              {placement.held !== null
+                ? typeof placement.held === "number"
+                  ? "Moving photo " + (placement.held + 1)
+                  : placement.held === "both"
+                    ? "Moving both lines"
+                    : "Moving " + placement.held + " text"
+                : "Drag text or photos on the preview."}
+            </small>
+            <div
+              className={css.moveModes}
+              role="group"
+              aria-label="Hook placement"
+            >
+              {(["top", "bottom", "both"] as const).map((piece) => (
+                <button
+                  type="button"
+                  key={piece}
+                  disabled={disabled}
+                  aria-pressed={placement.mode === piece}
+                  onClick={() =>
+                    placement.setMode(placement.mode === piece ? null : piece)
+                  }
+                >
+                  {piece === "both"
+                    ? "Together"
+                    : piece === "top"
+                      ? "Top"
+                      : "Bottom"}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={css.toggle}
+              disabled={disabled}
+              onClick={placement.reset}
+            >
+              Reset position
+            </button>
             <button
               type="button"
               className={css.toggle}
@@ -962,6 +1236,7 @@ function followPlayer(
 }
 
 export function HookCanvas({
+  editor,
   art,
   value,
   film,
@@ -972,11 +1247,23 @@ export function HookCanvas({
   art: Art;
   value: string;
   film?: Film;
+  editor?: React.MutableRefObject<PaintHook | null>;
   playback?: Playback;
   overlay?: boolean;
   preview?: string;
 }) {
   const board = playback && art.sections.length ? art : undefined;
+  const layout = editor ? undefined : art.hookLayout;
+  const currentLayout = useRef<Layout>({});
+  const first = editor ? art.sections[0] : undefined;
+  useEffect(() => {
+    if (!editor) return;
+    currentLayout.current = {
+      ...art.hookLayout,
+      images: first?.hookOffsets ?? art.hookLayout?.images,
+    };
+    editor.current?.(currentLayout.current);
+  }, [editor, art.hookLayout, first?.hookOffsets]);
   const captionFont = board ? value : undefined;
   value = hookFace(art, value);
   const ref = useRef<HTMLCanvasElement>(null);
@@ -1078,24 +1365,93 @@ export function HookCanvas({
       }
       if (trackHead && background && framing)
         framing.crown = trackHead(background, t);
-      c.clearRect(0, 0, canvas.width, canvas.height);
-      if (background && preview)
-        c.drawImage(background, 0, 0, canvas.width, canvas.height);
-      title(
-        c,
-        canvas.width,
-        canvas.height,
-        value,
-        { animation, color, hook, automatic, customFont, sections: [] },
-        playback && !poster
-          ? playback.label
-          : preview || hook.trim() || "off script",
-        !playback && hasPortraitLayout(animation) ? Math.min(t, 2.68) : t,
-        preview && !film?.source ? 0.415 : overlay ? 0.28 : 0.5,
-        0,
-        images,
-        playback ? { ...framing, span: playback.span } : framing,
-      );
+      const paint = (
+        positions: Art["hookLayout"],
+        mask?: { ctx: CanvasRenderingContext2D; layer: "top" | "bottom" },
+        rest = false,
+      ) => {
+        const pen = mask?.ctx ?? c,
+          w = canvas.width,
+          h = canvas.height;
+        pen.clearRect(0, 0, w, h);
+        if (background && preview && !mask)
+          pen.drawImage(background, 0, 0, w, h);
+        pen.save();
+        if (mask) pen.scale(pen.canvas.width / w, pen.canvas.height / h);
+        const offset = first?.textOffset;
+        const delta = mask && positions?.[mask.layer];
+        const dx = (offset?.x ?? 0) + (delta?.x ?? 0),
+          dy = (offset?.y ?? 0) + (delta?.y ?? 0);
+        pen.translate(dx * w, dy * h);
+        const frame: StarletFrame = playback
+          ? { ...framing, span: playback.span }
+          : { ...framing };
+        if (mask) frame.layer = mask.layer;
+        if (frame.crown && (dx || dy))
+          frame.crown = {
+            ...frame.crown,
+            points: frame.crown.points.map(([x, y]) => [x - dx, y - dy]),
+          };
+        if (editor && !mask && isPhotoStyle(animation)) {
+          pen.save();
+          pen.translate(-dx * w, -dy * h);
+          drawPhotos(
+            pen,
+            w,
+            h,
+            animation,
+            images,
+            rest ? 2.35 : Math.min(t, 2.68),
+            3,
+            positions?.images,
+          );
+          pen.restore();
+        }
+        title(
+          pen,
+          w,
+          h,
+          value,
+          {
+            animation,
+            color,
+            hook,
+            automatic,
+            customFont,
+            hookLayout: positions,
+            sections: [],
+          },
+          playback && !poster
+            ? playback.label
+            : preview || hook.trim() || "off script",
+          rest
+            ? 2.35
+            : !playback && hasPortraitLayout(animation)
+              ? Math.min(t, 2.68)
+              : t,
+          first
+            ? first.position === "Center"
+              ? 0.45
+              : first.position === "Bottom"
+                ? 0.57
+                : 0.255
+            : !editor && !film?.source && preview
+              ? 0.415
+              : overlay
+                ? 0.28
+                : 0.5,
+          0,
+          mask || (editor && isPhotoStyle(animation)) ? [] : images,
+          frame,
+        );
+        pen.restore();
+      };
+      if (editor)
+        editor.current = (positions, mask) => {
+          if (!mask) currentLayout.current = positions;
+          paint(positions, mask, true);
+        };
+      paint(editor ? currentLayout.current : layout);
     };
     function start() {
       if (disposed) return;
@@ -1154,6 +1510,7 @@ export function HookCanvas({
       disposed = true;
       cancelAnimationFrame(timer);
       unsubscribe?.();
+      if (editor) editor.current = null;
       bitmap?.close();
       images.forEach((image) => image.close());
     };
@@ -1165,6 +1522,10 @@ export function HookCanvas({
     hookPhotos,
     customFont,
     board,
+    editor,
+    first?.position,
+    first?.textOffset,
+    layout,
     captionFont,
     value,
     overlay,
@@ -1620,6 +1981,8 @@ function MotionGallery({
                     ...art,
                     animation,
                     hookPhotos: photos,
+                    hookLayout:
+                      animation === art.animation ? art.hookLayout : undefined,
                     customFont: animation === art.animation && !!art.customFont,
                   }}
                 />

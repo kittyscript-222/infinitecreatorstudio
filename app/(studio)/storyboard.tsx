@@ -210,6 +210,7 @@ function BoardPreview({
   const photo = s.photoOffsets?.[part.slot];
   const scale = photo?.scale ?? 1;
   const locked = disabled || playing;
+  const hookOffsets = s.hookOffsets ?? art.hookLayout?.images;
   const hookBoxes =
     !part.index && isPhotoStyle(art.animation) ? placements[art.animation] : [];
   const layers = new Map<Layer, string>([
@@ -228,7 +229,7 @@ function BoardPreview({
         ? s.captionOffset
         : key === "image"
           ? photo
-          : s.hookOffsets?.[key]) ?? zero;
+          : hookOffsets?.[key]) ?? zero;
   function place(key: Layer, point: Offset, size = scale) {
     if (key === "text") patch({ textOffset: point });
     else if (key === "caption") patch({ captionOffset: point });
@@ -237,7 +238,7 @@ function BoardPreview({
       while (next.length <= part.slot) next.push(zero);
       next[part.slot] = { ...point, scale: size };
       patch({ photoOffsets: next });
-    } else patch({ hookOffsets: offsets(s.hookOffsets, key, point) });
+    } else patch({ hookOffsets: offsets(hookOffsets, key, point) });
   }
   function shift(key: Layer, origin: Offset, b: Box, x: number, y: number) {
     if (key === "text" || key === "caption") {
@@ -282,8 +283,8 @@ function BoardPreview({
     hookBoxes.forEach(([x, y, w, h], j) => {
       if (art.hookPhotos?.[j])
         boxes.set(j, {
-          left: x / 1080 + (s.hookOffsets?.[j]?.x ?? 0),
-          top: y / 1920 + (s.hookOffsets?.[j]?.y ?? 0),
+          left: x / 1080 + (hookOffsets?.[j]?.x ?? 0),
+          top: y / 1920 + (hookOffsets?.[j]?.y ?? 0),
           width: w / 1080,
           height: h / 1920,
         });
@@ -394,6 +395,7 @@ function BoardPreview({
     file,
     frames,
     hookBoxes,
+    hookOffsets,
     loaded,
     part,
     photo,

@@ -1253,3 +1253,50 @@
   background: #151922;
   pointer-events: none;
 }
+
+.hook .dragHook {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  width: 37%;
+  max-width: 175px;
+  outline-offset: 3px;
+}
+.dragHook[data-moving="true"] {
+  cursor: grabbing;
+  outline: 2px solid #4169cf;
+}
+.dragHook:focus-visible {
+  outline: 2px solid #4169cf;
+}
+.dragHook > * {
+  pointer-events: none;
+}
+.hook > div:last-child {
+  min-width: 0;
+}
+.moveModes {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.workspace .panel .moveModes button {
+  min-height: 32px;
+  padding: 6px 9px;
+  background: white;
+  border: 1px solid #d9dfec;
+  color: #364662;
+  font-size: 13px;
+  box-shadow: none;
+  border-radius: 8px;
+}
+.workspace .panel .moveModes button[aria-pressed="true"] {
+  background: #e7eeff;
+  border-color: #5871ce;
+  color: #264cc1;
+}
+.hook .toggle {
+  margin: 4px 10px 4px 0;
+}

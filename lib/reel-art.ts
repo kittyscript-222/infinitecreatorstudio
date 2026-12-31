@@ -178,14 +178,12 @@ export function makeSections(
     throw Error("Use up to 20 sections of 90 characters each.");
   const count = Math.max(previous.length, lines.length, 5);
   return Array.from({ length: count }, (_, i): Section => ({
-    duration: Math.max(
-      0.5,
-      Math.min(60, Math.round((seconds / count) * 10) / 10),
-    ),
-    graphic: motifs[[1, 0, 2, 3, 4][i % 5]],
-    motion: movements[1 + (i % 4)],
-    position: i ? "Center" : "Top",
-    ...previous[i],
+    duration:
+      previous[i]?.duration ??
+      Math.max(0.5, Math.min(60, Math.round((seconds / count) * 10) / 10)),
+    graphic: previous[i]?.graphic ?? motifs[[1, 0, 2, 3, 4][i % 5]],
+    motion: previous[i]?.motion ?? movements[1 + (i % 4)],
+    position: previous[i]?.position ?? (i ? "Center" : "Top"),
     text: lines[i] ?? previous[i]?.text ?? "",
     photos: previous[i]?.photos ?? [],
   }));

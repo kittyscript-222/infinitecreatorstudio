@@ -1,3 +1,4 @@
+import { isPhotoStyle } from "../lib/tiered-hooks";
 import { starletBreaks, starletSample } from "../lib/starlet";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,9 +12,9 @@ import {
 } from "../lib/reel-art";
 import { templateNames, usesPhoto, isTemplate } from "../lib/hook-templates";
 test("saved edits accept every template and all original transitions", () => {
-  assert.equal(templateNames.length, 31);
+  assert.equal(templateNames.length, 34);
   assert.equal(basicMotions.length, 15);
-  assert.equal(new Set(animations).size, 46);
+  assert.equal(new Set(animations).size, 49);
   for (const animation of animations) {
     assert.equal(
       artSchema.parse({ ...initialArt, animation }).animation,
@@ -76,7 +77,11 @@ test("each template paints the complete hook and restores the canvas", () => {
       [{ width: 360, height: 640 } as HTMLCanvasElement],
     );
     assert.equal(depth, 0, animation);
-    assert.equal(photos > 0, usesPhoto(animation), animation);
+    assert.equal(
+      photos > 0,
+      usesPhoto(animation) || isPhotoStyle(animation),
+      animation,
+    );
     assert.deepEqual(
       words.join(" ").split(" ").sort(),
       ["ideas", "out", "stand", "your"],
@@ -290,4 +295,47 @@ test("editorial hooks preserve phrasing and animate the type without decorative 
     paint("How I saved 30 days of work", 1.6);
     assert.ok(lines.some((line) => line.includes("30 days")));
   }
+});
+
+test("photo hooks lead the gallery and preserve empty slots, timing and crop", () => {
+  assert.deepEqual(templateNames.slice(0, 3), [
+    "Still Life",
+    "Double Take",
+    "Contact Sheet",
+  ]);
+  const draws: number[][] = [];
+  const ctx = new Proxy(
+    {
+      drawImage(_: unknown, ...coords: number[]) {
+        draws.push(coords);
+      },
+    },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {});
+      },
+    },
+  ) as unknown as Pen;
+  const frames: HTMLCanvasElement[] = [];
+  frames[2] = { width: 600, height: 400 } as HTMLCanvasElement;
+  const paint = (t: number) =>
+    title(
+      ctx,
+      1080,
+      1920,
+      "Barlow 700",
+      { ...initialArt, animation: "Contact Sheet" },
+      "",
+      t,
+      0.28,
+      0,
+      frames,
+    );
+  paint(0.4);
+  assert.equal(draws.length, 0);
+  paint(1.6);
+  paint(3);
+  assert.equal(draws.length, 1);
+  assert.deepEqual(draws[0].slice(4), [706, 1405, 280, 310]);
+  assert.ok(Math.abs(draws[0][2] / draws[0][3] - 280 / 310) < 0.001);
 });

@@ -1,8 +1,15 @@
+import {
+  photoStyles,
+  photoType,
+  drawPhotos,
+  isPhotoStyle,
+} from "./tiered-hooks";
 import { tiered, drawTiered, isTiered, prepareTiered } from "./tiered-hooks";
 import { drawStarlet, prepareStarlet, type StarletFrame } from "./starlet";
 import { canvasTypeface, prepareTypeface, selection } from "./typefaces";
 import type { Pen } from "./reel-art";
 export const templates = {
+  ...photoStyles,
   Starlet:
     "Script sweeps in above tall capitals. A gold star settles in, then the rest appears below your face.",
   ...tiered,
@@ -59,6 +66,7 @@ const script = "Damion 400",
   tall = "League Gothic 400";
 export function prepareHook(name: string) {
   if (name === "Starlet") return prepareStarlet();
+  if (isPhotoStyle(name)) return prepareTiered(photoType(name));
   if (isTiered(name)) return prepareTiered(name);
   if (!isTemplate(name)) return Promise.resolve();
   return Promise.all([script, serif, mono, tall].map(prepareTypeface));
@@ -96,6 +104,15 @@ export function composeHook(
   frames: readonly Frame[] = [],
   starlet?: StarletFrame,
 ) {
+  if (isPhotoStyle(name)) {
+    drawPhotos(c, w, h, name, frames, time, starlet?.span);
+    if (text.trim())
+      drawTiered(c, w, h, photoType(name), font, colors, text, time, {
+        ...starlet,
+        photoRow: name !== "Double Take",
+      });
+    return;
+  }
   if (name === "Starlet")
     return drawStarlet(c, w, h, text, time, colors, starlet);
   if (isTiered(name))

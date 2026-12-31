@@ -2,6 +2,95 @@ import type { Pen } from "./reel-art";
 import { prepareStarlet, type StarletFrame } from "./starlet";
 import { selection, canvasTypeface, prepareTypeface } from "./typefaces";
 
+export const photoStyles = {
+  "Still Life": "A wide photograph opens beneath a serif headline.",
+  "Double Take": "Two portraits slide in on either side of the speaker.",
+  "Contact Sheet": "Three photographs appear in sequence below the title.",
+} as const;
+type PhotoStyle = keyof typeof photoStyles;
+type Box = readonly [number, number, number, number];
+// Shared portrait coordinates for the actual render and the gallery hit targets.
+export const placements: Record<PhotoStyle, readonly Box[]> = {
+  "Still Life": [[215, 1390, 650, 352]],
+  "Double Take": [
+    [52, 537, 264, 365],
+    [764, 537, 264, 365],
+  ],
+  "Contact Sheet": [
+    [89, 1400, 290, 320],
+    [395, 1400, 290, 320],
+    [701, 1400, 290, 320],
+  ],
+};
+export function isPhotoStyle(name: string): name is PhotoStyle {
+  return Object.hasOwn(placements, name);
+}
+export async function decodePhotos(name: string, files?: (File | null)[]) {
+  const images: ImageBitmap[] = [];
+  if (!isPhotoStyle(name)) return images;
+  try {
+    for (let i = 0; i < placements[name].length; i++) {
+      const file = files?.[i];
+      if (file) images[i] = await createImageBitmap(file);
+    }
+    return images;
+  } catch (error) {
+    images.forEach((image) => image.close());
+    throw error;
+  }
+}
+export function photoType(name: PhotoStyle) {
+  return name === "Double Take" ? "Front Page" : "Silk & Ink";
+}
+export function drawPhotos(
+  c: Pen,
+  w: number,
+  h: number,
+  name: PhotoStyle,
+  frames: readonly (HTMLCanvasElement | OffscreenCanvas | ImageBitmap)[],
+  t: number,
+  span = 3,
+) {
+  if (span <= 0 || t >= span) return;
+  const u = Math.min(w / 1080, h / 1920);
+  c.save();
+  c.translate((w - 1080 * u) / 2, (h - 1920 * u) / 2);
+  c.scale(u, u);
+  placements[name].forEach(([x, y, width, height], i) => {
+    const img = frames[i];
+    if (!img) return;
+    const elapsed = t / Math.min(1, span / 2.2) - 0.21 - i * 0.14;
+    if (elapsed <= 0) return;
+    const p = 1 - Math.pow(1 - Math.min(1, elapsed / 0.52), 4);
+    c.save();
+    c.globalAlpha *= Math.min(1, (span - t) / 0.22, p * 2);
+    if (name === "Double Take") x += (i ? 1 : -1) * 110 * (1 - p);
+    if (name === "Contact Sheet") y += 76 * (1 - p);
+    c.beginPath();
+    c.rect(x, y, width, name === "Still Life" ? height * p : height);
+    c.clip();
+    c.fillStyle = "#fffcf5";
+    c.fillRect(x, y, width, height);
+    const scale =
+      Math.max((width - 10) / img.width, (height - 10) / img.height) *
+      (1 + 0.06 * (1 - p));
+    const sw = (width - 10) / scale,
+      sh = (height - 10) / scale;
+    c.drawImage(
+      img,
+      (img.width - sw) / 2,
+      (img.height - sh) / 2,
+      sw,
+      sh,
+      x + 5,
+      y + 5,
+      width - 10,
+      height - 10,
+    );
+    c.restore();
+  });
+  c.restore();
+}
 export const tiered = {
   "Silk & Ink":
     "A fine byline opens into a high-contrast serif title and a sweeping italic close.",
@@ -13,7 +102,9 @@ export function isTiered(name: string): name is Layout {
   return Object.hasOwn(tiered, name);
 }
 export function hasPortraitLayout(name?: string) {
-  return name === "Starlet" || (!!name && isTiered(name));
+  return (
+    name === "Starlet" || (!!name && (isTiered(name) || isPhotoStyle(name)))
+  );
 }
 const defaults = {
   "Silk & Ink": ["ReelDisplay", "Instrument Serif 400 italic", "Work Sans 400"],
@@ -81,7 +172,7 @@ export function drawTiered(
   colors: readonly string[],
   text: string,
   t: number,
-  frame: StarletFrame = {},
+  frame: StarletFrame & { photoRow?: boolean } = {},
 ) {
   const span = frame.span ?? 3;
   if (t >= span || span <= 0) return;
@@ -110,7 +201,10 @@ export function drawTiered(
   c.scale(unit, unit);
   c.globalAlpha *= ease((span - t) / 0.26);
   const upper = frame.high ? 212 : 303;
-  const middle = Math.min(1240, Math.max(1110, (frame.chin ?? 0) * 1920 + 191));
+  const middle = Math.min(
+    frame.photoRow ? 1170 : 1240,
+    Math.max(1110, (frame.chin ?? 0) * 1920 + 191),
+  );
 
   // Fit the actual ink box, including italic overhangs. A uniform scale
   // preserves the type designer's proportions at every title length.

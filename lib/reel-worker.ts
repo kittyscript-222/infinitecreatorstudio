@@ -1,4 +1,4 @@
-import { hasPortraitLayout } from "./tiered-hooks";
+import { hasPortraitLayout, decodePhotos, isPhotoStyle } from "./tiered-hooks";
 import { starletFrame, type StarletFrame } from "./starlet";
 import { prepareHook, usesPhoto } from "./hook-templates";
 import { direction } from "./auto-direction";
@@ -520,7 +520,10 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     targetY = vertical;
   const frameCount = Math.round(duration * fps);
   let starlet: StarletFrame | undefined;
-  const hookFrames: OffscreenCanvas[] = [];
+  const hookFrames: (OffscreenCanvas | ImageBitmap)[] = await decodePhotos(
+    job.art?.animation ?? "",
+    job.art?.hookPhotos,
+  );
   const board = locate(job.art?.sections ?? [], 0, duration);
   let previousPhoto: File | undefined;
   let bitmap: ImageBitmap | undefined;
@@ -827,7 +830,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       if (
         job.art &&
         !board.length &&
-        (auto ? opening : t < Math.min(3, duration))
+        (auto && (intro || !isPhotoStyle(job.art.animation))
+          ? opening
+          : t < Math.min(3, duration))
       )
         title(
           c,
@@ -868,6 +873,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     if (frame !== last) throw new UserError("Incomplete video track.");
   }
   if (frame !== frameCount) throw new UserError("Incomplete timeline.");
+  hookFrames.forEach((img) => {
+    if ("close" in img) img.close();
+  });
   bitmap?.close();
   await output.finalize();
   postMessage({

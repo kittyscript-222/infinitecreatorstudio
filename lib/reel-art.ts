@@ -1,3 +1,4 @@
+import { isPhotoStyle } from "./tiered-hooks";
 import type { StarletFrame } from "./starlet";
 import {
   templateNames,
@@ -66,6 +67,10 @@ export const artSchema = z.object({
   automatic: z.boolean().optional(),
   color: z.enum(palettesKeys()),
   animation: z.enum(animations),
+  hookPhotos: z
+    .array(z.custom<File>((v) => v instanceof File).nullable())
+    .max(3)
+    .optional(),
   hook: z.string().max(90),
   sections: z.array(sectionSchema).max(20),
 });
@@ -93,7 +98,7 @@ export function title(
   frames: readonly Frame[] = [],
   starlet?: StarletFrame,
 ) {
-  if (!text.trim()) return;
+  if (!text.trim() && !isPhotoStyle(art.animation)) return;
   if (isTemplate(art.animation))
     return composeHook(
       c,
@@ -420,7 +425,7 @@ export function paintSection(
     Math.max(elapsed, p * 2),
     y,
     index ? 1 : 0,
-    image ? [image] : frames,
+    image && !isPhotoStyle(art.animation) ? [image] : frames,
     { ...starlet, span: part.end - part.begin },
   );
 }

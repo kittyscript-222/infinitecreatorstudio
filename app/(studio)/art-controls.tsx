@@ -1,5 +1,10 @@
 "use client";
-import { hasPortraitLayout } from "@/lib/tiered-hooks";
+import {
+  hasPortraitLayout,
+  placements,
+  isPhotoStyle,
+  decodePhotos,
+} from "@/lib/tiered-hooks";
 import { starletSample, starletFrame, type StarletFrame } from "@/lib/starlet";
 import { faceMeter } from "@/lib/face-frame";
 import {
@@ -292,7 +297,9 @@ export function ArtControls({
                       style={{ objectPosition: focus + "% center" }}
                     />
 
-                    {art.hook.trim() && (
+                    {(art.hook.trim() ||
+                      (isPhotoStyle(art.animation) &&
+                        art.hookPhotos?.some(Boolean))) && (
                       <HookCanvas
                         film={
                           usesPhoto(art.animation) ||
@@ -519,8 +526,9 @@ export function ArtControls({
             label={label}
             {...{ value, art, disabled }}
             close={() => open(undefined)}
-            commit={(animation) => {
-              if (art.animation !== animation) changeArt({ ...art, animation });
+            commit={(animation, hookPhotos) => {
+              if (art.animation !== animation || art.hookPhotos !== hookPhotos)
+                changeArt({ ...art, animation, hookPhotos });
               play((n) => n + 1);
             }}
           />
@@ -782,13 +790,14 @@ export function HookCanvas({
   preview?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { animation, color, hook, automatic } = art;
+  const { animation, color, hook, automatic, hookPhotos } = art;
   useEffect(() => {
     const canvas = ref.current!,
       c = canvas.getContext("2d")!;
     let timer = 0,
       disposed = false,
       unsubscribe: (() => void) | undefined;
+    let images: ImageBitmap[] = [];
     let framing: StarletFrame | undefined;
     const draw: Draw = (t, background, frames) => {
       if (
@@ -812,7 +821,7 @@ export function HookCanvas({
         hasPortraitLayout(animation) ? Math.min(t, 2.68) : t,
         preview && !film?.source ? 0.415 : overlay ? 0.28 : 0.5,
         0,
-        frames,
+        isPhotoStyle(animation) ? images : frames,
         framing,
       );
     };
@@ -831,16 +840,34 @@ export function HookCanvas({
       }
       timer = requestAnimationFrame(tick);
     }
-    void Promise.all([prepareTypeface(value), prepareHook(animation)]).then(
-      start,
-      start,
-    );
+    void Promise.all([
+      Promise.allSettled([prepareTypeface(value), prepareHook(animation)]),
+      decodePhotos(animation, hookPhotos).catch(() => []),
+    ]).then(([, result]) => {
+      if (disposed) {
+        result.forEach((image) => image.close());
+        return;
+      }
+      images = result;
+      start();
+    });
     return () => {
       disposed = true;
       cancelAnimationFrame(timer);
       unsubscribe?.();
+      images.forEach((image) => image.close());
     };
-  }, [animation, color, hook, automatic, value, overlay, preview, film]);
+  }, [
+    animation,
+    color,
+    hook,
+    automatic,
+    hookPhotos,
+    value,
+    overlay,
+    preview,
+    film,
+  ]);
   return (
     <canvas
       ref={ref}
@@ -1057,18 +1084,74 @@ function MotionGallery({
 }: PickProps & {
   label: string;
   film?: Film;
-  commit: (a: Art["animation"]) => void;
+  commit: (a: Art["animation"], photos: Art["hookPhotos"]) => void;
 }) {
   const [chosen, select] = useState(art.animation);
   const [category, group] = useState<"Templates" | "Basics">("Templates");
   const list: readonly Art["animation"][] =
     category === "Templates" ? templateNames : basicMotions;
-  const [from, page] = useState(
-    Math.max(
-      0,
-      Math.floor(templateNames.findIndex((n) => n === art.animation) / 3) * 3,
-    ),
-  );
+  const [from, page] = useState(0);
+  const [photos, setPhotos] = useState(art.hookPhotos);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [hover, setHover] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  const target = useRef<{
+    name: keyof typeof placements;
+    index: number;
+  } | null>(null);
+  async function add(
+    name: keyof typeof placements,
+    index: number,
+    files: File[],
+  ) {
+    if (!files.length || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = [...(photos ?? [])];
+      while (next.length < 3) next.push(null);
+      for (const file of files.slice(0, placements[name].length - index)) {
+        if (
+          !/^image\/(png|jpeg|webp)$/i.test(file.type) ||
+          file.size > 15 * 1024 * 1024
+        )
+          throw Error();
+        const bitmap = await createImageBitmap(file);
+        try {
+          // Keep a single bounded copy for the three gallery canvases and the worker.
+          const ratio = Math.min(
+            1,
+            1600 / Math.max(bitmap.width, bitmap.height),
+          );
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+          canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+          canvas
+            .getContext("2d")!
+            .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/webp", 0.94),
+          );
+          if (!blob) throw Error();
+          next[index++] = new File(
+            [blob],
+            "hook-" + index + (blob.type === "image/webp" ? ".webp" : ".png"),
+            { type: blob.type },
+          );
+        } finally {
+          bitmap.close();
+        }
+      }
+      setPhotos(next);
+      select(name);
+      replay((n) => n + 1);
+    } catch {
+      setError("Choose a readable JPG, PNG or WebP up to 15 MB per image.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [run, replay] = useState(0);
   const gallery = useMemo(() => film?.fork(), [film, run, from, category]);
 
@@ -1102,23 +1185,37 @@ function MotionGallery({
         </button>
       </div>
       <div className={css.motionBody}>
+        <input
+          hidden
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          ref={picker}
+          onChange={(e) => {
+            const t = target.current;
+            if (t) void add(t.name, t.index, Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+        {category === "Templates" && from === 0 && (
+          <div className={css.photoHint}>
+            Drop photos onto the frames or tap + to choose. Photos are shared
+            across these three layouts.
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
         <div
           role="group"
           aria-label="Portrait motion"
           className={css.motionGrid}
         >
           {list.slice(from, from + 3).map((animation) => (
-            <button
-              type="button"
+            <div
               key={animation}
-              aria-label={animation}
-              aria-pressed={chosen === animation}
-              onClick={() => {
-                select(animation);
-                replay((n) => n + 1);
-              }}
+              className={css.motionCard}
+              data-chosen={chosen === animation}
             >
-              <span className={css.portraitSample} aria-hidden="true">
+              <div className={css.portraitSample}>
                 <HookCanvas
                   film={gallery}
                   key={run}
@@ -1130,14 +1227,95 @@ function MotionGallery({
                       ? starletSample
                       : "your ideas stand out")
                   }
-                  art={{ ...art, animation }}
+                  art={{ ...art, animation, hookPhotos: photos }}
                 />
-              </span>
-              <span>
+                {isPhotoStyle(animation) &&
+                  placements[animation].map(([x, y, w, h], i) => {
+                    const id = animation + i;
+                    const filled = !!photos?.[i];
+                    return (
+                      <div
+                        key={id}
+                        className={css.dropFrame}
+                        data-hover={hover === id}
+                        style={{
+                          left: x / 10.8 + "%",
+                          top: y / 19.2 + "%",
+                          width: w / 10.8 + "%",
+                          height: h / 19.2 + "%",
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setHover(id);
+                        }}
+                        onDragLeave={() => setHover("")}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setHover("");
+                          void add(
+                            animation,
+                            i,
+                            Array.from(e.dataTransfer.files),
+                          );
+                        }}
+                      >
+                        <button
+                          type="button"
+                          aria-label={
+                            (filled ? "Replace" : "Add") +
+                            " photo " +
+                            (i + 1) +
+                            " in " +
+                            animation
+                          }
+                          disabled={busy}
+                          data-filled={filled}
+                          onClick={() => {
+                            target.current = { name: animation, index: i };
+                            picker.current?.click();
+                          }}
+                        >
+                          {filled ? null : "+"}
+                        </button>
+                        {filled && (
+                          <button
+                            type="button"
+                            aria-label={
+                              "Remove photo " + (i + 1) + " in " + animation
+                            }
+                            disabled={busy}
+                            onClick={() => {
+                              setPhotos(
+                                (photos ?? []).map((file, j) =>
+                                  i === j ? null : file,
+                                ),
+                              );
+                              replay((n) => n + 1);
+                              setError("");
+                            }}
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+              <button
+                type="button"
+                aria-label={animation}
+                aria-pressed={chosen === animation}
+                onClick={() => {
+                  select(animation);
+                  replay((n) => n + 1);
+                }}
+              >
                 {animation}
                 {chosen === animation && <Check size={15} />}
-              </span>
-            </button>
+              </button>
+            </div>
           ))}
         </div>
         <div className={css.motionPages}>
@@ -1169,9 +1347,9 @@ function MotionGallery({
         </span>
         <button
           type="button"
-          disabled={disabled}
+          disabled={disabled || busy}
           onClick={() => {
-            commit(chosen);
+            commit(chosen, isPhotoStyle(chosen) ? photos : art.hookPhotos);
             close();
           }}
         >

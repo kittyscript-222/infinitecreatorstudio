@@ -2,6 +2,7 @@
 import { isDepth, crownTracker } from "@/lib/depth-hooks";
 import {
   hasPortraitLayout,
+  motionName,
   placements,
   isPhotoStyle,
   decodePhotos,
@@ -421,7 +422,7 @@ export function ArtControls({
               >
                 <strong style={style(p.face, 0)}>{p.name}</strong>
                 <small>
-                  {p.animation} · {p.color}
+                  {motionName(p.animation)} · {p.color}
                 </small>
               </button>
             ))}
@@ -616,7 +617,7 @@ export function ArtControls({
             <strong>
               {art.animation === "Starlet"
                 ? "Starlet · Golden Script"
-                : art.animation + " title"}
+                : motionName(art.animation) + " title"}
             </strong>
             <small>{hookText ? "Opening title" : "Sample title"}</small>
             <button
@@ -1317,14 +1318,14 @@ function MotionGallery({
               </div>
               <button
                 type="button"
-                aria-label={animation}
+                aria-label={motionName(animation)}
                 aria-pressed={chosen === animation}
                 onClick={() => {
                   select(animation);
                   replay((n) => n + 1);
                 }}
               >
-                {animation}
+                {motionName(animation)}
                 {chosen === animation && <Check size={15} />}
               </button>
             </div>
@@ -1354,7 +1355,7 @@ function MotionGallery({
       </div>
       <div className={css.pickEnd}>
         <span>
-          <strong>{chosen}</strong>
+          <strong>{motionName(chosen)}</strong>
           <small>{descriptions[chosen]}</small>
         </span>
         <button

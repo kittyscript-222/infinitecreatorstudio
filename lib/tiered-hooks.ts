@@ -125,11 +125,40 @@ export function drawPhotos(
   });
   c.restore();
 }
+// Retain the six original saved animation keys, including references in editing presets.
+const editions = {
+  "Cover story": "Folio",
+  "Spine flip": "High Rise",
+  "Corner duet": "Crossfade",
+  "Halo type": "Sonnet",
+  "Bias cut": "Offbeat",
+  "Grid shift": "Verso",
+} as const;
+type Edition = keyof typeof editions;
+function isEdition(name: string): name is Edition {
+  return Object.hasOwn(editions, name);
+}
+export function motionName(name: string) {
+  return isEdition(name) ? editions[name] : name;
+}
+
 export const tiered = {
   "Silk & Ink":
     "A fine byline opens into a high-contrast serif title and a sweeping italic close.",
   "Front Page":
     "Tight sans lettering and an oversized italic phrase cut in on alternating edges.",
+  "Cover story":
+    "A small opening rises into a serif headline on the left, with an italic reply lower right.",
+  "Spine flip":
+    "Tall condensed capitals climb in three steps above a quiet closing line.",
+  "Corner duet":
+    "Two offset pairs enter from opposite sides, with a bold lead and a softer finish.",
+  "Halo type":
+    "A single italic opening floats above a three-line serif composition.",
+  "Bias cut":
+    "Heavy sans headlines cut in on alternating beats with a smaller italic aside.",
+  "Grid shift":
+    "A wide headline gives way to a descending staircase of smaller phrases.",
 } as const;
 type Layout = keyof typeof tiered;
 export function isTiered(name: string): name is Layout {
@@ -142,6 +171,24 @@ export function hasPortraitLayout(name?: string) {
   );
 }
 const defaults = {
+  "Cover story": [
+    "ReelDisplay",
+    "Instrument Serif 400 italic",
+    "Work Sans 400",
+  ],
+  "Spine flip": ["League Gothic 400", "Newsreader 500 italic", "Barlow 700"],
+  "Corner duet": ["Barlow 700", "Bodoni Moda 400 italic", "Figtree 600"],
+  "Halo type": [
+    "Cormorant Garamond 700",
+    "Instrument Serif 400 italic",
+    "Spectral 400 italic",
+  ],
+  "Bias cut": ["Anton 400", "Fraunces 500 italic", "Barlow 700"],
+  "Grid shift": [
+    "Playfair Display 700",
+    "Newsreader 500 italic",
+    "IBM Plex Mono 400",
+  ],
   "Silk & Ink": ["ReelDisplay", "Instrument Serif 400 italic", "Work Sans 400"],
   "Front Page": ["Barlow 700", "Newsreader 500 italic", "Figtree 600"],
 };
@@ -152,6 +199,98 @@ export function prepareTiered(name: Layout) {
     ),
   );
 }
+
+// Each line has an optical alignment, size limits, type role and entrance cue.
+// Alignment ranges from -1 at the left margin to +1 at the right.
+type LineSpec = [
+  align: number,
+  height: number,
+  width: number,
+  role: 0 | 1 | 2,
+  cue: number,
+  cap?: boolean,
+];
+type Composition = {
+  above: number;
+  top: number;
+  lower: number;
+  gap: number;
+  lines: LineSpec[];
+};
+const compositions: Record<Edition, Composition> = {
+  "Cover story": {
+    above: 2,
+    top: 300,
+    lower: 1170,
+    gap: 17,
+    lines: [
+      [-0.89, 51, 660, 2, 0, true],
+      [-0.82, 225, 854, 0, 0.15],
+      [0.22, 119, 690, 0, 0.52],
+      [0.94, 180, 795, 1, 0.69],
+    ],
+  },
+  "Spine flip": {
+    above: 3,
+    top: 345,
+    lower: 1100,
+    gap: 12,
+    lines: [
+      [-1, 69, 600, 2, 0, true],
+      [-0.32, 164, 735, 0, 0.13, true],
+      [1, 189, 778, 0, 0.28, true],
+      [0.63, 143, 830, 1, 0.64],
+    ],
+  },
+  "Corner duet": {
+    above: 2,
+    top: 349,
+    lower: 1250,
+    gap: 21,
+    lines: [
+      [0.98, 95, 645, 2, 0],
+      [-1, 165, 810, 0, 0.18],
+      [1, 158, 782, 1, 0.47],
+      [-0.85, 104, 680, 0, 0.72],
+    ],
+  },
+  "Halo type": {
+    above: 1,
+    top: 255,
+    lower: 1180,
+    gap: 15,
+    lines: [
+      [0.62, 123, 812, 2, 0],
+      [-0.92, 165, 810, 0, 0.29, true],
+      [-0.22, 70, 580, 2, 0.48],
+      [0.82, 166, 755, 1, 0.7],
+    ],
+  },
+  "Bias cut": {
+    above: 2,
+    top: 335,
+    lower: 1130,
+    gap: 16,
+    lines: [
+      [-1, 146, 767, 0, 0, true],
+      [0.92, 141, 763, 1, 0.16],
+      [0.65, 62, 640, 2, 0.49, true],
+      [-0.84, 202, 856, 0, 0.62, true],
+    ],
+  },
+  "Grid shift": {
+    above: 1,
+    top: 315,
+    lower: 1230,
+    gap: 24,
+    lines: [
+      [-0.75, 204, 851, 0, 0],
+      [-1, 57, 650, 2, 0.36, true],
+      [-0.12, 136, 705, 0, 0.53],
+      [1, 142, 693, 1, 0.72],
+    ],
+  },
+};
 
 // Choose breaks at phrase boundaries. Prefer keeping connectors and
 // measurements together when the title length permits.
@@ -218,6 +357,9 @@ export function drawTiered(
   );
   const n = rows.length,
     silk = style === "Silk & Ink";
+  const layout = isEdition(style) ? compositions[style] : undefined;
+  const lineIndexes =
+    n === 4 ? [0, 1, 2, 3] : n === 3 ? [0, 1, 3] : n === 2 ? [1, 3] : [1];
   const selected = selection(font),
     faces = selected.length === 3 ? selected : defaults[style];
   const [ink, , accent] = colors;
@@ -227,7 +369,13 @@ export function drawTiered(
   const hero = n >= 3 ? 1 : 0,
     lower = hero + 1;
   function elapsed(i: number) {
-    const beats = silk ? [0, 0.17, 0.59, 0.79] : [0, 0.13, 0.52, 0.68];
+    const beats = layout
+      ? lineIndexes.map(
+          (j) => layout.lines[j][4] - layout.lines[lineIndexes[0]][4],
+        )
+      : silk
+        ? [0, 0.17, 0.59, 0.79]
+        : [0, 0.13, 0.52, 0.68];
     const cue = frame.ticks?.[starts[i]];
     return (t - Math.min(span * 0.56, cue ?? beats[i] * rate)) / rate;
   }
@@ -250,6 +398,7 @@ export function drawTiered(
     maxHeight: number,
     spacing: number,
     cap = false,
+    phrase = rows[i],
   ) {
     const slot =
       selected.length !== 3
@@ -263,7 +412,7 @@ export function drawTiered(
           : n === 2 && i === 0 && t / rate < 0.62
             ? 2
             : role;
-    const value = cap ? rows[i].toUpperCase() : rows[i];
+    const value = cap ? phrase.toUpperCase() : phrase;
     const size = 240;
     const face = faces[slot];
     const css = canvasTypeface(face, size, "400 240px ReelDisplay, serif");
@@ -306,7 +455,16 @@ export function drawTiered(
   ) {
     const time = elapsed(r.i);
     if (time < 0) return;
-    const p = ease(time / (silk ? 0.57 : 0.32));
+    const p = ease(
+      time /
+        (style === "Halo type"
+          ? 0.63
+          : style === "Bias cut"
+            ? 0.21
+            : silk || style === "Cover story"
+              ? 0.57
+              : 0.32),
+    );
     c.save();
     c.translate(x, y);
     // Fixed crop, moving type. The right-aligned lines enter from the opposite side.
@@ -314,7 +472,33 @@ export function drawTiered(
     c.rect(-24, -20, r.width + 48, r.height + 40);
     c.clip();
     c.globalAlpha *= ease(time / (silk ? 0.29 : 0.14));
-    if (silk) {
+    if (layout) {
+      const rest = 1 - p;
+      switch (style) {
+        case "Cover story":
+          c.translate(r.i === n - 1 ? -48 * rest : 0, rest * (r.height + 19));
+          break;
+        case "Spine flip":
+          c.translate(0, -rest * (r.height + 23));
+          break;
+        case "Corner duet":
+          c.translate(side * rest * (r.width * 0.44 + 24), 0);
+          break;
+        case "Halo type":
+          c.translate(0, rest * 39);
+          c.globalAlpha *= p;
+          break;
+        case "Bias cut":
+          c.translate(0, rest * 16);
+          c.translate(r.width / 2, r.height / 2);
+          c.scale(1 + 0.12 * rest, 1 + 0.12 * rest);
+          c.translate(-r.width / 2, -r.height / 2);
+          break;
+        case "Grid shift":
+          c.translate(-rest * 82, rest * 35);
+          break;
+      }
+    } else if (silk) {
       c.translate(0, (1 - p) * (r.height * 0.76 + 18));
       if (slant) {
         c.translate((1 - p) * -72, 0);
@@ -337,6 +521,105 @@ export function drawTiered(
     c.shadowColor = ink === "#201d1b" ? "#ffffffad" : "#110d1599";
     c.fillText(r.value, r.x, r.y);
     c.restore();
+  }
+  if (layout) {
+    const cut = n < 3 ? 1 : Math.min(layout.above, n - 1);
+    const runs = lineIndexes.map((j, i) => {
+      const [align, height, width, role, , cap] = layout.lines[j];
+      const face = n === 4 ? role : n === 3 ? [2, 0, 1][i] : i;
+      const spacing = cap && height < 84 ? 0.105 : face === 1 ? -0.021 : -0.033;
+      const full = setLine(
+        i,
+        face,
+        n === 1 ? 865 : width,
+        n === 1 ? 248 : height,
+        spacing,
+        cap,
+      );
+      const single = [{ align, run: full }];
+      if (full.height >= 82 || rows[i].length < 13) return single;
+      const parts = rows[i].split(" ");
+      const cuts = parts
+        .map((_, k) => k)
+        .filter(
+          (k) =>
+            k > 0 &&
+            !/^(the|an?|my|in|to|of|for|on|your|[0-9]+)$/i.test(parts[k - 1]),
+        );
+      if (!cuts.length) return single;
+      const distance = (k: number) =>
+        Math.abs(parts.slice(0, k).join(" ").length - rows[i].length / 2);
+      const split = cuts.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
+      const pair = [parts.slice(0, split), parts.slice(split)].map((chunk) =>
+        setLine(
+          i,
+          face,
+          Math.max(795, width),
+          Math.min(90, Math.max(59, height * 0.52)),
+          spacing,
+          cap,
+          chunk.join(" "),
+        ),
+      );
+      const scale = Math.min(...pair.map((r) => r.scale));
+      if (scale <= full.scale * 1.15) return single;
+      return pair.map((r) => ({
+        align,
+        run: {
+          ...r,
+          width: (r.width * scale) / r.scale,
+          height: (r.height * scale) / r.scale,
+          scale,
+        },
+      }));
+    });
+    function block(
+      items: (typeof runs)[number],
+      center: number,
+      compact: boolean,
+      gap: number,
+    ) {
+      if (!items.length) return;
+      const total =
+        items.reduce((v, item) => v + item.run.height, 0) +
+        gap * (items.length - 1);
+      const shrink = compact
+        ? Math.min(0.82, 270 / total)
+        : Math.min(
+            1,
+            (center < 800 ? Math.min(460, 2 * (center - 111)) : 518) / total,
+          );
+      c.save();
+      c.translate(0, center);
+      c.scale(shrink, shrink);
+      let y = -total / 2;
+      for (const { align, run } of items) {
+        const x = -run.width / 2 + align * (440 - run.width / 2);
+        revealLine(
+          run,
+          x,
+          y,
+          run.i === n - 1 && n > 1 ? accent : ink,
+          align < 0 ? -1 : 1,
+        );
+        y += run.height + gap;
+      }
+      c.restore();
+    }
+    block(
+      runs.slice(0, cut).flat(),
+      frame.high ? 219 : layout.top,
+      !!frame.high,
+      layout.gap,
+    );
+    block(
+      runs.slice(cut).flat(),
+      Math.max(layout.lower, Math.min(1310, (frame.chin ?? 0) * 1920 + 231)),
+      false,
+      layout.gap,
+    );
+    c.restore();
+    return;
   }
   function spread(top: boolean) {
     const a = top ? 0 : lower;

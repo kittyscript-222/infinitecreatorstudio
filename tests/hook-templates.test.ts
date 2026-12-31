@@ -429,3 +429,85 @@ test("the depth mask follows a moving crown and clips both mastheads", () => {
     }
   }
 });
+
+import { motionName } from "../lib/tiered-hooks";
+test("gallery slots 10–15 stagger the title across two heights without decoration", () => {
+  const slots = templateNames.slice(9, 15);
+  assert.deepEqual(slots.map(motionName), [
+    "Folio",
+    "High Rise",
+    "Crossfade",
+    "Sonnet",
+    "Offbeat",
+    "Verso",
+  ]);
+  const positions = new Set<string>();
+  for (const animation of slots) {
+    const lines: string[] = [];
+    const coords: number[][] = [];
+    let x = 0,
+      y = 0;
+    const stack: number[][] = [];
+    const ctx = new Proxy(
+      {
+        save() {
+          stack.push([x, y]);
+        },
+        restore() {
+          [x, y] = stack.pop()!;
+        },
+        translate(dx: number, dy: number) {
+          x += dx;
+          y += dy;
+        },
+        measureText(text: string) {
+          return {
+            width: text.length * 120,
+            actualBoundingBoxAscent: 180,
+            actualBoundingBoxDescent: 22,
+          };
+        },
+        fillText(value: string) {
+          lines.push(value.toLowerCase());
+          coords.push([x, y]);
+        },
+        stroke() {
+          assert.fail("Unexpected rule");
+        },
+        fillRect() {
+          assert.fail("Unexpected plate");
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    function paint(time: number, text: string) {
+      lines.length = 0;
+      coords.length = 0;
+      title(
+        ctx,
+        1080,
+        1920,
+        "Barlow 700",
+        { ...initialArt, animation },
+        text,
+        time,
+        0.28,
+      );
+    }
+    paint(0.08, "your ideas stand out");
+    assert.equal(lines.length, 1);
+    paint(1.5, "your ideas stand out");
+    assert.equal(lines.join(" "), "your ideas stand out");
+    assert.ok(coords.some((v) => v[1] < 600) && coords.some((v) => v[1] > 900));
+    positions.add(JSON.stringify(coords));
+    const long =
+      "how i finally stopped overthinking every single thing i post on instagram";
+    paint(1.5, long);
+    assert.equal(lines.join(" "), long);
+  }
+  assert.equal(positions.size, 6);
+});

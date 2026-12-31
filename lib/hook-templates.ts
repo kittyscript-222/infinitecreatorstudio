@@ -15,12 +15,6 @@ export const templates = {
   Starlet:
     "Script sweeps in above tall capitals. A gold star settles in, then the rest appears below your face.",
   ...tiered,
-  "Cover story": "A magazine masthead unfolds over a hand-drawn underline.",
-  "Spine flip": "A phrase pivots into a vertical spine beside the headline.",
-  "Corner duet": "Two phrases meet inside an opening corner rule.",
-  "Halo type": "Two fine orbits trace an italic headline.",
-  "Bias cut": "Opposing lines meet across an angled ribbon.",
-  "Grid shift": "Large type contracts into columns as a color block slides in.",
   "Headline pop":
     "Offset phrases land in quick succession with oversized numbers.",
   "Type lift": "The final phrase rises through a moving mask.",
@@ -150,7 +144,6 @@ export function composeHook(
     b = ease(0.2),
     d = ease(0.42),
     f = ease(0.59, 0.52);
-  const gold = "#ffdc88";
   c.save();
   c.translate(w / 2, Math.min(h - 260 * unit, Math.max(260 * unit, h * y)));
   c.scale(unit, unit);
@@ -273,23 +266,6 @@ export function composeHook(
     draw();
     c.restore();
   }
-  function star(x: number, cy: number, r: number) {
-    c.save();
-    c.translate(x, cy);
-    c.rotate((1 - d) * pi * 0.7);
-    c.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const radius = i % 2 ? r * 0.23 : r;
-      c.lineTo(
-        Math.cos((pi * i) / 4) * radius,
-        Math.sin((pi * i) / 4) * radius,
-      );
-    }
-    c.closePath();
-    c.fillStyle = gold;
-    c.fill();
-    c.restore();
-  }
   function photo(
     i: number,
     x: number,
@@ -384,71 +360,6 @@ export function composeHook(
     lastLine(end, 0, n === 1 ? 156 : 209, 76, 740, alt, accent, d, -0.035);
   }
   switch (name) {
-    case "Cover story":
-      firstLine(lead.toUpperCase(), 0, -131, 52, 700, note, accent, a, 0, 9);
-      c.save();
-      c.scale(1, 0.05 + 0.95 * b);
-      lastLine(end, 0, 0, 196, 808, alt, ink, b);
-      c.restore();
-      reveal(-400, 60, 800 * d, 120, () => {
-        c.strokeStyle = accent;
-        c.lineWidth = 8;
-        c.beginPath();
-        c.moveTo(-344, 142);
-        c.quadraticCurveTo(-90, 78, 357, 102);
-        c.quadraticCurveTo(105, 98, -198, 153);
-        c.stroke();
-      });
-      break;
-    case "Spine flip":
-      firstLine(
-        lead.toUpperCase(),
-        -326 * a,
-        -4,
-        62,
-        386,
-        note,
-        accent,
-        a,
-        (-pi / 2) * a,
-        4,
-      );
-      line([-258, -200, -258, -200 + 400 * b]);
-      reveal(-221, -202, 650 * d, 404, () =>
-        lastLine(end, 83 - 105 * (1 - d), 0, 171, 600),
-      );
-      break;
-    case "Corner duet":
-      line([-408, -156 + 250 * a, -408, -156, -408 + 360 * a, -156]);
-      firstLine(lead, -60 - 380 * (1 - a), -58, 124, 582, font, ink, a);
-      lastLine(end, 70 + 340 * (1 - b), 70, 146, 681, alt, accent, b);
-      line([402 - 195 * d, 168, 402, 168, 402, 168 - 104 * d]);
-      break;
-    case "Halo type":
-      ring(0, 0, 404, 164, -0.14, a);
-      ring(0, 0, 403, 163, 0.14, b, ink, 2);
-      firstLine(lead, 0, -62, 64, 522, note, accent, a);
-      lastLine(end, 0, 42, 143, 620, alt, ink, b);
-      star(358, -102, 25 * d);
-      break;
-    case "Bias cut":
-      c.save();
-      c.rotate(-0.12);
-      firstLine(lead, -60 - 280 * (1 - a), -78, 123, 704, font, ink, a);
-      box(-322, 5, 726 * b, 139, accent);
-      reveal(-322, 5, 726 * b, 139, () =>
-        lastLine(end, 40 + 210 * (1 - b), 72, 130, 660, font, paper),
-      );
-      c.restore();
-      break;
-    case "Grid shift":
-      line([0, -155, 0, -155 + 310 * b], accent, 3);
-      firstLine(lead, -202 * b, 0, 197 - 78 * b, 766 - 418 * b, font, ink, a);
-      box(14, -102, 396 * d, 204, accent);
-      reveal(14, -102, 396 * d, 204, () =>
-        lastLine(end, 212, 0, 105, 349, alt, paper),
-      );
-      break;
     case "Headline pop":
     case "Staircase":
     case "Step cut":

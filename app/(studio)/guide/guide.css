@@ -3002,7 +3002,7 @@
     }
     & .trail-head h1 {
       font-size: clamp(26px, 7.55cqw, 39px);
-      white-space: nowrap;
+      text-wrap: balance;
     }
     & .trail-data {
       gap: 7px;
@@ -6259,16 +6259,6 @@
   }
 }
 
-#icg-studio .by-shell .fp #route-map details details {
-  padding-left: 16px;
-  margin: 4px 0;
-  border-left: 2px solid var(--line);
-  & summary {
-    font-size: 14px;
-    color: var(--sub);
-  }
-}
-
 @container icg (width < 455px) {
   #icg-studio .by-shell .fp .fp-head {
     & h1 {
@@ -6281,6 +6271,279 @@
     & button span {
       display: none;
     }
+  }
+}
+
+#icg-studio .by-shell {
+  & .jr-note {
+    margin: 0 0 18px;
+    color: var(--muted);
+  }
+  & .fp #route-map {
+    padding: var(--pad);
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+  & .fp #route-map h2 {
+    font-size: clamp(22px, 2.5cqw, 34px);
+  }
+  & .fp #route-map .jr-group {
+    border-top: 1px solid var(--line);
+    margin: 0;
+    padding: 8px 0;
+  }
+  & .fp #route-map .by-between {
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  & .fp #route-map .jr-group > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+  }
+  & .jr-group > summary small {
+    margin-left: auto;
+    color: var(--muted);
+    flex: none;
+  }
+  & .jr-group > summary:after {
+    content: "+";
+    font-size: 22px;
+    font-weight: 400;
+    width: 20px;
+    text-align: center;
+  }
+  & .jr-group[open] > summary:after {
+    content: "−";
+  }
+  & .jr-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+    margin: 10px 0 16px;
+    align-items: start;
+  }
+  & .fp #route-map .jr-card {
+    border: 1px solid var(--line);
+    padding: 14px;
+    margin: 0;
+    background: var(--paper);
+    border-radius: 17px;
+    text-align: left;
+    white-space: normal;
+  }
+  & .fp #route-map .jr-card:disabled {
+    opacity: 0.72;
+  }
+  & .fp #route-map .jr-card.jr-next {
+    background: linear-gradient(
+      125deg,
+      var(--panel),
+      light-dark(#f1e6ff, #372d43)
+    );
+    border-color: light-dark(#ad8adb, #9574b8);
+  }
+  & .fp #route-map :is(button.jr-card, .jr-card summary) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: flex-start;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  & .fp #route-map .jr-card summary {
+    padding: 0;
+  }
+  & .jr-card small {
+    display: block;
+    color: var(--muted);
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  & .jr-card .infinity {
+    width: 44px;
+    height: 36px;
+    flex: none;
+  }
+  & .jr-card .ig-chip {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    flex: none;
+  }
+  & .jr-card .thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    flex: none;
+  }
+  & .jr-card summary > svg,
+  & button.jr-card > svg {
+    margin-left: auto;
+    flex: none;
+  }
+  & .jr-card[open] summary > svg {
+    transform: rotate(90deg);
+  }
+  & .fp #route-map .jr-card[open] summary {
+    margin-bottom: 12px;
+  }
+  & .fp .jr-card .brain-row {
+    font-size: 14px;
+    white-space: normal;
+  }
+  & .jr-review {
+    padding: clamp(20px, 2.2cqw, 32px);
+    overflow-wrap: anywhere;
+  }
+  & .jr-review h3:not(:first-child) {
+    margin-top: 25px;
+  }
+  & .jr-review p {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  & .jr-review .brain-row span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & .jr-review .brain-row svg {
+    flex: none;
+  }
+  & .fp .jr-review details {
+    border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+    margin: 0;
+  }
+  & .jr-review summary {
+    font-size: 16px;
+    padding: 5px 0;
+  }
+  & .fp .fp-main [data-viewer-stage] {
+    width: 100%;
+    min-height: 48px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 10px;
+    font: inherit;
+  }
+}
+@container icg (width < 440px) {
+  #icg-studio .by-shell .fp #route-map {
+    padding: 15px;
+  }
+  #icg-studio .by-shell .fp #route-map .jr-group > summary {
+    font-size: 14px;
+    gap: 6px;
+  }
+  #icg-studio .by-shell .fp #route-map .jr-card {
+    padding: 11px;
+  }
+}
+
+#icg-studio .by-shell {
+  & .jr-return {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 100%;
+    font-size: 14px;
+    white-space: normal;
+    flex-wrap: wrap;
+    padding: 0 0 18px;
+    margin: 0 0 24px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  & .jr-return span {
+    color: var(--muted);
+  }
+  & .jr-return strong {
+    margin-left: auto;
+    font-weight: 600;
+    color: var(--lightink);
+  }
+  & .jr-return:hover b {
+    text-decoration: underline;
+  }
+  & .fp #route-map .jr-note {
+    font-size: 15px;
+    max-width: 70ch;
+    line-height: 1.5;
+  }
+}
+@container icg (width < 640px) {
+  #icg-studio .by-shell .jr-return {
+    font-size: 13px;
+    gap: 7px;
+    padding: 0 0 12px;
+    margin: 0 0 16px;
+    & strong {
+      display: none;
+    }
+    & span {
+      margin-left: auto;
+    }
+  }
+}
+
+#icg-studio .by-shell {
+  & .jr-help.by-sheet {
+    padding: 0 22px;
+    margin: 22px 0 0;
+  }
+  & .jr-help summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    padding: 18px 0;
+    font-size: 16px;
+    font-weight: 620;
+    line-height: 1.35;
+  }
+  & .jr-help summary svg {
+    flex: none;
+  }
+  & .jr-help summary svg:last-child {
+    margin-left: auto;
+  }
+  & .jr-help[open] summary svg:last-child {
+    transform: rotate(180deg);
+  }
+  & .jr-help > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+    gap: 20px 28px;
+    padding-bottom: 22px;
+  }
+  & .jr-help section {
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+  }
+  & .jr-help p,
+  & .jr-help blockquote {
+    margin: 12px 0 0;
+    font-size: 16px;
+    line-height: 1.55;
+    max-width: 70ch;
+  }
+  & .jr-help blockquote {
+    padding: 16px;
+    background: var(--paper);
+    border-radius: 14px;
+  }
+  & .jr-help .by-meta {
+    margin-bottom: 6px;
   }
 }
 

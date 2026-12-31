@@ -82,6 +82,27 @@ export function ArtControls({
           {edited ? (
             <video
               key={edited}
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                if (
+                  !v.paused ||
+                  (!art.hook.trim() && !monitor?.speech && !art.sections.length)
+                )
+                  return;
+                const at = Math.min(
+                  v.duration * 0.45,
+                  art.animation === "Typewriter" ? 1 : 0.56,
+                );
+                if (!Number.isFinite(at)) return;
+                v.currentTime = at;
+                v.addEventListener(
+                  "play",
+                  () => {
+                    if (Math.abs(v.currentTime - at) < 0.1) v.currentTime = 0;
+                  },
+                  { once: true },
+                );
+              }}
               aria-label="Reel preview"
               src={edited}
               ref={video}
@@ -238,14 +259,14 @@ export function ArtControls({
         </h3>
         <p className={css.explain}>
           {!clip
-            ? "Drop up to 10 clips here. Get a first cut with timed punch-ins, captions and motion."
+            ? "Drop up to 10 clips for an automatic first cut. Speech captions depend on your browser."
             : monitor?.error ||
               (monitor?.progress != null
                 ? "Working on this device · " + monitor.progress + "%"
                 : edited
                   ? monitor?.speech
                     ? "Play the preview to check the timing and wording."
-                    : "No speech captions available. Add a hook or import captions below."
+                    : "No speech captions yet. Add subtitles or write a hook in Customize style."
                   : "Check your changes in the rendered preview.")}
         </p>
         <div className={css.actions}>

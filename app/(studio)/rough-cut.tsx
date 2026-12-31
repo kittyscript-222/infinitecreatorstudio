@@ -753,7 +753,13 @@ export default function RoughCut({
             }}
           >
             <ArtControls
-              monitor={shot ? monitor : undefined}
+              monitor={
+                shot
+                  ? advanced
+                    ? { ...monitor, error: undefined }
+                    : monitor
+                  : undefined
+              }
               cancel={() => controls.current?.cancel()}
               download={() => controls.current?.hd()}
               showCaptions={() => {

@@ -1,5 +1,4 @@
 "use client";
-import { typefaces } from "@/lib/typefaces";
 import { useState } from "react";
 import type { Draft } from "@/lib/ai/model";
 import RoughCut from "./rough-cut";
@@ -67,21 +66,6 @@ export default function QuickCut({
           </select>
         </label>
       </div>
-      <label>
-        Typeface
-        <select
-          disabled={busy}
-          value={draft.style.fonts}
-          onChange={(e) => {
-            const fonts = e.target.value as Draft["style"]["fonts"];
-            setDraft((d) => ({ ...d, style: { ...d.style, fonts } }));
-          }}
-        >
-          {typefaces.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-      </label>
       <p>
         Drop one long video (1 minute to 2 hours) for multiple ranked Reel
         picks. Short takes stay in order. Multiple clips become a montage.

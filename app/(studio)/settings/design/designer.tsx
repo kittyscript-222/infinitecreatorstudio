@@ -1,5 +1,4 @@
 "use client";
-import { previewStyle, typefaces } from "@/lib/typefaces";
 import { reportFailure } from "@/lib/failures";
 import { useState } from "react";
 import Link from "next/link";
@@ -10,15 +9,7 @@ import { vary } from "./generate";
 import { Sparkles, Check } from "lucide-react";
 import styles from "./design.module.css";
 
-const font = (name: Design["fonts"]) =>
-  previewStyle(name) ??
-  (
-    {
-      Serif: { fontFamily: "Georgia, serif" },
-      Sans: { fontFamily: "inherit" },
-      Mono: { fontFamily: "monospace" },
-    } as Record<string, { fontFamily: string }>
-  )[name];
+const font = { Serif: "Georgia, serif", Sans: "inherit", Mono: "monospace" };
 const samples = [
   "Clear space.",
   "The art of slow.",
@@ -152,7 +143,7 @@ export default function Designer({
               style={{
                 background: a.palette[0],
                 color: a.palette[1],
-                ...font(a.fonts),
+                fontFamily: font[a.fonts],
               }}
             >
               <i style={{ background: a.palette[2] }} />
@@ -334,9 +325,9 @@ export default function Designer({
                   set({ ...v, fonts: e.target.value as Design["fonts"] })
                 }
               >
-                {typefaces.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
+                <option>Sans</option>
+                <option>Serif</option>
+                <option>Mono</option>
               </select>
             </label>
           </div>
@@ -423,13 +414,10 @@ export default function Designer({
             style={{
               background: paper,
               color: ink,
-              ...font(v.fonts),
+              fontFamily: font[v.fonts],
             }}
           >
-            <span
-              className="eyebrow"
-              style={{ color: ink, ...previewStyle(v.fonts, 2) }}
-            >
+            <span className="eyebrow" style={{ color: ink }}>
               Field notes · 01
             </span>
             <div>
@@ -441,14 +429,9 @@ export default function Designer({
                   marginBottom: 16,
                 }}
               />
-              One small change{" "}
-              <span style={previewStyle(v.fonts, 1)}>
-                for a quieter Monday.
-              </span>
+              One small change for a quieter Monday.
             </div>
-            <small style={{ color: ink, ...previewStyle(v.fonts, 2) }}>
-              01 / 07
-            </small>
+            <small style={{ color: ink }}>01 / 07</small>
           </div>
           <p className="hint">
             Text contrast {contrast(v.palette).toFixed(1)} to 1 ·{" "}

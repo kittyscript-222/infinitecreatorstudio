@@ -1378,7 +1378,7 @@ export default function Editor({
                       restyle({ fonts: e.target.value as typeof style.fonts })
                     }
                   >
-                    {typefaces.map((x) => (
+                    {(reel ? typefaces : ["Sans", "Serif", "Mono"]).map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>

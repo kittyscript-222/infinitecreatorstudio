@@ -1,4 +1,6 @@
 "use client";
+import { FontPresets, TypeSample, type FontControls } from "./font-presets";
+import fontCss from "./font-presets.module.css";
 import { reportFailure } from "@/lib/failures";
 import { useEffect, useRef, useState, useReducer } from "react";
 import { draftSignature } from "@/lib/reconcile-draft";
@@ -209,6 +211,15 @@ export default function RoughCut({
   const [reviewURL, reviewNext] = useState("");
   const [finding, setFinding] = useState(false);
   const busy = !!task || rendering || storageBusy || finding;
+  const [sample, editSample] = useState("");
+  const fontControls: FontControls = {
+    value: draft.style.fonts,
+    sample,
+    edit: editSample,
+    disabled: busy || disabled,
+    apply: (fonts) =>
+      restoreDraft({ ...draft, style: { ...draft.style, fonts } }),
+  };
   const playing = task === "Preview" || task === "Export";
   // Seek the existing player while scrubbing. Remounting for every frame reloads the file.
   useEffect(() => {
@@ -718,6 +729,14 @@ export default function RoughCut({
           <small>Up to 10 clips · Automatic rough cut · On this device</small>
         )}
       </button>
+      {quick && !shot && (
+        <div className={fontCss.empty}>
+          <div className={fontCss.blank}>
+            <TypeSample {...fontControls} />
+          </div>
+          <FontPresets {...fontControls} />
+        </div>
+      )}
       <div className="camera-capture">
         <input
           hidden
@@ -1054,12 +1073,47 @@ export default function RoughCut({
               })}
             </div>
             <div className={css.monitor}>
-              <canvas
-                className="footage cut-player"
-                hidden={!playing}
-                ref={canvas}
-                aria-label="Reel playback"
-              />
+              <div className={fontCss.stage}>
+                <canvas
+                  className="footage cut-player"
+                  hidden={!playing}
+                  ref={canvas}
+                  aria-label="Reel playback"
+                />
+                {!playing && (
+                  <video
+                    className="footage cut-source"
+                    ref={sourcePlayer}
+                    playsInline
+                    controls
+                    src={clip.url}
+                    key={clip.url}
+                    aria-label={"Source shot " + (selected + 1)}
+                    onLoadedMetadata={(e) => {
+                      e.currentTarget.currentTime = shot.start;
+                    }}
+                    onPlay={(e) => {
+                      if (
+                        e.currentTarget.currentTime >=
+                          shot.start + shot.length ||
+                        e.currentTarget.currentTime < shot.start
+                      )
+                        e.currentTarget.currentTime = shot.start;
+                    }}
+                    onTimeUpdate={(e) => {
+                      if (
+                        e.currentTarget.currentTime >=
+                        shot.start + shot.length
+                      )
+                        e.currentTarget.pause();
+                    }}
+                    style={{ objectPosition: focus + "% center" }}
+                  />
+                )}
+                {quick && draft.style.fonts !== "Sans" && (
+                  <TypeSample {...fontControls} />
+                )}
+              </div>
               {quick && (
                 <p className="hint" aria-live="polite">
                   Shot {selected + 1} of {shots.length} ·{" "}
@@ -1068,32 +1122,8 @@ export default function RoughCut({
                   {clip.name}
                 </p>
               )}
-              {!playing && (
-                <video
-                  className="footage cut-source"
-                  ref={sourcePlayer}
-                  playsInline
-                  controls
-                  src={clip.url}
-                  key={clip.url}
-                  aria-label={"Source shot " + (selected + 1)}
-                  onLoadedMetadata={(e) => {
-                    e.currentTarget.currentTime = shot.start;
-                  }}
-                  onPlay={(e) => {
-                    if (
-                      e.currentTarget.currentTime >= shot.start + shot.length ||
-                      e.currentTarget.currentTime < shot.start
-                    )
-                      e.currentTarget.currentTime = shot.start;
-                  }}
-                  onTimeUpdate={(e) => {
-                    if (e.currentTarget.currentTime >= shot.start + shot.length)
-                      e.currentTarget.pause();
-                  }}
-                  style={{ objectPosition: focus + "% center" }}
-                />
-              )}
+
+              {quick && <FontPresets {...fontControls} />}
             </div>
             {quick && (
               <details>
@@ -1355,6 +1385,7 @@ export default function RoughCut({
             </fieldset>
           </div>
           <FinishReel
+            fontControls={quick ? fontControls : undefined}
             recordingScope={
               userId === "guest"
                 ? undefined

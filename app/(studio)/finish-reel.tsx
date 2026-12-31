@@ -58,6 +58,8 @@ import {
 } from "@/lib/reel-subtitles";
 import type { FinishState } from "@/lib/reel-project";
 import { chooseOutput, savePicker, writeToDisk } from "@/lib/disk-render";
+import { FontPresets, TypeSample, type FontControls } from "./font-presets";
+import fontCss from "./font-presets.module.css";
 import { download } from "@/lib/render";
 
 const readIgnored = (key: string) =>
@@ -68,6 +70,7 @@ export type FinishControls = {
   open: (target: "style" | "captions" | "preview" | "export") => void;
 };
 type Props = {
+  fontControls?: FontControls;
   controls: Ref<FinishControls>;
   recordingScope?: string;
   quick: boolean;
@@ -171,6 +174,7 @@ export function render(
   });
 }
 export default function FinishReel({
+  fontControls,
   controls,
   quick,
   recordingScope,
@@ -309,13 +313,13 @@ export default function FinishReel({
       );
     }
   }
-  const renderKey = (settings: Settings, words: Word[]) =>
+  const renderKey = (settings: Settings, words: Word[], style = draft.style) =>
     JSON.stringify([
       speechKey,
       shots,
       draft.lines,
       draft.cuts,
-      draft.style,
+      quick && !words.length ? { ...style, fonts: undefined } : style,
       mp4,
       settings,
       punch,
@@ -553,6 +557,7 @@ export default function FinishReel({
   async function start(
     mode: Job["action"] | "align" | "captions",
     polish = false,
+    style = draft.style,
   ) {
     const action = mode === "align" || mode === "captions" ? "speech" : mode;
     if (controller.current) return;
@@ -659,7 +664,7 @@ export default function FinishReel({
           focus,
           punch,
           mp4,
-          draft,
+          draft: { ...draft, style },
         },
         abort.signal,
         polish && !words.length ? (n) => update(25 + n * 0.75) : update,
@@ -742,7 +747,7 @@ export default function FinishReel({
           report: data.report,
           still: data.still,
           filename,
-          key: renderKey(outputSettings, outputWords),
+          key: renderKey(outputSettings, outputWords, style),
           srt: data.srt,
           duration: data.duration,
         });
@@ -1699,19 +1704,40 @@ export default function FinishReel({
       {ready && (
         <>
           {recordingScope && <Rate area="Edited reel" />}
-          <video
-            className="footage cut-source"
-            style={{
-              aspectRatio: hd.width + "/" + hd.height,
-              objectFit: "contain",
-              maxWidth: hd.width >= hd.height ? 640 : 330,
-            }}
-            aria-label="Edited reel"
-            ref={player}
-            src={ready.url}
-            controls
-            playsInline
-          />
+          <div
+            className={fontCss.result}
+            style={{ maxWidth: hd.width >= hd.height ? 640 : 330 }}
+          >
+            <video
+              className="footage cut-source"
+              style={{
+                aspectRatio: hd.width + "/" + hd.height,
+                objectFit: "contain",
+                maxWidth: hd.width >= hd.height ? 640 : 330,
+              }}
+              aria-label="Edited reel"
+              ref={player}
+              src={ready.url}
+              controls
+              playsInline
+            />
+            {fontControls &&
+              !words.length &&
+              !ready.filename &&
+              fontControls.value !== "Sans" && <TypeSample {...fontControls} />}
+          </div>
+          {fontControls && !ready.filename && (
+            <FontPresets
+              {...fontControls}
+              captioned={words.length > 0}
+              apply={(fonts) => {
+                if (draft.style.fonts === fonts || disabled || active) return;
+                fontControls.apply(fonts);
+                if (words.length)
+                  void start("preview", false, { ...draft.style, fonts });
+              }}
+            />
+          )}
           <div className="actions-inline">
             <span>{ready.duration.toFixed(2)}s · Edited cut</span>
             {ready.filename && (

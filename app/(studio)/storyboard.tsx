@@ -72,7 +72,8 @@ function BoardPreview({
     };
   }, [file]);
   useEffect(() => {
-    const ctx = ref.current!.getContext("2d")!;
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx) return;
     ctx.clearRect(0, 0, 540, 960);
     paintSection(
       ctx,
@@ -97,6 +98,7 @@ function BoardPreview({
   }, [playing, part, picture, file, art, value, loaded]);
   return (
     <canvas
+      ref={ref}
       className={css.screen}
       width={540}
       height={960}

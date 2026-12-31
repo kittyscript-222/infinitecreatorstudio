@@ -1,11 +1,13 @@
 import {
   templateNames,
+  hookPhrases,
+  hookRole,
   composeHook,
   isTemplate,
   type Frame,
 } from "./hook-templates";
 import { z } from "zod";
-import { canvasTypeface } from "./typefaces";
+import { canvasTypeface, selection } from "./typefaces";
 
 export const palettes = {
   "Studio white": ["#ffffff", "#1a1f29", "#cee1fa"],
@@ -160,7 +162,9 @@ export function title(
   if (!["Typewriter", "Still"].includes(art.animation)) c.globalAlpha *= e;
   let size = unit * (role === 0 ? 0.123 : 0.086);
   let lines: string[] = [];
-  for (let i = 0; i < 18; i++) {
+  const trio = role === 0 && selection(face).length === 3;
+  if (trio) lines = hookPhrases(text);
+  for (let i = 0; !trio && i < 18; i++) {
     c.font = canvasTypeface(
       face,
       size,
@@ -192,6 +196,19 @@ export function title(
   c.shadowOffsetY = size * 0.035;
   let budget = Math.floor(p * Array.from(lines.join("")).length);
   lines.forEach((line, i) => {
+    if (trio) {
+      const slot = hookRole(i, lines.length, time);
+      const px = size * (slot === 2 ? 0.56 : slot === 1 ? 0.88 : 1);
+      c.font = canvasTypeface(face, px, "bold " + px + "px sans-serif", slot);
+      const measured = c.measureText(line).width;
+      if (measured > w * 0.84)
+        c.font = canvasTypeface(
+          face,
+          Math.max(px * 0.52, (px * w * 0.84) / measured),
+          "bold " + px + "px sans-serif",
+          slot,
+        );
+    }
     const chars = Array.from(line);
     const shown =
       art.animation === "Typewriter"
@@ -199,7 +216,8 @@ export function title(
         : line;
     budget -= chars.length;
     const lineIn =
-      art.animation === "Lines"
+      art.animation === "Lines" ||
+      (trio && art.animation !== "Still" && art.animation !== "Typewriter")
         ? Math.min(1, Math.max(0, (time - i * 0.16) / 0.26))
         : 1;
     c.save();

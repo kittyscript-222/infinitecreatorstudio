@@ -1,4 +1,5 @@
 "use client";
+import { openingWords } from "@/lib/auto-direction";
 import { chooseCues, type Cues } from "@/lib/auto-cues";
 import { artKey } from "@/lib/reel-art";
 import { shotList } from "@/lib/delivery";
@@ -69,6 +70,7 @@ const readIgnored = (key: string) =>
     JSON.parse(localStorage.getItem(key + ":ignored") ?? "[]"),
   );
 export type Monitor = {
+  hook?: string;
   url?: string;
   progress?: number;
   error?: string;
@@ -363,15 +365,28 @@ export default function FinishReel({
   const ready = result?.key === key ? result : null;
   const previewURL = ready?.url,
     filename = ready?.filename;
+  const hook = openingWords(
+    words.filter((w) => !omitWord(w, settings.fillers)),
+  ).join(" ");
   useEffect(() => {
     monitor?.({
+      hook,
       url: previewURL,
       filename,
       progress: active ? progress : undefined,
       error,
       speech: words.length > 0,
     });
-  }, [monitor, previewURL, filename, progress, active, error, words.length]);
+  }, [
+    monitor,
+    previewURL,
+    filename,
+    progress,
+    active,
+    error,
+    words.length,
+    hook,
+  ]);
   const cueCache = useRef<{ key: string; value?: Cues } | undefined>(undefined);
   const commandInput = useRef<HTMLInputElement>(null);
   const captions = useRef<HTMLDetailsElement>(null);

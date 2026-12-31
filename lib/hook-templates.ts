@@ -61,6 +61,23 @@ export function prepareHook(name: string) {
 export type Frame = HTMLCanvasElement | OffscreenCanvas | ImageBitmap;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const pi = Math.PI;
+// Keep words intact. The label opens, the headline lands, then the accent resolves.
+export function hookPhrases(text: string) {
+  const words = text.trim().split(/\s+/);
+  if (words.length < 3) return words;
+  const a = Math.max(1, Math.round(words.length * 0.26)),
+    b = Math.max(a + 1, Math.floor(words.length * 0.68));
+  return [
+    words.slice(0, a).join(" "),
+    words.slice(a, b).join(" "),
+    words.slice(b).join(" "),
+  ];
+}
+export function hookRole(index: number, count: number, t: number): 0 | 1 | 2 {
+  if (count === 1) return t < 0.55 ? 2 : t < 0.86 ? 1 : 0;
+  if (count === 2) return index === 0 ? (t < 0.62 ? 2 : 0) : 1;
+  return index === 0 ? 2 : index === 1 ? 0 : 1;
+}
 export function composeHook(
   c: Pen,
   w: number,
@@ -75,19 +92,23 @@ export function composeHook(
 ) {
   const [ink, paper, accent] = colors;
   const unit = Math.min(w, h * 0.99) / 1000;
-  const words = text.trim().split(/\s+/);
-  const n = words.length;
-  const cut = n < 2 ? 0 : Math.ceil(n / 2);
-  const lead = words.slice(0, cut).join(" "),
-    end = words.slice(cut).join(" ");
-  const parts =
-    n < 3
-      ? [lead, end]
-      : [
-          words.slice(0, Math.ceil(n / 3)).join(" "),
-          words.slice(Math.ceil(n / 3), Math.ceil((2 * n) / 3)).join(" "),
-          words.slice(Math.ceil((2 * n) / 3)).join(" "),
-        ];
+  const parts = hookPhrases(text);
+  const n = parts.length;
+  const trio = selection(font).length === 3;
+  const stacked = ["Starlet", "Headline pop", "Staircase", "Step cut"].includes(
+    name,
+  );
+  const single = [
+    "Photo fan",
+    "Film strip",
+    "Focus pull",
+    "Soft focus",
+  ].includes(name);
+  const three = trio && n === 3;
+  const words = text.trim().split(/\s+/),
+    cut = words.length < 2 ? 0 : Math.ceil(words.length / 2);
+  const lead = three ? parts[1] : words.slice(0, cut).join(" "),
+    end = three ? parts[2] : words.slice(cut).join(" ");
   const faces = selection(font),
     alt = faces[1] ?? serif,
     note = faces[2] ?? mono;
@@ -153,7 +174,12 @@ export function composeHook(
     alpha = 1,
     rotate = 0,
     spacing = 0,
+    position?: number,
   ) {
+    if (trio && position !== undefined) {
+      face = faces[hookRole(position, n, time)];
+      alpha *= ease(position * 0.19, 0.32);
+    }
     if (!t || alpha <= 0) return;
     c.save();
     c.translate(x, cy);
@@ -287,26 +313,72 @@ export function composeHook(
     }
     c.restore();
   }
+  function phrase(index: number) {
+    return (
+      t: string,
+      x: number,
+      y: number,
+      size: number,
+      width: number,
+      face = font,
+      color = ink,
+      alpha = 1,
+      rotate = 0,
+      spacing = 0,
+    ) => type(t, x, y, size, width, face, color, alpha, rotate, spacing, index);
+  }
+  const firstLine = phrase(Math.max(0, n - 2)),
+    lastLine = phrase(n - 1);
   if (colors[0] === "#201d1b") box(-439, -240, 878, 480, paper, 0.92);
+  if (three && !single && !stacked) {
+    phrase(0)(
+      parts[0].toUpperCase(),
+      0,
+      -215 + 16 * (1 - a),
+      54,
+      742,
+      note,
+      accent,
+      a,
+      0,
+      5,
+    );
+    c.translate(0, 36);
+    c.scale(0.95, 0.86);
+  }
+  function photoCaption() {
+    if (three) phrase(0)(parts[0], 0, -231, 50, 680, note, accent, a);
+    if (n > 1) firstLine(parts[n - 2], 0, 132, 75, 755, font, ink, b);
+    lastLine(end, 0, n === 1 ? 156 : 209, 76, 740, alt, accent, d, -0.035);
+  }
   switch (name) {
     case "Starlet": {
       const first = n >= 3 ? parts[0] : lead,
         middle = n >= 3 ? parts[1] : end;
-      type(middle.toUpperCase(), 0, 5 + 65 * (1 - b), 215, 708, tall, ink, b);
+      phrase(n === 1 ? 0 : 1)(
+        middle.toUpperCase(),
+        0,
+        5 + 65 * (1 - b),
+        215,
+        708,
+        tall,
+        ink,
+        b,
+      );
       reveal(-413, -235, 830 * a, 230, () =>
-        type(first, -88, -133, 136, 580, script, ink, 1, -0.09),
+        phrase(0)(first, -88, -133, 136, 580, script, ink, 1, -0.09),
       );
       star(344, -110, 66 * d);
       star(395, -155, 19 * f);
       if (n >= 3)
-        type(parts[2], 38, 153 + (1 - d) * 39, 88, 686, alt, accent, d);
+        phrase(2)(parts[2], 38, 153 + (1 - d) * 39, 88, 686, alt, accent, d);
       break;
     }
     case "Cover story":
-      type(lead.toUpperCase(), 0, -131, 52, 700, note, accent, a, 0, 9);
+      firstLine(lead.toUpperCase(), 0, -131, 52, 700, note, accent, a, 0, 9);
       c.save();
       c.scale(1, 0.05 + 0.95 * b);
-      type(end, 0, 0, 196, 808, alt, ink, b);
+      lastLine(end, 0, 0, 196, 808, alt, ink, b);
       c.restore();
       reveal(-400, 60, 800 * d, 120, () => {
         c.strokeStyle = accent;
@@ -319,7 +391,7 @@ export function composeHook(
       });
       break;
     case "Spine flip":
-      type(
+      firstLine(
         lead.toUpperCase(),
         -326 * a,
         -4,
@@ -333,38 +405,38 @@ export function composeHook(
       );
       line([-258, -200, -258, -200 + 400 * b]);
       reveal(-221, -202, 650 * d, 404, () =>
-        type(end, 83 - 105 * (1 - d), 0, 171, 600),
+        lastLine(end, 83 - 105 * (1 - d), 0, 171, 600),
       );
       break;
     case "Corner duet":
       line([-408, -156 + 250 * a, -408, -156, -408 + 360 * a, -156]);
-      type(lead, -60 - 380 * (1 - a), -58, 124, 582, font, ink, a);
-      type(end, 70 + 340 * (1 - b), 70, 146, 681, alt, accent, b);
+      firstLine(lead, -60 - 380 * (1 - a), -58, 124, 582, font, ink, a);
+      lastLine(end, 70 + 340 * (1 - b), 70, 146, 681, alt, accent, b);
       line([402 - 195 * d, 168, 402, 168, 402, 168 - 104 * d]);
       break;
     case "Halo type":
       ring(0, 0, 404, 164, -0.14, a);
       ring(0, 0, 403, 163, 0.14, b, ink, 2);
-      type(lead, 0, -62, 64, 522, note, accent, a);
-      type(end, 0, 42, 143, 620, alt, ink, b);
+      firstLine(lead, 0, -62, 64, 522, note, accent, a);
+      lastLine(end, 0, 42, 143, 620, alt, ink, b);
       star(358, -102, 25 * d);
       break;
     case "Bias cut":
       c.save();
       c.rotate(-0.12);
-      type(lead, -60 - 280 * (1 - a), -78, 123, 704, font, ink, a);
+      firstLine(lead, -60 - 280 * (1 - a), -78, 123, 704, font, ink, a);
       box(-322, 5, 726 * b, 139, accent);
       reveal(-322, 5, 726 * b, 139, () =>
-        type(end, 40 + 210 * (1 - b), 72, 130, 660, font, paper),
+        lastLine(end, 40 + 210 * (1 - b), 72, 130, 660, font, paper),
       );
       c.restore();
       break;
     case "Grid shift":
       line([0, -155, 0, -155 + 310 * b], accent, 3);
-      type(lead, -202 * b, 0, 197 - 78 * b, 766 - 418 * b, font, ink, a);
+      firstLine(lead, -202 * b, 0, 197 - 78 * b, 766 - 418 * b, font, ink, a);
       box(14, -102, 396 * d, 204, accent);
       reveal(14, -102, 396 * d, 204, () =>
-        type(end, 212, 0, 105, 349, alt, paper),
+        lastLine(end, 212, 0, 105, 349, alt, paper),
       );
       break;
     case "Headline pop":
@@ -379,7 +451,7 @@ export function composeHook(
         if (name === "Step cut")
           box(-348, cy - 62, 696 * t, 124, i % 2 ? accent : paper);
         const big = /^\d+[.!?]?$/.test(part);
-        type(
+        phrase(i)(
           part,
           x,
           cy + 55 * (1 - t),
@@ -392,9 +464,9 @@ export function composeHook(
       });
       break;
     case "Type lift":
-      type(lead, 0, -81, 104, 734, alt, ink, a);
+      firstLine(lead, 0, -81, 104, 734, alt, ink, a);
       reveal(-418, -12, 836, 193, () =>
-        type(end.toUpperCase(), 0, 70 + 180 * (1 - b), 161, 819, font, ink),
+        lastLine(end.toUpperCase(), 0, 70 + 180 * (1 - b), 161, 819, font, ink),
       );
       break;
     case "Paper portrait":
@@ -413,8 +485,8 @@ export function composeHook(
       for (let i = 0; i <= 34; i++)
         c.lineTo(406 - i * 15, 153 + 10 * Math.sin(i * 4));
       c.fill();
-      type(lead, 150, -51, 65, 444, note, "#222735", b);
-      type(end, 150, 49, 110, 450, alt, "#222735", d);
+      firstLine(lead, 150, -51, 65, 444, note, "#222735", b);
+      lastLine(end, 150, 49, 110, 450, alt, "#222735", d);
       c.restore();
       break;
     case "Photo fan":
@@ -428,21 +500,22 @@ export function composeHook(
           (i - 1) * 0.22 * b,
           10,
         );
-      type(text, 0, 163, 100, 793, script, ink, d, -0.045);
+      if (trio) photoCaption();
+      else type(text, 0, 163, 100, 793, script, ink, d, -0.045);
       break;
     case "Split cover":
       box(-412, -159, 412, 318 * a, paper, 0.91);
       box(0, 159, 412, -318 * b, accent);
-      type(lead, -205, 70 * (1 - b), 113, 370, font, ink, b);
-      type(end, 204, -70 * (1 - d), 139, 362, alt, paper, d);
+      firstLine(lead, -205, 70 * (1 - b), 113, 370, font, ink, b);
+      lastLine(end, 204, -70 * (1 - d), 139, 362, alt, paper, d);
       break;
     case "Marker swipe":
-      type(lead, 0, -75, 118, 760, font, ink, a);
+      firstLine(lead, 0, -75, 118, 760, font, ink, a);
       c.save();
       c.rotate(-0.043);
       box(-378, 14, 756 * b, 122, accent, 0.91);
       box(-389, 25, 750 * b, 117, accent, 0.52);
-      type(end, 0, 72, 118, 696, font, paper, d);
+      lastLine(end, 0, 72, 118, 696, font, paper, d);
       c.restore();
       break;
     case "Iris cover":
@@ -453,12 +526,12 @@ export function composeHook(
       photo(0, -205, 0, 350, 350);
       c.restore();
       ring(-205, 0, 187, 187, 0, b);
-      type(lead, 183, -51, 65, 386, note, accent, b);
-      type(end, 187, 49, 125, 402, alt, ink, d);
+      firstLine(lead, 183, -51, 65, 386, note, accent, b);
+      lastLine(end, 187, 49, 125, 402, alt, ink, d);
       break;
     case "Margin notes":
-      type(lead, -55, 41, 154, 706, font, ink, a);
-      type(end, 136, -115, 111, 470, script, accent, b, -0.1);
+      firstLine(lead, -55, 41, 154, 706, font, ink, a);
+      lastLine(end, 136, -115, 111, 470, script, accent, b, -0.1);
       reveal(-340, -175, 390 * d, 160, () => {
         c.strokeStyle = accent;
         c.lineWidth = 5;
@@ -473,18 +546,34 @@ export function composeHook(
     case "Soft focus":
       c.save();
       if (a < 0.998) c.filter = "blur(" + 12 * (1 - a) * unit + "px)";
-      type(
-        text,
-        0,
-        0,
-        125,
-        735,
-        name === "Soft focus" ? alt : font,
-        ink,
-        a,
-        0,
-        32 * (1 - b),
-      );
+      if (trio)
+        parts.forEach((part, i) =>
+          phrase(i)(
+            part,
+            0,
+            (i - (n - 1) / 2) * 86,
+            i === 0 && three ? 56 : 89,
+            720,
+            font,
+            i === n - 1 ? accent : ink,
+            a,
+            0,
+            22 * (1 - b),
+          ),
+        );
+      else
+        type(
+          text,
+          0,
+          0,
+          125,
+          735,
+          name === "Soft focus" ? alt : font,
+          ink,
+          a,
+          0,
+          32 * (1 - b),
+        );
       c.restore();
       if (name === "Focus pull")
         for (const side of [-1, 1])
@@ -496,7 +585,8 @@ export function composeHook(
       break;
     case "Film strip":
       c.save();
-      c.translate(740 * (1 - a), -52);
+      c.translate(740 * (1 - a), trio ? -51 : -52);
+      if (trio) c.scale(0.87, 0.76);
       c.rotate(-0.065);
       box(-390, -148, 780, 296, "#141314");
       for (let i = 0; i < 3; i++) photo(i, (i - 1) * 252, 0, 238, 218);
@@ -504,51 +594,52 @@ export function composeHook(
         for (const k of [-1, 1])
           box(-379 + i * 35, k * 129 - 6, 19, 12, "#f2eadb");
       c.restore();
-      type(text.toUpperCase(), 0, 166, 72, 778, note, ink, b, 0, 4);
+      if (trio) photoCaption();
+      else type(text.toUpperCase(), 0, 166, 72, 778, note, ink, b, 0, 4);
       break;
     case "Pen loop":
-      type(lead, 0, -93, 92, 751, font, ink, a);
-      type(end, 0, 59, 133, 639, alt, ink, b);
+      firstLine(lead, 0, -93, 92, 751, font, ink, a);
+      lastLine(end, 0, 59, 133, 639, alt, ink, b);
       ring(0, 63, 388, 111, -0.045, d, accent, 6);
       ring(4, 68, 396, 109, -0.07, f * 0.43, accent, 3);
       break;
     case "Hard cut":
-      type(lead.toUpperCase(), 0, -69, 130, 782);
-      if (time > 0.23) type(end, 0, 69, 145, 774, alt, accent);
+      firstLine(lead.toUpperCase(), 0, -69, 130, 782);
+      if (time > 0.23) lastLine(end, 0, 69, 145, 774, alt, accent);
       break;
     case "Autograph":
-      type(lead.toUpperCase(), 0, 110, 50, 675, note, ink, a, 0, 7);
+      firstLine(lead.toUpperCase(), 0, 110, 50, 675, note, ink, a, 0, 7);
       reveal(-420, -224, 841 * ease(0.15, 0.87), 324, () =>
-        type(end, 0, -29, 206, 749, script, ink, 1, -0.122),
+        lastLine(end, 0, -29, 206, 749, script, ink, 1, -0.122),
       );
       break;
     case "Rosewater":
       ring(0, 0, 251 * a, 158 * a, -0.2, 1, "#f3aab538", 97);
-      type(lead, 0, -79, 76, 601, alt, ink, a);
-      type(end, 0, 42, 141, 728, serif, ink, b);
+      firstLine(lead, 0, -79, 76, 601, alt, ink, a);
+      lastLine(end, 0, 42, 141, 728, serif, ink, b);
       break;
     case "Off centre":
-      type(lead, -91, -55, 147, 609, font, ink, a);
-      type(end, 142, 70 + 72 * (1 - b), 111, 487, alt, accent, b);
+      firstLine(lead, -91, -55, 147, 609, font, ink, a);
+      lastLine(end, 142, 70 + 72 * (1 - b), 111, 487, alt, accent, b);
       break;
     case "New classic":
       for (const k of [-1, 1])
         line([-369 * a, 152 * k, 369 * a, 152 * k], accent, 3);
-      type(lead.toUpperCase(), 0, -65, 49, 688, note, ink, a, 0, 8);
-      type(end, 0, 42, 151, 736, serif, ink, b);
+      firstLine(lead.toUpperCase(), 0, -65, 49, 688, note, ink, a, 0, 8);
+      lastLine(end, 0, 42, 151, 736, serif, ink, b);
       break;
     case "Afterthought":
-      type(lead, -42, -55, 122, 707, font, ink, a);
-      type(end, 112, 89, 111, 542, script, accent, d, -0.12);
+      firstLine(lead, -42, -55, 122, 707, font, ink, a);
+      lastLine(end, 112, 89, 111, 542, script, accent, d, -0.12);
       line([0, 175, 360 * f, 143], accent, 3);
       break;
     case "Two levels":
-      type(lead, 0, -96, 59, 595, alt, accent, a, 0, 4);
-      type(end.toUpperCase(), 0, 38, 199, 814, tall, ink, b);
+      firstLine(lead, 0, -96, 59, 595, alt, accent, a, 0, 4);
+      lastLine(end.toUpperCase(), 0, 38, 199, 814, tall, ink, b);
       break;
     case "Film titles":
-      type(lead.toUpperCase(), 0, -72, 39, 722, mono, accent, a, 0, 15);
-      type(end.toUpperCase(), 0, 41, 100, 810, font, ink, d, 0, 9);
+      firstLine(lead.toUpperCase(), 0, -72, 39, 722, mono, accent, a, 0, 15);
+      lastLine(end.toUpperCase(), 0, 41, 100, 810, font, ink, d, 0, 9);
       break;
   }
   c.restore();

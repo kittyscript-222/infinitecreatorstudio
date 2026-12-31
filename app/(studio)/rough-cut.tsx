@@ -789,6 +789,9 @@ export default function RoughCut({
 
               {...fontControls}
               changeArt={changeArt}
+              opening={shots[0] && sources[shots[0].source]?.url}
+              openingStart={shots[0]?.start ?? 0}
+              openingLength={shots[0]?.length ?? 3}
               clip={clip?.url}
               start={shot?.start ?? 0}
               focus={focus}

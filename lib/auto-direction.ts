@@ -1,6 +1,25 @@
 import { deliveryBeats } from "./delivery";
 import type { Word } from "./edit";
 
+export function openingWords(words: Word[], limit = 8) {
+  const first = words[0];
+  const phrase: string[] = [];
+  if (first && first.start < 1.5)
+    for (const w of words) {
+      if (
+        w.start > 2.8 ||
+        [...phrase, w.word].join(" ").length > 42 ||
+        phrase.length >= limit
+      )
+        break;
+      phrase.push(w.word);
+      if (/[.!?]$/.test(w.word)) break;
+    }
+  // A lone timed caption is not a headline. Keep its original in/out points.
+  if (phrase.length < 2) phrase.length = 0;
+  return phrase;
+}
+
 // Time cues on the finished cut, after trims, speed changes and removed words.
 export function direction(
   words: Word[],
@@ -10,21 +29,7 @@ export function direction(
   cuts: number[],
   cues?: import("./auto-cues").Cues,
 ) {
-  const first = words[0];
-  const phrase: string[] = [];
-  if (first && first.start < 1.5)
-    for (const w of words) {
-      if (
-        w.start > 2.8 ||
-        [...phrase, w.word].join(" ").length > 42 ||
-        phrase.length >= (cues?.opening ?? 8)
-      )
-        break;
-      phrase.push(w.word);
-      if (/[.!?]$/.test(w.word)) break;
-    }
-  // A lone timed caption is not a headline. Keep its original in/out points.
-  if (phrase.length < 2) phrase.length = 0;
+  const phrase = openingWords(words, cues?.opening);
   const hook = phrase.join(" ");
   const hold = Math.min(
     duration,

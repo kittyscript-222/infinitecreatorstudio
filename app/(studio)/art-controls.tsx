@@ -17,14 +17,14 @@ import {
 } from "lucide-react";
 import { options, basics, style, type FontControls } from "./font-presets";
 import { trios, selection } from "@/lib/typefaces";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   templates,
   classic,
   templateNames,
   prepareHook,
-  isTemplate,
   usesPhoto,
+  isTemplate,
 } from "@/lib/hook-templates";
 import { basicMotions, palettes, title, type Art } from "@/lib/reel-art";
 import { prepareTypeface } from "@/lib/typefaces";
@@ -44,6 +44,9 @@ type Props = FontControls &
     cancel: () => void;
     download: () => void;
     showCaptions: () => void;
+    opening?: string;
+    openingStart: number;
+    openingLength: number;
     clip?: string;
     start: number;
     focus: number;
@@ -154,6 +157,9 @@ export function ArtControls({
   changeArt,
   sample,
   edit,
+  opening,
+  openingStart,
+  openingLength,
   clip,
   start,
   focus,
@@ -170,72 +176,19 @@ export function ArtControls({
   const [menu, open] = useState<"motions" | "presets" | "fonts" | "colors">();
 
   const video = useRef<HTMLVideoElement>(null);
-  const [stills, setStills] = useState<{
-    clip: string;
-    start: number;
-    focus: number;
-    frames: HTMLCanvasElement[];
-  }>();
-  const frames =
-    stills &&
-    stills.clip === clip &&
-    stills.start === start &&
-    stills.focus === focus
-      ? stills.frames
-      : undefined;
-  const needsFrames = menu === "motions" || usesPhoto(art.animation);
-  useEffect(() => {
-    if (!clip || !needsFrames || frames) return;
-    const clipUrl = clip;
-    const source = document.createElement("video");
-    source.muted = true;
-    source.playsInline = true;
-    const images: HTMLCanvasElement[] = [];
-    function seek() {
-      const target = Math.min(
-        Math.max(0, source.duration - 0.05),
-        // Seek into the first decoded frame before drawing, even for clips starting at zero.
-        start + Math.max(0.04, images.length * 0.24),
-      );
-      if (Math.abs(source.currentTime - target) < 0.001) capture();
-      else source.currentTime = target;
-    }
-    function capture() {
-      const w = source.videoWidth,
-        h = source.videoHeight;
-      if (!w || !h || images.length >= 3) return;
-      const image = document.createElement("canvas");
-      image.width = 360;
-      image.height = 640;
-      const sw = Math.min(w, (h * 9) / 16),
-        sh = (sw * 16) / 9;
-      image
-        .getContext("2d")!
-        .drawImage(
-          source,
-          ((w - sw) * focus) / 100,
-          (h - sh) / 2,
-          sw,
-          sh,
-          0,
-          0,
-          360,
-          640,
-        );
-      images.push(image);
-      if (images.length < 3) seek();
-      else setStills({ clip: clipUrl, start, focus, frames: images });
-    }
-    source.onloadeddata = seek;
-    source.onseeked = capture;
-    source.src = clip;
-    return () => {
-      source.onloadeddata = null;
-      source.onseeked = null;
-      source.removeAttribute("src");
-      source.load();
-    };
-  }, [clip, start, focus, needsFrames, frames]);
+  const hookText =
+    art.hook.trim() ||
+    art.sections[0]?.text.trim() ||
+    (art.automatic ? monitor?.hook : "");
+  const label = hookText || "your ideas stand out";
+  const film = useMemo(
+    () =>
+      opening
+        ? hookFilm(opening, openingStart, openingLength, focus)
+        : undefined,
+    [opening, openingStart, openingLength, focus],
+  );
+  const photoSource = useMemo(() => film?.fork(), [film]);
   const edited = monitor?.url;
   const choice = presets.find(
     (p) =>
@@ -336,7 +289,9 @@ export function ArtControls({
 
                     {art.hook.trim() && (
                       <HookCanvas
-                        frames={frames}
+                        film={
+                          usesPhoto(art.animation) ? photoSource : undefined
+                        }
                         overlay
                         value={value}
                         art={art}
@@ -552,7 +507,8 @@ export function ArtControls({
         </div>
         {menu === "motions" && (
           <MotionGallery
-            frames={frames}
+            film={film}
+            label={label}
             {...{ value, art, disabled }}
             close={() => open(undefined)}
             commit={(animation) => {
@@ -563,78 +519,80 @@ export function ArtControls({
         )}
         <div className={css.hook}>
           <div className={css.mini}>
-            <svg
-              className={css.scene}
-              aria-hidden="true"
-              viewBox="0 0 270 480"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <linearGradient id="reelSky" x2="0" y2="1">
-                  <stop stopColor="#445b77" />
-                  <stop offset=".45" stopColor="#abadaf" />
-                  <stop offset=".7" stopColor="#efc9aa" />
-                  <stop offset="1" stopColor="#967e72" />
-                </linearGradient>
-                <linearGradient id="reelSea" x2=".15" y2="1">
-                  <stop stopColor="#beaf9f" />
-                  <stop offset="1" stopColor="#495969" />
-                </linearGradient>
-                <filter id="reelNoise">
-                  <feTurbulence
-                    type="fractalNoise"
-                    baseFrequency=".8"
-                    numOctaves="3"
-                    stitchTiles="stitch"
-                  />
-                </filter>
-              </defs>
-              <path fill="url(#reelSky)" d="M0 0h270v480H0z" />
-              <circle fill="#ffebc9" opacity=".91" cx="183" cy="285" r="20" />
-              <path fill="url(#reelSea)" d="M0 335h270v145H0z" />
-              <path
-                fill="#677383"
-                d="M270 291l-19 4-7 6-24 8-7 8-38 11-34 7h129z"
-              />
-              <path
-                fill="#455566"
-                d="M0 253l24 13 14 22 14 4 12 15 22 5 22 21 32 9H0z"
-              />
-              <path
-                fill="#283b4d"
-                d="M0 303l16 4 25 17 12 14 40 13 9 6-30 6-22 11-50-1z"
-              />
-              <path
-                fill="#273745"
-                d="M270 377l-21 9-10 16-24 8-19 16-48 26-43 28h165z"
-              />
-              <path
-                fill="#1a2838"
-                d="M0 362l19-9 23 9 4 10 32 7 13 18 14 2 17 25 30 8 12 19 40 29H0z"
-              />
-              <path
-                stroke="#fbe5c8"
-                opacity=".56"
-                d="M166 339h32m-24 4h23m-30 5h20m-10 2h13m-31 6h42m-18 4h23m-50 8h39m-18 6h15m-28 8h38"
-              />
-              <path
-                filter="url(#reelNoise)"
-                opacity=".11"
-                d="M0 0h270v480H0z"
-              />
-            </svg>
+            {!film && (
+              <svg
+                className={css.scene}
+                aria-hidden="true"
+                viewBox="0 0 270 480"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <linearGradient id="reelSky" x2="0" y2="1">
+                    <stop stopColor="#445b77" />
+                    <stop offset=".45" stopColor="#abadaf" />
+                    <stop offset=".7" stopColor="#efc9aa" />
+                    <stop offset="1" stopColor="#967e72" />
+                  </linearGradient>
+                  <linearGradient id="reelSea" x2=".15" y2="1">
+                    <stop stopColor="#beaf9f" />
+                    <stop offset="1" stopColor="#495969" />
+                  </linearGradient>
+                  <filter id="reelNoise">
+                    <feTurbulence
+                      type="fractalNoise"
+                      baseFrequency=".8"
+                      numOctaves="3"
+                      stitchTiles="stitch"
+                    />
+                  </filter>
+                </defs>
+                <path fill="url(#reelSky)" d="M0 0h270v480H0z" />
+                <circle fill="#ffebc9" opacity=".91" cx="183" cy="285" r="20" />
+                <path fill="url(#reelSea)" d="M0 335h270v145H0z" />
+                <path
+                  fill="#677383"
+                  d="M270 291l-19 4-7 6-24 8-7 8-38 11-34 7h129z"
+                />
+                <path
+                  fill="#455566"
+                  d="M0 253l24 13 14 22 14 4 12 15 22 5 22 21 32 9H0z"
+                />
+                <path
+                  fill="#283b4d"
+                  d="M0 303l16 4 25 17 12 14 40 13 9 6-30 6-22 11-50-1z"
+                />
+                <path
+                  fill="#273745"
+                  d="M270 377l-21 9-10 16-24 8-19 16-48 26-43 28h165z"
+                />
+                <path
+                  fill="#1a2838"
+                  d="M0 362l19-9 23 9 4 10 32 7 13 18 14 2 17 25 30 8 12 19 40 29H0z"
+                />
+                <path
+                  stroke="#fbe5c8"
+                  opacity=".56"
+                  d="M166 339h32m-24 4h23m-30 5h20m-10 2h13m-31 6h42m-18 4h23m-50 8h39m-18 6h15m-28 8h38"
+                />
+                <path
+                  filter="url(#reelNoise)"
+                  opacity=".11"
+                  d="M0 0h270v480H0z"
+                />
+              </svg>
+            )}
             <HookCanvas
-              frames={frames}
+              film={film}
               key={replay}
               overlay
               art={art}
               value={value}
-              preview={art.hook.trim() || "your ideas stand out"}
+              preview={label}
             />
           </div>
           <div>
             <strong>{art.animation} title</strong>
-            <small>{art.hook.trim() ? "Opening title" : "Sample title"}</small>
+            <small>{hookText ? "Opening title" : "Sample title"}</small>
             <button
               type="button"
               className={css.toggle}
@@ -674,64 +632,193 @@ export function ArtControls({
     </div>
   );
 }
+type Draw = (
+  time: number,
+  background?: HTMLCanvasElement,
+  frames?: readonly HTMLCanvasElement[],
+) => void;
+type Film = ReturnType<typeof hookFilm>;
+// All visible choices share a decoder and the same media clock. Never seek the main player.
+function hookFilm(
+  source: string,
+  start: number,
+  length: number,
+  focus: number,
+) {
+  const paints = new Set<Draw>();
+  let release: (() => void) | undefined;
+  function play() {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    const canvas = document.createElement("canvas");
+    canvas.width = 360;
+    canvas.height = 640;
+    const ctx = canvas.getContext("2d")!;
+    const frames: HTMLCanvasElement[] = [];
+    let timer = 0,
+      disposed = false,
+      started = false,
+      last = -1;
+    const stop = Math.min(3, length);
+    function tick() {
+      if (disposed) return;
+      const t = Math.max(0, video.currentTime - start);
+      if (
+        video.readyState >= 2 &&
+        !video.seeking &&
+        video.videoWidth &&
+        t !== last
+      ) {
+        last = t;
+        const w = video.videoWidth,
+          h = video.videoHeight,
+          sw = Math.min(w, (h * 9) / 16),
+          sh = (sw * 16) / 9;
+        ctx.drawImage(
+          video,
+          ((w - sw) * focus) / 100,
+          (h - sh) / 2,
+          sw,
+          sh,
+          0,
+          0,
+          360,
+          640,
+        );
+        if (frames.length < 3 && t >= frames.length * 0.24) {
+          const still = document.createElement("canvas");
+          still.width = 270;
+          still.height = 480;
+          still.getContext("2d")!.drawImage(canvas, 0, 0, 270, 480);
+          frames.push(still);
+        }
+        paints.forEach((draw) => draw(t, canvas, frames));
+      }
+      if (t >= stop || video.ended) {
+        video.pause();
+        return;
+      }
+      timer = requestAnimationFrame(tick);
+    }
+    function begin() {
+      if (disposed || started) return;
+      started = true;
+      void video.play().then(
+        () => {
+          if (!disposed) timer = requestAnimationFrame(tick);
+        },
+        () => {
+          if (!disposed) {
+            tick();
+            cancelAnimationFrame(timer);
+            paints.forEach((draw) => draw(1.4, canvas, frames));
+          }
+        },
+      );
+    }
+    video.onloadeddata = () => {
+      const at = Math.min(start + 0.04, Math.max(0, video.duration - 0.04));
+      if (at > 0) {
+        video.onseeked = begin;
+        video.currentTime = at;
+      } else begin();
+    };
+    video.src = source;
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(timer);
+      video.onloadeddata = null;
+      video.onseeked = null;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }
+  return {
+    source,
+    fork: () => hookFilm(source, start, length, focus),
+    subscribe(draw: Draw) {
+      paints.add(draw);
+      if (!release) release = play();
+      return () => {
+        paints.delete(draw);
+        if (!paints.size) {
+          release?.();
+          release = undefined;
+        }
+      };
+    },
+  };
+}
 export function HookCanvas({
   art,
   value,
-  frames,
+  film,
   overlay = false,
   preview,
 }: {
   art: Art;
   value: string;
-  frames?: readonly HTMLCanvasElement[];
+  film?: Film;
   overlay?: boolean;
   preview?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const { animation, color, hook, automatic } = art;
   useEffect(() => {
     const canvas = ref.current!,
       c = canvas.getContext("2d")!;
     let timer = 0,
-      disposed = false;
+      disposed = false,
+      unsubscribe: (() => void) | undefined;
+    const draw: Draw = (t, background, frames) => {
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      if (background && preview)
+        c.drawImage(background, 0, 0, canvas.width, canvas.height);
+      title(
+        c,
+        canvas.width,
+        canvas.height,
+        value,
+        { animation, color, hook, automatic, sections: [] },
+        preview || hook.trim() || "off script",
+        t,
+        preview && !film?.source ? 0.415 : overlay ? 0.28 : 0.5,
+        0,
+        frames,
+      );
+    };
     function start() {
       if (disposed) return;
-      const startAt = performance.now();
-      const draw = (now: number) => {
-        const t = (now - startAt) / 1000;
-        c.clearRect(0, 0, canvas.width, canvas.height);
-        if (preview && frames?.length)
-          c.drawImage(frames[0], 0, 0, canvas.width, canvas.height);
-        title(
-          c,
-          canvas.width,
-          canvas.height,
-          value,
-          art,
-          preview || art.hook.trim() || "off script",
-          t,
-          preview && !frames ? 0.415 : overlay ? 0.28 : 0.5,
-          0,
-          frames,
-        );
-        if (t < 1.4) timer = requestAnimationFrame(draw);
-      };
-      timer = requestAnimationFrame(draw);
+      if (film) {
+        unsubscribe = film.subscribe(draw);
+        return;
+      }
+      const at = performance.now();
+      function tick(now: number) {
+        const t = Math.max(0, (now - at) / 1000);
+        draw(t);
+        if (t < 1.4) timer = requestAnimationFrame(tick);
+      }
+      timer = requestAnimationFrame(tick);
     }
-    void Promise.all([prepareTypeface(value), prepareHook(art.animation)]).then(
+    void Promise.all([prepareTypeface(value), prepareHook(animation)]).then(
       start,
       start,
     );
     return () => {
       disposed = true;
       cancelAnimationFrame(timer);
+      unsubscribe?.();
     };
-  }, [art, value, overlay, preview, frames]);
+  }, [animation, color, hook, automatic, value, overlay, preview, film]);
   return (
     <canvas
       ref={ref}
       width={720}
       height={overlay ? 1280 : 675}
-      className={overlay ? css.overlay : css.demo}
+      className={film && preview ? css.film : overlay ? css.overlay : css.demo}
       aria-label={
         "Hook preview · " + (preview || art.hook.trim() || "off script")
       }
@@ -932,14 +1019,16 @@ const descriptions: Record<Art["animation"], string> = {
   Lines: "Reveal each line in sequence.",
 };
 function MotionGallery({
-  frames,
+  label,
+  film,
   art,
   value,
   disabled,
   close,
   commit,
 }: PickProps & {
-  frames?: readonly HTMLCanvasElement[];
+  label: string;
+  film?: Film;
   commit: (a: Art["animation"]) => void;
 }) {
   const [chosen, select] = useState(art.animation);
@@ -953,7 +1042,8 @@ function MotionGallery({
     ),
   );
   const [run, replay] = useState(0);
-  const label = art.hook.trim() || "your ideas stand out";
+  const gallery = useMemo(() => film?.fork(), [film, run, from, category]);
+
   return (
     <Picker heading="Hook motion" close={close}>
       <div className={css.motionBar}>
@@ -1002,7 +1092,7 @@ function MotionGallery({
             >
               <span className={css.portraitSample} aria-hidden="true">
                 <HookCanvas
-                  frames={frames}
+                  film={gallery}
                   key={run}
                   value={value}
                   overlay

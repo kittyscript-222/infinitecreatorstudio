@@ -74,3 +74,62 @@ test("each template paints the complete hook and restores the canvas", () => {
     );
   }
 });
+
+import { trios, canvasTypeface } from "../lib/typefaces";
+test("all hook motions use the selected three faces and preserve every word", () => {
+  const preset = Object.keys(trios)[0] as keyof typeof trios;
+  for (const animation of animations) {
+    for (const text of ["Create", "Start now", "Make your ideas stand out"]) {
+      const fonts = new Set<string>();
+      const words: string[] = [];
+      const ctx = new Proxy(
+        {
+          font: "",
+          measureText() {
+            return { width: 100 };
+          },
+          fillText(t: string) {
+            if (t) {
+              fonts.add(this.font.split('"')[1]);
+              words.push(t.toLowerCase());
+            }
+          },
+        },
+        {
+          get(target, key) {
+            return Reflect.get(target, key) ?? (() => {});
+          },
+        },
+      ) as unknown as Pen;
+      for (const time of [0.49, 0.74, 1.4]) {
+        words.length = 0;
+        title(
+          ctx,
+          720,
+          1280,
+          preset,
+          { ...initialArt, animation },
+          text,
+          time,
+          0.28,
+          0,
+          [{ width: 360, height: 640 } as HTMLCanvasElement],
+        );
+      }
+      assert.deepEqual(
+        words.join(" ").split(" ").sort(),
+        text.toLowerCase().split(" ").sort(),
+        animation,
+      );
+      assert.deepEqual(
+        fonts,
+        new Set(
+          trios[preset].map(
+            (face) => canvasTypeface(face, 40, "").split('"')[1],
+          ),
+        ),
+        animation + " " + text,
+      );
+    }
+  }
+});

@@ -231,6 +231,7 @@ export async function updateDirector(
         }
       }
       if (!saved) return conflict;
+      revalidatePath("/guide");
       revalidatePath("/director");
       revalidatePath("/overview");
       revalidatePath("/agency");

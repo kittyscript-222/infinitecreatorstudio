@@ -1,5 +1,5 @@
 import { accountKits } from "@/lib/db/kits";
-import { intelligence } from "@/lib/db/intelligence";
+import { readGuideBrain } from "@/lib/db/guide-profile";
 import { currentAccount } from "@/lib/account";
 import { requireWorkspace } from "@/lib/auth";
 import { customerProfiles } from "@/lib/db/customers";
@@ -18,9 +18,14 @@ export default async function GuidePage() {
     workspace.role === "member"
       ? []
       : customerProfiles(user.id, workspace.id).list(),
-    intelligence(user.id, workspace.id, active?.id).brain.read(),
+    readGuideBrain(user.id, workspace.id, active?.id),
     accountKits(user.id, workspace.id, active?.id).read(),
   ]);
+  function pick(source: object | null, names: string[]) {
+    return Object.fromEntries(
+      Object.entries(source ?? {}).filter(([k, v]) => names.includes(k) && !!v),
+    );
+  }
   return (
     <Guide
       key={user.id + workspace.id + (active?.id ?? "")}
@@ -29,6 +34,41 @@ export default async function GuidePage() {
         account: active?.id ?? null,
         accountLabel: active ? "@" + active.handle : "Unassigned drafts",
         brainRevision: brain.revision,
+        guide: brain.guide,
+        existing: pick(brain.value, [
+          "audience",
+          "language",
+          "stories",
+          "beliefs",
+          "avoid",
+          "objections",
+          "styleNotes",
+          "research",
+          "researchLinks",
+          "guideDesign",
+        ]),
+        voice:
+          workspace.role === "member"
+            ? {}
+            : pick(brand, [
+                "niche",
+                "offerSummary",
+                "pillars",
+                "audienceSummary",
+                "audienceName",
+                "audienceSituation",
+                "audiencePain",
+                "audienceTried",
+                "audienceDesire",
+                "audienceWords",
+                "audienceObjections",
+                "audienceStage",
+                "storyOrigin",
+                "storyMoments",
+                "storyDetails",
+                "voiceSamples",
+                "voiceSummary",
+              ]),
         kitRevision: kit.revision,
         brainSharing: !!brain.value?.useAI,
         workspaceId: workspace.id,

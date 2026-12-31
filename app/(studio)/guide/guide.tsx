@@ -5,6 +5,9 @@ import { stageGuide } from "@/lib/guide-transfer";
 import { sendBrand, researchCreators } from "./save";
 
 type Settings = {
+  guide: import("@/lib/guide-profile").GuideProfile | null;
+  existing: Record<string, unknown>;
+  voice: Record<string, unknown>;
   account: string | null;
   accountLabel: string;
   brainRevision: number;

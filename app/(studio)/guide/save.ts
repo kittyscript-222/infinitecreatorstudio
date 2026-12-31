@@ -18,6 +18,7 @@ export async function sendBrand(value: unknown) {
     (await currentAccount()).active?.id ?? null,
   );
   if (!("error" in result)) {
+    revalidatePath("/guide");
     revalidatePath("/onboarding");
     if (result.kitRevision) revalidatePath("/settings/design");
     if (result.brainRevision) revalidatePath("/director");

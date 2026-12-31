@@ -1,5 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { guideProfile } from "../guide-profile";
+import { writeGuideProfile } from "./guide-profile";
 import { brainInTransaction } from "./intelligence";
 import { brain } from "../intelligence";
 import { customerInput } from "../customers";
@@ -31,8 +33,7 @@ const brand = z
     voiceSamples: text,
     voiceSummary: text,
   })
-  .partial()
-  .refine((b) => Object.values(b).some(Boolean));
+  .partial();
 const input = z.strictObject({
   workspaceId: z.uuid(),
   userId: z.uuid(),
@@ -44,6 +45,7 @@ const input = z.strictObject({
       account: z.string().nullable(),
       revision: z.int().nonnegative(),
       kitRevision: z.int().nonnegative().optional(),
+      profile: guideProfile.optional(),
       notes: brain
         .pick({
           audience: true,
@@ -62,7 +64,6 @@ const input = z.strictObject({
         .refine(
           (v) =>
             (v.researchLinks == null || !!v.research) &&
-            Object.values(v).some(Boolean) &&
             Object.values(v).every(Boolean),
         ),
     })
@@ -84,12 +85,19 @@ export async function integrateGuide(
     };
   const data = parsed.data;
   if (
-    !data.brand &&
-    (data.customer ||
-      !data.brain ||
-      Object.keys(data.brain.notes).some(
-        (k) => !["research", "researchLinks", "guideDesign"].includes(k),
-      ))
+    (data.brand &&
+      !data.brain?.profile &&
+      !Object.values(data.brand).some(Boolean)) ||
+    (data.brain &&
+      !data.brain.profile &&
+      !Object.keys(data.brain.notes).length) ||
+    (!data.brand &&
+      (data.brain?.profile ||
+        data.customer ||
+        !data.brain ||
+        Object.keys(data.brain.notes).some(
+          (k) => !["research", "researchLinks", "guideDesign"].includes(k),
+        )))
   )
     return { error: "Check your Brand Brain selections." };
   if (
@@ -155,6 +163,13 @@ export async function integrateGuide(
         });
         if (!(await store.save(merged, current.revision)))
           throw new Conflict(conflict);
+        if (data.brain.profile)
+          await writeGuideProfile(
+            tx,
+            workspaceId,
+            activeAccount ?? undefined,
+            data.brain.profile,
+          );
         brainRevision = current.revision + 1;
         const design = data.brain.notes.guideDesign,
           rev = data.brain.kitRevision;

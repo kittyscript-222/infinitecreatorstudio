@@ -90,6 +90,58 @@ const money = (amount: number, currency = "USD") =>
   new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
     amount / 100,
   );
+import { readGuideBrain } from "@/lib/db/guide-profile";
+import { guideFields, guideFormats } from "@/lib/guide-fields";
+import type { GuideProfile } from "@/lib/guide-profile";
+function GuideAnswers({
+  profile,
+  previous = false,
+}: {
+  profile: GuideProfile;
+  previous?: boolean;
+}) {
+  return (
+    <details className="inset" style={{ overflowWrap: "anywhere" }}>
+      <summary>
+        {previous ? "Previous Guide import" : "Your Guide answers"} ·{" "}
+        {Object.keys(profile.fields).length} answers
+      </summary>
+      <p>
+        These are the answers you approved in the Guide. You can edit the
+        shorter writing notes below without changing your original answers.
+      </p>
+      {profile.avatar && (
+        <p>
+          {profile.avatar.name} · {profile.avatar.stage.replaceAll("_", " ")}
+        </p>
+      )}
+      {profile.product && (
+        <p>
+          {guideFormats[profile.product.format]} ·{" "}
+          <strong>{profile.product.title}</strong>
+          <br />
+          {profile.product.outcome}
+        </p>
+      )}
+      {Object.entries(profile.fields).map(([k, v]) => (
+        <details key={k}>
+          <summary>
+            {guideFields[+k]}
+            {v.kind === "observed"
+              ? " · Firsthand evidence"
+              : +k < 28
+                ? " · Working idea"
+                : ""}
+          </summary>
+          <p style={{ whiteSpace: "pre-wrap" }}>{v.text}</p>
+        </details>
+      ))}
+      <Link href="/guide#brain" className="blue">
+        Review in the Guide →
+      </Link>
+    </details>
+  );
+}
 export default async function Director({
   searchParams,
 }: {
@@ -127,7 +179,7 @@ export default async function Director({
   ] = await Promise.all([
     quality(s.userId, s.id, account).read(),
     db.dna.read(),
-    db.brain.read(),
+    readGuideBrain(s.userId, s.id, account),
     db.files.read(),
     planning(s.userId, s.id).stats(account),
     access.automatic ? db.watch.read() : null,
@@ -585,6 +637,10 @@ export default async function Director({
               <Link className="blue" href="/guide#brain">
                 Import from Infinite Creator Guide →
               </Link>
+              {brain.guide && <GuideAnswers profile={brain.guide} />}
+              {brain.previous && (
+                <GuideAnswers profile={brain.previous} previous />
+              )}
               {counts && (
                 <details className="inset">
                   <summary>Recurring audience questions · 30 days</summary>

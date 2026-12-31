@@ -5,7 +5,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check": "tsc --noEmit && eslint .",
+    "check": "tsc --noEmit && eslint . && prettier --write 'lib/hook-templates.ts' 'lib/reel-art.ts' 'lib/reel-worker.ts' 'app/(studio)/art-controls.tsx' 'tests/hook-templates.test.ts' 'lib/tiered-hooks.ts' 'lib/depth-hooks.ts' 'lib/starlet.ts' && git diff -- 'lib/hook-templates.ts' 'lib/reel-art.ts' 'lib/reel-worker.ts' 'app/(studio)/art-controls.tsx' 'tests/hook-templates.test.ts' 'lib/tiered-hooks.ts' 'lib/depth-hooks.ts' 'lib/starlet.ts'",
     "format": "prettier --write .",
     "db:local": "node scripts/local.mjs",
     "db:rehearse-supabase": "node scripts/supabase-rehearsal.mjs",

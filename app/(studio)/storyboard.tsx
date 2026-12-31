@@ -9,6 +9,7 @@ import {
   type Section,
   type Art,
 } from "@/lib/reel-art";
+import { prepareHook } from "@/lib/hook-templates";
 import { prepareTypeface } from "@/lib/typefaces";
 import type { ArtProps } from "./art-controls";
 import css from "./storyboard.module.css";
@@ -61,15 +62,15 @@ function BoardPreview({
   const [loaded, loadedFont] = useState("");
   useEffect(() => {
     let active = true;
-    void prepareTypeface(value)
+    void Promise.all([prepareTypeface(value), prepareHook(art.animation)])
       .then(() => {
-        if (active) loadedFont(value);
+        if (active) loadedFont(value + art.animation);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [value]);
+  }, [value, art.animation]);
   useEffect(() => {
     if (!file) return;
     let gone = false;

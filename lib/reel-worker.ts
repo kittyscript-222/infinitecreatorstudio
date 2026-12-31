@@ -1,3 +1,4 @@
+import { prepareHook, usesPhoto } from "./hook-templates";
 import { direction } from "./auto-direction";
 import { palettes, title, locate, paintSection } from "./reel-art";
 import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
@@ -416,7 +417,10 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   }
   if (auto && job.draft.style.fonts === "Barlow 700" && words.length)
     await prepareTypeface("Fraunces 500 italic").catch(() => undefined);
-  await prepareTypeface(job.draft.style.fonts).catch(() => {
+  await Promise.all([
+    prepareTypeface(job.draft.style.fonts),
+    prepareHook(job.art?.animation ?? "Still"),
+  ]).catch(() => {
     throw new UserError("Could not load the selected font. Please retry.");
   });
   const frameSize = formats[settings.format ?? "portrait"];
@@ -513,6 +517,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   let targetX = focus,
     targetY = vertical;
   const frameCount = Math.round(duration * fps);
+  const hookFrames: OffscreenCanvas[] = [];
   const board = locate(job.art?.sections ?? [], 0, duration);
   let previousPhoto: File | undefined;
   let bitmap: ImageBitmap | undefined;
@@ -695,6 +700,31 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           "rgba(0,0,0," + Math.min(1, 1 - (t - clip.at) / 0.18) + ")";
         c.fillRect(0, 0, fw, fh);
       }
+      if (
+        job.art &&
+        usesPhoto(job.art.animation) &&
+        hookFrames.length < 3 &&
+        t >= hookFrames.length * 0.24
+      ) {
+        const thumb = new OffscreenCanvas(270, 480);
+        const ctx = thumb.getContext("2d");
+        if (ctx) {
+          const sw = Math.min(width, (height * 9) / 16),
+            sh = (sw * 16) / 9;
+          ctx.drawImage(
+            canvas,
+            (width - sw) / 2,
+            (height - sh) / 2,
+            sw,
+            sh,
+            0,
+            0,
+            270,
+            480,
+          );
+          hookFrames.push(thumb);
+        }
+      }
       const section = board.find((s) => s.end > t) ?? board.at(-1);
       if (job.art && section) {
         const elapsed = Math.max(0, t - section.begin),
@@ -716,6 +746,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           { ...section, p, elapsed, slot },
           bitmap,
           settings.captionZone ?? "lower",
+          hookFrames,
         );
       }
       if (job.cover && (!frame || (report.cover === t && captured !== t))) {
@@ -793,6 +824,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           intro,
           t,
           settings.captionZone === "upper" ? 0.68 : 0.28,
+          0,
+          hookFrames,
         );
       await video.add(t, 1 / fps);
       frame++;

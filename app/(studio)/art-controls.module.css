@@ -1134,3 +1134,33 @@
     z-index: 2;
   }
 }
+
+.motionTabs {
+  display: flex;
+  gap: 3px;
+  background: #f1f4fa;
+  padding: 3px;
+  border-radius: 12px;
+}
+.picker .motionBar .motionTabs button {
+  padding: 7px 10px;
+  color: #566277;
+  font-size: 14px;
+  border-radius: 9px;
+  background: transparent;
+}
+.picker .motionBar .motionTabs button[aria-pressed="true"] {
+  background: white;
+  color: #3156d5;
+  box-shadow: 0 1px 4px #1a275523;
+}
+@media (max-width: 480px) {
+  .picker .motionBar .motionTabs button,
+  .picker .motionBar > button {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .motionBar {
+    gap: 4px;
+  }
+}

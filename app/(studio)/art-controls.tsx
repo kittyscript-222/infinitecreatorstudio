@@ -18,7 +18,15 @@ import {
 import { options, basics, style, type FontControls } from "./font-presets";
 import { trios, selection } from "@/lib/typefaces";
 import { useEffect, useRef, useState } from "react";
-import { animations, palettes, title, type Art } from "@/lib/reel-art";
+import {
+  templates,
+  classic,
+  templateNames,
+  prepareHook,
+  isTemplate,
+  usesPhoto,
+} from "@/lib/hook-templates";
+import { basicMotions, palettes, title, type Art } from "@/lib/reel-art";
 import { prepareTypeface } from "@/lib/typefaces";
 import css from "./art-controls.module.css";
 
@@ -94,13 +102,37 @@ const presets: {
       "Monograph",
       "Premiere",
     ][i],
-    animation:
-      animations[
-        [
-          1, 2, 3, 6, 5, 7, 8, 9, 10, 11, 12, 13, 14, 1, 4, 3, 5, 6, 7, 8, 9,
-          10, 11, 12, 13, 14, 0,
-        ][i]
-      ],
+    animation: (
+      [
+        "Margin notes",
+        "Headline pop",
+        "Paper portrait",
+        "Autograph",
+        "New classic",
+        "Cover story",
+        "Soft focus",
+        "Focus pull",
+        "Starlet",
+        "Pen loop",
+        "Corner duet",
+        "Spine flip",
+        "Halo type",
+        "Off centre",
+        "Photo fan",
+        "Afterthought",
+        "Rosewater",
+        "Hard cut",
+        "Film strip",
+        "Film titles",
+        "Iris cover",
+        "Step cut",
+        "Bias cut",
+        "Two levels",
+        "Type lift",
+        "Grid shift",
+        "Split cover",
+      ] as const
+    )[i],
     color: (
       [
         "Studio white",
@@ -138,6 +170,67 @@ export function ArtControls({
   const [menu, open] = useState<"motions" | "presets" | "fonts" | "colors">();
 
   const video = useRef<HTMLVideoElement>(null);
+  const [sample, setSample] = useState<{
+    clip: string;
+    start: number;
+    focus: number;
+    frames: HTMLCanvasElement[];
+  }>();
+  const frames =
+    sample?.clip === clip && sample?.start === start && sample?.focus === focus
+      ? sample.frames
+      : undefined;
+  const needsFrames = menu === "motions" || usesPhoto(art.animation);
+  useEffect(() => {
+    if (!clip || !needsFrames || frames) return;
+    const source = document.createElement("video");
+    source.muted = true;
+    source.playsInline = true;
+    const images: HTMLCanvasElement[] = [];
+    function seek() {
+      const target = Math.min(
+        Math.max(0, source.duration - 0.05),
+        start + images.length * 0.24,
+      );
+      if (Math.abs(source.currentTime - target) < 0.001) capture();
+      else source.currentTime = target;
+    }
+    function capture() {
+      const w = source.videoWidth,
+        h = source.videoHeight;
+      if (!w || !h || images.length >= 3) return;
+      const image = document.createElement("canvas");
+      image.width = 360;
+      image.height = 640;
+      const sw = Math.min(w, (h * 9) / 16),
+        sh = (sw * 16) / 9;
+      image
+        .getContext("2d")!
+        .drawImage(
+          source,
+          ((w - sw) * focus) / 100,
+          (h - sh) / 2,
+          sw,
+          sh,
+          0,
+          0,
+          360,
+          640,
+        );
+      images.push(image);
+      if (images.length < 3) seek();
+      else setSample({ clip: source.src, start, focus, frames: images });
+    }
+    source.onloadeddata = seek;
+    source.onseeked = capture;
+    source.src = clip;
+    return () => {
+      source.onloadeddata = null;
+      source.onseeked = null;
+      source.removeAttribute("src");
+      source.load();
+    };
+  }, [clip, start, focus, needsFrames, frames]);
   const edited = monitor?.url;
   const choice = presets.find(
     (p) =>
@@ -196,7 +289,11 @@ export function ArtControls({
                         return;
                       const at = Math.min(
                         v.duration * 0.45,
-                        art.animation === "Typewriter" ? 1 : 0.56,
+                        isTemplate(art.animation)
+                          ? 1.18
+                          : art.animation === "Typewriter"
+                            ? 1
+                            : 0.56,
                       );
                       if (!Number.isFinite(at)) return;
                       v.currentTime = at;
@@ -233,7 +330,12 @@ export function ArtControls({
                     />
 
                     {art.hook.trim() && (
-                      <HookCanvas overlay value={value} art={art} />
+                      <HookCanvas
+                        frames={frames}
+                        overlay
+                        value={value}
+                        art={art}
+                      />
                     )}
                   </>
                 )}
@@ -439,12 +541,13 @@ export function ArtControls({
             aria-expanded={menu === "motions"}
             onClick={() => toggle("motions")}
           >
-            Browse {animations.length} motions
+            Browse {templateNames.length} templates
             <ChevronRight size={16} />
           </button>
         </div>
         {menu === "motions" && (
           <MotionGallery
+            frames={frames}
             {...{ value, art, disabled }}
             close={() => open(undefined)}
             commit={(animation) => {
@@ -516,6 +619,7 @@ export function ArtControls({
               />
             </svg>
             <HookCanvas
+              frames={frames}
               key={replay}
               overlay
               art={art}
@@ -568,11 +672,13 @@ export function ArtControls({
 export function HookCanvas({
   art,
   value,
+  frames,
   overlay = false,
   preview,
 }: {
   art: Art;
   value: string;
+  frames?: readonly HTMLCanvasElement[];
   overlay?: boolean;
   preview?: string;
 }) {
@@ -588,6 +694,8 @@ export function HookCanvas({
       const draw = (now: number) => {
         const t = (now - startAt) / 1000;
         c.clearRect(0, 0, canvas.width, canvas.height);
+        if (preview && frames?.length)
+          c.drawImage(frames[0], 0, 0, canvas.width, canvas.height);
         title(
           c,
           canvas.width,
@@ -596,18 +704,23 @@ export function HookCanvas({
           art,
           preview || art.hook.trim() || "off script",
           t,
-          preview ? 0.415 : overlay ? 0.28 : 0.5,
+          preview && !frames ? 0.415 : overlay ? 0.28 : 0.5,
+          0,
+          frames,
         );
-        if (t < 1.1) timer = requestAnimationFrame(draw);
+        if (t < 1.4) timer = requestAnimationFrame(draw);
       };
       timer = requestAnimationFrame(draw);
     }
-    void prepareTypeface(value).then(start, start);
+    void Promise.all([prepareTypeface(value), prepareHook(art.animation)]).then(
+      start,
+      start,
+    );
     return () => {
       disposed = true;
       cancelAnimationFrame(timer);
     };
-  }, [art, value, overlay, preview]);
+  }, [art, value, overlay, preview, frames]);
   return (
     <canvas
       ref={ref}
@@ -795,6 +908,8 @@ function FontGallery({
   );
 }
 const descriptions: Record<Art["animation"], string> = {
+  ...templates,
+  ...classic,
   Still: "Show the complete title from the first frame.",
   Rise: "The title floats up into place.",
   Pop: "A quick bounce draws attention to the first line.",
@@ -812,22 +927,52 @@ const descriptions: Record<Art["animation"], string> = {
   Lines: "Reveal each line in sequence.",
 };
 function MotionGallery({
+  frames,
   art,
   value,
   disabled,
   close,
   commit,
-}: PickProps & { commit: (a: Art["animation"]) => void }) {
+}: PickProps & {
+  frames?: readonly HTMLCanvasElement[];
+  commit: (a: Art["animation"]) => void;
+}) {
   const [chosen, select] = useState(art.animation);
+  const [category, group] = useState<"Templates" | "Basics">("Templates");
+  const list: readonly Art["animation"][] =
+    category === "Templates" ? templateNames : basicMotions;
   const [from, page] = useState(
-    Math.floor(animations.indexOf(art.animation) / 3) * 3,
+    Math.max(
+      0,
+      Math.floor(templateNames.findIndex((n) => n === art.animation) / 3) * 3,
+    ),
   );
   const [run, replay] = useState(0);
   const label = art.hook.trim() || "your ideas stand out";
   return (
     <Picker heading="Hook motion" close={close}>
       <div className={css.motionBar}>
-        <span>{art.hook.trim() ? "Your title" : "Sample titles"}</span>
+        <div className={css.motionTabs}>
+          {(["Templates", "Basics"] as const).map((tab) => {
+            const options: readonly Art["animation"][] =
+              tab === "Templates" ? templateNames : basicMotions;
+            return (
+              <button
+                type="button"
+                key={tab}
+                aria-pressed={category === tab}
+                onClick={() => {
+                  group(tab);
+                  page(
+                    Math.max(0, Math.floor(options.indexOf(chosen) / 3) * 3),
+                  );
+                }}
+              >
+                {tab} · {options.length}
+              </button>
+            );
+          })}
+        </div>
         <button type="button" onClick={() => replay((n) => n + 1)}>
           <RotateCcw size={16} />
           Replay
@@ -839,7 +984,7 @@ function MotionGallery({
           aria-label="Portrait motion"
           className={css.motionGrid}
         >
-          {animations.slice(from, from + 3).map((animation) => (
+          {list.slice(from, from + 3).map((animation) => (
             <button
               type="button"
               key={animation}
@@ -852,6 +997,7 @@ function MotionGallery({
             >
               <span className={css.portraitSample} aria-hidden="true">
                 <HookCanvas
+                  frames={frames}
                   key={run}
                   value={value}
                   overlay
@@ -876,12 +1022,11 @@ function MotionGallery({
             <ChevronLeft size={18} />
           </button>
           <span aria-live="polite">
-            {from + 1} – {Math.min(from + 3, animations.length)} of{" "}
-            {animations.length}
+            {from + 1} – {Math.min(from + 3, list.length)} of {list.length}
           </span>
           <button
             type="button"
-            disabled={from + 3 >= animations.length}
+            disabled={from + 3 >= list.length}
             aria-label="Next hook motions"
             onClick={() => page(from + 3)}
           >

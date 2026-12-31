@@ -1,3 +1,9 @@
+import {
+  templateNames,
+  composeHook,
+  isTemplate,
+  type Frame,
+} from "./hook-templates";
 import { z } from "zod";
 import { canvasTypeface } from "./typefaces";
 
@@ -10,7 +16,7 @@ export const palettes = {
   Butter: ["#fff1ae", "#29261d", "#ffffff"],
   "Ink on paper": ["#201d1b", "#faf6ee", "#69432e"],
 } as const;
-export const animations = [
+export const basicMotions = [
   "Still",
   "Rise",
   "Pop",
@@ -27,6 +33,7 @@ export const animations = [
   "Stamp",
   "Lines",
 ] as const;
+export const animations = [...basicMotions, ...templateNames] as const;
 export const motifs = [
   "None",
   "Underline",
@@ -80,8 +87,22 @@ export function title(
   time: number,
   y: number,
   role: 0 | 1 = 0,
+  frames: readonly Frame[] = [],
 ) {
   if (!text.trim()) return;
+  if (isTemplate(art.animation))
+    return composeHook(
+      c,
+      w,
+      h,
+      face,
+      art.animation,
+      palettes[art.color],
+      text,
+      time,
+      y,
+      frames,
+    );
   const p = Math.max(
       0,
       Math.min(
@@ -274,6 +295,7 @@ export function paintSection(
   part: ReturnType<typeof locate>[number],
   image?: ImageBitmap,
   zone = "lower",
+  frames: readonly Frame[] = [],
 ) {
   const { section: s, index, p, elapsed } = part;
   const u = p * s.photos.length - part.slot;
@@ -376,5 +398,6 @@ export function paintSection(
     Math.max(elapsed, p * 2),
     y,
     index ? 1 : 0,
+    image ? [image] : frames,
   );
 }

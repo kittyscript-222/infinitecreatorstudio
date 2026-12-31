@@ -186,6 +186,7 @@ export function ArtControls({
   const needsFrames = menu === "motions" || usesPhoto(art.animation);
   useEffect(() => {
     if (!clip || !needsFrames || frames) return;
+    const clipUrl = clip;
     const source = document.createElement("video");
     source.muted = true;
     source.playsInline = true;
@@ -193,7 +194,8 @@ export function ArtControls({
     function seek() {
       const target = Math.min(
         Math.max(0, source.duration - 0.05),
-        start + images.length * 0.24,
+        // Seek into the first decoded frame before drawing, even for clips starting at zero.
+        start + Math.max(0.04, images.length * 0.24),
       );
       if (Math.abs(source.currentTime - target) < 0.001) capture();
       else source.currentTime = target;
@@ -222,7 +224,7 @@ export function ArtControls({
         );
       images.push(image);
       if (images.length < 3) seek();
-      else setStills({ clip: source.src, start, focus, frames: images });
+      else setStills({ clip: clipUrl, start, focus, frames: images });
     }
     source.onloadeddata = seek;
     source.onseeked = capture;

@@ -1,9 +1,20 @@
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
+import { selection, files, faceStyle } from "./typefaces";
 import { join } from "node:path";
 import { draw } from "./render";
 import type { Draft } from "./ai/model";
 let loaded = false;
+const registered = new Set<string>();
 export async function slide(d: Draft, i: number, pixels?: Buffer) {
+  for (const face of selection(d.style.fonts)) {
+    if (registered.has(face)) continue;
+    const key = GlobalFonts.registerFromPath(
+      join(process.cwd(), "public", "typefaces", files[face]),
+      faceStyle(face)!.fontFamily,
+    );
+    if (!key) throw Error("Could not register " + face);
+    registered.add(face);
+  }
   if (!loaded) {
     GlobalFonts.registerFromPath(
       join(

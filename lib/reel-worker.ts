@@ -1,3 +1,4 @@
+import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
 import { cutCheck, sceneReview, readableInk } from "./cut-check";
 import { deliveryBeats, emphasisAt } from "./delivery";
 import { faceMeter } from "./face-frame";
@@ -118,7 +119,12 @@ function naturalCaptions(
   const fontSize = Math.round(Math.min(width * 0.066, size * 0.86));
   const left = width * 0.09,
     maxWidth = width * 0.77;
-  const font = "600 " + fontSize + "px " + family;
+  const font = canvasTypeface(
+    fonts,
+    fontSize,
+    "600 " + fontSize + "px " + family,
+    1,
+  );
   c.font = font;
   const cues = phraseCues(words, (text) => c.measureText(text).width, maxWidth);
   let index = 0;
@@ -184,7 +190,12 @@ function captions(
   let n = size;
   const rows: { i: number; w: number }[][] = [];
   function layout() {
-    c.font = "bold " + n + "px " + family;
+    c.font = canvasTypeface(
+      fonts,
+      n,
+      "bold " + n + "px " + family,
+      beatRole(beat, job.draft.lines.length),
+    );
     rows.length = 0;
     let width = 0;
     for (const [i, text] of line.entries()) {
@@ -369,6 +380,9 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     postMessage({ srt: subtitles, duration });
     return;
   }
+  await prepareTypeface(job.draft.style.fonts).catch(() => {
+    throw new UserError("Could not load the selected font. Please retry.");
+  });
   const frameSize = formats[settings.format ?? "portrait"];
   const { width: fw, height: fh } = frameSize;
   const {

@@ -1,4 +1,5 @@
 "use client";
+import { prepareTypeface, typefaces } from "@/lib/typefaces";
 import { reportFailure } from "@/lib/failures";
 import { useState, useRef, useEffect } from "react";
 import { ArrowLeft, ArrowRight, Download, Plus, Trash2 } from "lucide-react";
@@ -29,9 +30,13 @@ export default function Designer() {
   useLeaveWarning(dirty);
   useEffect(() => {
     let active = true;
-    void document.fonts.ready.then(() => {
-      if (active && canvas.current) draw(canvas.current, deck, i, photo);
-    });
+    void Promise.all([document.fonts.ready, prepareTypeface(deck.style.fonts)])
+      .then(() => {
+        if (active && canvas.current) draw(canvas.current, deck, i, photo);
+      })
+      .catch(() => {
+        if (active) fail("Could not load the carousel preview. Try again.");
+      });
     return () => {
       active = false;
     };
@@ -260,7 +265,7 @@ export default function Designer() {
                 restyle({ fonts: e.target.value as typeof style.fonts })
               }
             >
-              {["Sans", "Serif", "Mono"].map((name) => (
+              {typefaces.map((name) => (
                 <option key={name}>{name}</option>
               ))}
             </select>

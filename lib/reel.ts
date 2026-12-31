@@ -1,4 +1,5 @@
 import { mediaReady } from "./rough-cut";
+import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
 import { beats, type Draft } from "./ai/model";
 import { download } from "./render";
 // Real-time encoding keeps original footage off the server.
@@ -15,6 +16,7 @@ export async function encode(
   preview?: HTMLCanvasElement,
   scriptless = false,
 ) {
+  await prepareTypeface(d.style.fonts);
   const video = document.createElement("video"),
     canvas = preview ?? document.createElement("canvas");
   const mimeType = preview
@@ -53,9 +55,9 @@ export async function encode(
     const parts: Blob[] = [],
       times = beats(d),
       { fonts, alignment, palette, size } = d.style;
-    const titles = times.map(({ text }) => {
+    const titles = times.map(({ text }, i) => {
       for (let n = size; n >= 18; n -= 2) {
-        const font =
+        const fallback =
           n +
           "px " +
           (fonts === "Sans"
@@ -63,6 +65,12 @@ export async function encode(
             : fonts === "Mono"
               ? "monospace"
               : "serif");
+        const font = canvasTypeface(
+          fonts,
+          n,
+          fallback,
+          beatRole(i, times.length),
+        );
         c.font = font;
         const lines = [""];
         for (const word of text.trim().split(/\s+/)) {

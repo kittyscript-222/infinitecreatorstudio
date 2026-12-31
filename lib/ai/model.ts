@@ -1,3 +1,4 @@
+import { typefaces } from "../typefaces";
 import { focuses } from "../follow-up";
 import { referenceSchema } from "../compose";
 import { z } from "zod";
@@ -59,7 +60,7 @@ export type SlideLayout = z.infer<typeof slideLayout>;
 export const styleSchema = z.object({
   layouts: z.array(slideLayout.nullable()).max(10).optional(),
   photo: z.uuid().optional(),
-  fonts: z.enum(["Serif", "Mono", "Sans"]),
+  fonts: z.enum(typefaces),
   palette: z.array(z.string().regex(/^#[a-f0-9]{6}$/i)).length(3),
   alignment: z.enum(["left", "center"]),
   size: z.number().int().min(48).max(114),

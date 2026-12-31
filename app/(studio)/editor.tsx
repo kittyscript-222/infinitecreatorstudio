@@ -1,4 +1,5 @@
 "use client";
+import { beatRole, previewStyle, typefaces } from "@/lib/typefaces";
 import DeckDirection from "./deck-direction";
 import EditorialReview from "./editorial-review";
 import { editorialDesk } from "@/lib/editorial-desk";
@@ -969,6 +970,10 @@ export default function Editor({
                             : style.fonts === "Serif"
                               ? "serif"
                               : "monospace",
+                        ...previewStyle(
+                          style.fonts,
+                          beatRole(i, d.lines.length),
+                        ),
                         textAlign: style.alignment,
                       }}
                     >
@@ -1373,7 +1378,7 @@ export default function Editor({
                       restyle({ fonts: e.target.value as typeof style.fonts })
                     }
                   >
-                    {["Sans", "Serif", "Mono"].map((x) => (
+                    {typefaces.map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>

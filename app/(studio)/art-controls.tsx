@@ -1140,7 +1140,23 @@ function FontGallery({
   const [query, search] = useState("");
   const [filter, group] = useState("All");
   const grid = useRef<HTMLDivElement>(null);
-  const choices = [...options, ...basics].filter((n) => {
+  // Keep the editorial pairings within reach without changing the active preset.
+  const featured: readonly string[] =
+    art.animation === "Masthead"
+      ? ["Trio 508 · EB Garamond / Open Sans / Chivo"]
+      : art.animation === "Cover Cut"
+        ? [
+            "Trio 175 · Plus Jakarta Sans / Instrument Serif / Work Sans",
+            "Trio 027 · Figtree / Petrona / Work Sans",
+          ]
+        : [];
+  const ordered = [...options, ...basics];
+  if (featured.length) {
+    const rank = (name: string) =>
+      featured.includes(name) ? featured.indexOf(name) : featured.length;
+    ordered.sort((a, b) => rank(a) - rank(b));
+  }
+  const choices = ordered.filter((n) => {
     const members = selection(n);
     return (
       (filter === "All" ||

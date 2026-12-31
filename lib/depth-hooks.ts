@@ -7,16 +7,26 @@ export const depthStyles = {
   Masthead:
     "Oversized magazine capitals rise behind your head, followed by an italic closing line.",
   "Cover Cut":
-    "Bold type slides across the hairline as the final words cut in below.",
+    "A small, spaced introduction leads into a bold headline behind the hairline and an italic close.",
 } as const;
 type DepthName = keyof typeof depthStyles;
 export function isDepth(name: string): name is DepthName {
   return Object.hasOwn(depthStyles, name);
 }
-export type Crown = { points: number[][]; top: number; chin: number };
+export type Crown = {
+  points: number[][];
+  top: number;
+  chin: number;
+  settledChin?: number;
+  settledTop?: number;
+};
 const families = {
   Masthead: ["Playfair Display 700", "Newsreader 500 italic", "Figtree 600"],
-  "Cover Cut": ["Anton 400", "Barlow 700", "IBM Plex Mono 400"],
+  "Cover Cut": [
+    "Barlow Semi Condensed 700",
+    "Newsreader 500 italic",
+    "Figtree 600",
+  ],
   "Flash Five": ["Barlow 700", "Outfit 600", "Figtree 600"],
 };
 export function prepareCover(name: keyof typeof families) {
@@ -84,13 +94,19 @@ export function crownTracker() {
   const canvas = new OffscreenCanvas(270, 480);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   let anchor: number | undefined;
+  let settledChin: number | undefined, settledTop: number | undefined;
+  // Ignore tiny changes in the detected bounds. Only the mask follows every frame.
+  function settle(prev: number | undefined, next: number) {
+    if (prev === undefined || Math.abs(next - prev) > 0.12) return next;
+    return Math.abs(next - prev) < 0.014 ? prev : prev + 0.13 * (next - prev);
+  }
   return (
     src: OffscreenCanvas | HTMLCanvasElement,
     t: number,
   ): Crown | undefined => {
     const face = detect(src, t, 0.5);
     if (!face) {
-      anchor = undefined;
+      anchor = settledChin = settledTop = undefined;
       return;
     }
     const w = 270,
@@ -100,7 +116,10 @@ export function crownTracker() {
     const points = traceCrown(ctx.getImageData(0, 0, w, h).data, w, h, face);
     const top = Math.min(...points.map((p) => p[1]));
     anchor = anchor === undefined ? top : anchor + 0.17 * (top - anchor);
-    return { points, top: anchor, chin: face.y + ((face.size * w) / h) * 0.52 };
+    const chin = face.y + ((face.size * w) / h) * 0.52;
+    settledChin = settle(settledChin, chin);
+    settledTop = settle(settledTop, top);
+    return { points, top: anchor, chin, settledChin, settledTop };
   };
 }
 
@@ -140,6 +159,7 @@ export function drawCover(
       split++;
   const single =
     classic ||
+    (name === "Cover Cut" && n - split === 3) ||
     /^(a|an|the|my|your|and|in|on|to|of|for|from)$/i.test(words[split + 1]);
   const end = photo
     ? Math.max(split + 1, n - 1)
@@ -156,7 +176,16 @@ export function drawCover(
     clock = t / tempo;
   const head = frame.crown;
   const crownY = head ? (head.top * h - (h - 1920 * u) / 2) / u : 530;
-  const base = photo ? 625 : Math.max(185, Math.min(875, crownY + 56));
+  const cut = name === "Cover Cut";
+  const hairline =
+    head?.settledTop === undefined
+      ? crownY
+      : (head.settledTop * h - (h - 1920 * u) / 2) / u;
+  const base = cut
+    ? Math.max(238, Math.min(810, hairline))
+    : photo
+      ? 625
+      : Math.max(185, Math.min(875, crownY + 56));
   const ease = (v: number) => 1 - (1 - Math.min(1, Math.max(0, v))) ** 4;
   c.save();
   c.globalAlpha *= ease((span - t) / 0.25);
@@ -181,10 +210,11 @@ export function drawCover(
     maxW: number,
     color: string,
     delay: number,
+    phrase = rows[i],
   ) {
-    if (!rows[i] || clock < delay) return 0;
-    const p = ease((clock - delay) / (classic ? 0.58 : 0.36));
-    const value = !photo && i !== 2 ? rows[i].toUpperCase() : rows[i];
+    if (!phrase || (!cut && clock < delay)) return 0;
+    const p = ease((clock - delay) / (classic ? 0.58 : cut ? 0.51 : 0.36));
+    const value = !photo && i !== 2 ? phrase.toUpperCase() : phrase;
     const slot =
       n === 1
         ? clock < 0.45
@@ -201,7 +231,7 @@ export function drawCover(
         ? hookTypeface(frame.fontOverride, 220)
         : canvasTypeface(faces[slot], 220, "bold 220px sans-serif");
     c.letterSpacing =
-      (i === 0 && !photo ? 21 : i === 1 && !photo && !classic ? 0 : -5) + "px";
+      (cut ? [32, -6, -3][i] : i === 0 && !photo ? 21 : -5) + "px";
     c.textAlign = "left";
     c.textBaseline = "alphabetic";
     const m = c.measureText(value),
@@ -211,25 +241,54 @@ export function drawCover(
     const width = Math.max(1, l + (m.actualBoundingBoxRight ?? m.width)),
       height = Math.max(1, asc + desc);
     const scale = Math.min(maxW / width, maxH / height);
+    const overlap = cut && i === 1 ? Math.min(32, height * scale * 0.12) : 0;
+    if (clock < delay) {
+      c.restore();
+      return height * scale - overlap;
+    }
     c.translate(
-      (1080 - width * scale) / 2 +
-        (classic || photo ? 0 : (i === 2 ? 1 : -1) * 155 * (1 - p)),
-      bottom - desc * scale + (classic ? 85 : 32) * (1 - p),
+      (1080 - width * scale) / 2,
+      bottom +
+        overlap -
+        desc * scale +
+        (classic ? 85 : cut ? 22 : 32) * (1 - p),
     );
     c.scale(scale, scale);
     c.globalAlpha *= p;
     c.fillStyle = color;
-    c.shadowColor = "#0f0c183d";
-    c.shadowBlur = 10 * u;
-    c.shadowOffsetY = 3 * u;
+    if (cut) {
+      // A narrow, soft edge keeps the fine strokes legible on light footage.
+      c.shadowColor = colors[0] === "#201d1b" ? "#ffffffb0" : "#140d0ab8";
+      c.shadowBlur = (i === 2 ? 12 : 8) * u;
+      c.shadowOffsetY = 3 * u;
+      c.lineJoin = "round";
+      c.lineWidth = 3 / scale;
+      c.strokeStyle = colors[0] === "#201d1b" ? "#ffffff40" : "#120e0b30";
+      c.strokeText(value, l, 0);
+    } else {
+      c.shadowColor = "#0f0c183d";
+      c.shadowBlur = 10 * u;
+      c.shadowOffsetY = 3 * u;
+    }
     c.fillText(value, l, 0);
     c.restore();
-    return height * scale;
+    return height * scale - overlap;
   }
   if (photo) {
     line(2, 1, base, 125, 930, colors[2], 0.32);
     line(1, 0, base - (rows[2] ? 150 : 0), 120, 930, colors[2], 0.14);
     line(0, 2, base - (rows[2] ? 150 : 0) - 155, 55, 942, colors[0], 0);
+  } else if (cut) {
+    const height = line(
+      1,
+      0,
+      base,
+      Math.min(262, base - (rows[0] ? 166 : 90)),
+      792,
+      colors[0],
+      rows[0] ? 0.12 : 0,
+    );
+    line(0, 2, base - height - 36, 46, 780, colors[0], 0);
   } else {
     const height = line(
       1,
@@ -248,15 +307,35 @@ export function drawCover(
     c.translate((w - 1080 * u) / 2, (h - 1920 * u) / 2);
     c.scale(u, u);
     c.globalAlpha *= ease((span - t) / 0.25);
-    line(
-      2,
-      1,
-      Math.min(1450, Math.max(1220, (head?.chin ?? 0.5) * 1920 + 240)),
-      classic ? 165 : 142,
-      910,
-      colors[2],
-      0.56,
-    );
+    if (cut) {
+      const tail = rows[2],
+        words = tail.split(" ");
+      const lines = [tail];
+      if (tail.length > 22 && words.length > 1) {
+        const breaks = Array.from(tail.matchAll(/ /g), (m) => m.index!);
+        const mid = breaks.reduce((a, b) =>
+          Math.abs(a - tail.length / 2) < Math.abs(b - tail.length / 2) ? a : b,
+        );
+        lines.splice(0, 1, tail.slice(0, mid), tail.slice(mid + 1));
+      }
+      const chin = head?.settledChin ?? head?.chin ?? frame.chin ?? 0.49;
+      const close = Math.min(
+        1470 - 116 * (lines.length - 1),
+        Math.max(1110, chin * 1920 + 173),
+      );
+      lines.forEach((part, j) =>
+        line(2, 1, close + j * 116, 94, 744, colors[0], 0.45 + j * 0.08, part),
+      );
+    } else
+      line(
+        2,
+        1,
+        Math.min(1450, Math.max(1220, (head?.chin ?? 0.5) * 1920 + 240)),
+        165,
+        910,
+        colors[2],
+        0.56,
+      );
     c.restore();
   }
 }

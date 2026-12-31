@@ -70,6 +70,7 @@ const readIgnored = (key: string) =>
     JSON.parse(localStorage.getItem(key + ":ignored") ?? "[]"),
   );
 export type Monitor = {
+  track?: import("@/lib/reel-captions").CaptionTrack;
   hook?: string;
   url?: string;
   progress?: number;
@@ -285,16 +286,21 @@ export default function FinishReel({
   >(() =>
     snapshot?.words.length ? { ...anchor, words: snapshot.words } : undefined,
   );
-  const remapped =
-    quick &&
-    transcript &&
-    transcript.key !== speechKey &&
-    !transcript.broll &&
-    !settings.broll
-      ? retimeWords(transcript.shots, shots, transcript.words)
-      : undefined;
-  const words =
-    transcript?.key === speechKey ? transcript.words : (remapped ?? []);
+  const { words, remapped } = useMemo(() => {
+    const remapped =
+      quick &&
+      transcript &&
+      transcript.key !== speechKey &&
+      !transcript.broll &&
+      !settings.broll
+        ? retimeWords(transcript.shots, shots, transcript.words)
+        : undefined;
+    return {
+      remapped,
+      words:
+        transcript?.key === speechKey ? transcript.words : (remapped ?? []),
+    };
+  }, [quick, transcript, speechKey, settings.broll, shots]);
   useImperativeHandle(snapshotRef, () => ({
     settings,
     music,
@@ -343,6 +349,7 @@ export default function FinishReel({
       quick &&
       !words.length &&
       !fontControls?.art.sections.length &&
+      !fontControls?.art.hookPhotos?.some(Boolean) &&
       !fontControls?.art.hook.trim()
         ? { ...style, fonts: undefined }
         : style,
@@ -368,8 +375,21 @@ export default function FinishReel({
   const hook = openingWords(
     words.filter((w) => !omitWord(w, settings.fillers)),
   ).join(" ");
+  const track = useMemo(
+    () =>
+      words.length
+        ? {
+            settings,
+            draft,
+            scriptless: true,
+            words: words.filter((w) => !omitWord(w, settings.fillers)),
+          }
+        : undefined,
+    [words, settings, draft],
+  );
   useEffect(() => {
     monitor?.({
+      track,
       hook,
       url: previewURL,
       filename,
@@ -379,6 +399,7 @@ export default function FinishReel({
     });
   }, [
     monitor,
+    track,
     previewURL,
     filename,
     progress,

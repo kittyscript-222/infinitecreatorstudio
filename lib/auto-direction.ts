@@ -20,6 +20,10 @@ export function openingWords(words: Word[], limit = 8) {
   return phrase;
 }
 
+export function hookHold(hook: string) {
+  return Math.max(1.6, Math.min(3, hook.length / 15 + 0.5));
+}
+
 // Time cues on the finished cut, after trims, speed changes and removed words.
 export function direction(
   words: Word[],
@@ -31,10 +35,7 @@ export function direction(
 ) {
   const phrase = openingWords(words, cues?.opening);
   const hook = phrase.join(" ");
-  const hold = Math.min(
-    duration,
-    Math.max(1.6, Math.min(3, hook.length / 15 + 0.5)),
-  );
+  const hold = Math.min(duration, hookHold(hook));
   const peaks = deliveryBeats(words, pcm, rate);
   const events: { time: number; score: number }[] = peaks.map((time) => ({
     time,

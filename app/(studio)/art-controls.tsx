@@ -1,4 +1,6 @@
 "use client";
+import { previewCaptions } from "@/lib/reel-captions";
+import { hookHold } from "@/lib/auto-direction";
 import { isDepth, crownTracker } from "@/lib/depth-hooks";
 import {
   hasPortraitLayout,
@@ -55,6 +57,7 @@ type Props = FontControls &
     download: () => void;
     showCaptions: () => void;
     opening?: string;
+    timelineStart: number;
     openingStart: number;
     openingLength: number;
     clip?: string;
@@ -174,6 +177,7 @@ export function ArtControls({
   sample,
   edit,
   opening,
+  timelineStart,
   openingStart,
   openingLength,
   clip,
@@ -205,7 +209,27 @@ export function ArtControls({
         : undefined,
     [opening, openingStart, openingLength, focus],
   );
-  const photoSource = useMemo(() => film?.fork(), [film]);
+  const span =
+    !art.hook.trim() &&
+    art.automatic &&
+    monitor?.hook &&
+    monitor.track?.settings.editorial &&
+    !monitor.track.settings.highlight
+      ? hookHold(monitor.hook)
+      : 3;
+  const playback = useMemo(
+    () => ({
+      video,
+      start,
+      timelineStart,
+      focus,
+      track: monitor?.track,
+      span,
+      label,
+      clip,
+    }),
+    [start, timelineStart, focus, monitor?.track, span, label, clip],
+  );
   const edited = monitor?.url;
   const choice = presets.find(
     (p) =>
@@ -306,15 +330,12 @@ export function ArtControls({
                       style={{ objectPosition: focus + "% center" }}
                     />
 
-                    {(art.hook.trim() ||
+                    {(label ||
+                      monitor?.speech ||
                       (isPhotoStyle(art.animation) &&
                         art.hookPhotos?.some(Boolean))) && (
                       <HookCanvas
-                        film={
-                          hasPortraitLayout(art.animation)
-                            ? photoSource
-                            : undefined
-                        }
+                        playback={playback}
                         overlay
                         value={value}
                         art={{ ...art, hook: previewText }}
@@ -778,16 +799,101 @@ function hookFilm(
     },
   };
 }
+type Playback = {
+  video: React.RefObject<HTMLVideoElement | null>;
+  start: number;
+  timelineStart: number;
+  focus: number;
+  track?: Monitor["track"];
+  span: number;
+  label: string;
+};
+
+// Gallery samples hold their final frame. The editor overlay follows the visible
+// source video instead, including pauses, scrubbing, and replay from the start.
+function followPlayer(
+  player: HTMLVideoElement,
+  playback: Playback,
+  depth: boolean,
+  paint: (t: number, background?: HTMLCanvasElement, poster?: boolean) => void,
+) {
+  const crop = depth ? document.createElement("canvas") : undefined;
+  if (crop) {
+    crop.width = 360;
+    crop.height = 640;
+  }
+  let raf = 0,
+    last = -Infinity,
+    started = !player.paused;
+  function update() {
+    cancelAnimationFrame(raf);
+    if (!player.paused) started = true;
+    const t = player.currentTime - playback.start + playback.timelineStart;
+    const poster = !started && player.paused && Math.abs(t) < 0.04;
+    if (t !== last || player.paused || player.seeking) {
+      last = t;
+      if (
+        crop &&
+        t < playback.span &&
+        player.readyState >= 2 &&
+        player.videoWidth
+      ) {
+        const w = player.videoWidth,
+          h = player.videoHeight,
+          sw = Math.min(w, (h * 9) / 16),
+          sh = (sw * 16) / 9;
+        crop
+          .getContext("2d")!
+          .drawImage(
+            player,
+            ((w - sw) * playback.focus) / 100,
+            (h - sh) / 2,
+            sw,
+            sh,
+            0,
+            0,
+            360,
+            640,
+          );
+      }
+      paint(
+        poster ? playback.span * 0.58 : t,
+        crop && player.readyState >= 2 ? crop : undefined,
+        poster,
+      );
+    }
+    if (!player.paused && !player.ended) raf = requestAnimationFrame(update);
+  }
+  const events = [
+    "loadeddata",
+    "play",
+    "playing",
+    "pause",
+    "seeking",
+    "seeked",
+    "timeupdate",
+    "ended",
+  ];
+  events.forEach((event) => player.addEventListener(event, update));
+  update();
+  return () => {
+    cancelAnimationFrame(raf);
+    events.forEach((event) => player.removeEventListener(event, update));
+  };
+}
+
 export function HookCanvas({
   art,
   value,
   film,
+  playback,
   overlay = false,
   preview,
 }: {
   art: Art;
   value: string;
   film?: Film;
+  playback?: Playback;
   overlay?: boolean;
   preview?: string;
 }) {
@@ -805,7 +911,23 @@ export function HookCanvas({
         ? crownTracker()
         : undefined;
     let framing: StarletFrame | undefined;
-    const draw: Draw = (t, background) => {
+    let captions: ((t: number) => void) | undefined;
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    const draw = (
+      t: number,
+      background?: HTMLCanvasElement,
+      poster = false,
+    ) => {
+      if (
+        playback &&
+        (t < 0 ||
+          t >= playback.span ||
+          (!playback.label && !isPhotoStyle(animation)))
+      ) {
+        c.clearRect(0, 0, canvas.width, canvas.height);
+        if (t >= 0) captions?.(t);
+        return;
+      }
       if (
         hasPortraitLayout(animation) &&
         background &&
@@ -825,16 +947,32 @@ export function HookCanvas({
         canvas.height,
         value,
         { animation, color, hook, automatic, customFont, sections: [] },
-        preview || hook.trim() || "off script",
-        hasPortraitLayout(animation) ? Math.min(t, 2.68) : t,
+        playback && !poster
+          ? playback.label
+          : preview || hook.trim() || "off script",
+        !playback && hasPortraitLayout(animation) ? Math.min(t, 2.68) : t,
         preview && !film?.source ? 0.415 : overlay ? 0.28 : 0.5,
         0,
         images,
-        framing,
+        playback ? { ...framing, span: playback.span } : framing,
       );
     };
     function start() {
       if (disposed) return;
+      if (playback?.video.current) {
+        if (playback.track?.words.length)
+          captions = previewCaptions(c, {
+            ...playback.track,
+            art: { animation, color, hook, automatic, sections: [] },
+          });
+        unsubscribe = followPlayer(
+          playback.video.current,
+          playback,
+          hasPortraitLayout(animation),
+          draw,
+        );
+        return;
+      }
       if (film) {
         unsubscribe = film.subscribe(draw);
         return;
@@ -849,7 +987,13 @@ export function HookCanvas({
       timer = requestAnimationFrame(tick);
     }
     void Promise.all([
-      Promise.allSettled([prepareTypeface(value), prepareHook(animation)]),
+      Promise.allSettled([
+        prepareTypeface(value),
+        prepareHook(animation),
+        playback?.track && value === "Barlow 700"
+          ? prepareTypeface("Fraunces 500 italic")
+          : undefined,
+      ]),
       decodePhotos(animation, hookPhotos).catch(() => []),
     ]).then(([, result]) => {
       if (disposed) {
@@ -875,6 +1019,7 @@ export function HookCanvas({
     value,
     overlay,
     preview,
+    playback,
     film,
   ]);
   return (

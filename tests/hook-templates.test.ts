@@ -783,3 +783,75 @@ test("Type Lift Photos keeps the Type Lift lettering and reveals four lower prin
     ),
   );
 });
+
+test("Cover Cut holds its title inside the side margins and clears the chin", () => {
+  const ink: { value: string; x: number; y: number; width: number }[] = [];
+  let x = 0,
+    y = 0,
+    scale = 1;
+  const stack: number[][] = [];
+  const ctx = new Proxy(
+    {
+      save() {
+        stack.push([x, y, scale]);
+      },
+      restore() {
+        [x, y, scale] = stack.pop()!;
+      },
+      translate(dx: number, dy: number) {
+        x += dx * scale;
+        y += dy * scale;
+      },
+      scale(s: number) {
+        scale *= s;
+      },
+      measureText(value: string) {
+        return {
+          width: value.length * 155,
+          actualBoundingBoxAscent: 160,
+          actualBoundingBoxDescent: 20,
+        };
+      },
+      fillText(value: string) {
+        ink.push({ value, x, y, width: scale * value.length * 155 });
+      },
+    },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {});
+      },
+    },
+  ) as unknown as Pen;
+  for (const t of [0.18, 1.8]) {
+    ink.length = 0;
+    title(
+      ctx,
+      1080,
+      1920,
+      "Barlow 700",
+      { ...initialArt, animation: "Cover Cut" },
+      starletSample,
+      t,
+      0.28,
+      0,
+      [],
+      {
+        crown: {
+          points: [
+            [0.2, 0.5],
+            [0.5, 0.25],
+            [0.8, 0.5],
+          ],
+          top: 0.25,
+          chin: 0.58,
+        },
+      },
+    );
+    assert.ok(ink.every((row) => row.x >= 140 && row.x + row.width <= 940));
+    assert.ok(ink.some((row) => row.value === "FILM"));
+    assert.equal(
+      ink.some((row) => row.value === "my talking videos" && row.y > 1150),
+      t > 0.45,
+    );
+  }
+});

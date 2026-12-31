@@ -2,6 +2,7 @@
 import { isDepth, crownTracker } from "@/lib/depth-hooks";
 import {
   hasPortraitLayout,
+  isQuartet,
   motionName,
   placements,
   isPhotoStyle,
@@ -1205,11 +1206,13 @@ function MotionGallery({
             e.target.value = "";
           }}
         />
-        {category === "Templates" && from <= 6 && (
+        {category === "Templates" && from <= 9 && (
           <div className={css.photoHint}>
             {from === 0
               ? "Add a talking-head clip for behind-the-head type. Drop five photos on the first + in Flash Five, or tap each frame."
-              : "Drop photos onto the frames or tap + to choose. Photos are shared across photo layouts."}
+              : from === 6
+                ? "Drop four photos on +1 or choose each frame. Photos are shared across layouts."
+                : "Drop photos onto the frames or tap + to choose. Photos are shared across photo layouts."}
           </div>
         )}
         {error && <p role="alert">{error}</p>}
@@ -1288,7 +1291,7 @@ function MotionGallery({
                         >
                           {filled
                             ? null
-                            : animation === "Flash Five"
+                            : isQuartet(animation) || animation === "Flash Five"
                               ? "+" + (i + 1)
                               : "+"}
                         </button>

@@ -3,6 +3,18 @@ import type { Pen } from "./reel-art";
 import { prepareStarlet, type StarletFrame } from "./starlet";
 import { selection, canvasTypeface, prepareTypeface } from "./typefaces";
 
+const quartets = {
+  Daylight:
+    "A centered serif headline above four portraits rising in alternating order.",
+  Cutaway:
+    "Condensed capitals and an italic close over two pairs of side photos.",
+  Reverie:
+    "A fine italic opening and sculpted serif headline above staggered prints.",
+} as const;
+type Quartet = keyof typeof quartets;
+export function isQuartet(name: string): name is Quartet {
+  return Object.hasOwn(quartets, name);
+}
 export const photoStyles = {
   "Flash Five":
     "Five photos pop in one at a time around the speaker. Drop all five into the first frame or fill each spot.",
@@ -11,6 +23,7 @@ export const photoStyles = {
     "Bold type steps across the top as two portraits slide in at the lower corners.",
   Afterglow:
     "A centered serif title opens above two staggered photographs that rise into view.",
+  ...quartets,
   "Still Life": "A wide photograph opens beneath a serif headline.",
   "Contact Sheet": "Three photographs appear in sequence below the title.",
 } as const;
@@ -32,6 +45,24 @@ export const placements: Record<PhotoStyle, readonly Box[]> = {
   Afterglow: [
     [58, 1090, 279, 361],
     [742, 1260, 279, 361],
+  ],
+  Daylight: [
+    [54, 987, 251, 312],
+    [775, 987, 251, 312],
+    [54, 1321, 251, 312],
+    [775, 1321, 251, 312],
+  ],
+  Cutaway: [
+    [52, 1020, 262, 257],
+    [766, 1070, 262, 257],
+    [52, 1295, 262, 333],
+    [766, 1345, 262, 333],
+  ],
+  Reverie: [
+    [57, 963, 242, 305],
+    [787, 1045, 242, 305],
+    [84, 1291, 242, 305],
+    [760, 1373, 242, 305],
   ],
   "Still Life": [[215, 1390, 650, 352]],
   "Double Take": [
@@ -62,6 +93,7 @@ export async function decodePhotos(name: string, files?: (File | null)[]) {
   }
 }
 export function photoType(name: PhotoStyle) {
+  if (isQuartet(name)) return name;
   return name === "Double Take" || name === "Twin Frame"
     ? "Front Page"
     : "Silk & Ink";
@@ -84,8 +116,9 @@ export function drawPhotos(
     const img = frames[i];
     if (!img) return;
     const flash = name === "Flash Five";
-    const delay =
-      name === "Twin Frame"
+    const delay = isQuartet(name)
+      ? 0.37 + i * (name === "Cutaway" ? 0.12 : 0.18)
+      : name === "Twin Frame"
         ? 0.44 + i * 0.1
         : name === "Afterglow"
           ? 0.46 + i * 0.26
@@ -119,7 +152,9 @@ export function drawPhotos(
       c.restore();
       return;
     }
-    if (name === "Afterglow") y += 130 * (1 - p);
+    if (name === "Cutaway") x += (i % 2 ? 1 : -1) * 94 * (1 - p);
+    if (name === "Reverie") y += 53 * (1 - p);
+    if (name === "Afterglow" || name === "Daylight") y += 130 * (1 - p);
     if (name === "Double Take" || name === "Twin Frame")
       x += (i ? 1 : -1) * 110 * (1 - p);
     if (name === "Contact Sheet") y += 76 * (1 - p);
@@ -150,6 +185,7 @@ export function drawPhotos(
 }
 // Retain the original saved animation keys, including references in editing presets.
 const editions = {
+  "Step cut": "Solstice",
   "Photo fan": "Byline",
   "Split cover": "Dialogue",
   "Marker swipe": "Edition",
@@ -195,7 +231,7 @@ export const tiered = {
   "Grid shift":
     "A wide headline gives way to a descending staircase of smaller phrases.",
 } as const;
-type Layout = keyof typeof tiered | Edition;
+type Layout = keyof typeof tiered | Edition | Quartet;
 export function isTiered(name: string): name is Layout {
   return Object.hasOwn(tiered, name) || isEdition(name);
 }
@@ -206,6 +242,10 @@ export function hasPortraitLayout(name?: string) {
   );
 }
 const defaults = {
+  "Step cut": ["Prata 400", "Newsreader 500 italic", "Barlow 700"],
+  Daylight: ["Playfair Display 700", "EB Garamond 500 italic", "Work Sans 400"],
+  Cutaway: ["Oswald 600", "Instrument Serif 400 italic", "Figtree 600"],
+  Reverie: ["Cormorant Garamond 700", "Barlow 700", "Bodoni Moda 400 italic"],
   "Photo fan": ["ReelDisplay", "Instrument Serif 400 italic", "Figtree 600"],
   "Split cover": ["Barlow 700", "Newsreader 500 italic", "Work Sans 400"],
   "Marker swipe": [
@@ -286,6 +326,19 @@ type Composition = {
   lines: LineSpec[];
 };
 const compositions: Record<Edition, Composition> = {
+  "Step cut": {
+    above: 4,
+    top: 293,
+    lower: 0,
+    gap: 24,
+    motion: "lift",
+    lines: [
+      [-0.92, 54, 755, 2, 0, true],
+      [-0.35, 150, 846, 0, 0.16],
+      [0.2, 95, 795, 0, 0.3],
+      [0.88, 104, 795, 1, 0.42],
+    ],
+  },
   "Photo fan": {
     above: 4,
     top: 277,
@@ -588,7 +641,8 @@ export function drawTiered(
     words.slice(start, starts[i + 1]).join(" "),
   );
   const n = rows.length,
-    silk = style === "Silk & Ink";
+    silk =
+      style === "Silk & Ink" || style === "Daylight" || style === "Reverie";
   const lineIndexes =
     n === 4 ? [0, 1, 2, 3] : n === 3 ? [0, 1, 3] : n === 2 ? [1, 3] : [1];
   const selected = selection(font),
@@ -771,9 +825,11 @@ export function drawTiered(
       const lead = n >= 3 && i === 0;
       const role = lead ? 2 : i === n - 1 && n > 1 ? 1 : 0;
       const height = lead
-        ? silk
-          ? 47
-          : 68
+        ? style === "Reverie"
+          ? 80
+          : silk
+            ? 47
+            : 68
         : n === 1
           ? 210
           : n === 4
@@ -786,8 +842,13 @@ export function drawTiered(
         role,
         lead ? 780 : 870,
         height,
-        lead && silk ? 0.135 : -0.03,
-        lead && silk,
+        lead && silk && style !== "Reverie"
+          ? 0.135
+          : style === "Cutaway"
+            ? 0
+            : -0.03,
+        (lead && silk && style !== "Reverie") ||
+          (style === "Cutaway" && i === hero),
       );
     });
     const gap = silk ? 21 : 22;
@@ -799,7 +860,18 @@ export function drawTiered(
     c.scale(scale, scale);
     let top = -total / 2;
     for (const line of lines) {
-      const align = silk || n === 1 ? 0 : line.i % 2 === 0 ? -0.83 : 0.83;
+      const align =
+        n === 1
+          ? 0
+          : style === "Reverie"
+            ? line.i === 0
+              ? -0.56
+              : 0.48
+            : silk || style === "Cutaway"
+              ? 0
+              : line.i % 2 === 0
+                ? -0.83
+                : 0.83;
       const x = -line.width / 2 + align * (442 - line.width / 2);
       revealLine(
         line,

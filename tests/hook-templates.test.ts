@@ -12,9 +12,9 @@ import {
 } from "../lib/reel-art";
 import { templateNames, usesPhoto, isTemplate } from "../lib/hook-templates";
 test("saved edits accept every template and all original transitions", () => {
-  assert.equal(templateNames.length, 39);
+  assert.equal(templateNames.length, 42);
   assert.equal(basicMotions.length, 15);
-  assert.equal(new Set(animations).size, 54);
+  assert.equal(new Set(animations).size, 57);
   for (const animation of animations) {
     assert.equal(
       artSchema.parse({ ...initialArt, animation }).animation,
@@ -298,10 +298,13 @@ test("editorial hooks preserve phrasing and animate the type without decorative 
 });
 
 test("photo hooks stay together and preserve empty slots, timing and crop", () => {
-  assert.deepEqual(templateNames.slice(3, 8), [
+  assert.deepEqual(templateNames.slice(3, 11), [
     "Double Take",
     "Twin Frame",
     "Afterglow",
+    "Daylight",
+    "Cutaway",
+    "Reverie",
     "Still Life",
     "Contact Sheet",
   ]);
@@ -433,8 +436,8 @@ test("the depth mask follows a moving crown and clips both mastheads", () => {
 });
 
 import { motionName } from "../lib/tiered-hooks";
-test("editorial slots 12–17 stagger the title across two heights without decoration", () => {
-  const slots = templateNames.slice(11, 17);
+test("editorial slots 15–20 stagger the title across two heights without decoration", () => {
+  const slots = templateNames.slice(14, 20);
   assert.deepEqual(slots.map(motionName), [
     "Folio",
     "High Rise",
@@ -514,8 +517,14 @@ test("editorial slots 12–17 stagger the title across two heights without decor
   assert.equal(positions.size, 6);
 });
 
-test("low portrait pairs keep all title ink above both photos", () => {
-  for (const animation of ["Twin Frame", "Afterglow"] as const) {
+test("low portrait pairs keep all title ink above the photos", () => {
+  for (const animation of [
+    "Twin Frame",
+    "Afterglow",
+    "Daylight",
+    "Cutaway",
+    "Reverie",
+  ] as const) {
     const boxes: number[][] = [],
       words: string[] = [];
     let y = 0,
@@ -567,9 +576,21 @@ test("low portrait pairs keep all title ink above both photos", () => {
       1.6,
       0.28,
       0,
-      [img, img],
+      [img, img, img, img],
     );
     assert.equal(words.join(" "), starletSample.toLowerCase());
+    if (animation !== "Twin Frame" && animation !== "Afterglow") {
+      assert.equal(boxes.length, 4);
+      assert.ok(
+        boxes.every(
+          ([x, top, w, h], i) =>
+            top > 950 && top + h < 1920 && (i % 2 ? x > 720 : x + w < 350),
+        ),
+      );
+      for (const i of [0, 1])
+        assert.ok(boxes[i][1] + boxes[i][3] < boxes[i + 2][1]);
+      continue;
+    }
     assert.equal(boxes.length, 2);
     assert.ok(boxes.every(([, top]) => top > 1050));
     assert.ok(boxes[0][0] + boxes[0][2] < 350 && boxes[1][0] > 720);
@@ -590,9 +611,10 @@ test("editorial replacements leave the face clear and paint only type", () => {
     "Pen loop",
     "Soft focus",
     "New classic",
+    "Step cut",
   ] as const;
   const decoration = () => assert.fail("Unexpected ornament or repeated photo");
-  assert.equal(new Set(names.map(motionName)).size, 11);
+  assert.equal(new Set(names.map(motionName)).size, 12);
   for (const animation of names) {
     assert.notEqual(motionName(animation), animation);
     let y = 0,

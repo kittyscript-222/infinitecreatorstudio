@@ -1,6 +1,7 @@
 import { isDepth, depthStyles, drawCover, prepareCover } from "./depth-hooks";
 import {
   photoStyles,
+  isQuartet,
   photoType,
   drawPhotos,
   isPhotoStyle,
@@ -52,7 +53,8 @@ export const classic = {
   Afterthought: "A second thought appears as a handwritten postscript.",
   "Two levels": "A small upper line floats above a bold oversized baseline.",
   "Film titles": "Widely spaced credits dissolve into the main title.",
-  "Step cut": "Stacked strips reveal the words in sharp, rhythmic cuts.",
+  "Step cut":
+    "Small caps rise into a fine serif headline, then an italic phrase settles to the right.",
 } as const;
 export type Template = keyof typeof templates | keyof typeof classic;
 export const templateNames = Object.keys({
@@ -119,7 +121,8 @@ export function composeHook(
     if (text.trim())
       drawTiered(c, w, h, photoType(name), font, colors, text, time, {
         ...starlet,
-        titleAbove: name === "Twin Frame" || name === "Afterglow",
+        titleAbove:
+          isQuartet(name) || name === "Twin Frame" || name === "Afterglow",
         photoRow: name !== "Double Take",
       });
     return;
@@ -133,7 +136,7 @@ export function composeHook(
   const parts = hookPhrases(text);
   const n = parts.length;
   const trio = selection(font).length === 3;
-  const stacked = ["Headline pop", "Step cut"].includes(name);
+  const stacked = name === "Headline pop";
   const three = trio && n === 3;
   const words = text.trim().split(/\s+/),
     cut = words.length < 2 ? 0 : Math.ceil(words.length / 2);
@@ -360,24 +363,20 @@ export function composeHook(
   }
   switch (name) {
     case "Headline pop":
-    case "Step cut":
       parts.forEach((part, i) => {
-        const t =
-          name === "Step cut" ? Number(time >= i * 0.19) : ease(i * 0.17, 0.34);
+        const t = ease(i * 0.17, 0.34);
         const pos = i - (parts.length - 1) / 2;
         const x = i % 2 ? 60 : -60;
         const cy = pos * 135;
-        if (name === "Step cut")
-          box(-348, cy - 62, 696 * t, 124, i % 2 ? accent : paper);
         const big = /^\d+[.!?]?$/.test(part);
         phrase(i)(
           part,
           x,
           cy + 55 * (1 - t),
           (big ? 174 : 129) * (t + 0.12 * Math.sin(t * pi)),
-          name === "Step cut" ? 540 : 614,
+          614,
           i === 1 && !big ? alt : font,
-          name === "Step cut" ? (i % 2 ? paper : ink) : i % 2 ? accent : ink,
+          i % 2 ? accent : ink,
           t,
         );
       });

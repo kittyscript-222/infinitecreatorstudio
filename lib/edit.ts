@@ -73,6 +73,7 @@ export const defaults: Settings = {
   limit: 60,
 };
 export type Job = {
+  cues?: import("./auto-cues").Cues;
   art?: import("./reel-art").Art;
   cover?: boolean;
   scriptless?: boolean;

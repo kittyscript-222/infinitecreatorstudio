@@ -181,6 +181,7 @@ export async function homeFlow(
         );
       }, clip.toString("base64"));
     await p.waitForURL("**/reels#quick-cut");
+    await p.getByRole("button", { name: "Advanced editing" }).click();
     await p
       .locator(".cut-drop")
       .getByText(/Replace footage/)
@@ -363,6 +364,7 @@ export async function homeFlow(
     await p
       .getByText("Opened the device copy from", { exact: false })
       .waitFor({ timeout: 20000 });
+    await p.getByRole("button", { name: "Advanced editing" }).click();
     await p
       .locator(".cut-drop")
       .getByText(/Replace footage/)

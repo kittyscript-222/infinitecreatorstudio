@@ -280,6 +280,7 @@ async function edit(
           configurable: true,
           value: { availability: () => new Promise(() => {}) },
         }); true`);
+    await page.getByRole("button", { name: "Advanced editing" }).click();
     const brief = page.getByLabel("Editing brief (optional)");
     let sceneRequests = 0;
     await page.route(origin + "/api/reels/scenes", async (route) => {
@@ -688,6 +689,7 @@ async function edit(
       .click();
     await picker.locator("summary small").waitFor({ state: "detached" });
     await picker.locator("summary").click();
+    await page.getByRole("button", { name: "Advanced editing" }).click();
     await click("Open saved cut");
     await page.getByText("Opened the device copy").waitFor();
     assert.equal(await brief.inputValue(), "Focus on red and blue");
@@ -700,6 +702,7 @@ async function edit(
       "fit",
     );
     await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Advanced editing" }).click();
     await page.getByText("Project backup", { exact: true }).click();
     const inputBackup = page.locator('input[accept=".icsreel"]');
     await inputBackup.setInputFiles(backup);
@@ -821,6 +824,7 @@ async function main() {
   const ids: string[] = [];
   try {
     for (const name of [
+      "public",
       ".next",
       "node_modules",
       "next.config.mjs",

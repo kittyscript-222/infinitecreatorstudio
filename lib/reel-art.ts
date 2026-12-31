@@ -43,6 +43,7 @@ export const sectionSchema = z.object({
 });
 export type Section = z.infer<typeof sectionSchema>;
 export const artSchema = z.object({
+  automatic: z.boolean().optional(),
   color: z.enum(palettesKeys()),
   animation: z.enum(animations),
   hook: z.string().max(90),
@@ -73,7 +74,15 @@ export function title(
   if (!text.trim()) return;
   const p = Math.max(
       0,
-      Math.min(time / (art.animation === "Typewriter" ? 0.95 : 0.48), 1),
+      Math.min(
+        time /
+          (art.automatic && art.animation === "Fade"
+            ? 0.2
+            : art.animation === "Typewriter"
+              ? 0.95
+              : 0.48),
+        1,
+      ),
     ),
     e = 1 - (1 - p) ** 3;
   const [ink, paper] = palettes[art.color];

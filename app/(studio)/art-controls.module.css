@@ -422,3 +422,71 @@
     gap: 10px;
   }
 }
+.panel .title {
+  margin: 0;
+  font-size: clamp(23px, 3.3cqw, 34px);
+  line-height: 1.13;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.panel .explain {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #606b7c;
+  margin: 0;
+  max-width: 38ch;
+}
+.panel .actions {
+  flex-wrap: wrap;
+  margin: 8px 0 16px;
+  padding: 0;
+  border: none;
+}
+.custom {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.root button.more,
+.workspace button.more {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  font-size: 15px;
+  letter-spacing: 0;
+  color: #202a39;
+  background: white;
+  border: 1px solid #dce1e9;
+  border-radius: 13px;
+  padding: 14px 18px;
+  box-shadow: none;
+}
+.workspace button.more {
+  padding: 12px 0 0;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid #e1e6ee;
+}
+.more span {
+  font-size: 20px;
+  color: #3e5cc8;
+}
+.workspace:has(.custom[style*="grid"]) .viewer {
+  align-items: start;
+}
+.workspace .portrait {
+  position: sticky;
+  top: 24px;
+}
+@container (max-width:640px) {
+  .panel .actions {
+    margin: 2px 0;
+  }
+  .panel .explain {
+    font-size: 13px;
+  }
+  .panel .actions button {
+    padding: 8px 10px;
+  }
+}

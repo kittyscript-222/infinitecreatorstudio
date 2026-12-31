@@ -1,3 +1,4 @@
+import { direction } from "./auto-direction";
 import { palettes, title, locate, paintSection } from "./reel-art";
 import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
 import { cutCheck, sceneReview, readableInk } from "./cut-check";
@@ -134,7 +135,24 @@ function naturalCaptions(
     const cue = cues[index];
     if (!cue || time < cue.start) return;
     c.save();
-    c.font = font;
+    const turn =
+      job.art?.automatic &&
+      !job.art.sections.length &&
+      cue.start > 3 &&
+      (cue.lines.some((line) =>
+        line.split(/\s+/).some((w) => job.cues?.accents.includes(w)),
+      ) ||
+        /^(?:first|finally|instead|remember|step|before|after|why|imagine|[0-9])/i.test(
+          cue.lines[0],
+        ));
+    c.font = turn
+      ? canvasTypeface(
+          fonts === "Barlow 700" ? "Fraunces 500 italic" : fonts,
+          fontSize,
+          font,
+          2,
+        )
+      : font;
     c.lineJoin = "round";
     c.textAlign = alignment === "left" ? "left" : "center";
     c.textBaseline = "alphabetic";
@@ -341,9 +359,20 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const { clips, sound, captions: words, duration } = timeline(job, pcm);
   const settings = job.settings;
   if (settings.roomReduction) quietRoom(sound, rate);
+  const auto =
+    job.art?.automatic && !job.art.sections.length
+      ? direction(
+          words,
+          sound,
+          rate,
+          duration,
+          clips.map((c) => c.at),
+          job.cues,
+        )
+      : undefined;
   const emphases =
     settings.editorial && job.punch && !settings.fit
-      ? deliveryBeats(words, sound, rate)
+      ? (auto?.beats ?? deliveryBeats(words, sound, rate))
       : [];
   if (settings.voiceBalance) balanceVoice(sound);
   if (settings.accents) sceneAccents(sound, clips, words, rate);
@@ -385,6 +414,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     postMessage({ srt: subtitles, duration });
     return;
   }
+  if (auto && job.draft.style.fonts === "Barlow 700" && words.length)
+    await prepareTypeface("Fraunces 500 italic").catch(() => undefined);
   await prepareTypeface(job.draft.style.fonts).catch(() => {
     throw new UserError("Could not load the selected font. Please retry.");
   });
@@ -462,7 +493,11 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     audioIndex = 0;
   const clean =
     settings.editorial && !settings.highlight && words.length
-      ? naturalCaptions(c, job, words)
+      ? naturalCaptions(
+          c,
+          job,
+          auto?.hook && !job.art?.hook.trim() ? words.slice(auto.count) : words,
+        )
       : undefined;
   const groups = highlightGroups(words);
   let priorSource = -1,
@@ -540,13 +575,16 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       const image = result.canvas,
         t = frame / fps;
       const close =
-        job.punch && !settings.fit && (clip.beat === 1 || clip.beat === 3);
+        !auto &&
+        job.punch &&
+        !settings.fit &&
+        (clip.beat === 1 || clip.beat === 3);
       const move = moves[clipIndex],
         span = move.to - move.from;
       stillness += (calm - stillness) * Math.min(1, 6 / fps);
       const zoom = !close
         ? 1 +
-          (clip.source === 0
+          (auto || clip.source === 0
             ? stillness * emphasisAt(emphases, move.from, move.to, t)
             : 0)
         : !settings.editorial
@@ -692,6 +730,37 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       }
       const b = script[clip.beat];
       const portion = (t - clip.at) / (clip.until - clip.at);
+      const intro = job.art?.hook.trim() || (clean ? auto?.hook : "") || "";
+      const opening =
+        auto &&
+        intro &&
+        t < (job.art?.hook.trim() ? Math.min(3, duration) : auto.hold);
+      if (
+        auto &&
+        job.art &&
+        auto.accent !== undefined &&
+        t >= auto.accent &&
+        t < auto.accent + 1.45 &&
+        !opening
+      ) {
+        const p = (t - auto.accent) / 1.45;
+        c.save();
+        c.globalAlpha = Math.min(1, p * 8, (1 - p) * 5);
+        c.fillStyle = palettes[job.art.color][2];
+        const y =
+          settings.captionZone === "upper"
+            ? 0.24
+            : settings.captionZone === "middle"
+              ? 0.59
+              : 0.79;
+        c.fillRect(
+          fw * 0.36,
+          fh * y,
+          fw * 0.28 * Math.min(1, p * 4),
+          fw * 0.005,
+        );
+        c.restore();
+      }
       if (clean) clean(t);
       else
         captions(
@@ -710,14 +779,18 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
             ),
           ),
         );
-      if (job.art && !board.length && t < Math.min(3, duration))
+      if (
+        job.art &&
+        !board.length &&
+        (auto ? opening : t < Math.min(3, duration))
+      )
         title(
           c,
           fw,
           fh,
           job.draft.style.fonts,
           job.art,
-          job.art.hook,
+          intro,
           t,
           settings.captionZone === "upper" ? 0.68 : 0.28,
         );

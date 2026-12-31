@@ -239,3 +239,55 @@ test("both new portrait hooks reveal the upper title before the middle tier", ()
     assert.ok(positions.some((y) => y > 950 && y < 1350));
   }
 });
+
+test("editorial hooks preserve phrasing and animate the type without decorative plates", () => {
+  for (const animation of ["Silk & Ink", "Front Page"] as const) {
+    const lines: string[] = [];
+    const ctx = new Proxy(
+      {
+        measureText() {
+          return {
+            width: 440,
+            actualBoundingBoxLeft: 4,
+            actualBoundingBoxRight: 440,
+            actualBoundingBoxAscent: 151,
+            actualBoundingBoxDescent: 25,
+          };
+        },
+        fillText(s: string) {
+          lines.push(s.toLowerCase());
+        },
+        fillRect() {
+          assert.fail("Unexpected title plate");
+        },
+        scale(x: number, y: number) {
+          assert.equal(x, y);
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    const paint = (text: string, t: number) =>
+      title(
+        ctx,
+        1080,
+        1920,
+        "Barlow 700",
+        { ...initialArt, animation },
+        text,
+        t,
+        0.28,
+      );
+    paint(starletSample, 0.4);
+    assert.deepEqual(lines, ["here’s how", "i film"]);
+    lines.length = 0;
+    paint(starletSample, 1.55);
+    assert.deepEqual(lines, ["here’s how", "i film", "my talking", "videos"]);
+    lines.length = 0;
+    paint("How I saved 30 days of work", 1.6);
+    assert.ok(lines.some((line) => line.includes("30 days")));
+  }
+});

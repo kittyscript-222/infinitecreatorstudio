@@ -1,12 +1,12 @@
 import type { Pen } from "./reel-art";
-import type { StarletFrame } from "./starlet";
+import { prepareStarlet, type StarletFrame } from "./starlet";
 import { selection, canvasTypeface, prepareTypeface } from "./typefaces";
 
 export const tiered = {
   "Silk & Ink":
-    "A serif headline unfolds between fine rules. A handwritten finish sweeps in below.",
+    "A fine byline opens into a high-contrast serif title and a sweeping italic close.",
   "Front Page":
-    "Condensed capitals slide into place. A highlight opens across the second headline.",
+    "Tight sans lettering and an oversized italic phrase cut in on alternating edges.",
 } as const;
 type Layout = keyof typeof tiered;
 export function isTiered(name: string): name is Layout {
@@ -16,42 +16,61 @@ export function hasPortraitLayout(name?: string) {
   return name === "Starlet" || (!!name && isTiered(name));
 }
 const defaults = {
-  "Silk & Ink": [
-    "Cormorant Garamond 700",
-    "Damion 400",
-    "Instrument Serif 400 italic",
-  ],
-  "Front Page": [
-    "League Gothic 400",
-    "Newsreader 500 italic",
-    "IBM Plex Mono 400",
-  ],
+  "Silk & Ink": ["ReelDisplay", "Instrument Serif 400 italic", "Work Sans 400"],
+  "Front Page": ["Barlow 700", "Newsreader 500 italic", "Figtree 600"],
 };
 export function prepareTiered(name: Layout) {
-  return Promise.all(defaults[name].map(prepareTypeface));
+  return Promise.all(
+    defaults[name].map((face) =>
+      face === "ReelDisplay" ? prepareStarlet() : prepareTypeface(face),
+    ),
+  );
 }
 
-// Short hooks get fewer rows, with no repeated words or extra copy.
+// Choose breaks at phrase boundaries. Prefer keeping connectors and
+// measurements together when the title length permits.
 function groups(words: string[]) {
   const n = words.length;
-  if (n <= 4) return words.map((_, i) => i);
-  const mid = Math.ceil(n * 0.46);
-  const starts = [
-    0,
-    Math.max(1, Math.round(mid * 0.32)),
-    mid,
-    mid + Math.ceil((n - mid) / 2),
-  ];
-  return starts.filter(
-    (i) =>
-      !i ||
-      !(
-        /\d$/.test(words[i - 1]) &&
-        /^(%|days?|years?|months?|hours?|minutes?|seconds?|million|thousand|kg|miles?)$/i.test(
-          words[i],
-        )
-      ),
+  const breaks = words
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        !i ||
+        !(
+          /\d$/.test(words[i - 1]) &&
+          /^(%|days?|years?|months?|hours?|minutes?|seconds?|million|thousand|kg|miles?)$/i.test(
+            words[i],
+          )
+        ),
+    );
+  if (breaks.length <= 4) return breaks;
+  const cost = (i: number, target: number) => {
+    const prev = words[i - 1];
+    return (
+      Math.abs(i - target) +
+      (/^(the|an?|your|and|of|in|on|my|to|for|i|we|you|our|with|by|is|be|at|can|it|i['’]m)$/i.test(
+        prev,
+      )
+        ? 1.7
+        : 0) -
+      (/[.,!?]$/.test(prev) ? 0.8 : 0)
+    );
+  };
+  function best(options: number[], fraction: number) {
+    return options.reduce((a, b) =>
+      cost(a, n * fraction) <= cost(b, n * fraction) ? a : b,
+    );
+  }
+  const mid = best(breaks.slice(2, -1), 0.52);
+  const first = best(
+    breaks.filter((i) => i > 0 && i < mid),
+    0.23,
   );
+  const last = best(
+    breaks.filter((i) => i > mid),
+    0.81,
+  );
+  return [0, first, mid, last];
 }
 export function drawTiered(
   c: Pen,
@@ -75,161 +94,198 @@ export function drawTiered(
     silk = style === "Silk & Ink";
   const selected = selection(font),
     faces = selected.length === 3 ? selected : defaults[style];
-  const [ink, paper, accent] = colors;
-  const rate = Math.min(1, span / 2.35);
+  const [ink, , accent] = colors;
+  const rate = Math.min(1, span / 2.2);
   const unit = Math.min(w / 1080, h / 1920);
-  const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
-  const phase = (i: number) =>
-    ease(
-      (t - Math.min(span * 0.59, frame.ticks?.[starts[i]] ?? i * 0.29 * rate)) /
-        (0.42 * rate),
-    );
+  const ease = (p: number) => 1 - (1 - Math.min(1, Math.max(0, p))) ** 4;
+  const hero = n >= 3 ? 1 : 0,
+    lower = hero + 1;
+  function elapsed(i: number) {
+    const beats = silk ? [0, 0.17, 0.59, 0.79] : [0, 0.13, 0.52, 0.68];
+    const cue = frame.ticks?.[starts[i]];
+    return (t - Math.min(span * 0.56, cue ?? beats[i] * rate)) / rate;
+  }
   c.save();
   c.translate(w / 2, (h - 1920 * unit) / 2);
   c.scale(unit, unit);
-  c.globalAlpha *= ease((span - t) / 0.22);
-  const middle = Math.max(1115, Math.min(1225, (frame.chin ?? 0) * 1920 + 180));
-  const upper = frame.high ? 220 : 303;
-  const squeeze = frame.high ? 0.73 : 1;
-  function rule(x: number, y: number, length: number, p: number) {
-    c.save();
-    c.fillStyle = accent;
-    c.globalAlpha *= p;
-    c.fillRect(x, y, length * p, 4);
-    c.restore();
-  }
-  function row(
+  c.globalAlpha *= ease((span - t) / 0.26);
+  const upper = frame.high ? 212 : 303;
+  const middle = Math.min(1240, Math.max(1110, (frame.chin ?? 0) * 1920 + 191));
+
+  // Fit the actual ink box, including italic overhangs. A uniform scale
+  // preserves the type designer's proportions at every title length.
+  function setLine(
     i: number,
     role: number,
+    maxWidth: number,
+    maxHeight: number,
+    spacing: number,
+    cap = false,
+  ) {
+    const slot =
+      selected.length !== 3
+        ? role
+        : n === 1
+          ? t / rate < 0.55
+            ? 2
+            : t / rate < 0.86
+              ? 1
+              : 0
+          : n === 2 && i === 0 && t / rate < 0.62
+            ? 2
+            : role;
+    const value = cap ? rows[i].toUpperCase() : rows[i];
+    const size = 240;
+    const face = faces[slot];
+    const css = canvasTypeface(face, size, "400 240px ReelDisplay, serif");
+    c.font = css;
+    const track =
+      (selected.length === 3
+        ? Math.max(-0.024, Math.min(0.09, spacing))
+        : spacing) * size;
+    c.letterSpacing = track + "px";
+    c.textAlign = "left";
+    c.textBaseline = "alphabetic";
+    const m = c.measureText(value);
+    const left = m.actualBoundingBoxLeft ?? 0,
+      right = m.actualBoundingBoxRight ?? m.width;
+    const ascent = m.actualBoundingBoxAscent ?? 175,
+      descent = m.actualBoundingBoxDescent ?? 45;
+    const width = Math.max(1, left + right),
+      height = Math.max(1, ascent + descent);
+    const scale = Math.min(maxWidth / width, maxHeight / height, 1.45);
+    return {
+      value,
+      css,
+      track,
+      scale,
+      width: width * scale,
+      height: height * scale,
+      x: left,
+      y: ascent,
+      i,
+    };
+  }
+  type Run = ReturnType<typeof setLine>;
+  function revealLine(
+    r: Run,
     x: number,
     y: number,
-    size: number,
-    width: number,
-    cap = false,
-    tracking = 0,
-    angle = 0,
-    plate = false,
+    color: string,
+    side: number,
+    slant = false,
   ) {
-    const p = phase(i);
-    if (!p) return;
-    const value = cap ? rows[i].toUpperCase() : rows[i];
-    // Cycle through the whole type trio even on a single word.
-    const slot =
-      n === 1
-        ? t / rate < 0.55
-          ? 2
-          : t / rate < 0.86
-            ? 1
-            : 0
-        : n === 2 && i === 0 && t / rate < 0.62
-          ? 2
-          : role;
+    const time = elapsed(r.i);
+    if (time < 0) return;
+    const p = ease(time / (silk ? 0.57 : 0.32));
     c.save();
     c.translate(x, y);
-    c.rotate(angle);
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.letterSpacing = tracking + "px";
-    c.font = canvasTypeface(
-      faces[slot],
-      size,
-      "bold " + size + "px sans-serif",
-    );
-    const m = c.measureText(value),
-      scale = Math.min(1, width / Math.max(1, m.width));
-    const length = m.width * scale;
-    c.globalAlpha *= p;
-    if (plate) {
-      c.rotate(-0.035);
-      c.beginPath();
-      c.rect(-length / 2 - 29, -size * 0.55, (length + 58) * p, size * 1.1);
-      c.clip();
-      c.fillStyle = accent;
-      c.fillRect(-length / 2 - 29, -size * 0.55, length + 58, size * 1.1);
-    } else if (silk) {
-      c.beginPath();
-      c.rect(
-        -width * 0.58,
-        -size * 0.85,
-        width * 1.16 * (role === 1 ? p : 1),
-        size * 1.7,
-      );
-      c.clip();
-      c.translate(0, (1 - p) * size * 0.68);
-    } else c.translate((i % 2 ? 1 : -1) * (1 - p) * 210, 0);
-    c.scale(scale, Math.max(0.5, scale));
-    c.fillStyle = plate ? paper : role === 1 ? accent : ink;
-    if (!plate) {
-      c.shadowColor = ink === "#201d1b" ? "#ffffffd9" : "#130f19b0";
-      c.shadowBlur = unit * 15;
-      c.shadowOffsetY = unit * 5;
+    // Fixed crop, moving type. The right-aligned lines enter from the opposite side.
+    c.beginPath();
+    c.rect(-24, -20, r.width + 48, r.height + 40);
+    c.clip();
+    c.globalAlpha *= ease(time / (silk ? 0.29 : 0.14));
+    if (silk) {
+      c.translate(0, (1 - p) * (r.height * 0.76 + 18));
+      if (slant) {
+        c.translate((1 - p) * -72, 0);
+        c.rotate(-0.032 * (1 - p));
+      }
+    } else {
+      c.translate(side * (1 - p) * Math.min(125, r.width * 0.29), (1 - p) * 20);
+      c.translate(r.width / 2, r.height / 2);
+      c.scale(1 + 0.065 * (1 - p), 1 + 0.065 * (1 - p));
+      c.translate(-r.width / 2, -r.height / 2);
     }
-    c.fillText(value, 0, 0);
+    c.scale(r.scale, r.scale);
+    c.font = r.css;
+    c.letterSpacing = r.track + "px";
+    c.textAlign = "left";
+    c.textBaseline = "alphabetic";
+    c.fillStyle = color;
+    c.shadowBlur = unit * 15;
+    c.shadowOffsetY = unit * 4;
+    c.shadowColor = ink === "#201d1b" ? "#ffffffad" : "#110d1599";
+    c.fillText(r.value, r.x, r.y);
     c.restore();
   }
-  const intro = n >= 3,
-    hero = intro ? 1 : 0;
-  const lower = hero + 1;
-  c.save();
-  c.translate(0, upper);
-  c.scale(1, squeeze);
-  if (silk) {
-    if (intro) row(0, 2, 0, -126, 105, 570);
-    rule(-390, -66, 780, phase(hero));
-    row(hero, 0, 0, 54, 192, 828, true, -5);
-    rule(390, 162, -780, phase(hero));
-  } else {
-    if (intro) {
-      rule(-390, -112, 80, phase(0));
-      row(0, 2, -12, -112, 64, 548, true, 7);
-    }
-    row(hero, 0, -32, 42, 238, 785, true, -2);
-    rule(384, 154, -260, phase(hero));
-  }
-  c.restore();
-  if (n > lower && phase(lower) > 0) {
-    const pair = n === 4;
+  function spread(top: boolean) {
+    const a = top ? 0 : lower;
+    if (a >= n || elapsed(a) < 0) return;
+    const pair = top ? hero === 1 : n === 4;
+    const center = top ? upper : middle;
+    const compact = top && frame.high ? 0.71 : 1;
+    c.save();
+    c.translate(0, center);
+    c.scale(compact, compact);
     if (silk) {
-      row(
-        lower,
-        pair ? 0 : 1,
-        pair ? -55 : 0,
-        middle - (pair ? 65 : 0),
-        pair ? 147 : 171,
-        715,
-        pair,
+      const lead = top && pair;
+      const first = setLine(
+        a,
+        lead ? 2 : pair || top ? 0 : 1,
+        lead ? 600 : 816,
+        lead ? 43 : pair ? 143 : 203,
+        lead ? 0.18 : -0.034,
+        lead,
       );
-      if (pair) row(3, 1, 90, middle + 77, 161, 665, false, 0, -0.104);
-      const p = phase(n - 1);
-      c.save();
-      c.translate(pair ? 90 : 0, middle + (pair ? 165 : 97));
-      c.rotate(-0.08);
-      c.beginPath();
-      c.rect(-294, -56, 590 * p, 105);
-      c.clip();
-      c.beginPath();
-      c.moveTo(-279, 12);
-      c.quadraticCurveTo(-65, -33, 267, 0);
-      c.quadraticCurveTo(16, -9, -157, 26);
-      c.lineWidth = 5;
-      c.strokeStyle = accent;
-      c.stroke();
-      c.restore();
+      const second = pair
+        ? setLine(
+            a + 1,
+            top ? 0 : 1,
+            top ? 848 : 727,
+            top ? 200 : 159,
+            top ? -0.034 : -0.044,
+          )
+        : undefined;
+      const gap = lead ? 31 : 12;
+      const height = first.height + (second ? second.height + gap : 0);
+      const offset = top || !second ? 0 : Math.min(65, (826 - first.width) / 2);
+      revealLine(first, -first.width / 2 - offset, -height / 2, ink, -1);
+      if (second) {
+        const drift = top ? 0 : Math.min(88, (829 - second.width) / 2);
+        revealLine(
+          second,
+          -second.width / 2 + drift,
+          height / 2 - second.height,
+          top ? ink : accent,
+          1,
+          !top,
+        );
+      }
     } else {
-      row(
-        lower,
-        pair ? 0 : 1,
-        24,
-        middle - (pair ? 76 : 0),
-        pair ? 173 : 125,
-        734,
-        pair,
-        0,
-        0,
-        true,
+      const first = setLine(
+        a,
+        top ? (pair ? 2 : 0) : 1,
+        top ? 690 : 745,
+        top && pair ? 88 : pair ? 123 : 192,
+        top && pair ? -0.038 : -0.041,
       );
-      if (pair) row(3, 1, 68, middle + 96, 138, 694, false, 0, -0.04);
+      const second = pair
+        ? setLine(a + 1, 0, 810, top ? 184 : 163, -0.048)
+        : undefined;
+      const gap = top ? 17 : 11;
+      const height = first.height + (second ? gap + second.height : 0);
+      const width = Math.max(first.width, second?.width ?? 0);
+      const edge = Math.min(412, width / 2 + 95);
+      revealLine(
+        first,
+        top ? -edge : edge - first.width,
+        -height / 2,
+        top ? ink : accent,
+        top ? -1 : 1,
+      );
+      if (second)
+        revealLine(
+          second,
+          top ? edge - second.width : -edge,
+          height / 2 - second.height,
+          ink,
+          top ? 1 : -1,
+        );
     }
+    c.restore();
   }
+  spread(true);
+  spread(false);
   c.restore();
 }

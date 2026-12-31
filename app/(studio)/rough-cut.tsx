@@ -1,8 +1,9 @@
 "use client";
+import layout from "./art-controls.module.css";
 import Storyboard from "./storyboard";
 import { artKey, initialArt, type Art, palettes } from "@/lib/reel-art";
 import { ArtControls, HookCanvas } from "./art-controls";
-import { FontPresets, TypeSample, type FontControls } from "./font-presets";
+import { TypeSample, type FontControls } from "./font-presets";
 import fontCss from "./font-presets.module.css";
 import { reportFailure } from "@/lib/failures";
 import { useEffect, useRef, useState, useReducer } from "react";
@@ -48,6 +49,7 @@ import { openBackup, packReel } from "@/lib/reel-backup";
 import { encode } from "@/lib/reel";
 
 export default function RoughCut({
+  setup,
   account,
   quick = false,
   draft,
@@ -63,6 +65,7 @@ export default function RoughCut({
 }: {
   account?: string;
   quick?: boolean;
+  setup?: import("react").ReactNode;
   draftDirty: boolean;
   userId: string;
   reelId: string;
@@ -85,12 +88,15 @@ export default function RoughCut({
   const controls = useRef<FinishControls>(null);
   const gallery = useRef<HTMLDivElement>(null);
   const [version, bump] = useState(0);
+  const stylePanel = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const reveal = useRef(false);
   useEffect(() => {
     if (reveal.current && toolbar.current && sources.length) {
       reveal.current = false;
-      (gallery.current ?? toolbar.current).scrollIntoView({ block: "start" });
+      (gallery.current ?? stylePanel.current ?? toolbar.current).scrollIntoView(
+        { block: "start" },
+      );
     }
   }, [sources]);
   useEffect(() => {
@@ -714,83 +720,187 @@ export default function RoughCut({
           if (files.length) void arrange(files);
         }}
       />
-      <button
-        type="button"
-        className={
-          "cut-drop" + (drag ? " over" : "") + (shot ? " " + css.compact : "")
-        }
-        aria-disabled={busy}
-        onClick={() => {
-          if (!busy) input.current?.click();
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!busy) highlight(true);
-        }}
-        onDragLeave={() => highlight(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          highlight(false);
-          void arrange(Array.from(e.dataTransfer.files));
-        }}
-      >
-        <Upload size={22} />
-        <strong>
-          {sources.length
-            ? "Replace footage"
-            : "Drop videos here or choose files"}
-        </strong>
-        {!shot && (
-          <small>Up to 10 clips · Automatic rough cut · On this device</small>
-        )}
-      </button>
-      {quick && !shot && (
-        <div className={fontCss.empty}>
-          <div className={fontCss.blank}>
-            <TypeSample {...fontControls} />
+      {quick ? (
+        <>
+          <div
+            className={layout.area}
+            ref={stylePanel}
+            data-drag={drag}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!busy) highlight(true);
+            }}
+            onDragLeave={(e) => {
+              if (!(
+                e.relatedTarget instanceof Node &&
+                e.currentTarget.contains(e.relatedTarget)
+              ))
+                highlight(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              highlight(false);
+              if (!busy) void arrange(Array.from(e.dataTransfer.files));
+            }}
+          >
+            <ArtControls
+              {...fontControls}
+              changeArt={changeArt}
+              clip={clip?.url}
+              start={shot?.start ?? 0}
+              focus={focus}
+              onPreview={
+                shot && !stale
+                  ? () => controls.current?.open("preview")
+                  : undefined
+              }
+              upload={
+                <button
+                  type="button"
+                  className={layout.upload}
+                  aria-disabled={busy}
+                  onClick={() => {
+                    if (!busy) input.current?.click();
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!busy) highlight(true);
+                  }}
+                  onDragLeave={() => highlight(false)}
+                  onDrop={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    highlight(false);
+                    void arrange(Array.from(e.dataTransfer.files));
+                  }}
+                >
+                  <Upload size={16} />
+                  <strong>
+                    {sources.length ? "Replace footage" : "Add video"}
+                  </strong>
+                </button>
+              }
+            />
           </div>
-          <FontPresets {...fontControls} />
-        </div>
-      )}
-      {quick && <ArtControls {...fontControls} changeArt={changeArt} />}
-      {quick && (
-        <Storyboard
-          {...fontControls}
-          changeArt={changeArt}
-          seconds={duration || draft.duration}
-          brief={brief}
-          transcript={() =>
-            finish.current?.words
-              .filter((w) => w.decision !== "cut")
-              .map((w) => w.word)
-              .join(" ") ?? ""
-          }
-        />
-      )}
-      <div className="camera-capture">
-        <input
-          hidden
-          ref={camera}
-          type="file"
-          capture="user"
-          accept="video/*"
-          aria-label="Record footage"
-          disabled={busy}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void arrange([file]);
-          }}
-        />
-        <button
-          className="secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => camera.current?.click()}
-        >
-          {sources.length ? "Replace with a new recording" : "Record a video"}
-        </button>
-      </div>
+          <details className={layout.drawer}>
+            <summary>
+              Storyboard{" "}
+              <small>
+                {art.sections.length
+                  ? art.sections.length + " sections"
+                  : "Images, timing & motion graphics"}
+              </small>
+            </summary>
+            {quick && (
+              <Storyboard
+                {...fontControls}
+                changeArt={changeArt}
+                seconds={duration || draft.duration}
+                brief={brief}
+                transcript={() =>
+                  finish.current?.words
+                    .filter((w) => w.decision !== "cut")
+                    .map((w) => w.word)
+                    .join(" ") ?? ""
+                }
+              />
+            )}
+          </details>
+          <div className={layout.options}>
+            {setup}{" "}
+            <div className="camera-capture">
+              <input
+                hidden
+                ref={camera}
+                type="file"
+                capture="user"
+                accept="video/*"
+                aria-label="Record footage"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void arrange([file]);
+                }}
+              />
+              <button
+                className="secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => camera.current?.click()}
+              >
+                {sources.length
+                  ? "Replace with a new recording"
+                  : "Record a video"}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {" "}
+          <button
+            type="button"
+            className={
+              "cut-drop" +
+              (drag ? " over" : "") +
+              (shot ? " " + css.compact : "")
+            }
+            aria-disabled={busy}
+            onClick={() => {
+              if (!busy) input.current?.click();
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!busy) highlight(true);
+            }}
+            onDragLeave={() => highlight(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              highlight(false);
+              void arrange(Array.from(e.dataTransfer.files));
+            }}
+          >
+            <Upload size={22} />
+            <strong>
+              {sources.length
+                ? "Replace footage"
+                : "Drop videos here or choose files"}
+            </strong>
+            {!shot && (
+              <small>
+                Up to 10 clips · Automatic rough cut · On this device
+              </small>
+            )}
+          </button>
+          <div className="camera-capture">
+            <input
+              hidden
+              ref={camera}
+              type="file"
+              capture="user"
+              accept="video/*"
+              aria-label="Record footage"
+              disabled={busy}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void arrange([file]);
+              }}
+            />
+            <button
+              className="secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => camera.current?.click()}
+            >
+              {sources.length
+                ? "Replace with a new recording"
+                : "Record a video"}
+            </button>
+          </div>
+        </>
+      )}{" "}
       {(exists || changedElsewhere || shot) && (
         <div className="device-copy">
           <div className="actions-inline">
@@ -1157,8 +1267,6 @@ export default function RoughCut({
                   {clip.name}
                 </p>
               )}
-
-              {quick && <FontPresets {...fontControls} />}
             </div>
             {quick && (
               <details>

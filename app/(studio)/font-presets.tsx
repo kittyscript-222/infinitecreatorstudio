@@ -15,14 +15,14 @@ export type FontControls = {
   sample: string;
   edit: (text: string) => void;
 };
-const options: Name[] = [
+export const options: Name[] = [
   "Barlow 700",
   ...typefaces.filter(
     (name) => name !== "Barlow 700" && selection(name).length > 0,
   ),
 ];
-const basics: Name[] = ["Sans", "Serif", "Mono"];
-function style(name: Name, role: 0 | 1 | 2) {
+export const basics: Name[] = ["Sans", "Serif", "Mono"];
+export function style(name: Name, role: 0 | 1 | 2) {
   return (
     previewStyle(name, role) ?? {
       fontFamily:

@@ -1,4 +1,13 @@
 "use client";
+import {
+  Check,
+  RotateCcw,
+  Play,
+  ChevronRight,
+  ChevronLeft,
+} from "lucide-react";
+import { options, basics, style, type FontControls } from "./font-presets";
+import { trios, selection } from "@/lib/typefaces";
 import { useEffect, useRef, useState } from "react";
 import { animations, palettes, title, type Art } from "@/lib/reel-art";
 import { prepareTypeface } from "@/lib/typefaces";
@@ -10,86 +19,341 @@ export type ArtProps = {
   disabled: boolean;
   value: string;
 };
-export function ArtControls({ art, changeArt, disabled, value }: ArtProps) {
+
+type Props = FontControls &
+  Pick<ArtProps, "changeArt"> & {
+    clip?: string;
+    start: number;
+    focus: number;
+    upload: React.ReactNode;
+    onPreview?: () => void;
+  };
+const featured = [
+  "Barlow 700",
+  ...Object.keys(trios).filter((t) => /^Trio (191|355) /.test(t)),
+];
+const styles = [...options].sort(
+  (x, y) => (featured.indexOf(x) + 1 || 100) - (featured.indexOf(y) + 1 || 100),
+);
+export function ArtControls({
+  art,
+  value,
+  apply,
+  disabled,
+  changeArt,
+  sample,
+  edit,
+  clip,
+  start,
+  focus,
+  upload,
+  onPreview,
+}: Props) {
   const [replay, play] = useState(0);
+  const [page, browse] = useState<number>();
+  const from = page ?? Math.max(0, Math.floor(styles.indexOf(value) / 3) * 3);
+  const [test, tryOnly] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const name = selection(value);
+  const demo = test || !art.hook.trim();
+  const text = test ? sample : art.hook;
+  useEffect(() => {
+    const v = video.current;
+    if (v?.readyState) {
+      v.pause();
+      v.currentTime = start;
+    }
+  }, [clip, start]);
   return (
-    <fieldset className={css.controls} disabled={disabled}>
-      <legend>Hook &amp; colors</legend>
-      <div className={css.split}>
-        <HookCanvas key={replay} art={art} value={value} />
-        <div className={css.inputs}>
-          <label>
-            Opening hook
-            <input
-              value={art.hook}
-              maxLength={90}
-              placeholder="Add a hook to your reel"
-              onChange={(e) => changeArt({ ...art, hook: e.target.value })}
+    <div className={css.workspace}>
+      <div className={css.viewer}>
+        <div className={css.portrait} data-color={art.color}>
+          {clip ? (
+            <video
+              key={clip}
+              ref={video}
+              src={clip}
+              muted
+              playsInline
+              controls
+              aria-label="Style preview footage"
+              onLoadedMetadata={(e) => {
+                e.currentTarget.currentTime = start;
+              }}
+              style={{ objectPosition: focus + "% center" }}
             />
-          </label>
-          <span>Color preset · {art.color}</span>
-          <div className={css.swatches}>
-            {(Object.keys(palettes) as Art["color"][]).map((color) => {
-              const [ink, paper, accent] = palettes[color];
-              return (
-                <button
-                  key={color}
-                  type="button"
-                  aria-label={color}
-                  title={color}
-                  aria-pressed={art.color === color}
-                  onClick={() => changeArt({ ...art, color })}
-                  style={{ background: paper, color: ink }}
-                >
-                  Aa
-                  <span style={{ background: accent }} />
-                </button>
-              );
-            })}
-          </div>
-          <div className={css.row}>
-            <label>
-              Hook animation
-              <select
-                value={art.animation}
-                onChange={(e) =>
-                  changeArt({
-                    ...art,
-                    animation: e.target.value as Art["animation"],
-                  })
-                }
-              >
-                {animations.map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => play((v) => v + 1)}
+          ) : (
+            <svg
+              className={css.scene}
+              aria-hidden="true"
+              viewBox="0 0 270 480"
+              preserveAspectRatio="none"
             >
-              Replay
-            </button>
-          </div>
-          <small>
-            {art.hook.trim()
-              ? "The opening hook appears in Preview edits and the finished reel."
-              : "Sample text stays in the preview. Enter a hook to include it in your reel."}
-          </small>
+              <defs>
+                <linearGradient id="reelSky" x2="0" y2="1">
+                  <stop stopColor="#445b77" />
+                  <stop offset=".45" stopColor="#abadaf" />
+                  <stop offset=".7" stopColor="#efc9aa" />
+                  <stop offset="1" stopColor="#967e72" />
+                </linearGradient>
+                <linearGradient id="reelSea" x2=".15" y2="1">
+                  <stop stopColor="#beaf9f" />
+                  <stop offset="1" stopColor="#495969" />
+                </linearGradient>
+                <filter id="reelNoise">
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency=".8"
+                    numOctaves="3"
+                    stitchTiles="stitch"
+                  />
+                </filter>
+              </defs>
+              <path fill="url(#reelSky)" d="M0 0h270v480H0z" />
+              <circle fill="#ffebc9" opacity=".91" cx="183" cy="285" r="20" />
+              <path fill="url(#reelSea)" d="M0 335h270v145H0z" />
+              <path
+                fill="#677383"
+                d="M270 291l-19 4-7 6-24 8-7 8-38 11-34 7h129z"
+              />
+              <path
+                fill="#455566"
+                d="M0 253l24 13 14 22 14 4 12 15 22 5 22 21 32 9H0z"
+              />
+              <path
+                fill="#283b4d"
+                d="M0 303l16 4 25 17 12 14 40 13 9 6-30 6-22 11-50-1z"
+              />
+              <path
+                fill="#273745"
+                d="M270 377l-21 9-10 16-24 8-19 16-48 26-43 28h165z"
+              />
+              <path
+                fill="#1a2838"
+                d="M0 362l19-9 23 9 4 10 32 7 13 18 14 2 17 25 30 8 12 19 40 29H0z"
+              />
+              <path
+                stroke="#fbe5c8"
+                opacity=".56"
+                d="M166 339h32m-24 4h23m-30 5h20m-10 2h13m-31 6h42m-18 4h23m-50 8h39m-18 6h15m-28 8h38"
+              />
+              <path
+                filter="url(#reelNoise)"
+                opacity=".11"
+                d="M0 0h270v480H0z"
+              />
+            </svg>
+          )}
+          {demo && (
+            <div
+              className={css.kicker}
+              style={{ ...style(value, 2), color: palettes[art.color][2] }}
+            >
+              CREATOR NOTES
+            </div>
+          )}
+          <HookCanvas
+            key={replay}
+            overlay
+            art={art}
+            value={value}
+            preview={
+              demo
+                ? test
+                  ? sample.trim() || "off script"
+                  : "off script"
+                : undefined
+            }
+          />
+          {demo && (
+            <div
+              className={css.accent}
+              style={{ ...style(value, 1), color: palettes[art.color][0] }}
+            >
+              behind the scenes
+            </div>
+          )}
+          <div className={css.badge}>{demo ? "Sample" : "Hook preview"}</div>
+          <button
+            type="button"
+            className={css.replay}
+            aria-label="Replay hook"
+            title="Replay hook"
+            onClick={() => play((n) => n + 1)}
+          >
+            <RotateCcw size={16} />
+          </button>
         </div>
       </div>
-    </fieldset>
+      <div className={css.panel}>
+        <div className={css.line}>
+          <strong>Opening hook</strong>
+          <button
+            type="button"
+            className={css.toggle}
+            onClick={() => tryOnly(!test)}
+          >
+            {test ? "Back to reel text" : "Try sample text"}
+          </button>
+        </div>
+        <input
+          aria-label={test ? "Font preview text" : "Opening hook"}
+          disabled={disabled}
+          maxLength={test ? 32 : 90}
+          value={text}
+          placeholder={test ? "off script" : "Type your opening line…"}
+          onChange={(e) =>
+            test
+              ? edit(e.target.value)
+              : changeArt({ ...art, hook: e.target.value })
+          }
+        />
+        <div className={css.line}>
+          <strong>Font preset</strong>
+          <div className={css.pick}>
+            <select
+              aria-label="Reel font preset"
+              disabled={disabled}
+              value={value}
+              onChange={(e) => {
+                browse(undefined);
+                apply(e.target.value as Props["value"]);
+              }}
+            >
+              <optgroup label="Editorial trios">
+                {Object.keys(trios).map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Individual fonts">
+                {options
+                  .filter((n) => selection(n).length === 1)
+                  .map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+              </optgroup>
+              <optgroup label="Defaults">
+                {basics.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+        </div>
+        <div className={css.fonts}>
+          <button
+            type="button"
+            aria-label="Previous font presets"
+            onClick={() =>
+              browse(
+                from === 0 ? Math.floor((styles.length - 1) / 3) * 3 : from - 3,
+              )
+            }
+          >
+            <ChevronLeft size={16} />
+          </button>
+          {styles.slice(from, from + 3).map((n) => (
+            <button
+              key={n}
+              type="button"
+              disabled={disabled}
+              aria-label={"Apply " + n}
+              title={n}
+              aria-pressed={value === n}
+              onClick={() => apply(n)}
+            >
+              <span style={style(n, 0)}>Story</span>
+              <small>{selection(n)[0]?.replace(/ \d{3}.*$/, "")}</small>
+              {value === n && <Check size={13} />}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-label="Next font presets"
+            onClick={() => browse(from + 3 >= styles.length ? 0 : from + 3)}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        {name.length > 1 && (
+          <small className={css.trio}>{name.join(" · ")}</small>
+        )}
+        <div className={css.line}>
+          <strong>Color palette</strong>
+          <span>{art.color}</span>
+        </div>
+        <div className={css.swatches}>
+          {(Object.keys(palettes) as Art["color"][]).map((color) => {
+            const [ink, paper, accent] = palettes[color];
+            return (
+              <button
+                key={color}
+                type="button"
+                disabled={disabled}
+                title={color}
+                aria-label={color}
+                aria-pressed={art.color === color}
+                onClick={() => changeArt({ ...art, color })}
+                style={{ background: paper, color: ink }}
+              >
+                Aa
+                <span style={{ background: accent }} />
+                {art.color === color && <Check size={12} />}
+              </button>
+            );
+          })}
+        </div>
+        <div className={css.line}>
+          <strong>Hook animation</strong>
+        </div>
+        <div className={css.effects}>
+          {animations.map((n) => (
+            <button
+              type="button"
+              key={n}
+              disabled={disabled}
+              aria-pressed={art.animation === n}
+              onClick={() => {
+                changeArt({ ...art, animation: n });
+                play((v) => v + 1);
+              }}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className={css.actions}>
+          {upload}
+          {onPreview ? (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                video.current?.pause();
+                onPreview();
+              }}
+            >
+              <Play size={15} />
+              Preview reel
+            </button>
+          ) : (
+            <small>or drop up to 10 clips here</small>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 export function HookCanvas({
   art,
   value,
   overlay = false,
+  preview,
 }: {
   art: Art;
   value: string;
   overlay?: boolean;
+  preview?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -109,9 +373,9 @@ export function HookCanvas({
           canvas.height,
           value,
           art,
-          art.hook.trim() || "off script",
+          preview || art.hook.trim() || "off script",
           t,
-          overlay ? 0.31 : 0.5,
+          preview ? 0.415 : overlay ? 0.28 : 0.5,
         );
         if (t < 1.1) timer = requestAnimationFrame(draw);
       };
@@ -122,14 +386,16 @@ export function HookCanvas({
       disposed = true;
       cancelAnimationFrame(timer);
     };
-  }, [art, value, overlay]);
+  }, [art, value, overlay, preview]);
   return (
     <canvas
       ref={ref}
       width={720}
       height={overlay ? 1280 : 675}
       className={overlay ? css.overlay : css.demo}
-      aria-label={"Hook preview · " + (art.hook.trim() || "off script")}
+      aria-label={
+        "Hook preview · " + (preview || art.hook.trim() || "off script")
+      }
     />
   );
 }

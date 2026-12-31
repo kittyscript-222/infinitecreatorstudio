@@ -5771,7 +5771,7 @@
   & .fp-progress {
     margin: 13px 0 30px;
     display: flex;
-    gap: 6px;
+    gap: clamp(2px, 0.3cqw, 5px);
   }
   & .fp-progress i {
     flex: 1;
@@ -6003,6 +6003,56 @@
 #icg-studio .by-shell .fp .av-card dl > div {
   grid-template-columns: 1fr;
   gap: 3px;
+}
+#icg-studio .by-shell .fp {
+  & .mk-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  & .mk-options button {
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    padding: 16px 14px;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  & .mk-options button:hover {
+    background: var(--light);
+    color: var(--lightink);
+  }
+  & .mk-options span {
+    flex: 1;
+  }
+  & .mk-options small {
+    margin-top: 4px;
+  }
+  & .fp-main .bm-error:not(:empty) {
+    color: var(--lightink);
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  & .fp-main .by-light + small {
+    margin: 12px 0 28px;
+  }
+  & .fp-main h3 {
+    margin: 18px 0 10px;
+  }
+  & .fp-notes .by-text {
+    display: flex;
+    margin-top: 15px;
+  }
+  & .fp-notes details > .by-between {
+    margin: 8px 0;
+  }
+  & .fp-main summary {
+    padding: 5px 0;
+  }
+}
+@container icg (width < 980px) {
+  #icg-studio .by-shell .fp .mk-options {
+    grid-template-columns: 1fr;
+  }
 }
 
 #icg-studio .by-shell {

@@ -100,7 +100,9 @@ export function title(
   starlet?: StarletFrame,
 ) {
   if (!text.trim() && !isPhotoStyle(art.animation)) return;
-  if (isTemplate(art.animation))
+  if (isTemplate(art.animation)) {
+    // A template owns its typesetting. Caption fonts stay independent when browsing.
+    if (art.customFont === false) face = "Barlow 700";
     return composeHook(
       c,
       w,
@@ -116,6 +118,7 @@ export function title(
         ? { ...starlet, fontOverride: face }
         : starlet,
     );
+  }
   const p = Math.max(
       0,
       Math.min(

@@ -855,3 +855,65 @@ test("Cover Cut holds its title inside the side margins and clears the chin", ()
     );
   }
 });
+
+import { smoothCrown } from "../lib/depth-hooks";
+test("hair mask follows movement, suppresses isolated jumps and resets on seek", () => {
+  const old = Array.from({ length: 81 }, (_, i) => [i / 100, 0.3]);
+  const moved = old.map(([x, y]) => [x + 0.042, y + 0.012]);
+  moved[40][1] += 0.038;
+  const result = smoothCrown(moved, old, 1 / 30);
+  assert.ok(Math.abs(result[38][0] - moved[38][0]) < 0.00001);
+  assert.ok(Math.abs(result[38][1] - moved[38][1]) < 0.00001);
+  assert.ok(result[40][1] < 0.334);
+  assert.deepEqual(smoothCrown(moved, old, -1), moved);
+});
+
+test("browsing restores native hook fonts while an explicit selection stays available", () => {
+  const trio = Object.keys(trios).find((key) => key.includes("Gochi Hand"))!;
+  for (const animation of [
+    "Masthead",
+    "Cover Cut",
+    "Bias cut",
+    "Grid shift",
+    "Headline pop",
+  ] as const) {
+    const paints: string[] = [];
+    const c = new Proxy(
+      {
+        font: "",
+        measureText() {
+          return { width: 130 };
+        },
+        fillText() {
+          paints.push(this.font);
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    function render(face: string, customFont: boolean) {
+      paints.length = 0;
+      title(
+        c,
+        1080,
+        1920,
+        face,
+        { ...initialArt, animation, customFont },
+        "Here’s how I film my talking videos",
+        1.9,
+        0.28,
+      );
+      return [...paints];
+    }
+    const native = render("Barlow 700", false);
+    assert.ok(native.length > 0);
+    assert.deepEqual(render(trio, false), native);
+    assert.ok(
+      render(trio, true).some((font) => font.includes("Gochi Hand")),
+      animation,
+    );
+  }
+});

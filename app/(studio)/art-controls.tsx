@@ -237,6 +237,7 @@ export function ArtControls({
       p.color === art.color &&
       p.animation === art.animation,
   );
+  const nativeType = isTemplate(art.animation) && !art.customFont;
   const family = selection(value)[0]?.replace(/ \d{3}.*/, "") ?? value;
   const [ink, , accent] = palettes[art.color];
   const toggle = (name: typeof menu) => open(menu === name ? undefined : name);
@@ -487,8 +488,14 @@ export function ArtControls({
               <ChevronDown size={16} />
             </small>
             <strong>
-              <b style={style(value, 0)}>Aa</b>
-              <span>{value === "Barlow 700" ? "Modern sans" : family}</span>
+              <b style={nativeType ? undefined : style(value, 0)}>Aa</b>
+              <span>
+                {nativeType
+                  ? "Template fonts"
+                  : value === "Barlow 700"
+                    ? "Modern sans"
+                    : family}
+              </span>
             </strong>
           </button>
         </div>
@@ -517,6 +524,10 @@ export function ArtControls({
         {menu === "fonts" && (
           <FontGallery
             {...{ value, art, disabled, sample, edit, film, previewText }}
+            reset={() => {
+              changeArt({ ...art, customFont: false });
+              play((n) => n + 1);
+            }}
             apply={(face) => {
               if (!art.customFont) changeArt({ ...art, customFont: true });
               if (face !== value) apply(face);
@@ -567,7 +578,12 @@ export function ArtControls({
             close={() => open(undefined)}
             commit={(animation, hookPhotos) => {
               if (art.animation !== animation || art.hookPhotos !== hookPhotos)
-                changeArt({ ...art, animation, hookPhotos });
+                changeArt({
+                  ...art,
+                  animation,
+                  hookPhotos,
+                  customFont: animation === art.animation && !!art.customFont,
+                });
               play((n) => n + 1);
             }}
           />
@@ -897,6 +913,7 @@ export function HookCanvas({
   overlay?: boolean;
   preview?: string;
 }) {
+  if (isTemplate(art.animation) && !art.customFont) value = "Barlow 700";
   const ref = useRef<HTMLCanvasElement>(null);
   const { animation, color, hook, automatic, hookPhotos, customFont } = art;
   useEffect(() => {
@@ -1100,6 +1117,7 @@ function Picker({
   );
 }
 function FontGallery({
+  reset,
   art,
   value,
   apply,
@@ -1112,10 +1130,13 @@ function FontGallery({
 }: PickProps &
   Pick<Props, "apply" | "sample" | "edit"> & {
     film?: Film;
+    reset: () => void;
     previewText: string;
   }) {
   const source = useMemo(() => film?.fork(), [film]);
-  const [face, set] = useState(value);
+  const [face, set] = useState<Props["value"] | null>(
+    isTemplate(art.animation) && !art.customFont ? null : value,
+  );
   const [query, search] = useState("");
   const [filter, group] = useState("All");
   const grid = useRef<HTMLDivElement>(null);
@@ -1169,6 +1190,18 @@ function FontGallery({
         role="group"
         aria-label="Font choices"
       >
+        {isTemplate(art.animation) && filter === "All" && !query && (
+          <button
+            type="button"
+            aria-label="Template fonts"
+            aria-pressed={face === null}
+            onClick={() => set(null)}
+          >
+            <span>{motionName(art.animation)}</span>
+            <small>Original template fonts</small>
+            {face === null && <Check size={16} />}
+          </button>
+        )}
         {choices.map((n) => (
           <button
             type="button"
@@ -1201,8 +1234,8 @@ function FontGallery({
           <HookCanvas
             film={source}
             overlay
-            value={face}
-            art={{ ...art, customFont: true }}
+            value={face ?? "Barlow 700"}
+            art={{ ...art, customFont: face !== null }}
             preview={sample.trim() || previewText}
           />
         </div>
@@ -1211,13 +1244,14 @@ function FontGallery({
             {choices.length} {choices.length === 1 ? "option" : "options"} ·
             Selected
           </small>
-          {face}
+          {face ?? "Template fonts"}
         </span>
         <button
           disabled={disabled}
           type="button"
           onClick={() => {
-            apply(face);
+            if (face === null) reset();
+            else apply(face);
             close();
           }}
         >
@@ -1400,7 +1434,12 @@ function MotionGallery({
                   value={value}
                   overlay
                   preview={label || sampleTitle(animation)}
-                  art={{ ...art, animation, hookPhotos: photos }}
+                  art={{
+                    ...art,
+                    animation,
+                    hookPhotos: photos,
+                    customFont: animation === art.animation && !!art.customFont,
+                  }}
                 />
                 {isPhotoStyle(animation) &&
                   placements[animation].map(([x, y, w, h], i) => {

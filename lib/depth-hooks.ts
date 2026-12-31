@@ -45,7 +45,7 @@ export function traceCrown(
     cy = face.y * h,
     r = face.size * w;
   const steps = 81,
-    levels = 39;
+    levels = 51;
   const back = new Uint8Array(steps * levels);
   const sx: number[] = [],
     sy: number[] = [];
@@ -56,7 +56,7 @@ export function traceCrown(
     sy.push(-Math.sin(a) * r * 0.76);
     const row = new Float32Array(levels);
     const sample = (j: number) => {
-      const k = 0.66 + j * 0.018;
+      const k = 0.66 + j * 0.016;
       const x = Math.min(w - 1, Math.max(0, Math.round(cx + sx[i] * k)));
       const y = Math.min(h - 1, Math.max(0, Math.round(cy + sy[i] * k)));
       return 4 * (y * w + x);
@@ -75,22 +75,58 @@ export function traceCrown(
           back[i * levels + j] = k;
         }
       }
-      row[j] = best + Math.min(110, edge / 3) - 0.13 * (j - 19) ** 2;
+      row[j] = best + Math.min(108, edge / 3) - 0.062 * (j - 24) ** 2;
     }
     scores = row;
   }
   let j = scores.indexOf(Math.max(...scores));
   const points: number[][] = [];
   for (let i = steps - 1; i >= 0; i--) {
-    const k = 0.66 + j * 0.018;
+    const k = 0.66 + j * 0.016;
     points.unshift([(cx + sx[i] * k) / w, (cy + sy[i] * k) / h]);
     j = back[i * levels + j];
   }
-  return points;
+  // Fit a smooth silhouette through adjacent rays instead of joining jagged pixel edges.
+  return points.map((point, i) =>
+    i === 0 || i === steps - 1
+      ? point
+      : point.map((v, k) => (points[i - 1][k] + 2 * v + points[i + 1][k]) / 4),
+  );
+}
+
+// Move the previous outline with the subject before blending. This damps
+// individual edge jumps without dragging the whole mask behind a moving face.
+export function smoothCrown(
+  next: number[][],
+  previous: number[][] | undefined,
+  dt: number,
+) {
+  if (!previous || previous.length !== next.length || dt <= 0 || dt > 0.2)
+    return next;
+  const shift = [0, 1].map((k) => {
+    const offsets = next
+      .map((p, i) => p[k] - previous[i][k])
+      .sort((a, b) => a - b);
+    return offsets[Math.floor(offsets.length / 2)];
+  });
+  if (Math.hypot(...shift) > 0.12) return next;
+  const mix = 1 - Math.exp(-dt / 0.065);
+  return next.map((p, i) =>
+    p.map((v, k) => {
+      const old = previous[i][k] + shift[k];
+      const blended = old + (v - old) * mix;
+      // Prefer the outside of the hair at the crown to avoid flashes of ink.
+      return k === 1 && i >= 18 && i <= 62
+        ? Math.min(blended, v + 0.002)
+        : blended;
+    }),
+  );
 }
 
 export function crownTracker() {
-  const detect = faceMeter();
+  let detect = faceMeter();
+  let prior: Crown | undefined,
+    last = -Infinity;
   const canvas = new OffscreenCanvas(270, 480);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   let anchor: number | undefined;
@@ -104,22 +140,35 @@ export function crownTracker() {
     src: OffscreenCanvas | HTMLCanvasElement,
     t: number,
   ): Crown | undefined => {
+    const dt = t - last;
+    if (dt < 0 || dt > 0.25) {
+      if (prior) detect = faceMeter();
+      prior = undefined;
+      anchor = settledTop = settledChin = undefined;
+    }
+    last = t;
     const face = detect(src, t, 0.5);
     if (!face) {
+      prior = undefined;
       anchor = settledChin = settledTop = undefined;
       return;
     }
-    const w = 270,
+    const w = Math.min(432, src.width),
       h = Math.round((w * src.height) / src.width);
     if (canvas.height !== h) canvas.height = h;
     ctx.drawImage(src, 0, 0, w, h);
-    const points = traceCrown(ctx.getImageData(0, 0, w, h).data, w, h, face);
+    const points = smoothCrown(
+      traceCrown(ctx.getImageData(0, 0, w, h).data, w, h, face),
+      prior?.points,
+      dt,
+    );
     const top = Math.min(...points.map((p) => p[1]));
     anchor = anchor === undefined ? top : anchor + 0.17 * (top - anchor);
     const chin = face.y + ((face.size * w) / h) * 0.52;
     settledChin = settle(settledChin, chin);
     settledTop = settle(settledTop, top);
-    return { points, top: anchor, chin, settledChin, settledTop };
+    prior = { points, top: anchor, chin, settledChin, settledTop };
+    return prior;
   };
 }
 
@@ -181,19 +230,31 @@ export function drawCover(
     head?.settledTop === undefined
       ? crownY
       : (head.settledTop * h - (h - 1920 * u) / 2) / u;
-  const base = cut
-    ? Math.max(238, Math.min(810, hairline))
-    : photo
-      ? 625
-      : Math.max(185, Math.min(875, crownY + 56));
+  const base = photo
+    ? 625
+    : Math.max(238, Math.min(810, head ? hairline : frame.high ? 320 : 425));
   const ease = (v: number) => 1 - (1 - Math.min(1, Math.max(0, v))) ** 4;
   c.save();
   c.globalAlpha *= ease((span - t) / 0.25);
   if (head && !photo) {
     c.beginPath();
     c.rect(0, 0, w, h);
-    head.points.forEach(([x, y], i) =>
-      i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h),
+    const edge = head.points;
+    const inset = Math.max(0.75, w * 0.0025);
+    c.moveTo(edge[0][0] * w, edge[0][1] * h - inset);
+    for (let j = 1; j < edge.length - 1; j++) {
+      const [x, y] = edge[j],
+        next = edge[j + 1];
+      c.quadraticCurveTo(
+        x * w,
+        y * h - inset,
+        ((x + next[0]) * w) / 2,
+        ((y + next[1]) * h) / 2 - inset,
+      );
+    }
+    c.lineTo(
+      edge[edge.length - 1][0] * w,
+      edge[edge.length - 1][1] * h - inset,
     );
     c.lineTo(head.points.at(-1)![0] * w, h);
     c.lineTo(head.points[0][0] * w, h);
@@ -241,7 +302,8 @@ export function drawCover(
     const width = Math.max(1, l + (m.actualBoundingBoxRight ?? m.width)),
       height = Math.max(1, asc + desc);
     const scale = Math.min(maxW / width, maxH / height);
-    const overlap = cut && i === 1 ? Math.min(32, height * scale * 0.12) : 0;
+    const overlap =
+      head && !photo && i === 1 ? Math.min(60, height * scale * 0.205) : 0;
     if (clock < delay) {
       c.restore();
       return height * scale - overlap;
@@ -251,12 +313,12 @@ export function drawCover(
       bottom +
         overlap -
         desc * scale +
-        (classic ? 85 : cut ? 22 : 32) * (1 - p),
+        (classic ? 34 : cut ? 22 : 32) * (1 - p),
     );
     c.scale(scale, scale);
     c.globalAlpha *= p;
     c.fillStyle = color;
-    if (cut) {
+    if (!photo) {
       // A narrow, soft edge keeps the fine strokes legible on light footage.
       c.shadowColor = colors[0] === "#201d1b" ? "#ffffffb0" : "#140d0ab8";
       c.shadowBlur = (i === 2 ? 12 : 8) * u;
@@ -294,8 +356,8 @@ export function drawCover(
       1,
       0,
       base,
-      Math.min(365, base - 110),
-      994,
+      Math.min(295, base - (rows[0] ? 150 : 80)),
+      865,
       colors[0],
       0,
     );
@@ -307,7 +369,7 @@ export function drawCover(
     c.translate((w - 1080 * u) / 2, (h - 1920 * u) / 2);
     c.scale(u, u);
     c.globalAlpha *= ease((span - t) / 0.25);
-    if (cut) {
+    {
       const tail = rows[2],
         words = tail.split(" ");
       const lines = [tail];
@@ -324,18 +386,18 @@ export function drawCover(
         Math.max(1110, chin * 1920 + 173),
       );
       lines.forEach((part, j) =>
-        line(2, 1, close + j * 116, 94, 744, colors[0], 0.45 + j * 0.08, part),
+        line(
+          2,
+          1,
+          close + j * 116,
+          classic ? 105 : 94,
+          classic ? 793 : 744,
+          colors[0],
+          0.45 + j * 0.08,
+          part,
+        ),
       );
-    } else
-      line(
-        2,
-        1,
-        Math.min(1450, Math.max(1220, (head?.chin ?? 0.5) * 1920 + 240)),
-        165,
-        910,
-        colors[2],
-        0.56,
-      );
+    }
     c.restore();
   }
 }

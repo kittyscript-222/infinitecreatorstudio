@@ -774,7 +774,10 @@ function FontGallery({
       </div>
       <div className={css.pickEnd}>
         <span>
-          <small>{choices.length} options · Selected</small>
+          <small>
+            {choices.length} {choices.length === 1 ? "option" : "options"} ·
+            Selected
+          </small>
           {face}
         </span>
         <button

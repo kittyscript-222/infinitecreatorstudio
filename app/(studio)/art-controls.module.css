@@ -882,7 +882,7 @@
 }
 .picker:has(.motionBody) {
   width: min(760px, 94vw);
-  height: auto;
+  height: fit-content;
 }
 .pickTop,
 .pickEnd,

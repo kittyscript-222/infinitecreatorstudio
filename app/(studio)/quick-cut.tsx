@@ -73,7 +73,7 @@ export default function QuickCut({
             <div className={css.setupRow}>
               {" "}
               <label>
-                Target length
+                Timed cut length
                 <select
                   disabled={busy}
                   value={draft.duration}
@@ -106,8 +106,10 @@ export default function QuickCut({
               </label>
             </div>
             <p className="hint">
+              New uploads keep the full recording. Choose Build timed cut to use
+              this length.{" "}
               {cloudScenes
-                ? "Drop clips for a local rough cut. Choose Edit with Claude below the preview to match shots to your brief."
+                ? "Choose Edit with Claude below the preview to match shots to your brief."
                 : "The brief guides scene selection on browsers with image AI. Otherwise, the editor uses visual quality and variety. Rebuild after changing the brief."}
             </p>
           </div>

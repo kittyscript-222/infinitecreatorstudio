@@ -186,6 +186,8 @@ export function silenceRanges(
   let from = 0,
     active = false;
   const block = rate / 50;
+  // With no reliable transcript, protect soft speech as well as normal speech.
+  const quietPower = editorial ? 0.002 ** 2 : 0.01 ** 2;
   function endGap(i: number) {
     const internal = from > 0 && i < pcm.length;
     const hold = editorial && internal;
@@ -211,7 +213,7 @@ export function silenceRanges(
     let energy = 0;
     for (let j = i; j < Math.min(i + block, pcm.length); j++)
       energy += pcm[j] ** 2;
-    if (spoken || energy / block > 0.0001) {
+    if (spoken || energy / Math.min(block, pcm.length - i) > quietPower) {
       endGap(i);
       active = true;
     }
@@ -219,8 +221,7 @@ export function silenceRanges(
   endGap(pcm.length);
   return active ? out : [];
 }
-export const filler = (s: string) =>
-  /^(um+|uh+|erm+|er+|hmm+)[.,!?]*$/i.test(s.trim());
+export const filler = (s: string) => /^(um+|uh+)[.,!?…]*$/i.test(s.trim());
 export function omitWord(w: Word, auto: boolean) {
   return (
     w.decision === "cut" || (w.decision !== "keep" && auto && filler(w.word))
@@ -256,7 +257,9 @@ export function timeline(job: Job, pcm: Float32Array) {
   const captions: Word[] = [];
   let lastCaption: Word | undefined;
   let duration = 0;
-  const sound = new Float32Array(Math.ceil(s.limit * rate));
+  const sound = new Float32Array(
+    Math.ceil(Math.min(s.limit * rate, pcm.length / s.speed)),
+  );
   for (const r of ranges) {
     const length = Math.min((r.end - r.start) / s.speed, s.limit - duration);
     if (length <= 0) break;

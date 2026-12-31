@@ -56,7 +56,11 @@ export function validTimeline(
     previous = s.beat;
     lengths[s.beat] += s.length;
   }
-  if (quick) return cutDuration(shots) >= 0.25 && cutDuration(shots) <= 60;
+  if (quick) {
+    const duration = cutDuration(shots);
+    const available = durations.reduce((sum, seconds) => sum + seconds, 0);
+    return duration >= 0.25 && duration <= Math.max(60, available) + 0.000001;
+  }
   return timing.every(
     (b, i) => Math.abs(lengths[i] - (b.end - b.start)) < 0.002,
   );

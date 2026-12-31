@@ -53,7 +53,7 @@ const manifest = z
           source: z.number().int().nonnegative(),
           beat: z.number().int().nonnegative(),
           start: z.number().nonnegative(),
-          length: z.number().positive().max(60.001),
+          length: z.number().finite().positive(),
           direction: z
             .object({
               subject: percent,
@@ -95,7 +95,7 @@ const manifest = z
       musicSync: z.boolean(),
       volume: percent,
       speed: z.number().min(0.8).max(1.5),
-      limit: z.number().min(1).max(60),
+      limit: z.number().finite().min(1),
     }),
     focus: percent,
     punch: z.boolean(),

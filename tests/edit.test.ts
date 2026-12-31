@@ -76,6 +76,36 @@ test("filler edits cross source boundaries, retime speech captions, audio and vi
   assert.equal(fast.clips.at(-1)?.until, 1);
   assert.equal(fast.sound.length, rate);
 });
+test("a full take retains quiet speech and the ending after pause and um/uh cleanup", () => {
+  const pcm = new Float32Array(73 * rate).fill(0.005);
+  pcm.fill(0, rate * 10, rate * 12);
+  const cut = timeline(
+    {
+      ...job,
+      shots: [{ source: 0, start: 0, length: 73, beat: 0 }],
+      settings: {
+        ...defaults,
+        editorial: true,
+        limit: 73,
+        silence: true,
+        fillers: true,
+      },
+      words: [
+        { word: "Um,", start: 1, end: 1.25 },
+        { word: "hmm", start: 5, end: 5.3 },
+        { word: "uh", start: 61, end: 61.25 },
+        { word: "ending", start: 72.5, end: 73 },
+      ],
+    },
+    pcm,
+  );
+  assert.deepEqual(
+    cut.captions.map((w) => w.word),
+    ["hmm", "ending"],
+  );
+  assert.ok(Math.abs(cut.duration - 70.88) < 0.001);
+  assert.equal(cut.captions.at(-1)?.end, cut.duration);
+});
 test("beat sync adjusts adjacent shots without changing total duration", () => {
   const music = new Float32Array(rate * 3);
   music.fill(0.5, rate * 0.9, rate * 0.95);

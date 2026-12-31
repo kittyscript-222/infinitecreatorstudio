@@ -20,7 +20,7 @@ import {
   Download,
 } from "lucide-react";
 import { alternateCut } from "@/lib/rough-cut";
-import { cutDuration, history, historyFor } from "@/lib/reel-timeline";
+import { cutDuration, history, historyFor, inOrder } from "@/lib/reel-timeline";
 import {
   CopyConflict,
   localProject,
@@ -537,6 +537,12 @@ export default function RoughCut({
         next.push({ ...(await scan(url, file.name, signal)), file });
       }
       signal.throwIfAborted();
+      const fullTake =
+        quick &&
+        files !== undefined &&
+        !cloud &&
+        !handoff &&
+        files !== incoming?.files;
       run(
         cloud
           ? "Matching scenes with Claude"
@@ -545,7 +551,7 @@ export default function RoughCut({
             : "Matching scenes",
       );
       const picks =
-        quick && !cloud && !briefText && next.length === 1
+        fullTake || (quick && !cloud && !briefText && next.length === 1)
           ? undefined
           : await matchScenes(
               next,
@@ -566,16 +572,18 @@ export default function RoughCut({
         );
         return;
       }
-      const cut = quick
-        ? quickPlan(next, times, picks?.picks, picks?.directions, !!briefText)
-        : plan(next, times, picks?.picks, picks?.directions);
+      const cut = fullTake
+        ? inOrder(next.map((source) => source.duration))
+        : quick
+          ? quickPlan(next, times, picks?.picks, picks?.directions, !!briefText)
+          : plan(next, times, picks?.picks, picks?.directions);
       if (files && quick && briefText !== brief)
         restoreDraft({ ...draft, caption: "Brief:" + briefText });
       reveal.current = !!files && quick;
       if (files && quick) {
         monitorEdit({ speech: false });
         queuePreview.current =
-          !advanced && !autoRank && !handoff && !incoming && cut.length > 0;
+          !advanced && !autoRank && fullTake && cut.length > 0;
       }
       setSources(next);
       split(undefined);
@@ -597,18 +605,20 @@ export default function RoughCut({
         plan: {
           timing: key,
           script: picks ? (quick ? briefText.trim() : sceneKey) : "",
-          message: picks
-            ? (cloud ? "Claude" : "On-device AI") +
-              " matched scenes and suggested framing, color and transitions."
-            : quick
-              ? next.length === 1 && !briefText
-                ? "Single take in recording order."
-                : briefText
-                  ? cloudScenes
-                    ? "Local cut ready. Choose Edit with Claude to apply your brief."
-                    : "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
-                  : "Montage based on clarity, exposure and variety."
-              : "Visual cut based on clarity, exposure and variety. On-device AI matching unavailable.",
+          message: fullTake
+            ? "Full footage in recording order. Choose Build timed cut for a shorter edit."
+            : picks
+              ? (cloud ? "Claude" : "On-device AI") +
+                " matched scenes and suggested framing, color and transitions."
+              : quick
+                ? next.length === 1 && !briefText
+                  ? "Single take in recording order."
+                  : briefText
+                    ? cloudScenes
+                      ? "Local cut ready. Choose Edit with Claude to apply your brief."
+                      : "AI matching unavailable. Used clarity, exposure and variety instead of the brief."
+                    : "Montage based on clarity, exposure and variety."
+                : "Visual cut based on clarity, exposure and variety. On-device AI matching unavailable.",
         },
       });
     } catch (error) {
@@ -835,7 +845,7 @@ export default function RoughCut({
                       : "Drop a clip or choose a video"}
                   </strong>
                   {!sources.length && (
-                    <small>Up to 10 clips · Automatic first cut</small>
+                    <small>Up to 10 clips · Full footage in order</small>
                   )}
                 </button>
               }
@@ -1213,7 +1223,7 @@ export default function RoughCut({
                   disabled={busy}
                   onClick={() => arrange()}
                 >
-                  Rebuild cut
+                  {quick ? "Build timed cut" : "Rebuild cut"}
                 </button>
               </div>
               <p className="hint">
@@ -1263,10 +1273,10 @@ export default function RoughCut({
                       fail("");
                     }}
                   >
-                    Use file order
+                    Restore full footage
                   </button>
                   <span className="hint">
-                    Use each clip once, up to 60s. Drag a shot to move it or use
+                    Use each clip once, in full. Drag a shot to move it or use
                     the buttons below.
                   </span>
                 </div>

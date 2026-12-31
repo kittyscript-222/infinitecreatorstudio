@@ -152,8 +152,7 @@ export function alignTranscript(text: string, pcm: Int16Array): Word[] {
     );
   const rate = 16000,
     block = 320;
-  if (!pcm.length || pcm.length > 60 * rate)
-    throw new UserError("Use a cut up to 60 seconds long.");
+  if (!pcm.length) throw new UserError("Choose a recording with audio.");
   const energy: number[] = [];
   for (let i = 0; i < pcm.length; i += block) {
     const end = Math.min(i + block, pcm.length);

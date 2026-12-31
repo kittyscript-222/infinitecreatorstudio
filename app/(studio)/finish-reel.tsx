@@ -214,10 +214,20 @@ export default function FinishReel({
     : undefined;
   const memoryKey = styleKey ? styleKey + ":history" : undefined;
   const [protectPauses, protect] = useState(false);
+  const fullLimit = quick
+    ? Math.max(60, Math.ceil(sources.reduce((sum, s) => sum + s.duration, 0)))
+    : defaults.limit;
   const [chosenSettings, configure] = useState<Settings>(() => {
     if (snapshot) return snapshot.settings;
     const initial = quick
-      ? { ...defaults, editorial: true, faces: true, highlight: false }
+      ? {
+          ...defaults,
+          limit: fullLimit,
+          silence: true,
+          editorial: true,
+          faces: true,
+          highlight: false,
+        }
       : defaults;
     if (memoryKey && typeof window !== "undefined") {
       try {
@@ -226,7 +236,7 @@ export default function FinishReel({
             JSON.parse(localStorage.getItem(memoryKey) ?? "[]"),
           );
           const { change } = learnedEdits(rows, readIgnored(memoryKey));
-          return { ...initial, ...change };
+          return { ...initial, ...change, ...(quick ? { speed: 1 } : {}) };
         }
       } catch {
         /* Storage may be blocked. The effect reports read errors. */
@@ -898,7 +908,7 @@ export default function FinishReel({
             )
               return;
             rememberSettings([]);
-            configure(defaults);
+            configure({ ...defaults, limit: fullLimit });
             fail("");
             tell("");
             load(undefined);
@@ -936,7 +946,7 @@ export default function FinishReel({
             {settings.preservePauses
               ? "keep pauses and trim"
               : "trim pauses and"}
-            fillers, and caption speech.{" "}
+            “um” and “uh”, and caption speech.{" "}
             {words.length
               ? "Uses your current captions."
               : "Tries on-device English captions. If unavailable, preview without speech cleanup or import subtitles."}{" "}
@@ -1265,11 +1275,13 @@ export default function FinishReel({
             </select>
           </label>
           <label>
-            Limit · {settings.limit}s
+            {quick && settings.limit >= fullLimit
+              ? "Full length"
+              : `Limit · ${settings.limit}s`}
             <input
               type="range"
               min="1"
-              max="60"
+              max={fullLimit}
               value={settings.limit}
               onChange={(e) => adjust({ limit: +e.target.value })}
             />
@@ -1410,7 +1422,17 @@ export default function FinishReel({
                 OpenAI. Usage may incur charges. Only send audio you have
                 permission to share.
               </p>
-              <button className="secondary" onClick={() => start("speech")}>
+              {duration > 60 && (
+                <p className="hint">
+                  For longer recordings, use on-device captions or import
+                  subtitles.
+                </p>
+              )}
+              <button
+                disabled={duration > 60}
+                className="secondary"
+                onClick={() => start("speech")}
+              >
                 Send audio & transcribe
               </button>
             </>
@@ -1638,7 +1660,7 @@ export default function FinishReel({
               checked={settings.fillers}
               onChange={(e) => adjust({ fillers: e.target.checked })}
             />
-            Remove detected English fillers
+            Remove detected “um” and “uh”
           </label>
         </details>
         <details>

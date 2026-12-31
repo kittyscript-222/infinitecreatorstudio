@@ -179,20 +179,21 @@ test("quick edits move whole unequal shots and close deleted gaps", () => {
   );
 });
 
-test("quick cut file order respects the one-minute cap and keeps at least one shot", () => {
+test("quick cut keeps full recordings in order and always retains a shot", () => {
   const ordered = inOrder([8, 11, 50, 3]);
   assert.deepEqual(
     ordered.map((s) => s.length),
-    [8, 11, 41],
+    [8, 11, 50, 3],
   );
-  assert.equal(cutDuration(ordered), 60);
+  assert.equal(cutDuration(ordered), 72);
+  assert.ok(validTimeline(inOrder([73]), [73], timing, true));
   const full = historyFor(ordered);
   assert.equal(history(full, { type: "duplicate" }), full);
   const one = historyFor(inOrder([1]));
   assert.equal(history(one, { type: "delete" }), one);
   assert.equal(history(one, { type: "move", from: 0, to: 1 }), one);
   assert.equal(
-    validTimeline([{ ...shots[0], length: 61 }], [70], timing, true),
+    validTimeline([{ ...shots[0], length: 71 }], [70], timing, true),
     false,
   );
   assert.equal(

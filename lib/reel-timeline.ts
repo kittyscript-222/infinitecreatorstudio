@@ -14,17 +14,13 @@ export function cutDuration(shots: Shot[]) {
   return Math.round(shots.reduce((sum, s) => sum + s.length, 0) * 1e6) / 1e6;
 }
 
-// Lay out the original files once, in input order, within the reel limit.
+// A normal import keeps every frame. Only an explicit montage uses script timing.
 export function inOrder(durations: number[]): Shot[] {
   const shots: Shot[] = [];
-  let left = 60;
   for (const [source, duration] of durations.entries()) {
-    if (left < 0.25) break;
     if (!Number.isFinite(duration) || duration < 0.5)
       throw Error("Invalid clip duration");
-    const length = Math.min(left, duration);
-    shots.push({ source, start: 0, length, beat: source % 5 });
-    left -= length;
+    shots.push({ source, start: 0, length: duration, beat: source % 5 });
   }
   return shots;
 }

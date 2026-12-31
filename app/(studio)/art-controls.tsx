@@ -170,15 +170,18 @@ export function ArtControls({
   const [menu, open] = useState<"motions" | "presets" | "fonts" | "colors">();
 
   const video = useRef<HTMLVideoElement>(null);
-  const [sample, setSample] = useState<{
+  const [stills, setStills] = useState<{
     clip: string;
     start: number;
     focus: number;
     frames: HTMLCanvasElement[];
   }>();
   const frames =
-    sample?.clip === clip && sample?.start === start && sample?.focus === focus
-      ? sample.frames
+    stills &&
+    stills.clip === clip &&
+    stills.start === start &&
+    stills.focus === focus
+      ? stills.frames
       : undefined;
   const needsFrames = menu === "motions" || usesPhoto(art.animation);
   useEffect(() => {
@@ -219,7 +222,7 @@ export function ArtControls({
         );
       images.push(image);
       if (images.length < 3) seek();
-      else setSample({ clip: source.src, start, focus, frames: images });
+      else setStills({ clip: source.src, start, focus, frames: images });
     }
     source.onloadeddata = seek;
     source.onseeked = capture;

@@ -1,5 +1,8 @@
 "use client";
 import {
+  X,
+  Check,
+  ChevronLeft,
   RotateCcw,
   Play,
   ChevronRight,
@@ -133,7 +136,7 @@ export function ArtControls({
 }: Props) {
   const [replay, play] = useState(0);
   const [menu, open] = useState<"motions" | "presets" | "fonts" | "colors">();
-  const [test, tryOnly] = useState(false);
+
   const video = useRef<HTMLVideoElement>(null);
   const edited = monitor?.url;
   const choice = presets.find(
@@ -157,7 +160,8 @@ export function ArtControls({
     <div
       className={css.workspace}
       onKeyDown={(e) => {
-        if (e.key === "Escape") open(undefined);
+        if (e.key === "Escape" && menu !== "fonts" && menu !== "motions")
+          open(undefined);
       }}
     >
       <div className={css.media}>
@@ -363,6 +367,7 @@ export function ArtControls({
           </button>
           <button
             type="button"
+            aria-haspopup="dialog"
             aria-expanded={menu === "fonts"}
             onClick={() => toggle("fonts")}
           >
@@ -399,44 +404,10 @@ export function ArtControls({
           </div>
         )}
         {menu === "fonts" && (
-          <>
-            <div className={css.line}>
-              <strong>Font preset</strong>
-              <button
-                className={css.toggle}
-                type="button"
-                onClick={() => tryOnly(!test)}
-              >
-                {test ? "Use hook title" : "Try sample text"}
-              </button>
-            </div>
-            {test && (
-              <input
-                value={sample}
-                aria-label="Font preview text"
-                maxLength={32}
-                onChange={(e) => edit(e.target.value)}
-              />
-            )}
-            <div className={css.list}>
-              {[...options, ...basics].map((face) => (
-                <button
-                  type="button"
-                  key={face}
-                  disabled={disabled}
-                  aria-label={"Apply " + face}
-                  aria-pressed={value === face}
-                  onClick={() => apply(face)}
-                >
-                  <strong style={style(face, 0)}>
-                    {sample && test ? sample : "Your ideas"}
-                  </strong>
-                  <small>{face}</small>
-                </button>
-              ))}
-            </div>
-            <small>{value}</small>
-          </>
+          <FontGallery
+            {...{ value, apply, art, disabled, sample, edit }}
+            close={() => open(undefined)}
+          />
         )}
         <div className={css.headline}>
           <label htmlFor="reel-heading">
@@ -464,6 +435,7 @@ export function ArtControls({
           <button
             type="button"
             className={css.toggle}
+            aria-haspopup="dialog"
             aria-expanded={menu === "motions"}
             onClick={() => toggle("motions")}
           >
@@ -472,22 +444,14 @@ export function ArtControls({
           </button>
         </div>
         {menu === "motions" && (
-          <div className={css.list}>
-            {animations.map((animation) => (
-              <button
-                type="button"
-                key={animation}
-                disabled={disabled}
-                aria-pressed={animation === art.animation}
-                onClick={() => {
-                  changeArt({ ...art, animation });
-                  play((n) => n + 1);
-                }}
-              >
-                {animation}
-              </button>
-            ))}
-          </div>
+          <MotionGallery
+            {...{ value, art, disabled }}
+            close={() => open(undefined)}
+            commit={(animation) => {
+              if (art.animation !== animation) changeArt({ ...art, animation });
+              play((n) => n + 1);
+            }}
+          />
         )}
         <div className={css.hook}>
           <div className={css.mini}>
@@ -556,11 +520,7 @@ export function ArtControls({
               overlay
               art={art}
               value={value}
-              preview={
-                test && menu === "fonts"
-                  ? sample || "your ideas stand out"
-                  : art.hook.trim() || "your ideas stand out"
-              }
+              preview={art.hook.trim() || "your ideas stand out"}
             />
           </div>
           <div>
@@ -658,5 +618,290 @@ export function HookCanvas({
         "Hook preview · " + (preview || art.hook.trim() || "off script")
       }
     />
+  );
+}
+
+type PickProps = Pick<Props, "art" | "value" | "disabled"> & {
+  close: () => void;
+};
+function Picker({
+  heading,
+  close,
+  children,
+}: {
+  heading: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    d.showModal();
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    d.querySelector<HTMLElement>(
+      '[aria-pressed="true"][data-current]',
+    )?.scrollIntoView({ block: "nearest" });
+    return () => {
+      d.close();
+      document.body.style.overflow = old;
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className={css.picker}
+      aria-label={heading}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          const b = e.currentTarget.getBoundingClientRect();
+          if (
+            e.clientX < b.left ||
+            e.clientX > b.right ||
+            e.clientY < b.top ||
+            e.clientY > b.bottom
+          )
+            close();
+        }
+      }}
+    >
+      <div className={css.pickTop}>
+        <h2>{heading}</h2>
+        <button
+          type="button"
+          aria-label={
+            heading === "Hook motion" ? "Close motions" : "Close fonts"
+          }
+          onClick={close}
+        >
+          <X size={20} />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+function FontGallery({
+  art,
+  value,
+  apply,
+  disabled,
+  sample,
+  edit,
+  close,
+}: PickProps & Pick<Props, "apply" | "sample" | "edit">) {
+  const [face, set] = useState(value);
+  const [query, search] = useState("");
+  const [filter, group] = useState("All");
+  const grid = useRef<HTMLDivElement>(null);
+  const choices = [...options, ...basics].filter((n) => {
+    const members = selection(n);
+    return (
+      (filter === "All" ||
+        (filter === "Trios" ? members.length === 3 : members.length <= 1)) &&
+      (n + " " + members.join(" "))
+        .toLowerCase()
+        .includes(query.toLowerCase().trim())
+    );
+  });
+  const words = sample.trim() || art.hook.trim() || "Your ideas";
+  return (
+    <Picker heading="Font presets" close={close}>
+      <div className={css.searchRow}>
+        <input
+          type="search"
+          aria-label="Search fonts"
+          placeholder="Search fonts or trio number"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            grid.current?.scrollTo(0, 0);
+          }}
+        />
+        <input
+          aria-label="Font preview text"
+          placeholder={art.hook.trim() || "Try sample text"}
+          value={sample}
+          maxLength={60}
+          onChange={(e) => edit(e.target.value)}
+        />
+        <select
+          aria-label="Filter presets"
+          value={filter}
+          onChange={(e) => {
+            group(e.target.value);
+            grid.current?.scrollTo(0, 0);
+          }}
+        >
+          {["All", "Trios", "Single fonts"].map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </div>
+      <div
+        ref={grid}
+        className={css.fontGrid}
+        role="group"
+        aria-label="Font choices"
+      >
+        {choices.map((n) => (
+          <button
+            type="button"
+            key={n}
+            aria-label={n}
+            data-current=""
+            aria-pressed={face === n}
+            onClick={() => set(n)}
+          >
+            <span style={style(n, 0)}>{words}</span>
+            {selection(n).length === 3 && (
+              <>
+                <em style={style(n, 1)}>Behind the scenes</em>
+                <span style={style(n, 2)}>CREATOR NOTES</span>
+              </>
+            )}
+            <small>{n}</small>
+            {face === n && <Check size={16} />}
+          </button>
+        ))}
+        {!choices.length && (
+          <p>No matching fonts. Try another name or filter.</p>
+        )}
+      </div>
+      <div className={css.pickEnd}>
+        <span>
+          <small>{choices.length} options · Selected</small>
+          {face}
+        </span>
+        <button
+          disabled={disabled}
+          type="button"
+          onClick={() => {
+            if (face !== value) apply(face);
+            close();
+          }}
+        >
+          Apply font
+        </button>
+      </div>
+    </Picker>
+  );
+}
+const descriptions: Record<Art["animation"], string> = {
+  Still: "Show the complete title from the first frame.",
+  Rise: "The title floats up into place.",
+  Pop: "A quick bounce draws attention to the first line.",
+  Typewriter: "The title appears one letter at a time.",
+  Slide: "The headline glides in from the left.",
+  Fade: "The words fade in softly.",
+  Wipe: "Reveal the headline from left to right.",
+  Drift: "The text drifts in from above the right edge.",
+  Zoom: "The title grows from its center.",
+  Settle: "Large type eases back to its final size.",
+  Lift: "The headline drops gently into position.",
+  Fold: "The letters unfold vertically.",
+  Swing: "The title pivots up from a slight angle.",
+  Stamp: "Bold type lands with a slight twist.",
+  Lines: "Reveal each line in sequence.",
+};
+function MotionGallery({
+  art,
+  value,
+  disabled,
+  close,
+  commit,
+}: PickProps & { commit: (a: Art["animation"]) => void }) {
+  const [chosen, select] = useState(art.animation);
+  const [from, page] = useState(
+    Math.floor(animations.indexOf(art.animation) / 3) * 3,
+  );
+  const [run, replay] = useState(0);
+  const label = art.hook.trim() || "your ideas stand out";
+  return (
+    <Picker heading="Hook motion" close={close}>
+      <div className={css.motionBar}>
+        <span>{art.hook.trim() ? "Your title" : "Sample titles"}</span>
+        <button type="button" onClick={() => replay((n) => n + 1)}>
+          <RotateCcw size={16} />
+          Replay
+        </button>
+      </div>
+      <div className={css.motionBody}>
+        <div
+          role="group"
+          aria-label="Portrait motion"
+          className={css.motionGrid}
+        >
+          {animations.slice(from, from + 3).map((animation) => (
+            <button
+              type="button"
+              key={animation}
+              aria-label={animation}
+              aria-pressed={chosen === animation}
+              onClick={() => {
+                select(animation);
+                replay((n) => n + 1);
+              }}
+            >
+              <span className={css.portraitSample} aria-hidden="true">
+                <HookCanvas
+                  key={run}
+                  value={value}
+                  overlay
+                  preview={label}
+                  art={{ ...art, animation }}
+                />
+              </span>
+              <span>
+                {animation}
+                {chosen === animation && <Check size={15} />}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className={css.motionPages}>
+          <button
+            type="button"
+            disabled={from === 0}
+            aria-label="Previous hook motions"
+            onClick={() => page(from - 3)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <span aria-live="polite">
+            {from + 1} – {Math.min(from + 3, animations.length)} of{" "}
+            {animations.length}
+          </span>
+          <button
+            type="button"
+            disabled={from + 3 >= animations.length}
+            aria-label="Next hook motions"
+            onClick={() => page(from + 3)}
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      </div>
+      <div className={css.pickEnd}>
+        <span>
+          <strong>{chosen}</strong>
+          <small>{descriptions[chosen]}</small>
+        </span>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            commit(chosen);
+            close();
+          }}
+        >
+          Done
+        </button>
+      </div>
+    </Picker>
   );
 }

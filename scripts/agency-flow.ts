@@ -687,12 +687,20 @@ export async function agencyFlow(
     ],
     { maxBuffer: 4 * 1024 * 1024 },
   );
+  await page.getByRole("button", { name: "Advanced editing" }).click();
   await page.getByLabel("Select footage").setInputFiles({
     name: "talk.mp4",
     mimeType: "video/mp4",
     buffer: footage,
   });
   const gallery = page.getByRole("region", { name: "Reel picks" });
+  const findClips = page.getByRole("button", {
+    name: "Find clips in this recording",
+  });
+  await findClips.waitFor({ timeout: 30000 });
+  if (await gallery.count())
+    throw Error("Reel picks started before being requested");
+  await findClips.click();
   await gallery.locator("video").nth(1).waitFor({ timeout: 120000 });
   await gallery.getByText(/Improve picks with captions/).click();
   const subs = Array.from({ length: 12 }, (_, i) =>

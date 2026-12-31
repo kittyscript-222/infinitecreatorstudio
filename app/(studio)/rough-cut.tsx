@@ -220,6 +220,7 @@ export default function RoughCut({
   const clip = shot && sources[shot.source];
   const [rendering, setRendering] = useState(false);
   const [autoRank, chooseRank] = useState(false);
+  const [picksFor, setPicksFor] = useState("");
   const [reviewURL, reviewNext] = useState("");
   const [finding, setFinding] = useState(false);
   const busy = !!task || rendering || storageBusy || finding;
@@ -934,56 +935,6 @@ export default function RoughCut({
           </button>
         </div>
       )}
-      {quick &&
-        sources.length === 1 &&
-        sources[0].file &&
-        sources[0].duration >= 60 && (
-          <div ref={gallery} style={{ scrollMarginTop: 80, minWidth: 0 }}>
-            <MomentCuts
-              styleScope={
-                userId === "guest"
-                  ? undefined
-                  : JSON.stringify([userId, workspace, account])
-              }
-              signedIn={userId !== "guest"}
-              key={sources[0].url}
-              autoRank={reviewURL === sources[0].url}
-              source={sources[0]}
-              draft={draft}
-              workspace={cloudScenes ? workspace : undefined}
-              disabled={busy || disabled}
-              onBusy={setFinding}
-              open={(c, settings) => {
-                if (
-                  !window.confirm(
-                    "Open this clip in the timeline? It replaces the current timeline and caption edits. Your Reel picks stay here.",
-                  )
-                )
-                  return;
-                setSnapshot({ settings, words: c.words });
-                bump((v) => v + 1);
-                frame(50);
-                zoom(true);
-                split(undefined);
-                notify("");
-                fail("");
-                edit({
-                  type: "load",
-                  shots: momentShots(c),
-                  plan: {
-                    timing: key,
-                    script: "",
-                    message: "Reel pick · " + c.title,
-                  },
-                });
-                expand(true);
-                requestAnimationFrame(() =>
-                  toolbar.current?.scrollIntoView({ block: "start" }),
-                );
-              }}
-            />
-          </div>
-        )}
       {quick && (
         <button
           type="button"
@@ -996,6 +947,69 @@ export default function RoughCut({
         </button>
       )}
       <div style={{ display: quick && !advanced ? "none" : "contents" }}>
+        {quick &&
+          sources.length === 1 &&
+          sources[0].file &&
+          sources[0].duration >= 60 && (
+            <>
+              {picksFor === sources[0].url || reviewURL === sources[0].url ? (
+                <div ref={gallery} style={{ scrollMarginTop: 80, minWidth: 0 }}>
+                  <MomentCuts
+                    styleScope={
+                      userId === "guest"
+                        ? undefined
+                        : JSON.stringify([userId, workspace, account])
+                    }
+                    signedIn={userId !== "guest"}
+                    key={sources[0].url}
+                    autoRank={reviewURL === sources[0].url}
+                    source={sources[0]}
+                    draft={draft}
+                    workspace={cloudScenes ? workspace : undefined}
+                    disabled={busy || disabled}
+                    onBusy={setFinding}
+                    open={(c, settings) => {
+                      if (
+                        !window.confirm(
+                          "Open this clip in the timeline? It replaces the current timeline and caption edits. Your Reel picks stay here.",
+                        )
+                      )
+                        return;
+                      setSnapshot({ settings, words: c.words });
+                      bump((v) => v + 1);
+                      frame(50);
+                      zoom(true);
+                      split(undefined);
+                      notify("");
+                      fail("");
+                      edit({
+                        type: "load",
+                        shots: momentShots(c),
+                        plan: {
+                          timing: key,
+                          script: "",
+                          message: "Reel pick · " + c.title,
+                        },
+                      });
+                      expand(true);
+                      requestAnimationFrame(() =>
+                        toolbar.current?.scrollIntoView({ block: "start" }),
+                      );
+                    }}
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || disabled}
+                  onClick={() => setPicksFor(sources[0].url)}
+                >
+                  Find clips in this recording
+                </button>
+              )}
+            </>
+          )}
         {quick && cloudScenes && (
           <label className="check">
             <input

@@ -271,12 +271,20 @@ export async function guestFlow(page: Page, origin: string, clip: string) {
       ],
       { maxBuffer: 4 * 1024 * 1024 },
     );
+    await galleryPage.getByRole("button", { name: "Advanced editing" }).click();
     await galleryPage.getByLabel("Select footage").setInputFiles({
       name: "talk.mp4",
       mimeType: "video/mp4",
       buffer: footage,
     });
     const gallery = galleryPage.getByRole("region", { name: "Reel picks" });
+    const findClips = galleryPage.getByRole("button", {
+      name: "Find clips in this recording",
+    });
+    await findClips.waitFor({ timeout: 30000 });
+    if (await gallery.count())
+      throw Error("Reel picks started before being requested");
+    await findClips.click();
     await gallery.locator("video").nth(1).waitFor({ timeout: 120000 });
     if (multiBatch) {
       await gallery

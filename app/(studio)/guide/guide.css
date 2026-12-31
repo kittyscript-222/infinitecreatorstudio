@@ -7005,6 +7005,116 @@
 }
 
 #icg-studio .by-shell {
+  & .reader-tip,
+  & .reader-check {
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--soft);
+    margin: 18px 0;
+    font-size: 15px;
+  }
+  & .reader-tip {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  & .reader-tip svg {
+    color: var(--lightink);
+    flex: none;
+  }
+  & .reader-tip p,
+  & .reader-check p {
+    font-size: 15px;
+    margin: 5px 0 0;
+  }
+  & .reader-check small {
+    margin-top: 10px;
+  }
+  & .reader-check .by-between {
+    flex-wrap: wrap;
+  }
+  & .reader-check ul {
+    margin: 10px 0;
+    padding-left: 20px;
+  }
+  & .reader-check li + li {
+    margin-top: 10px;
+  }
+  & .reader-check .by-link {
+    margin: 0;
+    font-size: 14px;
+  }
+  & .products .dp-plan {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  & .products .dp-plan span {
+    background: var(--light);
+    color: var(--lightink);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  & .products details {
+    margin: 16px 0;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+  & .products summary {
+    font-weight: 640;
+    cursor: pointer;
+  }
+  & .products details p,
+  & .products pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+    margin: 10px 0;
+  }
+  & .products pre {
+    background: var(--soft);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  & .products .dp-reply {
+    margin-top: var(--gap);
+  }
+  & .products .dp-reply > .bm-error:not(:empty) {
+    color: var(--lightink);
+    margin-top: 15px;
+  }
+  & .products [data-dpresult] {
+    scroll-margin-top: 90px;
+    overflow-wrap: anywhere;
+  }
+  & .products [data-dpresult] h3 {
+    font-size: 24px;
+  }
+  & .products .dp-replace {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0;
+    font-size: 15px;
+  }
+  & .products .dp-replace input {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    accent-color: var(--orange);
+  }
+  & .products .by-actions {
+    flex-wrap: wrap;
+  }
+  & .products .by-actions button {
+    white-space: normal;
+  }
+}
+
+#icg-studio .by-shell {
   & .sales .position-hero {
     background: linear-gradient(108deg, #ffecaf, #ffceae 67%);
   }

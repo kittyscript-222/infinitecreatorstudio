@@ -790,7 +790,9 @@ export default function RoughCut({
               {...fontControls}
               changeArt={changeArt}
               opening={shots[0] && sources[shots[0].source]?.url}
-              timelineStart={shots.slice(0,selected).reduce((sum,item)=>sum+item.length,0)}
+              timelineStart={shots
+                .slice(0, selected)
+                .reduce((sum, item) => sum + item.length, 0)}
               openingStart={shots[0]?.start ?? 0}
               openingLength={shots[0]?.length ?? 3}
               clip={clip?.url}

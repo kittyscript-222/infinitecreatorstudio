@@ -5258,7 +5258,7 @@ export function mountGuide(root, studioBridge) {
         (at === 3 ? 37 : undefined));
     const header =
       flowHeader(state, at, step) + (!brandCount() ? syncPanel() : "");
-    if (step === 2 || (step >= 32 && step !== 37 && step !== 44)) {
+    if (step === 2 || (step >= 33 && step !== 37 && step !== 44)) {
       return (
         header +
         `<div class="flow-work" data-flow="${step}">${flowWorkshop(step)}</div>${journeySupport(step)}<div class="fp"><div class="fp-links">${smallCT("Brand Brain", "brain")}${smallCT("Course dashboard", "dashboard")}${smallCT("My workbook", "workbook")}</div></div>`
@@ -5352,7 +5352,7 @@ export function mountGuide(root, studioBridge) {
     return `<div class="by-between">${meta(group)}<small>${progress} complete</small></div>
     <div class="fp-progress" aria-hidden="true">${steps.map((k) => `<i class="${!s.open.includes(k) ? "full" : k === i ? "here" : ""}"></i>`).join("")}</div>
     <h2><label for="bm-answer">${i === 4 ? "Who do you want to help?" : i === 7 && kind !== "observed" && !activeAnswer(7) ? "What will you ask a real customer?" : i < 28 ? coachQuestion(i) : q}</label></h2>
-    <p>${i === 7 && kind !== "observed" && !activeAnswer(7) ? "Try “Can you walk me through the last time this happened?” We’ll save this as a question. If you have permission to quote someone, choose Firsthand evidence." : hint}</p>
+    <p>${i === 4 ? "Think of one person who’s asked for your advice. What were they trying to do when they got stuck?" : i === 7 && kind !== "observed" && !activeAnswer(7) ? "Try “Can you walk me through the last time this happened?” We’ll save this as a question. If you have permission to quote someone, choose Firsthand evidence." : hint}</p>
     ${pathProof.includes(i) ? `<div class="bm-pills">${["To verify", "Firsthand evidence"].map((v, k) => button(v, "pathkind-" + k, "", `aria-pressed="${(kind === "observed") === !!k}"`)).join("")}</div>` : ""}
     ${
       chips.length
@@ -5371,7 +5371,7 @@ export function mountGuide(root, studioBridge) {
             .join("")}</div>`
         : ""
     }
-    <textarea id="bm-answer" data-bdraft="${i}" rows="${i === 20 ? 5 : 3}" maxlength="${i >= 28 ? 300 : 1200}" placeholder="${i === 4 ? "Someone who…" : "Write in your own words…"}" aria-describedby="fp-help">${escapeText(a)}</textarea>
+    <textarea id="bm-answer" data-bdraft="${i}" rows="${i === 20 ? 5 : 3}" maxlength="${i >= 28 ? 300 : 1200}" placeholder="${i === 4 ? "Freelance designers pricing their first project…" : "Write in your own words…"}" aria-describedby="fp-help">${escapeText(a)}</textarea>
     <div class="bm-error" role="alert">${escapeText(pathAnswer(i) && a === pathAnswer(i) ? pathIssue(i, a) : "")}</div>
     <details id="fp-help"><summary>See an example</summary><p>${escapeText(i === 7 && kind === "observed" ? "Illustrative only. “I buy greens every weekend and forget them until Friday.”" : pathExamples[i])}</p></details>
     <details><summary>Check my answer</summary><p>${pathChecks[pathBlocks.findIndex((b) => b[0] === group)]}</p></details>
@@ -8395,7 +8395,7 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
 
   // One sequence. A workshop reads and writes its original model, so earlier work counts.
   const flowRoutes = [
-    [32, 4, 5, 6, 7, 8, 9, 10, 11, 46],
+    [4, 5, 6, 7, 8, 9, 10, 11, 46],
     [
       0, 1, 2, 3, 33, 12, 13, 14, 15, 16, 17, 18, 19, 24, 20, 21, 22, 23, 45,
       34, 35,
@@ -8407,8 +8407,8 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
   ];
   const flowOrder = flowRoutes.flat(),
     flowUnits = { 38: 16, 39: 0, 40: 6, 43: 13, 45: 8 };
+  // Workshop IDs start at 33. The retired opener keeps its old ID in saved drafts.
   const flowNames = [
-    "Attention & mindset",
     "Creator research",
     "Storytelling",
     "Visual identity",
@@ -8428,8 +8428,8 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
   const flowName = (i) =>
     i === 2
       ? "Your hero’s journey"
-      : i >= 32
-        ? flowNames[i - 32]
+      : i >= 33
+        ? flowNames[i - 33]
         : pathLabel(i);
   const flowState = () => (member().journeyWork ??= {});
   let guided = null;
@@ -8494,7 +8494,6 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     guided = id;
     data.view = "flow-" + id;
     const s = flowState();
-    if (id === 32) return fundamentals();
     if (id === 2) {
       const empty = storySteps.findIndex((_, i) => !storyNotes()[i]?.trim());
       return storyPage(
@@ -8521,33 +8520,6 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     if (id === 39) return profileModule();
     if (id in flowUnits) return unitPage(flowUnits[id]);
     return flowExercise(id);
-  }
-  function fundamentals() {
-    const s = flowState(),
-      draft =
-        s.drafts?.[32] ??
-        (typeof s.saved?.[32] === "string" ? s.saved[32] : "");
-    return `<div class="fp"><div class="fp-layout">
-    <section class="by-sheet fp-main fp-start">
-      ${meta("Creator fundamentals · 01")}
-      <h2>What makes you stop scrolling?</h2>
-      <p>Imagine you just got home from a late shift. You’re hungry and the last thing you want to do is cook. Which opening would you keep watching?</p>
-      ${["“Here are my top three tips for easy weeknight meals.”", "“It’s 9 pm. You open the fridge and there’s half a pepper and two eggs.”"].map((v, i) => button(`<b>${i ? "B" : "A"}</b><span>${v}</span>`, "flowpick-" + i, "fp-pick", 'aria-pressed="false"')).join("")}
-      <p role="status" data-feedback></p>
-      <details ${draft ? "open" : ""}><summary>Feeling stuck? Try a private rehearsal</summary>
-      <p>Pick one thing you learned the hard way. Explain it to a friend with the camera off. What usually stops you, and what could you try instead?</p>
-      <textarea data-exercise="32" aria-label="Private reflection" maxlength="460" rows="3" placeholder="When I start comparing myself, I’ll…">${escapeText(draft)}</textarea>
-      <small>This stays in your Guide. It won’t go to Studio.</small></details>
-      <div class="fp-actions">${primary(flowNext(), "flowprivate")}</div>
-      ${studioBridge && !brandCount() ? `<div class="av-sync">${transferKit()}<p role="status"></p></div>` : ""}
-    </section>
-    <aside class="by-sheet fp-side">${pic(0, "by-wide")}<div class="fp-notes">
-      <div class="by-between"><h3>Think like a viewer</h3></div>
-      <p><b>“That’s me.”</b><br>Start with a moment they recognize.</p>
-      <p><b>“What happens next?”</b><br>Give them a decision to care about.</p>
-      <p><b>“I could do that.”</b><br>Show one thing they can try today.</p>
-    </div></aside>
-  </div></div>`;
   }
   function flowExercise(id) {
     const s = flowState(),
@@ -8628,19 +8600,6 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
       box.hidden = !box.hidden;
       el.setAttribute("aria-expanded", String(!box.hidden));
       return;
-    }
-    if (action === "flowpick") {
-      for (const key of page.querySelectorAll('[data-go^="flowpick-"]'))
-        key.setAttribute("aria-pressed", String(key === el));
-      page.querySelector("[data-feedback]").textContent = id
-        ? "That detail gives you a scene. You can picture the nearly empty fridge and feel the decision coming."
-        : "This tells you the topic. Try the other opening and notice how quickly you can picture the person.";
-      return;
-    }
-    if (action === "flowprivate") {
-      const note = page.querySelector('[data-exercise="32"]').value.trim();
-      (s.saved ??= {})[32] = note || true;
-      return go("path");
     }
     if (action === "flowsave") {
       const field = page.querySelector("[data-exercise]"),
@@ -8779,13 +8738,12 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     };
     s.done[6] = true;
     salesState().picks = Object.fromEntries(sales.entries());
-    flowState().saved = { 32: true, 41: application, 42: setup };
+    flowState().saved = { 41: application, 42: setup };
   }
 
   // The map, foundation cards and final review all use the same completion rules.
   const journeySections = [
     [
-      ["Attention & mindset", 32],
       ["My audience", 4, 1],
       ["Their problem", 8, 2],
       ["Customer avatar", 46],
@@ -8822,7 +8780,6 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     [["Infinite Creator Studio", 44]],
   ];
   const milestoneGoals = {
-    32: "Compare two openings",
     46: "Name your ideal customer",
     33: "Study top posts in your niche",
     24: "Define the result you offer",
@@ -8902,7 +8859,6 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
                   : shade == null
                     ? pic(
                         {
-                          32: 0,
                           46: 2,
                           33: 1,
                           45: 2,
@@ -9071,7 +9027,7 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
 
   // Teach where the creator makes the decision. No duplicate workbook entry.
   const practiceSteps = [
-    4, 8, 12, 24, 7, 20, 21, 22, 23, 32, 15, 40, 42, 42, 42, 47, 39, 47, 43, 43,
+    4, 8, 12, 24, 7, 20, 21, 22, 23, 40, 15, 40, 42, 42, 42, 47, 39, 47, 43, 43,
     25, 37, 28, 27,
   ];
   function journeySupport(step) {
@@ -9094,13 +9050,15 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
       )
       .join("");
     const label =
-      step === 47
-        ? "After you open Studio"
-        : step === 42
-          ? "Your filming checklist"
-          : step === 43
-            ? "Planning your publishing week"
-            : lessons[topics[0]].title;
+      step === 40
+        ? "Hooks and audience response"
+        : step === 47
+          ? "After you open Studio"
+          : step === 42
+            ? "Your filming checklist"
+            : step === 43
+              ? "Planning your publishing week"
+              : lessons[topics[0]].title;
     return `<details class="jr-help by-sheet"><summary>${icon("book", 18)}<span>${label} · Tips & examples</span>${icon("down", 17)}</summary><div>${notes}${extras}</div></details>`;
   }
 
@@ -10313,6 +10271,7 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     if (studioBridge && x.profile !== "learner") return;
     if (!x.routeVersion && /^pathstage-[0-4]$/.test(x.view))
       x.view = "pathstage-" + (+x.view.split("-")[1] + 1);
+    if (x.view === "flow-32") x.view = "path";
     data = x;
     if (x.partial)
       warnSaving(
@@ -10852,7 +10811,10 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
     </div>`;
   }
   function mindset() {
+    const work = member().journeyWork;
+    const note = work?.drafts?.[32] ?? work?.saved?.[32];
     return `${title("Mindset")}<p class="by-lead">If you keep deleting the first take, try one of these exercises. They’re optional, and your progress stays the same.</p>
+    ${typeof note === "string" && note.trim() ? `<details class="by-sheet"><summary>My private rehearsal note</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeText(note)}</p></details>` : ""}
     <section class="by-calm">${extra(1)}<div>${meta(icon("headset", 16) + " Creator audio series")}
     <h2>A moment to <em>breathe.${underline}</em></h2>
     <p>Find a short reflection for what’s getting in the way. Guided hypnosis recordings are planned for this space.</p>
@@ -11236,8 +11198,6 @@ Give one freelancer a request for a poster and a second size. Ask them to draft 
         "flowavatar",
         "flowapprove",
         "flowsave",
-        "flowpick",
-        "flowprivate",
         "flowstory",
       ].includes(action)
     )

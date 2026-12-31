@@ -5743,62 +5743,6 @@
     margin-bottom: 12px;
     gap: 10px;
   }
-  & .fp-start + .fp-side .fp-notes p {
-    margin-top: 16px;
-  }
-  & .fp-start + .fp-side .fp-notes p b {
-    font-size: 1.08em;
-    color: var(--ink);
-  }
-  & .fp-start .fp-pick {
-    display: flex;
-    width: 100%;
-    padding: 16px 18px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    text-align: left;
-    gap: 14px;
-    line-height: 1.45;
-    margin: 10px 0;
-    font-size: clamp(16px, 1.35cqw, 19px);
-    font-weight: 520;
-    justify-content: flex-start;
-  }
-  & .fp-pick b {
-    display: grid;
-    place-items: center;
-    background: var(--soft);
-    border-radius: 50%;
-    width: 32px;
-    height: 32px;
-    flex: none;
-    font-size: 14px;
-  }
-  & .fp-pick[aria-pressed="true"],
-  & .fp-pick:hover {
-    border-color: var(--orange);
-  }
-  & .fp-pick[aria-pressed="true"] b {
-    background: #b1eccd;
-    color: #173a2b;
-  }
-  & .fp-start [data-feedback]:not(:empty) {
-    padding: 10px 16px;
-    border-left: 3px solid var(--orange);
-    margin: 18px 0;
-  }
-  & .fp-start details {
-    padding-block: 12px;
-    margin: 16px 0;
-    border-block: 1px solid var(--line);
-  }
-  & .fp-start summary {
-    font-size: 16px;
-  }
-  & .fp-start details p {
-    margin: 15px 0;
-  }
   & .fp-steps button {
     padding: 0 0 14px;
     justify-content: flex-start;

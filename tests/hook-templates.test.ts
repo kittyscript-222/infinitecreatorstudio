@@ -101,7 +101,7 @@ test("all hook motions use the selected three faces and preserve every word", ()
           },
         },
       ) as unknown as Pen;
-      for (const time of [0.49, 0.74, 1.4]) {
+      for (const time of [0.27, 0.49, 0.66, 0.74, 0.88, 1.4]) {
         words.length = 0;
         title(
           ctx,
@@ -123,13 +123,62 @@ test("all hook motions use the selected three faces and preserve every word", ()
       );
       assert.deepEqual(
         fonts,
-        new Set(
-          trios[preset].map(
+        new Set([
+          ...trios[preset].map(
             (face) => canvasTypeface(face, 40, "").split('"')[1],
           ),
-        ),
+          ...(animation === "Starlet"
+            ? [
+                "Studio League Gothic 400",
+                ...(text.includes(" ") ? ["Studio Damion 400"] : []),
+              ]
+            : []),
+        ]),
         animation + " " + text,
       );
     }
+  }
+});
+
+test("Starlet settles into the original script, capitals and accent with or without a trio", () => {
+  for (const preset of [
+    "Barlow 700",
+    "Trio 171 · Barlow Semi Condensed / Newsreader / IBM Plex Mono",
+  ]) {
+    const runs: Record<string, string> = {};
+    const ctx = new Proxy(
+      {
+        font: "",
+        measureText() {
+          return { width: 100 };
+        },
+        fillText(text: string) {
+          runs[text] = this.font.split('"')[1];
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    title(
+      ctx,
+      720,
+      1280,
+      preset,
+      { ...initialArt, animation: "Starlet" },
+      "your ideas stand out",
+      1.4,
+      0.28,
+    );
+    assert.deepEqual(runs, {
+      "your ideas": "Studio Damion 400",
+      STAND: "Studio League Gothic 400",
+      out:
+        preset === "Barlow 700"
+          ? "Studio Instrument Serif 400 italic"
+          : canvasTypeface(preset, 40, "", 1).split('"')[1],
+    });
   }
 });

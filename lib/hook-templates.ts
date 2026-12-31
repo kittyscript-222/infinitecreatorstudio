@@ -353,25 +353,54 @@ export function composeHook(
   }
   switch (name) {
     case "Starlet": {
-      const first = n >= 3 ? parts[0] : lead,
-        middle = n >= 3 ? parts[1] : end;
-      phrase(n === 1 ? 0 : 1)(
-        middle.toUpperCase(),
-        0,
-        5 + 65 * (1 - b),
-        215,
-        708,
-        tall,
-        ink,
-        b,
+      // Keep Starlet's original thirds, handwritten lead and condensed headline.
+      const split = words.length < 3 ? cut : Math.ceil(words.length / 3);
+      const next = Math.ceil((2 * words.length) / 3);
+      const first = words.slice(0, split).join(" ");
+      const middle = words.slice(split, next).join(" ").toUpperCase();
+      const last = words.slice(next).join(" ");
+      // Wipe from the chosen trio into the signature lettering as the stars land.
+      function sweep(delay: number, draw: (original: boolean) => void) {
+        const progress = trio ? ease(delay, 0.36) : 1;
+        if (progress === 0 || progress === 1) {
+          draw(progress === 1);
+          return;
+        }
+        const edge = -440 + 880 * progress;
+        reveal(edge, -260, 440 - edge, 520, () => draw(false));
+        reveal(-440, -260, edge + 440, 520, () => draw(true));
+      }
+      sweep(n === 1 ? 0.9 : 0.52, (original) =>
+        type(
+          middle,
+          0,
+          5 + 65 * (1 - b),
+          215,
+          708,
+          original ? tall : faces[hookRole(n === 1 ? 0 : 1, n, time)],
+          ink,
+          b,
+        ),
       );
-      reveal(-413, -235, 830 * a, 230, () =>
-        phrase(0)(first, -88, -133, 136, 580, script, ink, 1, -0.09),
-      );
+      if (first)
+        reveal(-413, -235, 830 * a, 230, () =>
+          sweep(n === 2 ? 0.72 : 0.32, (original) =>
+            type(
+              first,
+              -88,
+              -133,
+              136,
+              580,
+              original ? script : faces[hookRole(0, n, time)],
+              ink,
+              1,
+              -0.09,
+            ),
+          ),
+        );
       star(344, -110, 66 * d);
       star(395, -155, 19 * f);
-      if (n >= 3)
-        phrase(2)(parts[2], 38, 153 + (1 - d) * 39, 88, 686, alt, accent, d);
+      if (last) type(last, 38, 153 + (1 - d) * 39, 88, 686, alt, accent, d);
       break;
     }
     case "Cover story":

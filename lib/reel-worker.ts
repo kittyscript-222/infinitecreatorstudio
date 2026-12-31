@@ -1,3 +1,4 @@
+import { starletFrame, type StarletFrame } from "./starlet";
 import { prepareHook, usesPhoto } from "./hook-templates";
 import { direction } from "./auto-direction";
 import { palettes, title, locate, paintSection } from "./reel-art";
@@ -517,6 +518,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   let targetX = focus,
     targetY = vertical;
   const frameCount = Math.round(duration * fps);
+  let starlet: StarletFrame | undefined;
   const hookFrames: OffscreenCanvas[] = [];
   const board = locate(job.art?.sections ?? [], 0, duration);
   let previousPhoto: File | undefined;
@@ -725,6 +727,16 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           hookFrames.push(thumb);
         }
       }
+      if (job.art?.animation === "Starlet" && !starlet) {
+        const face = faceMeter()(canvas, t, 0.5);
+        starlet = {
+          ...starletFrame(face ?? undefined),
+          span: job.art.hook.trim() ? Math.min(3, duration) : (auto?.hold ?? 3),
+          ticks: job.art.hook.trim()
+            ? undefined
+            : words.slice(0, auto?.count ?? 0).map((word) => word.start),
+        };
+      }
       const section = board.find((s) => s.end > t) ?? board.at(-1);
       if (job.art && section) {
         const elapsed = Math.max(0, t - section.begin),
@@ -747,6 +759,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           bitmap,
           settings.captionZone ?? "lower",
           hookFrames,
+          starlet,
         );
       }
       if (job.cover && (!frame || (report.cover === t && captured !== t))) {
@@ -826,6 +839,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           settings.captionZone === "upper" ? 0.68 : 0.28,
           0,
           hookFrames,
+          starlet,
         );
       await video.add(t, 1 / fps);
       frame++;

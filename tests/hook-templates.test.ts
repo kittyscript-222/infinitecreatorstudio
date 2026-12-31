@@ -1,3 +1,4 @@
+import { starletBreaks, starletSample } from "../lib/starlet";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -31,6 +32,15 @@ test("each template paints the complete hook and restores the canvas", () => {
     const words: string[] = [];
     const ctx = new Proxy(
       {
+        getTransform() {
+          return { a: 1 };
+        },
+        createLinearGradient() {
+          return { addColorStop() {} };
+        },
+        createRadialGradient() {
+          return { addColorStop() {} };
+        },
         save() {
           depth++;
         },
@@ -76,9 +86,10 @@ test("each template paints the complete hook and restores the canvas", () => {
 });
 
 import { trios, canvasTypeface } from "../lib/typefaces";
-test("all hook motions use the selected three faces and preserve every word", () => {
+test("customizable hook motions use the selected three faces and preserve every word", () => {
   const preset = Object.keys(trios)[0] as keyof typeof trios;
   for (const animation of animations) {
+    if (animation === "Starlet") continue;
     for (const text of ["Create", "Start now", "Make your ideas stand out"]) {
       const fonts = new Set<string>();
       const words: string[] = [];
@@ -127,12 +138,6 @@ test("all hook motions use the selected three faces and preserve every word", ()
           ...trios[preset].map(
             (face) => canvasTypeface(face, 40, "").split('"')[1],
           ),
-          ...(animation === "Starlet"
-            ? [
-                "Studio League Gothic 400",
-                ...(text.includes(" ") ? ["Studio Damion 400"] : []),
-              ]
-            : []),
         ]),
         animation + " " + text,
       );
@@ -140,45 +145,59 @@ test("all hook motions use the selected three faces and preserve every word", ()
   }
 });
 
-test("Starlet settles into the original script, capitals and accent with or without a trio", () => {
-  for (const preset of [
-    "Barlow 700",
-    "Trio 171 · Barlow Semi Condensed / Newsreader / IBM Plex Mono",
-  ]) {
-    const runs: Record<string, string> = {};
-    const ctx = new Proxy(
-      {
-        font: "",
-        measureText() {
-          return { width: 100 };
-        },
-        fillText(text: string) {
-          runs[text] = this.font.split('"')[1];
-        },
+test("Starlet uses the archived Golden Script layout and staggered rows", () => {
+  assert.deepEqual(starletBreaks(starletSample.split(" ")), [0, 1, 3, 4, 6]);
+  assert.deepEqual(starletBreaks(["30", "days"]), [0]);
+  const runs: string[] = [];
+  const gradient = () => ({ addColorStop() {} });
+  const ctx = new Proxy(
+    {
+      font: "",
+      getTransform() {
+        return { a: 1 };
       },
-      {
-        get(target, key) {
-          return Reflect.get(target, key) ?? (() => {});
-        },
+      createLinearGradient: gradient,
+      createRadialGradient: gradient,
+      measureText() {
+        return {
+          width: 100,
+          actualBoundingBoxLeft: 50,
+          actualBoundingBoxRight: 50,
+          actualBoundingBoxAscent: 70,
+          actualBoundingBoxDescent: 10,
+        };
       },
-    ) as unknown as Pen;
+      fillText(text: string) {
+        runs.push(text + " " + this.font.split(",")[0]);
+      },
+    },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {});
+      },
+    },
+  ) as unknown as Pen;
+  const paint = (t: number) =>
     title(
       ctx,
       720,
       1280,
-      preset,
+      Object.keys(trios)[0],
       { ...initialArt, animation: "Starlet" },
-      "your ideas stand out",
-      1.4,
+      starletSample,
+      t,
       0.28,
     );
-    assert.deepEqual(runs, {
-      "your ideas": "Studio Damion 400",
-      STAND: "Studio League Gothic 400",
-      out:
-        preset === "Barlow 700"
-          ? "Studio Instrument Serif 400 italic"
-          : canvasTypeface(preset, 40, "", 1).split('"')[1],
-    });
-  }
+  paint(0.2);
+  assert.deepEqual(runs, ["Here’s 400 164px ReelScript"]);
+  runs.length = 0;
+  paint(1.7);
+  assert.deepEqual(runs, [
+    "Here’s 400 164px ReelScript",
+    "HOW I 400 315px ReelDisplay",
+    "FILM 400 315px ReelDisplay",
+    "TALKING 400 315px ReelDisplay",
+    "my 400 164px ReelScript",
+    "videos 400 212px ReelDisplay",
+  ]);
 });

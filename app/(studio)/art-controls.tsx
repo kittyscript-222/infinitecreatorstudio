@@ -1,4 +1,6 @@
 "use client";
+import { starletSample, starletFrame, type StarletFrame } from "@/lib/starlet";
+import { faceMeter } from "@/lib/face-frame";
 import {
   X,
   Check,
@@ -180,7 +182,7 @@ export function ArtControls({
     art.hook.trim() ||
     art.sections[0]?.text.trim() ||
     (art.automatic ? monitor?.hook : "");
-  const label = hookText || "your ideas stand out";
+  const label = hookText || "";
   const film = useMemo(
     () =>
       opening
@@ -247,11 +249,13 @@ export function ArtControls({
                         return;
                       const at = Math.min(
                         v.duration * 0.45,
-                        isTemplate(art.animation)
-                          ? 1.18
-                          : art.animation === "Typewriter"
-                            ? 1
-                            : 0.56,
+                        art.animation === "Starlet"
+                          ? 1.58
+                          : isTemplate(art.animation)
+                            ? 1.18
+                            : art.animation === "Typewriter"
+                              ? 1
+                              : 0.56,
                       );
                       if (!Number.isFinite(at)) return;
                       v.currentTime = at;
@@ -290,7 +294,10 @@ export function ArtControls({
                     {art.hook.trim() && (
                       <HookCanvas
                         film={
-                          usesPhoto(art.animation) ? photoSource : undefined
+                          usesPhoto(art.animation) ||
+                          art.animation === "Starlet"
+                            ? photoSource
+                            : undefined
                         }
                         overlay
                         value={value}
@@ -587,11 +594,20 @@ export function ArtControls({
               overlay
               art={art}
               value={value}
-              preview={label}
+              preview={
+                label ||
+                (art.animation === "Starlet"
+                  ? starletSample
+                  : "your ideas stand out")
+              }
             />
           </div>
           <div>
-            <strong>{art.animation} title</strong>
+            <strong>
+              {art.animation === "Starlet"
+                ? "Starlet · Golden Script"
+                : art.animation + " title"}
+            </strong>
             <small>{hookText ? "Opening title" : "Sample title"}</small>
             <button
               type="button"
@@ -772,7 +788,16 @@ export function HookCanvas({
     let timer = 0,
       disposed = false,
       unsubscribe: (() => void) | undefined;
+    let framing: StarletFrame | undefined;
     const draw: Draw = (t, background, frames) => {
+      if (
+        animation === "Starlet" &&
+        background &&
+        !framing &&
+        typeof OffscreenCanvas !== "undefined"
+      ) {
+        framing = starletFrame(faceMeter()(background, 0, 0.5) ?? undefined);
+      }
       c.clearRect(0, 0, canvas.width, canvas.height);
       if (background && preview)
         c.drawImage(background, 0, 0, canvas.width, canvas.height);
@@ -783,10 +808,11 @@ export function HookCanvas({
         value,
         { animation, color, hook, automatic, sections: [] },
         preview || hook.trim() || "off script",
-        t,
+        animation === "Starlet" ? Math.min(t, 2.68) : t,
         preview && !film?.source ? 0.415 : overlay ? 0.28 : 0.5,
         0,
         frames,
+        framing,
       );
     };
     function start() {
@@ -799,7 +825,8 @@ export function HookCanvas({
       function tick(now: number) {
         const t = Math.max(0, (now - at) / 1000);
         draw(t);
-        if (t < 1.4) timer = requestAnimationFrame(tick);
+        if (t < (animation === "Starlet" ? 1.8 : 1.4))
+          timer = requestAnimationFrame(tick);
       }
       timer = requestAnimationFrame(tick);
     }
@@ -1096,7 +1123,12 @@ function MotionGallery({
                   key={run}
                   value={value}
                   overlay
-                  preview={label}
+                  preview={
+                    label ||
+                    (animation === "Starlet"
+                      ? starletSample
+                      : "your ideas stand out")
+                  }
                   art={{ ...art, animation }}
                 />
               </span>

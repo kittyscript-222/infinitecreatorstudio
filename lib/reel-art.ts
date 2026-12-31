@@ -1,3 +1,4 @@
+import type { StarletFrame } from "./starlet";
 import {
   templateNames,
   hookPhrases,
@@ -90,6 +91,7 @@ export function title(
   y: number,
   role: 0 | 1 = 0,
   frames: readonly Frame[] = [],
+  starlet?: StarletFrame,
 ) {
   if (!text.trim()) return;
   if (isTemplate(art.animation))
@@ -104,6 +106,7 @@ export function title(
       time,
       y,
       frames,
+      starlet,
     );
   const p = Math.max(
       0,
@@ -314,6 +317,7 @@ export function paintSection(
   image?: ImageBitmap,
   zone = "lower",
   frames: readonly Frame[] = [],
+  starlet?: StarletFrame,
 ) {
   const { section: s, index, p, elapsed } = part;
   const u = p * s.photos.length - part.slot;
@@ -417,5 +421,6 @@ export function paintSection(
     y,
     index ? 1 : 0,
     image ? [image] : frames,
+    { ...starlet, span: part.end - part.begin },
   );
 }

@@ -4051,6 +4051,7 @@ export function mountGuide(root, studioBridge) {
     );
   }
   function unitTop(i) {
+    if (guided != null) return "";
     const j = ownerIndex(i),
       p = projects[j],
       main = i === p.main;
@@ -4084,7 +4085,12 @@ export function mountGuide(root, studioBridge) {
         7: [a.who, a.problem, a.method],
         8: [a.who, ...(b[20]?.split(/[•\n]+/) || [])],
         13: ["", "", w[3]?.values[2], w[3]?.values[1]],
-        16: ["", w[0]?.values[5], "", b[25]],
+        16: [
+          guided === 38 && edition() ? "Sample from " + edition().title : "",
+          w[0]?.values[5] || pathAnswer(30),
+          b[14],
+          b[25],
+        ],
         17: ["", w[16]?.values[0]],
       }[i] || []
     );
@@ -4166,14 +4172,14 @@ export function mountGuide(root, studioBridge) {
     <div class="pl-row mod-heading"><h3>Your answers</h3>${unitSeeds(i).some(Boolean) ? button(icon("sparkle", 15) + "Fill blanks from my work", "mseed", "by-link") : ""}</div>
     ${labels.map((label, j) => `<label class="by-field">${label}<input data-unit="${j}" ${i === 2 ? 'type="number" min="0" step="1"' : 'maxlength="280"'} placeholder="${escapeText(example[j])}" value="${escapeText(d.values[j])}"></label>`).join("")}
     ${i === 8 ? '<p class="mod-save">Completing fills any empty audience and pillar answers in My brand.</p>' : ""}
-    <div class="pl-bottom">${primary(i !== project.main ? "Save & return" : nextLabel(i), "mdone")}${button("All modules", "course", "by-link")}</div>
+    <div class="pl-bottom">${primary(i !== project.main ? "Save & return" : nextLabel(i), "mdone")}${guided != null ? "" : button("All modules", "course", "by-link")}</div>
     <small role="status" class="mod-status">${unitState().done[i] ? "Completed" : "Draft saved in this Guide"}</small></section>
     <aside><section class="pl-editor">${pic([2, 1, 0, 3, 5, 4][i % 6], "by-wide")}
     <h3>${i === 2 ? "Action rates" : "Your working plan"}</h3>
     <div class="mod-result" aria-live="polite">${unitPreview(i)}</div>
     ${button(icon("copy", 16) + "Copy plan", "mcopy", "by-link")}<small role="status" class="mod-copied"></small></section>
     ${button(igIcon(20) + igLessons[practice].name + icon("arrow", 16), "challenge-" + practice, "by-link mod-practice")}
-    ${i === 7 ? smallCT("Open customer avatar", "lesson-0") : i === 16 ? productLink() + salesLink() : ""}${projectSupport(i)}
+    ${guided != null ? "" : i === 7 ? smallCT("Open customer avatar", "lesson-0") : i === 16 ? productLink() + salesLink() : ""}${guided != null ? "" : projectSupport(i)}
     </aside></div></div>`;
   }
   function courseNotes() {
@@ -4439,7 +4445,9 @@ export function mountGuide(root, studioBridge) {
     <div class="mod-result">${profilePreview()}</div></aside></div></div>`;
   }
   function moduleInput(el) {
-    const i = data.view === "igprofile" ? 0 : Number(data.view.split("-")[1]);
+    const i =
+      flowUnits[guided] ??
+      (data.view === "igprofile" ? 0 : Number(data.view.split("-")[1]));
     const d = unitDraft(i),
       k = Number(el.dataset.unit);
     d.values[k] = el.value;
@@ -4455,7 +4463,9 @@ export function mountGuide(root, studioBridge) {
     if (rates) rates.innerHTML = profileCheck(d.values);
   }
   async function moduleAction(action, n, el) {
-    const i = data.view === "igprofile" ? 0 : Number(data.view.split("-")[1]),
+    const i =
+        flowUnits[guided] ??
+        (data.view === "igprofile" ? 0 : Number(data.view.split("-")[1])),
       s = unitState(),
       d = unitDraft(i),
       v = d.values;
@@ -4543,6 +4553,7 @@ export function mountGuide(root, studioBridge) {
         return;
       }
       s.done[i] = true;
+      if (guided != null) return go("path");
       if (p.main !== i) {
         go(unitUrl(p.main));
         return;
@@ -4587,8 +4598,9 @@ export function mountGuide(root, studioBridge) {
               "",
               creatorName(),
               b[24] || audienceProfile().desire,
-              b[15] || audienceProfile().method,
-              b[25],
+              (model().kind[15] === "observed" && b[15]) ||
+                audienceProfile().method,
+              unitState().work[16]?.values[0] || b[25],
             ]
           : unitSeeds(i);
       let added = 0;
@@ -4628,6 +4640,7 @@ export function mountGuide(root, studioBridge) {
     );
   }
   function nextLabel(i) {
+    if (guided != null) return flowNext();
     const p = nextProject(i);
     return p ? "Save & continue · " + p.name : "Save & finish course";
   }
@@ -4640,6 +4653,7 @@ export function mountGuide(root, studioBridge) {
     return `<div class="path-meter"><strong>${title}</strong><span>${count} of ${total} complete · ${percent}%</span><div class="path-line"><i style="width:${percent}%"></i></div></div>`;
   }
   function courseTrack(j) {
+    if (guided != null) return "";
     const labels = [
         "Audience",
         "Profile",
@@ -4876,7 +4890,7 @@ export function mountGuide(root, studioBridge) {
     if (open.length) return brainPage();
     const { notes, long } = brainNotes(),
       demo = data.profile === "demo";
-    return `<div class="brain">${data.fromPath ? prev("Back to my brief", "pathstage-3") : prev("Brand Brain", "brain")}<h1>Review your <em>import${underline}</em></h1>
+    return `<div class="brain">${data.fromPath ? prev("Back to my brief", "pathstage-4") : prev("Brand Brain", "brain")}<h1>Review your <em>import${underline}</em></h1>
   <div class="pl-grid brain-review">
     <section class="by-sheet av-sync">${meta(icon("sparkle", 17) + " Brand Brain")}
     <h3>${escapeText(studioBridge?.accountLabel || creatorName())}</h3>
@@ -4915,9 +4929,10 @@ export function mountGuide(root, studioBridge) {
 
   // All 28 brand prompts use the existing saved model. Commercial terms live with the project.
   const pathStages = [
-    "Build your brand",
-    "Shape your offer",
-    "Make your product",
+    "Your brand",
+    "Your offer",
+    "Your product",
+    "Creator fundamentals",
     "Create in Studio",
   ];
   const pathBlocks = [
@@ -5071,31 +5086,23 @@ export function mountGuide(root, studioBridge) {
     return "";
   }
   function pathProgress() {
-    const b = model(),
-      p = pathProject(),
+    const p = pathProject(),
       s = brainStatus();
-    const open = pathIds.filter((i) => pathIssue(i, pathAnswer(i)));
+    const open = flowOrder.filter((id) => !flowDone(id)),
+      stage = flowRoutes.findIndex((ids) => ids.includes(open[0]));
     const brandOpen = open.filter((i) => brandIds.includes(i)),
       offerOpen = open.filter((i) => offerIds.includes(i));
-    const approved = p.approved === b.version && productComplete();
-    const stage = brandOpen.length
-      ? 0
-      : offerOpen.length
-        ? 1
-        : approved
-          ? 3
-          : 2;
     return {
       ...s,
       stage,
       open,
       brandOpen,
       offerOpen,
-      ready: stage === 3,
+      ready: stage === 4,
       current:
         s.current &&
         member().brainReceipt?.product === p.revision &&
-        stage === 3,
+        stage === 4,
     };
   }
   function studioReady() {
@@ -5103,26 +5110,38 @@ export function mountGuide(root, studioBridge) {
   }
   function pathPage(edit, selected) {
     const state = pathProgress(),
-      { stage, brandOpen, offerOpen } = state;
-    const editing =
-      pathIds.includes(edit) && (stage > 0 || brandIds.includes(edit));
-    const at = editing
-      ? Number(offerIds.includes(edit))
-      : Math.min(selected ?? stage, stage);
-    const step = editing
+      { stage, open } = state;
+    const group = flowRoutes.findIndex((ids) => ids.includes(edit));
+    const explicit =
+      group >= 0 &&
+      group <= stage &&
+      (!open.includes(edit) || open[0] === edit);
+    const at = explicit ? group : Math.min(selected ?? stage, stage);
+    const step = explicit
       ? edit
-      : at === 0
-        ? brandOpen[0]
-        : at === 1
-          ? offerOpen[0]
-          : null;
+      : (open.find((k) => flowRoutes[at].includes(k)) ??
+        (at === 2 ? 37 : undefined));
+    const header = flowHeader(state, at, step);
+    if (
+      (step === 2 && !data.view.startsWith("pathedit-")) ||
+      (step >= 32 && step !== 37 && step !== 44)
+    ) {
+      return (
+        header +
+        `<div class="flow-work" data-flow="${step}">${flowWorkshop(step)}</div><div class="fp"><div class="fp-links">${smallCT("Brand Brain", "brain")}${smallCT("Course dashboard", "dashboard")}${smallCT("My workbook", "workbook")}</div></div>`
+      );
+    }
+    if (at === 3)
+      return (
+        header +
+        `<section class="fp"><div class="by-sheet fp-main"><h2>Creator fundamentals</h2>${flowRoutes[3].map((i) => button(flowName(i) + icon("write", 16), "flow-" + i, "brain-row")).join("")}${primary("Continue to Studio", "path")}</div></section>`
+      );
     const art = at
-      ? [0, 5, 1, 3][at]
+      ? [0, 5, 1, 2, 3][at]
       : (pathBlocks.find((b) => b[1].includes(step))?.[2] ?? 0);
-    return `<div class="fp">
-    <div class="fp-head"><h1>Zero to <em>Pro${underline}</em>${rays}</h1>${smallCT("Explore all lessons", "journey")}</div>
-    <nav aria-label="Creator milestones" class="fp-steps">${pathStages.map((name, j) => button(`<span>${j < stage ? icon("check", 16) : num(j + 1)}</span><b>${name}</b>`, "pathstage-" + j, "", j > stage ? "disabled" : j === at ? 'aria-current="step"' : "")).join("")}</nav>
-    <div class="fp-layout">
+    return (
+      header +
+      `<div class="fp"><div class="fp-layout">
       <section class="by-sheet fp-main">
         ${at < 2 ? (step == null ? pathReview(at) : pathQuestion(step, state)) : at === 2 ? makeProduct() : pathStudio(state)}
       </section>
@@ -5133,7 +5152,8 @@ export function mountGuide(root, studioBridge) {
       </aside>
     </div>
     <div class="fp-links">${smallCT("Brand Brain", "brain")}${smallCT("Course dashboard", "dashboard")}${smallCT("My workbook", "workbook")}</div>
-  </div>`;
+  </div>`
+    );
   }
   function pathValue(i) {
     return (
@@ -5149,7 +5169,7 @@ export function mountGuide(root, studioBridge) {
     );
   }
   function pathBrand(s, i, at) {
-    const focus = i == null ? [] : [pathInfo(i)[3]];
+    const focus = i == null || i >= 32 ? [] : [pathInfo(i)[3]];
     const ids = [
       ...new Set([
         ...focus,
@@ -5162,10 +5182,10 @@ export function mountGuide(root, studioBridge) {
       .slice(0, 3)
       .map((k) => pathRow(k))
       .join("")}
-    ${at === 3 ? smallCT("View my product", "pathstage-2") : ""}
+    ${at === 4 ? smallCT("View my product", "pathstage-2") : ""}
     ${
       at === 0
-        ? `<details><summary>Brand progress · ${25 - s.brandOpen.length} of 25</summary>${pathBlocks
+        ? `<details><summary>Brand questions · ${25 - s.brandOpen.length} of 25</summary>${pathBlocks
             .slice(0, 6)
             .map(
               ([label, ids]) =>
@@ -5176,13 +5196,11 @@ export function mountGuide(root, studioBridge) {
     }`;
   }
   function pathQuestion(i, s) {
-    const [group] = pathBlocks.find((b) => b[1].includes(i)),
-      offer = offerIds.includes(i);
+    const [group, steps] = pathBlocks.find((b) => b[1].includes(i));
     const [, q, hint] = pathInfo(i),
       a = pathValue(i),
       next = s.open.find((k) => k !== i);
-    const source = i < 28 ? candidates(i)[0] : null,
-      previous = pathIds[pathIds.indexOf(i) - 1];
+    const source = i < 28 ? candidates(i)[0] : null;
     const editing = !s.open.includes(i),
       kind = model().status[i] || model().kind[i] || "idea";
     const tools = {
@@ -5201,11 +5219,13 @@ export function mountGuide(root, studioBridge) {
       i === 16
         ? ["Warm", "Direct", "Playful", "Calm", "Practical", "Analytical"]
         : [];
-    const progress = offer
-      ? 7 - s.offerOpen.length + " of 7"
-      : 25 - s.brandOpen.length + " of 25";
+    const progress =
+      steps.length -
+      steps.filter((k) => s.open.includes(k)).length +
+      " of " +
+      steps.length;
     return `<div class="by-between">${meta(group)}<small>${progress} complete</small></div>
-    <div class="fp-progress" aria-hidden="true">${(offer ? offerIds : brandIds).map((k) => `<i class="${!s.open.includes(k) ? "full" : k === i ? "here" : ""}"></i>`).join("")}</div>
+    <div class="fp-progress" aria-hidden="true">${steps.map((k) => `<i class="${!s.open.includes(k) ? "full" : k === i ? "here" : ""}"></i>`).join("")}</div>
     <h2><label for="bm-answer">${i === 4 ? "Who do you want to help?" : i === 7 && kind !== "observed" && !activeAnswer(7) ? "What will you ask a real customer?" : i < 28 ? coachQuestion(i) : q}</label></h2>
     <p>${i === 7 && kind !== "observed" && !activeAnswer(7) ? "Write an open question about their last attempt. We’ll keep it out of customer quotes. If you have permission to use their words, select Firsthand evidence." : hint}</p>
     ${pathProof.includes(i) ? `<div class="bm-pills">${["To verify", "Firsthand evidence"].map((v, k) => button(v, "pathkind-" + k, "", `aria-pressed="${(kind === "observed") === !!k}"`)).join("")}</div>` : ""}
@@ -5231,8 +5251,8 @@ export function mountGuide(root, studioBridge) {
     <details id="fp-help"><summary>See an example</summary><p>${escapeText(i === 7 && kind === "observed" ? "Illustrative only. “I buy greens every weekend and forget them until Friday.”" : pathExamples[i])}</p></details>
     <details><summary>Check my answer</summary><p>${pathChecks[pathBlocks.findIndex((b) => b[0] === group)]}</p></details>
     ${source ? `<details><summary>Use a draft from ${source[0]}</summary><p>${escapeText(source[1])}</p>${button("Use this draft", "pathuse-" + i, "by-link")}</details>` : ""}
-    <div class="fp-actions">${primary(editing ? "Save changes" : next == null ? "Build my product" : !offer && offerIds.includes(next) ? "Shape my offer" : "Next · " + pathLabel(next), "pathsave-" + i)}
-      ${editing ? button("Back to my path", "path", "by-link") : previous != null ? prev("Back", "pathedit-" + previous) : ""}</div>
+    <div class="fp-actions">${primary(editing ? "Save changes" : "Next · " + flowName(next), "pathsave-" + i)}
+      ${editing ? button("Back to my path", "path", "by-link") : ""}</div>
     ${!pathAnswer(4) ? `<small>Build your brand, offer and digital product here. Infinite Creator Studio is the final step for creating content.</small>` : ""}
     ${tools[i] ? smallCT(...tools[i]) : ""}
     ${i < 28 && i !== 7 ? smallCT("Help me think this through", "coedit-" + i) : ""}
@@ -5253,9 +5273,25 @@ export function mountGuide(root, studioBridge) {
     const a = brainStatus().answers,
       p = pathProject(),
       book = edition();
-    const focus = p.forAudience === a[4] ? p.topic?.trim() : "";
+    const focus = p.forAudience === a[4] ? p.topic?.trim() : "",
+      it = contentIntent();
+    const direction = [
+      attention[it.angle][0],
+      it.details[it.angle],
+      responsesWanted[it.aim][0],
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const story = p.includeStory
+      ? [
+          ...narrative()
+            .values.slice(0, 5)
+            .map((v, k) => [storyBeats[k].name, v]),
+          ["Try", flowState().saved[41]],
+        ]
+      : [];
     return [
-      ["Topic", focus || a[20]?.split(" • ")[0]],
+      ["Topic", focus || it.topic?.trim() || a[20]?.split(" • ")[0]],
       ["Viewer", a[4]],
       ["Obstacle", a[8]],
       ["Approach", a[12]],
@@ -5265,15 +5301,23 @@ export function mountGuide(root, studioBridge) {
       ["Product", productTypes[p.formatId][1] + " · " + book.title],
       ["Outcome", book.outcome],
       ["Invitation", pathAnswer(31)],
+      ["Attention", direction],
+      ...story,
     ]
-      .map(([key, val]) => key + " · " + briefAnswer(val, 165))
+      .map(
+        ([key, val]) =>
+          key + " · " + briefAnswer(val, p.includeStory ? 90 : 145),
+      )
       .join("\n");
   }
   function pathStudio(s) {
     const p = pathProject(),
       carousel = p.format === 1;
     const canImport = studioBridge?.canEdit && !s.current;
-    const topic = p.forAudience === s.answers[4] ? p.topic : undefined;
+    const topic =
+      (p.forAudience === s.answers[4] ? p.topic : undefined) ||
+      contentIntent().topic?.trim() ||
+      undefined;
     return `${meta(infinity + (s.current ? " Brand Brain imported" : " Your product is ready"))}
     <h2>Your first ${carousel ? "carousel" : "Reel"}</h2>
     <p>${carousel ? "Teach one step per slide so your reader can save the process." : "Show a problem your viewer recognizes, then demonstrate one small win."}</p>
@@ -5289,12 +5333,13 @@ export function mountGuide(root, studioBridge) {
             .join("")}</div>`
         : ""
     }
+    <div class="flow-consent">${button((p.includeStory ? check : icon("plus", 15)) + " Include my five-part story", "flowstory", "by-light", `aria-pressed="${!!p.includeStory}"`)}<small>This adds the outline and your takeaway to the brief. You’ll review your saved brand story separately in the Brand Brain import.</small></div>
     <details><summary>Review the Studio brief</summary><textarea data-path-brief readonly rows="4" aria-label="Project brief">${escapeText(pathBrief())}</textarea>${button(icon("copy", 15) + "Copy brief", "pathcopy", "by-link")}</details>
     <small role="status" class="fp-status"></small>
     <p>${canImport ? "Review what goes into your workspace, then open this brief in the Studio editor." : studioBridge ? "You’ll review the brief in Studio before generating." : "Copy your brand into the signed-in Guide or paste this brief into Studio. This preview can’t sync directly."}</p>
     <div class="fp-actions">${studioBridge ? (canImport ? primary("Review Brand Brain import", "pathimport") : primary("Open " + (carousel ? "carousel" : "Reel") + " in Studio", "pathlaunch", "jump")) : primary("Move my brand to Studio", "pathimport")}</div>
     ${!studioBridge ? `<a class="by-link" href="https://www.infinitecreatorstudio.io/${carousel ? "carousels" : "reels"}" target="_blank" rel="noopener noreferrer">Open Studio with a copied brief ↗</a>` : ""}
-    ${smallCT("Review brand, offer and product", "pathstage-2")}`;
+    ${smallCT("Review brand, offer and product", "flow-37")}`;
   }
   function pathAction(action, i, el) {
     const p = pathProject(),
@@ -5371,7 +5416,7 @@ export function mountGuide(root, studioBridge) {
         studioBridge.launch(
           p.format ? "carousel" : "reel",
           pathBrief(),
-          "Grow",
+          contentIntent().aim === 0 ? "Grow" : "Brand",
           brainStatus().current
             ? member().brainReceipt?.customer?.id
             : undefined,
@@ -5564,7 +5609,8 @@ export function mountGuide(root, studioBridge) {
         ? `<div class="position-context"><b>Your ideal customer</b>${escapeText(briefAnswer(who, 165))}${problem ? "<p>" + escapeText(briefAnswer(problem, 175)) + "</p>" : ""}</div>`
         : `<div class="position-context"><b>Picture one person</b>You can start with an earlier version of yourself. Ask someone facing that challenge what they’ve tried. ${smallCT("Find my audience", "lesson-0")}</div>`;
     const step = storySteps[i],
-      text = i === 4 ? (s.review ?? storyDraft()) : s[i] || "";
+      text =
+        i === 4 ? (s.review ?? (storyDraft() || previous || "")) : s[i] || "";
     const editor =
       i === 4
         ? `${meta("Review · Brand Brain")}
@@ -5575,7 +5621,7 @@ export function mountGuide(root, studioBridge) {
     ${s.review != null && s.review !== storyDraft() ? `<details><summary>Compare with my reflections</summary><p>${escapeText(storyDraft())}</p>${smallCT("Replace draft with reflections", "storyreset")}</details>` : ""}
     ${previous ? `<div class="position-context"><b>Current turning point</b>${escapeText(previous)}</div>` : ""}
     <small>Saving ${previous ? "replaces" : "adds"} your turning point in My brand as a working idea. ${model().draft[2] != null ? "It also replaces the open turning point draft. " : ""}You can review it before importing into Studio.</small>
-    <div class="by-actions">${primary(previous ? "Update my brand story" : "Save my brand story", "storysave", "check")}${smallCT("Back to reflections", "story-3")}</div>`
+    <div class="by-actions">${primary(guided === 2 ? "Save & continue" : previous ? "Update my brand story" : "Save my brand story", "storysave", "check")}${smallCT("Back to reflections", "story-3")}</div>`
         : `${meta("Reflection " + num(i + 1) + " of 04 · " + step[0])}
     <h2>${step[1]}</h2><p>${step[2]}</p>
     ${i === 0 || i === 3 ? context : ""}
@@ -5630,6 +5676,14 @@ export function mountGuide(root, studioBridge) {
       return;
     }
     if (action === "storynext") return go("story-" + (i + 1));
+    if (guided === 2) {
+      const issue = pathIssue(2, v);
+      if (issue) {
+        page.querySelector(".story .bm-error").textContent = issue;
+        field.focus();
+        return;
+      }
+    }
     const b = model();
     if (b.a[2] !== v)
       recordBrand(2, v, "Selected from my hero’s journey.", "idea");
@@ -5640,6 +5694,7 @@ export function mountGuide(root, studioBridge) {
     }
     storyNotes().review = v;
     b.cursor = nextBrand();
+    if (guided === 2) return go("path");
     go("brand");
     b.notice =
       "Your story is saved. Next, show how your experience shapes your method.";
@@ -6082,6 +6137,11 @@ export function mountGuide(root, studioBridge) {
     const missing = storyBeats.findIndex((_, k) => !d.values[k]?.trim());
     if (missing !== -1)
       return `<h2>Finish your outline</h2><p>${beatCount(d)} of 5 steps filled in. Add the missing details before sending this story to Studio.</p>${primary("Continue · " + storyBeats[missing].name, "arcstep-" + missing)}`;
+    if (guided === 34)
+      return `${meta("Review your story")}<h2>What can someone take away?</h2>
+    <p>Read each moment out loud. Keep the details you can stand behind. You’ll decide whether to include this story in Studio at the end.</p>
+    ${storyBeats.map(({ name }, k) => button(`<span><b>${name}</b><small>${escapeText(d.values[k])}</small></span>${icon("write", 15)}`, "arcstep-" + k, "brain-row")).join("")}
+    <div class="by-actions">${primary("Save story & continue", "arcsave")}</div>`;
     const done = unitState().done[storyModule],
       next = nextProject(storyModule);
     return `${meta(done ? check + " Storytelling complete" : "Review · Five steps filled in")}
@@ -6108,7 +6168,7 @@ export function mountGuide(root, studioBridge) {
     return `<div class="ig-path arc">
     <div class="pl-nav">${prev("Instagram course", "course")}${demo ? smallCT(data.learner ? "My own profile" : "Start my own", "startarc") : smallCT("My workbook", "workbook")}</div>
     <div class="position-hero by-hero"><div class="by-heroCopy">
-      ${meta(icon("film", 16) + " Module " + num(ownerIndex(storyModule) + 1) + " of " + num(projects.length) + " · 10 min")}
+      ${meta(icon("film", 16) + (guided === 34 ? " Your brand story · 10 min" : " Module " + num(ownerIndex(storyModule) + 1) + " of " + num(projects.length) + " · 10 min"))}
       <h1>Story<em>telling${underline}</em></h1>
       <p><strong>Your authenticity is your superpower.</strong> No one can take your stories away from you. Pick a lesson your audience needs and take them back to the day you learned it.</p>
     </div>${pic(3, "by-wide")}</div>
@@ -6124,6 +6184,7 @@ export function mountGuide(root, studioBridge) {
   function arcInput(el) {
     const d = narrative();
     d.values[d.pick] = el.value;
+    if (member().firstProject) delete member().firstProject.includeStory;
     const filled = !!el.value.trim(),
       use = page.querySelector('[data-go="arcuse"]');
     if (use) use.hidden = filled;
@@ -6185,7 +6246,10 @@ export function mountGuide(root, studioBridge) {
       delete unitState().done[storyModule];
     }
     if (beatCount(d) === 5 && d.pick === 5) {
-      if (action === "arcsave") unitState().done[storyModule] = true;
+      if (action === "arcsave") {
+        unitState().done[storyModule] = true;
+        if (guided === 34) return go("path");
+      }
       if (action === "arccopy")
         return copyField(page.querySelector("[data-arcbrief]"), note);
       if (
@@ -6580,10 +6644,10 @@ export function mountGuide(root, studioBridge) {
     <h2>${n === 5 ? "Five conversations complete" : "Your practice notes"}</h2>
     <p>Compare your plan with a real conversation. Which concern did the person actually mention? What did they do next?</p>
     ${salesCases.map(({ name: label }, j) => button(`<span><strong>${label}</strong><small>${escapeText(s.notes[j]?.trim() || "Add a note")}</small></span>${icon("cRight", 16)}`, "sales-" + j, "by-lessonrow")).join("")}
-    <p>${demo ? "Sample notes stay out of AI prompts. Start your own profile to review a real offer." : "Select your practice notes and brand profile on the next screen to include them in the offer review."}</p>
-    <div class="by-actions">${primary(next >= 0 ? "Continue practice" : demo ? startLabel : "Review offer prompt", next >= 0 ? "sales-" + next : demo ? "startsales" : "prompt-2")}${smallCT("Write my offer", "lesson-22")}</div></section>`;
+    <p>${guided === 36 ? "Use your answers to set your scope, price and delivery terms." : demo ? "Sample notes stay out of AI prompts. Start your own profile to review a real offer." : "Select your practice notes and brand profile on the next screen to include them in the offer review."}</p>
+    <div class="by-actions">${guided === 36 && next < 0 ? primary(flowNext(), "path") : primary(next >= 0 ? "Continue practice" : demo ? startLabel : "Review offer prompt", next >= 0 ? "sales-" + next : demo ? "startsales" : "prompt-2")}${guided === 36 ? "" : smallCT("Write my offer", "lesson-22")}</div></section>`;
     const practice = c
-      ? `<section class="by-sheet st-main">${meta("Conversation " + num(i + 1) + " · " + c.name)}
+      ? `<section data-conversation="${i}" class="by-sheet st-main">${meta("Conversation " + num(i + 1) + " · " + c.name)}
     <h2>“${c.quote}”</h2><p>${c.lesson}</p>
     <h3>How would you respond?</h3>
     <div class="by-choices">${c.options.map((v, j) => button(v + `<span>${choice === j ? icon("check", 15) : ""}</span>`, "respond-" + j, "by-choice", `aria-pressed="${choice === j}"`)).join("")}</div>
@@ -6604,7 +6668,11 @@ export function mountGuide(root, studioBridge) {
     </nav>${practice || review}</div></div>`;
   }
   function respondToBuyer(choice) {
-    const i = Number(data.view.split("-")[1]);
+    const i =
+      guided === 36
+        ? Number(page.querySelector("[data-conversation]").dataset.conversation)
+        : Number(data.view.split("-")[1]);
+    if (guided === 36) flowState().buyerPage = i;
     salesState().picks[i] = choice;
     render();
     store();
@@ -6658,7 +6726,7 @@ export function mountGuide(root, studioBridge) {
     <div class="by-hero position-hero ref-cover">
       <div class="by-heroCopy">${meta(icon("sparkle", 16) + " Brand Brain · " + (data.profile === "demo" ? "Sample profile" : escapeText(creatorName())))}
       <h1>${research ? "Creator" : "Design"} <em>${research ? "research" : "system"}${underline}</em></h1>
-      <p>${research ? "Find the posts that stood out for each creator. Turn a pattern into an experiment for your audience." : "Combine colors and typography from references. Preview the result before you bring it into Studio."}</p></div>
+      <p>${guided === 33 ? "Think about the problem you just named. Study how other creators address it, then choose one idea to test in your own way." : research ? "Find the posts that stood out for each creator. Turn a pattern into an experiment for your audience." : "Combine colors and typography from references. Preview the result before you bring it into Studio."}</p></div>
       ${pic(research ? 1 : 4, "by-wide")}
     </div>
     <div class="st-choices">${["Creator research", "Design system", "Import to Studio"].map((label, i) => button(label, ["research", "visual", "refreview"][i], "", `aria-pressed="${i === (research ? 0 : 1)}"`)).join("")}</div>`;
@@ -6826,7 +6894,7 @@ export function mountGuide(root, studioBridge) {
       tops = groups.map((g) => g.top);
     if (!groups.length)
       return `<div class="by-sheet"><h3>${s.posts.length ? "No comparable counts" : "Start with a short list"}</h3><p>${s.posts.length ? "Choose a different metric or add missing counts. Hidden values are never counted as zero." : "Pick creators serving the same audience. Include a mix of typical and exceptional posts over similar time periods."}</p>
-    ${refState().research ? `<label class="by-field">Saved research<textarea rows="6" maxlength="1800" data-ref="notes">${escapeText(s.notes ?? refState().research)}</textarea></label>${primary("Save research", "refsaveresearch", "check")}` : ""}</div>`;
+    ${guided === 33 || refState().research ? `<label class="by-field">${guided === 33 ? "Or record a manual comparison. Which creator did you study, what stood out and what will you test?" : "Saved research"}<textarea rows="6" maxlength="1800" data-ref="notes">${escapeText(s.notes ?? refState().research)}</textarea></label>${primary(guided === 33 ? "Save & continue" : "Save research", "refsaveresearch", "check")}` : ""}</div>`;
     const pattern = ["type", "format"]
       .flatMap((key) =>
         [...new Set(tops.map((p) => p[key]))]
@@ -6911,7 +6979,7 @@ export function mountGuide(root, studioBridge) {
     ${activeAnswer(8) ? `<p><b>Your audience’s obstacle</b> · ${escapeText(briefAnswer(activeAnswer(8), 155))}</p>` : ""}
     <label class="by-field">Research for Brand Brain<textarea rows="6" maxlength="1800" data-ref="notes">${escapeText(s.notes ?? plan)}</textarea></label>
     <small>Edit the takeaways. Keep the experiment in your own voice. Brand Brain receives the summary and available links to the top posts. Captions stay in the Guide.</small>
-    <div class="by-actions">${primary("Save research", "refsaveresearch", "check")}${smallCT("Design system", "visual")}</div></div>`;
+    <div class="by-actions">${primary(guided === 33 ? "Save & continue" : "Save research", "refsaveresearch", "check")}${guided === 33 ? "" : smallCT("Design system", "visual")}</div></div>`;
   }
   function postAnchor(p) {
     return /^https:\/\/(?:www\.)?instagram\.com\/(?:p|tv|reel)\/[\w-]+\/?$/.test(
@@ -6926,7 +6994,7 @@ export function mountGuide(root, studioBridge) {
    <section class="by-sheet"><h3>Who’s in your niche?</h3>
    <label class="by-field">Instagram handles · up to 10<textarea data-ref="handles" rows="3" maxlength="650" placeholder="@creator1, @creator2">${escapeText(s.handles)}</textarea></label>
    ${studioBridge ? primary("Find top posts", "reflookup", "sparkle") + "<small>Up to 25 recent public posts per eligible professional account via Meta Business Discovery. Requires Facebook Login.</small>" : "<p>Live lookup is available in connected Studio. Use post data below to compare creators here.</p>"}
-   <details ${!studioBridge && !s.posts.length ? "open" : ""}><summary>Import CSV or spreadsheet</summary>
+   <details ${!studioBridge && guided !== 33 && !s.posts.length ? "open" : ""}><summary>Import CSV or spreadsheet</summary>
    <p>Use the header below. Leave unknown counts blank. An empty handle list includes everyone in the file.</p>
    <label class="by-field">Post data<textarea rows="5" data-ref="csv" placeholder="handle,format,likes,comments,views,caption,url,date">${escapeText(s.csv || "")}</textarea></label>
    <input data-ref-file type="file" accept=".csv,.tsv,.txt" aria-label="Choose a post spreadsheet">
@@ -6934,7 +7002,7 @@ export function mountGuide(root, studioBridge) {
    <div role="status" class="ref-status">${escapeText(s.notice)}</div>
    <h3>Rank by</h3><div class="st-choices">${refMetrics.map((v, i) => button(v, "refmetric-" + i, "", `aria-pressed="${s.metric === i}"`)).join("")}</div>
    <small>Views require a spreadsheet. A like and a comment count equally in the combined metric.</small>
-   ${refState().research ? smallCT("Review saved research", "refreview") : ""}
+   ${guided !== 33 && refState().research ? smallCT("Review saved research", "refreview") : ""}
    </section><section>${researchReport(s)}</section></div></div>`;
   }
   async function runStudy(key, el) {
@@ -7122,6 +7190,8 @@ export function mountGuide(root, studioBridge) {
     if (action === "refsaveresearch") {
       const field = page.querySelector("[data-ref=notes]");
       if (!field.value.trim() || field.value.length > 1800) {
+        page.querySelector(".ref-status").textContent =
+          "Add a research observation before saving.";
         field.focus();
         return;
       }
@@ -7132,7 +7202,7 @@ export function mountGuide(root, studioBridge) {
           .filter(postAnchor)
           .map(({ handle, url }) => ({ handle, url }));
       delete member().brainReceipt;
-      return go("refreview");
+      return go(guided === 33 ? "path" : "refreview");
     }
     if (action === "reflook") {
       const [name, fonts, ...palette] = refLooks[i];
@@ -7150,7 +7220,7 @@ export function mountGuide(root, studioBridge) {
       try {
         r.guideDesign = cleanLook(visualState());
         delete member().brainReceipt;
-        return go("refreview");
+        return go(guided === 35 ? "path" : "refreview");
       } catch (e) {
         page.querySelector(".ref-design-msg").textContent = e.message;
         return;
@@ -7340,7 +7410,7 @@ export function mountGuide(root, studioBridge) {
     </section><section class="by-sheet">
     <label class="by-field">System name<input data-ref="name" maxlength="80" value="${escapeText(d.name)}"></label>
     <div class="ref-preview">${showLook(d)}</div>
-    <div class="by-actions">${primary("Save design system", "refsavedesign", "check")}${smallCT("Review import", "refreview")}</div><small role="status" class="ref-design-msg"></small>
+    <div class="by-actions">${primary(guided === 35 ? "Save & continue" : "Save design system", "refsavedesign", "check")}${guided === 35 ? "" : smallCT("Review import", "refreview")}</div><small role="status" class="ref-design-msg"></small>
     </section></div></div>`;
   }
   async function sampleLook(input) {
@@ -7615,8 +7685,8 @@ export function mountGuide(root, studioBridge) {
         .map((k) => pathLabel(k))
         .join(", ") || "Evidence marked as firsthand"
     } · Check the evidence before making claims.</small>
-    <div class="fp-actions">${primary("Approve & continue to Studio", "mkapprove")}</div>
-    <small>Next, review your content brief. Nothing is sent yet.</small>`;
+    <div class="fp-actions">${primary("Approve & continue", "mkapprove")}</div>
+    <small>${flowNext(37)} · Your product pages stay in the Guide.</small>`;
   }
   function makeProduct() {
     const p = pathProject(),
@@ -7718,7 +7788,333 @@ export function mountGuide(root, studioBridge) {
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       return;
     }
-    go("pathstage-2");
+    go("flow-37");
+  }
+
+  // One sequence. A workshop reads and writes its original model, so earlier work counts.
+  const flowRoutes = [
+    [
+      4, 5, 6, 7, 8, 9, 10, 11, 32, 0, 1, 2, 3, 33, 12, 13, 14, 15, 16, 17, 18,
+      19, 24, 20, 21, 22, 23, 34, 35,
+    ],
+    [25, 36, 28, 29, 30, 31, 26, 27],
+    [37, 38],
+    [39, 40, 41, 42, 43],
+    [44],
+  ];
+  const flowOrder = flowRoutes.flat(),
+    flowUnits = { 38: 16, 39: 0, 40: 6, 43: 13 };
+  const flowNames = [
+    "Mindset",
+    "Creator research",
+    "Storytelling",
+    "Visual identity",
+    "Sales psychology",
+    "Product workshop",
+    "Free resource",
+    "Instagram profile",
+    "Attention & hooks",
+    "Story in practice",
+    "Filming setup",
+    "Publishing plan",
+    "Infinite Creator Studio",
+  ];
+  const flowName = (i) =>
+    i === 2
+      ? "Your hero’s journey"
+      : i >= 32
+        ? flowNames[i - 32]
+        : pathLabel(i);
+  const flowState = () => (member().journeyWork ??= {});
+  let guided = null;
+  function flowDone(i) {
+    const m = member(),
+      s = flowState();
+    if (i < 32) return !pathIssue(i, pathAnswer(i));
+    if (i in flowUnits)
+      return (
+        !!m.course?.done[flowUnits[i]] &&
+        (i !== 40 || !!m.intent?.details?.[m.intent.angle]?.trim())
+      );
+    switch (i) {
+      case 33:
+        return !!m.refs?.research;
+      case 34:
+        return !!m.course?.done[storyModule] && beatCount(narrative()) === 5;
+      case 35:
+        return !!m.refs?.guideDesign;
+      case 36:
+        return salesCount() === salesCases.length;
+      case 37:
+        return pathProject().approved === model().version && productComplete();
+      case 44:
+        return false;
+      default:
+        return !!s.saved?.[i];
+    }
+  }
+  function flowNext(id = guided) {
+    const j = pathProgress().open.find((k) => k !== id);
+    return j == null ? "Continue" : "Next · " + flowName(j);
+  }
+  function flowHeader(state, at, step) {
+    const pending = state.open,
+      done = flowOrder.length - pending.length;
+    const previous = flowOrder[flowOrder.indexOf(step) - 1];
+    const row = (id) =>
+      button(
+        `<span>${!pending.includes(id) ? check : icon(id === pending[0] ? "arrow" : "clock", 16)} ${flowName(id)}</span>${id === pending[0] ? "Resume" : id === step ? "Here" : ""}`,
+        "flow-" + id,
+        "brain-row",
+        flowRoutes.findIndex((ids) => ids.includes(id)) > state.stage ||
+          (pending.includes(id) && pending[0] !== id)
+          ? "disabled"
+          : "",
+      );
+    const group = (ids, name, expanded, body) =>
+      `<details ${expanded ? "open" : ""}><summary>${name} · ${ids[0] === 44 ? (state.ready ? "Ready" : "Final step") : ids.filter((id) => !pending.includes(id)).length + " of " + ids.length}</summary>${body}</details>`;
+    const brandSections = [
+      "Audience & problem",
+      "Identity & research",
+      "Method & voice",
+      "Positioning & pillars",
+      "Storytelling & design",
+    ];
+    const breaks = [4, 32, 12, 24, 34].map((id) => flowRoutes[0].indexOf(id));
+    const brandMap = brandSections
+      .map((name, j) => {
+        const ids = flowRoutes[0].slice(breaks[j], breaks[j + 1]);
+        return group(
+          ids,
+          name,
+          ids.includes(step ?? pending[0]),
+          ids.map(row).join(""),
+        );
+      })
+      .join("");
+    return `<div class="fp">
+    <div class="fp-head"><h1>Zero to <em>Pro${underline}</em>${rays}</h1>
+      ${button(icon("path", 17) + "<b><span>Journey </span>Map</b>", "flowmap", "by-light", 'aria-label="Journey map" aria-expanded="false" aria-controls="route-map"')}</div>
+    <nav aria-label="Creator milestones" class="fp-steps">${pathStages.map((name, k) => button(`<span>${k < state.stage ? icon("check", 16) : num(k + 1)}</span><b data-short="${["Brand", "Offer", "Product", "Prepare", "Studio"][k]}">${name}</b>`, "pathstage-" + k, "", k > state.stage ? "disabled" : k === at ? 'aria-current="step"' : "")).join("")}</nav>
+    <div class="flow-line">
+      ${previous != null ? button(icon("back", 15) + "Previous step", "flow-" + previous, "by-link") : meta("Your journey")}
+      <div class="path-line"><i style="width:${(100 * done) / (flowOrder.length - 1)}%"></i></div>
+      <small>${state.ready ? "Ready for Studio" : done + " of " + (flowOrder.length - 1) + " steps complete"}</small>
+    </div>
+    <div id="route-map" class="by-sheet" hidden>${flowRoutes.map((ids, k) => group(ids, pathStages[k], k === at, k === 0 ? brandMap : ids.map(row).join(""))).join("")}</div></div>`;
+  }
+  function flowWorkshop(id) {
+    guided = id;
+    data.view = "flow-" + id;
+    const s = flowState();
+    if (id === 2) {
+      const empty = storySteps.findIndex((_, i) => !storyNotes()[i]?.trim());
+      return storyPage(
+        s.storyPage ?? (empty < 0 || activeAnswer(2) ? 4 : empty),
+      );
+    }
+    if (id === 33) return researchPage();
+    if (id === 34) return storytelling();
+    if (id === 35) return visualPage();
+    if (id === 36)
+      return salesPage(
+        s.buyerPage ??
+          Math.max(
+            0,
+            salesCases.findIndex((c, j) => salesState().picks[j] !== c.best),
+          ),
+      );
+    if (id === 39) return profileModule();
+    if (id in flowUnits) return unitPage(flowUnits[id]);
+    return flowExercise(id);
+  }
+  function flowExercise(id) {
+    const s = flowState(),
+      it = contentIntent(),
+      arc = narrative();
+    const [art, title, intro, prompt, hint, context] = {
+      32: [
+        0,
+        "What could you try in private?",
+        "You can build trust without telling every part of your story. Pick a small action you can practice before anyone sees it.",
+        "What usually stops you, and what will you try instead?",
+        "If I start comparing myself, I’ll explain one thing I learned to a friend first.",
+        sessions[0].steps.join(" "),
+      ],
+      41: [
+        2,
+        "Where will a viewer see themselves?",
+        "Connect your story to the moment your viewer faces. Explain how your choice leads to a useful next step. Studio will write the post.",
+        "Which moment will you show, and what should the viewer try?",
+        "Show the first time I priced revisions separately. Invite people to check their quote for hidden work.",
+        [
+          ...storyBeats.map(
+            ({ name }, j) => name + " · " + (arc.values[j] || ""),
+          ),
+          attention[it.angle][0] + " · " + (it.details[it.angle] || ""),
+        ].join("\n\n"),
+      ],
+      42: [
+        3,
+        "Plan a setup you can repeat",
+        "Start with a phone at eye level, a quiet spot and light facing you. For video, record a sound check in CapCut with the teleprompter. Edit in Infinite Creator Studio. For slides, plan a readable cover and one idea per slide.",
+        "What equipment or visuals will you use? What will you check before sharing?",
+        "Phone on a tripod by the window. Record ten seconds, listen for echo and check framing.",
+        [lessons[12].teach, lessons[13].teach, shotSteps[0][1]].join("\n\n"),
+      ],
+    }[id];
+    const draft =
+      s.drafts?.[id] ?? (typeof s.saved?.[id] === "string" ? s.saved[id] : "");
+    return `<div class="fp"><div class="fp-layout">
+    <section class="by-sheet fp-main">${meta(flowName(id))}<h2>${title}</h2><p>${intro}</p>
+    <label class="by-field">${prompt}<textarea data-exercise="${id}" maxlength="460" rows="4" placeholder="${hint}">${escapeText(draft)}</textarea></label>
+    <div class="bm-error" role="alert"></div>
+    ${id === 32 ? "<small>Your private reflection stays in this Guide and is excluded from exports.</small>" : ""}
+    <div class="fp-actions">${primary(flowNext(), "flowsave-" + id)}</div>
+    ${id === 32 ? button("Continue without a private note", "flowprivate", "by-link") : ""}</section>
+    <aside class="by-sheet fp-side">${pic(art, "by-wide")}<div class="fp-notes"><div class="by-between"><h3>${id === 32 ? "Try this reflection" : id === 41 ? "Your story arc" : "Setup checklist"}</h3></div><p style="white-space:pre-line">${escapeText(context)}</p></div></aside>
+  </div></div>`;
+  }
+  function flowAction(action, id, el) {
+    const s = flowState();
+    if (action === "flowmap") {
+      const box = page.querySelector("#route-map");
+      box.hidden = !box.hidden;
+      el.setAttribute("aria-expanded", String(!box.hidden));
+      return;
+    }
+    if (action === "flowprivate") {
+      (s.saved ??= {})[32] = true;
+      return go("path");
+    }
+    if (action === "flowsave") {
+      const field = page.querySelector("[data-exercise]"),
+        value = field.value.trim();
+      if (!value) {
+        page.querySelector(".bm-error").textContent =
+          "Add a specific next step.";
+        field.focus();
+        return;
+      }
+      if (id === 41 && s.saved?.[41] !== value)
+        delete pathProject().includeStory;
+      (s.saved ??= {})[id] = value;
+      return go("path");
+    }
+    if (action === "flowstory") {
+      pathProject().includeStory = !pathProject().includeStory;
+      render();
+      store();
+      page.querySelector("[data-go=flowstory]").focus({ preventScroll: true });
+      return;
+    }
+  }
+  function flowNav(key) {
+    if (guided === 2 && key.startsWith("story-"))
+      flowState().storyPage = +key.split("-")[1];
+    else if (guided === 36 && key.startsWith("sales-"))
+      flowState().buyerPage = +key.split("-")[1];
+    else return key;
+    return "flow-" + guided;
+  }
+  function flowNotes() {
+    const s = member().journeyWork;
+    return [41, 42]
+      .map((i) => (s?.saved?.[i] ? flowName(i) + "\n" + s.saved[i] : ""))
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
+  // Transfer saved workshop work between local Guides only, never the server import.
+  const flowWorkIds = [0, 13, 16, storyModule];
+  function flowTransfer() {
+    const it = contentIntent(),
+      s = flowState().saved;
+    return {
+      units: flowWorkIds.map((i) => {
+        const d = unitDraft(i);
+        return {
+          values: Array.from(d.values, (x) => x || ""),
+          pick: d.pick,
+          format: d.format === 1 ? 1 : 0,
+        };
+      }),
+      intent: {
+        topic: it.topic,
+        angle: it.angle,
+        aim: it.aim,
+        format: it.format,
+        detail: it.details[it.angle],
+      },
+      sales: salesCases.map((_, k) => salesState().picks[k]),
+      application: s[41],
+      setup: s[42],
+    };
+  }
+  function checkFlowTransfer({ units, intent, sales, application, setup }) {
+    const valid = (x, n) => typeof x === "string" && x.length <= n && x.trim();
+    if (
+      !Array.isArray(units) ||
+      units.length !== flowWorkIds.length ||
+      !valid(application, 460) ||
+      !valid(setup, 460) ||
+      !Array.isArray(sales) ||
+      sales.length !== salesCases.length ||
+      sales.some((x, k) => x !== salesCases[k].best) ||
+      ![0, 1, 2].includes(intent.angle) ||
+      ![0, 1, 2].includes(intent.aim) ||
+      ![0, 1].includes(intent.format) ||
+      typeof intent.topic !== "string" ||
+      intent.topic.length > 220 ||
+      !valid(intent.detail, 220)
+    )
+      throw Error();
+    units.forEach(({ values, pick, format }, j) => {
+      const i = flowWorkIds[j],
+        arc = i === storyModule,
+        limit = arc ? 5 : i === 0 ? 25 : 4;
+      const fields = arc ? [0, 1, 2, 3, 4] : requiredFields(i);
+      if (
+        !Array.isArray(values) ||
+        values.length > limit ||
+        values.some(
+          (x) => typeof x !== "string" || x.length > (arc ? 250 : 1200),
+        ) ||
+        fields.some((k) => !values[k]?.trim()) ||
+        !Number.isInteger(pick) ||
+        pick < 0 ||
+        pick > (arc ? 5 : i === 0 ? 2 : 1) ||
+        ![0, 1].includes(format)
+      )
+        throw Error();
+      if (
+        i === 0 &&
+        (bioLength(values) > 150 ||
+          !/^[a-z0-9._]{1,30}$/i.test(values[0]) ||
+          (values[5] && !/^https?:\/\/[^\s]+$/i.test(values[5])))
+      )
+        throw Error();
+    });
+  }
+  function loadFlowTransfer({ units, intent, sales, application, setup }) {
+    const s = unitState();
+    units.forEach(({ values, pick, format }, j) => {
+      const i = flowWorkIds[j];
+      s.work[i] = { values, pick, format };
+      s.done[i] = true;
+    });
+    const { topic, angle, aim, format, detail } = intent;
+    member().intent = {
+      topic,
+      angle,
+      aim,
+      format,
+      started: true,
+      details: { [angle]: detail },
+    };
+    s.done[6] = true;
+    salesState().picks = Object.fromEntries(sales.entries());
+    flowState().saved = { 32: true, 41: application, 42: setup };
   }
 
   // This is a strategy brief. The Studio composer owns drafting, credits and consent.
@@ -7808,6 +8204,9 @@ export function mountGuide(root, studioBridge) {
   function studioCta() {
     const it = contentIntent(),
       status = brainStatus();
+    if (guided === 40)
+      return `<section class="mod-studio">${pic(2, "by-wide")}${meta("Your direction")}<h2>What should they remember?</h2><p>Use a detail you know from your audience. Save the direction now and create the post in Studio later.</p>
+    <textarea readonly rows="6" aria-label="Brief preview">${escapeText(intentText())}</textarea></section>`;
     const link =
       "https://www.infinitecreatorstudio.io/" +
       (it.format ? "carousels" : "reels");
@@ -7828,7 +8227,7 @@ export function mountGuide(root, studioBridge) {
       b = model().a;
     const choices = [
       ...new Set(
-        [...v.slice(1), ...(b[20] || "").split("•")]
+        [...v.slice(1), ...(b[20] || "").split(/[•\n]+/)]
           .map((x) => x?.trim())
           .filter(Boolean),
       ),
@@ -7846,7 +8245,7 @@ export function mountGuide(root, studioBridge) {
       <p class="mod-tip">${responsesWanted[it.aim][1]}</p>
       <label class="by-field">3. Topic for Studio<input data-intent="topic" maxlength="220" value="${escapeText(it.topic)}" placeholder="${escapeText(intentFocus() || "Choose a pillar or type a topic")}"></label>
       <div class="pl-fit">${choices.map((x, k) => button(escapeText(x), "itopic-" + k, "", `aria-pressed="${it.topic === x}"`)).join("")}</div>
-    </section><aside>${studioCta()}<div class="pl-bottom">${button(s.done[6] ? (nextProject(6) ? "Next · " + nextProject(6).name : "Back to course") : nextLabel(6), "ifinish", "by-link") + icon("arrow", 16)}</div><small class="mod-status" role="status"></small>
+    </section><aside>${studioCta()}<div class="pl-bottom">${guided === 40 ? primary(flowNext(), "ifinish") : button(s.done[6] ? (nextProject(6) ? "Next · " + nextProject(6).name : "Back to course") : nextLabel(6), "ifinish", "by-link") + icon("arrow", 16)}</div><small class="mod-status" role="status"></small>
     </aside></div></div>`;
   }
   function intentInput(el) {
@@ -7893,6 +8292,19 @@ export function mountGuide(root, studioBridge) {
         ).textContent = "Choose a topic for Studio first.";
         return;
       }
+      if (guided === 40) {
+        if (!it.details[it.angle]?.trim()) {
+          page.querySelector(".mod-status").textContent =
+            "Describe one thing your audience will recognize, wonder about or verify.";
+          page.querySelector("[data-intent=detail]").focus();
+          return;
+        }
+        const p = pathProject();
+        p.topic = briefAnswer(intentFocus(), 205);
+        p.forAudience = model().a[4];
+        s.done[6] = true;
+        return go("path");
+      }
       s.done[6] = true;
       store();
       if (action === "ifinish") {
@@ -7925,7 +8337,7 @@ export function mountGuide(root, studioBridge) {
     if (action === "iangle") it.angle = n;
     if (action === "iaim") it.aim = n;
     if (action === "iformat") it.format = n;
-    if (action === "itopic") it.topic = el.textContent;
+    if (action === "itopic") it.topic = briefAnswer(el.textContent, 220);
     it.started = true;
     delete s.done[6];
     store();
@@ -8180,7 +8592,7 @@ export function mountGuide(root, studioBridge) {
           customer: saved.customer,
         };
         if (data.view === "brainreview") {
-          go(data.fromPath ? "pathstage-3" : "brain");
+          go(data.fromPath ? "pathstage-4" : "brain");
           say("Brand Brain imported.");
           return;
         }
@@ -8229,6 +8641,7 @@ export function mountGuide(root, studioBridge) {
         topic: p.forAudience === a[4] ? p.topic?.trim() || "" : "",
       };
       kit.plan = {
+        workshops: flowTransfer(),
         format: p.formatId,
         book: edition(),
         terms: p.terms,
@@ -8236,7 +8649,7 @@ export function mountGuide(root, studioBridge) {
         interview: p.interviewFor === a[4] ? p.interview : undefined,
       };
     }
-    return `<details ${data.view === "brainreview" ? "open" : ""}><summary>Move answers to Studio</summary><p>1. Copy your saved answers${kit.project ? " including offer terms, the complete product and the chosen topic and format" : ""}. Other drafts and history stay here. The full product stays in the signed-in Guide on your device. Only the reviewed summary goes to the Studio profile.</p><textarea readonly data-kit rows="4" aria-label="Guide data">${escapeText(JSON.stringify(kit))}</textarea>${lightbutton("Copy saved answers", "copyguide")}<p>2. <a href="https://www.infinitecreatorstudio.io/guide#brain" target="_blank" rel="noopener noreferrer">Open Infinite Creator Studio ↗</a> and sign in.</p><p>3. In an empty Brand Brain, choose “Bring in a standalone Guide”, paste your answers and review the import.</p></details>`;
+    return `<details ${data.view === "brainreview" ? "open" : ""}><summary>Move answers to Studio</summary><p>1. Copy your saved answers${kit.project ? " including your offer, complete product, story outline, Instagram profile and workshop plans" : ""}. Other drafts and history stay here. Your product pages and workshop plans stay in the signed-in Guide on this device. Choose separately whether to use your story outline in the Studio brief. Only the reviewed summary goes to the Studio profile.</p><textarea readonly data-kit rows="4" aria-label="Guide data">${escapeText(JSON.stringify(kit))}</textarea>${lightbutton("Copy saved answers", "copyguide")}<p>2. <a href="https://www.infinitecreatorstudio.io/guide#brain" target="_blank" rel="noopener noreferrer">Open Infinite Creator Studio ↗</a> and sign in.</p><p>3. In an empty Brand Brain, choose “Bring in a standalone Guide”, paste your answers and review the import.</p></details>`;
   }
   async function moveGuide(key, el) {
     const section = el.closest(".av-sync"),
@@ -8249,6 +8662,7 @@ export function mountGuide(root, studioBridge) {
         field.value,
       );
       if (plan !== undefined) {
+        if (plan.workshops !== undefined) checkFlowTransfer(plan.workshops);
         const { format, book, terms: values, observed, interview } = plan;
         const valid = (s, max) =>
           typeof s === "string" && s.length <= max && s.trim();
@@ -8331,6 +8745,7 @@ export function mountGuide(root, studioBridge) {
         };
       }
       if (plan) {
+        if (plan.workshops) loadFlowTransfer(plan.workshops);
         const { format, book, terms, interview } = plan;
         Object.assign(pathProject(), {
           formatId: format,
@@ -8600,6 +9015,8 @@ export function mountGuide(root, studioBridge) {
         if (profile.refs?.research)
           profile.refs.research = clip(profile.refs.research);
         clipFields(profile.story);
+        clipFields(profile.journeyWork?.drafts);
+        clipFields(profile.journeyWork?.saved);
         clipFields(profile.product?.fields);
         clipFields(profile.firstProject);
         if (profile.firstProject) {
@@ -8682,6 +9099,7 @@ export function mountGuide(root, studioBridge) {
       planNotes(),
       courseNotes(),
       productNotes(m.product),
+      flowNotes(),
       offerText() ? "Offer details\n" + offerText() : "",
       productText(),
       group("Customer research", [
@@ -8778,7 +9196,10 @@ export function mountGuide(root, studioBridge) {
     const links = screens
       .map(([key, img, label]) =>
         button(
-          icon(img, 18) + label,
+          icon(img, 18) +
+            (key === "home" && data.profile === "learner"
+              ? "My journey"
+              : label),
           key,
           "by-navlink" + (active === key ? " active" : ""),
           active === key ? 'aria-current="page"' : "",
@@ -9149,6 +9570,7 @@ export function mountGuide(root, studioBridge) {
     return `<footer class="by-wrap"><span>${star} Infinite Creator Guide <span class="by-sep">/</span> Design preview</span>${button("Preview onboarding" + icon("jump", 15), "signup", "by-link")}</footer>`;
   }
   function render() {
+    guided = null;
     const [name, val] = data.view.split("-"),
       i = Number(val);
     if (["login", "email", "signup", "goals", "audience"].includes(name)) {
@@ -9157,6 +9579,7 @@ export function mountGuide(root, studioBridge) {
     }
     let active = name;
     const views = {
+      flow: () => pathPage(i),
       path: () => pathPage(),
       pathedit: () => pathPage(i),
       pathstage: () => pathPage(undefined, i),
@@ -9204,7 +9627,7 @@ export function mountGuide(root, studioBridge) {
       guide: () => guide(i),
       session: () => session(i),
     };
-    if (["path", "pathedit", "pathstage", "dashboard"].includes(name))
+    if (["flow", "path", "pathedit", "pathstage", "dashboard"].includes(name))
       active = "home";
     if (["products", "interview", "prompt", "decisions"].includes(name))
       active = "strategy";
@@ -9252,6 +9675,7 @@ export function mountGuide(root, studioBridge) {
       footer();
   }
   function go(key) {
+    key = flowNav(key);
     if (key === "home" && data.profile === "learner") key = "path";
     if (key !== "brainreview") delete data.fromPath;
     if (
@@ -9310,7 +9734,9 @@ export function mountGuide(root, studioBridge) {
       readPortrait(el.files[0]);
       return;
     }
-    if (el.matches("[data-make]")) makerInput(el);
+    if (el.matches("[data-exercise]"))
+      (flowState().drafts ??= {})[el.dataset.exercise] = el.value;
+    else if (el.matches("[data-make]")) makerInput(el);
     else if (el.matches("[data-path-topic]")) {
       const p = pathProject();
       p.forAudience = model().a[4];
@@ -9404,6 +9830,8 @@ export function mountGuide(root, studioBridge) {
     const key = el.dataset.go,
       [action, val] = key.split("-"),
       i = Number(val);
+    if (["flowmap", "flowsave", "flowprivate", "flowstory"].includes(action))
+      return flowAction(action, i, el);
     if (action.startsWith("mk")) return makerAction(action, i);
     if (
       [

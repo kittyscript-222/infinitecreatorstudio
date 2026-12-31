@@ -5691,8 +5691,8 @@
   }
   & .fp-steps {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin-bottom: 26px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-bottom: 12px;
     gap: 10px;
   }
   & .fp-steps button {
@@ -6052,6 +6052,129 @@
 @container icg (width < 980px) {
   #icg-studio .by-shell .fp .mk-options {
     grid-template-columns: 1fr;
+  }
+}
+
+#icg-studio .by-shell .fp {
+  & .flow-line {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin: 16px 0 24px;
+  }
+  & .flow-line .path-line {
+    flex: 1;
+    height: 6px;
+    background: var(--line);
+    overflow: hidden;
+    border-radius: 7px;
+  }
+  & .flow-line i {
+    background: var(--ok);
+    display: block;
+    height: 100%;
+  }
+  & .flow-line small,
+  & .flow-line button {
+    font-size: 14px;
+  }
+  & #route-map {
+    margin-bottom: 24px;
+    padding: 8px var(--pad);
+  }
+  & #route-map summary {
+    font-size: 16px;
+    padding: 8px 0;
+  }
+  & #route-map .brain-row span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  & #route-map .brain-row svg {
+    flex: none;
+  }
+  & .flow-consent {
+    display: grid;
+    justify-items: start;
+    margin: 18px 0;
+    gap: 10px;
+  }
+  & .flow-consent [aria-pressed="true"] {
+    background: var(--light);
+    color: var(--lightink);
+  }
+  & .fp-actions button {
+    white-space: normal;
+  }
+}
+#icg-studio .by-shell .flow-work {
+  & .pl-nav,
+  & .ref-lab > .st-choices,
+  & .mod-practice {
+    display: none;
+  }
+  & .by-hero {
+    margin-top: 0;
+  }
+}
+@container icg (width < 790px) {
+  #icg-studio .by-shell .fp {
+    & .fp-steps button {
+      align-items: center;
+      gap: 6px;
+    }
+    & .fp-steps b {
+      font-size: 0;
+      line-height: 1;
+    }
+    & .fp-steps b::after {
+      content: attr(data-short);
+      font-size: clamp(11px, 2.9cqw, 14px);
+    }
+    & .flow-line {
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 12px 0 20px;
+    }
+    & .flow-line small,
+    & .flow-line button,
+    & .flow-line .by-meta {
+      font-size: 12px;
+    }
+    & .flow-line .path-line {
+      flex: 1 0 100%;
+      order: 2;
+      height: 4px;
+    }
+    & .flow-line small {
+      margin-left: auto;
+    }
+  }
+}
+
+#icg-studio .by-shell .fp #route-map details details {
+  padding-left: 16px;
+  margin: 4px 0;
+  border-left: 2px solid var(--line);
+  & summary {
+    font-size: 14px;
+    color: var(--sub);
+  }
+}
+
+@container icg (width < 455px) {
+  #icg-studio .by-shell .fp .fp-head {
+    & h1 {
+      font-size: clamp(28px, 9cqw, 36px);
+    }
+    & button {
+      padding: 10px 14px;
+      min-height: 42px;
+    }
+    & button span {
+      display: none;
+    }
   }
 }
 

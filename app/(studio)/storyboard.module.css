@@ -66,7 +66,7 @@
   color: #172943;
   border: 1px solid #dce2ed;
   padding: 10px;
-  flex: 0 0 137px;
+  flex: 0 0 max(110px, calc((100% - 32px) / 5));
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   font-size: 13px;
@@ -116,7 +116,7 @@
   padding: 0;
   overflow: hidden;
 }
-.photo img {
+.photo canvas {
   width: 46px;
   height: 42px;
   object-fit: cover;

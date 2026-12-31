@@ -11,9 +11,9 @@ import {
 } from "../lib/reel-art";
 import { templateNames, usesPhoto, isTemplate } from "../lib/hook-templates";
 test("saved edits accept every template and all original transitions", () => {
-  assert.equal(templateNames.length, 29);
+  assert.equal(templateNames.length, 31);
   assert.equal(basicMotions.length, 15);
-  assert.equal(new Set(animations).size, 44);
+  assert.equal(new Set(animations).size, 46);
   for (const animation of animations) {
     assert.equal(
       artSchema.parse({ ...initialArt, animation }).animation,
@@ -200,4 +200,42 @@ test("Starlet uses the archived Golden Script layout and staggered rows", () => 
     "my 400 164px ReelScript",
     "videos 400 212px ReelDisplay",
   ]);
+});
+
+test("both new portrait hooks reveal the upper title before the middle tier", () => {
+  for (const animation of ["Silk & Ink", "Front Page"] as const) {
+    const positions: number[] = [];
+    const ctx = new Proxy(
+      {
+        translate(_x: number, y: number) {
+          positions.push(y);
+        },
+        measureText() {
+          return { width: 300 };
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {});
+        },
+      },
+    ) as unknown as Pen;
+    const paint = (t: number) =>
+      title(
+        ctx,
+        1080,
+        1920,
+        "Barlow 700",
+        { ...initialArt, animation },
+        "Your ideas stand out",
+        t,
+        0.28,
+      );
+    paint(0.42);
+    assert.ok(positions.includes(303));
+    assert.ok(!positions.some((y) => y > 900));
+    positions.length = 0;
+    paint(1.45);
+    assert.ok(positions.some((y) => y > 950 && y < 1350));
+  }
 });

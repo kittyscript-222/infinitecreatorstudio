@@ -1,3 +1,4 @@
+import { hasPortraitLayout } from "./tiered-hooks";
 import { starletFrame, type StarletFrame } from "./starlet";
 import { prepareHook, usesPhoto } from "./hook-templates";
 import { direction } from "./auto-direction";
@@ -727,7 +728,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           hookFrames.push(thumb);
         }
       }
-      if (job.art?.animation === "Starlet" && !starlet) {
+      if (job.art && hasPortraitLayout(job.art.animation) && !starlet) {
         const face = faceMeter()(canvas, t, 0.5);
         starlet = {
           ...starletFrame(face ?? undefined),

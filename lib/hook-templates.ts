@@ -1,9 +1,11 @@
+import { tiered, drawTiered, isTiered, prepareTiered } from "./tiered-hooks";
 import { drawStarlet, prepareStarlet, type StarletFrame } from "./starlet";
 import { canvasTypeface, prepareTypeface, selection } from "./typefaces";
 import type { Pen } from "./reel-art";
 export const templates = {
   Starlet:
     "Script sweeps in above tall capitals. A gold star settles in, then the rest appears below your face.",
+  ...tiered,
   "Cover story": "A magazine masthead unfolds over a hand-drawn underline.",
   "Spine flip": "A phrase pivots into a vertical spine beside the headline.",
   "Corner duet": "Two phrases meet inside an opening corner rule.",
@@ -57,6 +59,7 @@ const script = "Damion 400",
   tall = "League Gothic 400";
 export function prepareHook(name: string) {
   if (name === "Starlet") return prepareStarlet();
+  if (isTiered(name)) return prepareTiered(name);
   if (!isTemplate(name)) return Promise.resolve();
   return Promise.all([script, serif, mono, tall].map(prepareTypeface));
 }
@@ -95,6 +98,8 @@ export function composeHook(
 ) {
   if (name === "Starlet")
     return drawStarlet(c, w, h, text, time, colors, starlet);
+  if (isTiered(name))
+    return drawTiered(c, w, h, name, font, colors, text, time, starlet);
   const [ink, paper, accent] = colors;
   const unit = Math.min(w, h * 0.99) / 1000;
   const parts = hookPhrases(text);

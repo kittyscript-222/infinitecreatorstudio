@@ -1,4 +1,5 @@
 "use client";
+import { hasPortraitLayout } from "@/lib/tiered-hooks";
 import { starletSample, starletFrame, type StarletFrame } from "@/lib/starlet";
 import { faceMeter } from "@/lib/face-frame";
 import {
@@ -249,7 +250,7 @@ export function ArtControls({
                         return;
                       const at = Math.min(
                         v.duration * 0.45,
-                        art.animation === "Starlet"
+                        hasPortraitLayout(art.animation)
                           ? 1.58
                           : isTemplate(art.animation)
                             ? 1.18
@@ -295,7 +296,7 @@ export function ArtControls({
                       <HookCanvas
                         film={
                           usesPhoto(art.animation) ||
-                          art.animation === "Starlet"
+                          hasPortraitLayout(art.animation)
                             ? photoSource
                             : undefined
                         }
@@ -596,7 +597,7 @@ export function ArtControls({
               value={value}
               preview={
                 label ||
-                (art.animation === "Starlet"
+                (hasPortraitLayout(art.animation)
                   ? starletSample
                   : "your ideas stand out")
               }
@@ -791,7 +792,7 @@ export function HookCanvas({
     let framing: StarletFrame | undefined;
     const draw: Draw = (t, background, frames) => {
       if (
-        animation === "Starlet" &&
+        hasPortraitLayout(animation) &&
         background &&
         !framing &&
         typeof OffscreenCanvas !== "undefined"
@@ -808,7 +809,7 @@ export function HookCanvas({
         value,
         { animation, color, hook, automatic, sections: [] },
         preview || hook.trim() || "off script",
-        animation === "Starlet" ? Math.min(t, 2.68) : t,
+        hasPortraitLayout(animation) ? Math.min(t, 2.68) : t,
         preview && !film?.source ? 0.415 : overlay ? 0.28 : 0.5,
         0,
         frames,
@@ -825,7 +826,7 @@ export function HookCanvas({
       function tick(now: number) {
         const t = Math.max(0, (now - at) / 1000);
         draw(t);
-        if (t < (animation === "Starlet" ? 1.8 : 1.4))
+        if (t < (hasPortraitLayout(animation) ? 1.8 : 1.4))
           timer = requestAnimationFrame(tick);
       }
       timer = requestAnimationFrame(tick);
@@ -1125,7 +1126,7 @@ function MotionGallery({
                   overlay
                   preview={
                     label ||
-                    (animation === "Starlet"
+                    (hasPortraitLayout(animation)
                       ? starletSample
                       : "your ideas stand out")
                   }

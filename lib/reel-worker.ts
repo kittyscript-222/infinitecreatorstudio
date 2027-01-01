@@ -10,7 +10,7 @@ import { starletFrame, type StarletFrame } from "./starlet";
 import { prepareHook } from "./hook-templates";
 import { direction } from "./auto-direction";
 import { palettes, title, locate, paintSection, hookFace } from "./reel-art";
-import { captions, naturalCaptions } from "./reel-captions";
+import { cardCaptions, captions, naturalCaptions } from "./reel-captions";
 import { prepareTypeface } from "./typefaces";
 import { cutCheck, sceneReview } from "./cut-check";
 import { deliveryBeats, emphasisAt } from "./delivery";
@@ -329,6 +329,10 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   const script = beats(job.draft);
   let frame = 0,
     audioIndex = 0;
+  const cards =
+    job.art?.editorialCards && job.art.sections.length && words.length
+      ? cardCaptions(c, job, words)
+      : undefined;
   const clean =
     settings.editorial && !settings.highlight && words.length
       ? naturalCaptions(
@@ -654,7 +658,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         c.save();
         const offset = section?.section.captionOffset;
         if (offset) c.translate(fw * offset.x, fh * offset.y);
-        if (clean) clean(t);
+        if (cards) cards(t, section?.section.graphic);
+        else if (clean) clean(t);
         else
           captions(
             groups,

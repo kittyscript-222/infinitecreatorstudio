@@ -9,20 +9,117 @@ export type CaptionTrack = Pick<
   "art" | "words" | "draft" | "settings" | "scriptless" | "cues"
 >;
 
+// Use the same speech clock and type hierarchy on the player, board and export.
+export function cardCaptions(c: Pen, job: CaptionTrack, words: Word[]) {
+  const { width: w, height: h } = formats[job.settings.format ?? "portrait"];
+  const { fonts, size } = job.draft.style;
+  const groups: { start: number; end: number; items: Word[] }[] = [];
+  for (const word of words) {
+    const last = groups.at(-1);
+    if (
+      !last ||
+      word.start - last.end > 0.32 ||
+      last.items.length >= 4 ||
+      /[.!?,:]$/.test(last.items.at(-1)!.word) ||
+      word.start - last.start > 1.18
+    )
+      groups.push({ start: word.start, end: word.end, items: [word] });
+    else {
+      last.items.push(word);
+      last.end = word.end;
+    }
+  }
+  return (t: number, graphic?: string) => {
+    const i = groups.findIndex(
+      (v, j) =>
+        v.start <= t &&
+        t < Math.min(v.end + 0.13, groups[j + 1]?.start ?? Infinity),
+    );
+    if (i < 0) return;
+    const { items } = groups[i];
+    const [ink, , accent] = palettes[job.art?.color ?? "Lemon light"];
+    const n = Math.min(w * 0.064, size * 0.86);
+    const cards = graphic === "Twin reels" || graphic === "Reel carousel";
+    const echo = graphic === "Type echo";
+    const solo = cards || echo || i % 3 === 1;
+    const active = items.reduce((k, v, j) => (v.start <= t ? j : k), 0);
+    const row = solo ? [items[active]] : items;
+    const runs = row.map((v, j) => {
+      const emph =
+        graphic !== "Reel carousel" && (solo || j === row.length - 1);
+      const px = n * (solo ? (emph ? 2.05 : 1.38) : emph ? 1.42 : 1);
+      const font = canvasTypeface(
+        fonts,
+        px,
+        (emph ? "italic " : "bold ") + px + "px serif",
+        emph ? 1 : 0,
+      );
+      c.font = font;
+      return { v, font, emph, width: c.measureText(v.word).width };
+    });
+    const width =
+      runs.reduce((sum, r) => sum + r.width, 0) + (row.length - 1) * n * 0.24;
+    c.save();
+    c.translate(
+      w / 2,
+      h *
+        (cards
+          ? 0.61
+          : echo
+            ? 0.5
+            : job.settings.captionZone === "upper"
+              ? 0.22
+              : 0.49),
+    );
+    const scale = Math.min(1, (w * (echo ? 0.63 : 0.85)) / Math.max(1, width));
+    c.scale(scale, scale);
+    c.textBaseline = "alphabetic";
+    c.textAlign = "left";
+    c.shadowColor = "#0007";
+    c.shadowBlur = n * 0.11 * c.getTransform().a;
+    let x = -width / 2;
+    for (const r of runs) {
+      if (t >= r.v.start) {
+        if (echo) {
+          c.save();
+          c.rotate(-0.06);
+          c.fillStyle = ink;
+          c.font = r.font;
+          c.globalAlpha = 0.14;
+          for (const j of [-2, -1, 1, 2])
+            c.fillText(r.v.word, x, h * 0.102 * j + n * 0.58);
+          c.restore();
+        }
+        const lift = Math.pow(1 - Math.min(1, (t - r.v.start) / 0.12), 3);
+        c.font = r.font;
+        c.fillStyle = r.emph ? accent : ink;
+        c.globalAlpha = 0.78 + 0.22 * (1 - lift);
+        c.fillText(r.v.word, x, n * ((solo ? 0.58 : 0.35) + lift * 0.19));
+      }
+      x += r.width + n * 0.24;
+    }
+    c.restore();
+  };
+}
 export function previewCaptions(c: Pen, track: CaptionTrack) {
   const job = {
     ...track,
     settings: { ...track.settings, format: "portrait" as const },
   };
   const groups = highlightGroups(job.words);
+  const cards =
+    job.art?.editorialCards && job.art.sections.length
+      ? cardCaptions(c, job, job.words)
+      : undefined;
   const clean =
     job.settings.editorial && !job.settings.highlight
       ? naturalCaptions(c, job, job.words)
       : undefined;
-  return (time: number) => {
+  return (time: number, graphic?: string) => {
     c.save();
     c.scale(c.canvas.width / 1080, c.canvas.height / 1920);
-    if (clean) clean(time);
+    if (cards) cards(time, graphic);
+    else if (clean) clean(time);
     else captions(groups, c, job, job.words, time, 0, 0);
     c.restore();
   };

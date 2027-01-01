@@ -19,13 +19,22 @@ export const styles = [
   "Comments flying in",
   "Rewind",
   "Recap wall",
+  "Twin reels",
+  "Reel carousel",
+  "Type echo",
 ] as const;
 export type Style = (typeof styles)[number];
 export function isScene(name: string): name is Style {
   return styles.some((v) => v === name);
 }
 export function gallery(name: string) {
-  return name === styles[1] || name === styles[10] || name === styles[15];
+  return (
+    name === "Twin reels" ||
+    name === "Reel carousel" ||
+    name === styles[1] ||
+    name === styles[10] ||
+    name === styles[15]
+  );
 }
 export function guidance(name: Style) {
   if (gallery(name))
@@ -305,7 +314,7 @@ export function scene(
       ? frames.tiles[i % frames.tiles.length]
       : (history[Math.floor((i * history.length) / n)]?.image ?? src);
   const person =
-    src && [0, 2, 3, 5, 7, 8, 12, 15].some((i) => styles[i] === name)
+    src && [0, 2, 3, 5, 7, 8, 12, 15, 16, 17].some((i) => styles[i] === name)
       ? frames.portrait(src, time)
       : undefined;
   function cut(x = 0, y = 0, k = 1) {
@@ -348,6 +357,79 @@ export function scene(
   ) => label(str, x + dx, at + dy, size, max, italic, color);
   let caption = true;
   switch (name) {
+    case "Twin reels":
+    case "Reel carousel": {
+      const pair = name === "Twin reels",
+        count = pair ? 2 : 4;
+      const exit = ease((1 - p) * 6);
+      for (let i = 0; i < count; i++) {
+        const pic = pick(i, count);
+        if (!pic) continue;
+        const up = ease((p - i * 0.042) * 5) * exit,
+          side = i ? 1 : -1;
+        const width = pair ? 365 : 286,
+          height = width * 1.66;
+        c.save();
+        c.globalAlpha *= up;
+        c.translate(
+          pair
+            ? 540 + side * (245 + 40 * up)
+            : 540 + (i - 1.5) * 310 + 390 * (0.5 - p),
+          (pair ? 600 : 695) + 150 * (1 - up),
+        );
+        c.rotate(pair ? side * 0.115 * up : 0);
+        c.scale(0.94 + 0.06 * up, 0.94 + 0.06 * up);
+        c.shadowColor = "#0005";
+        c.shadowBlur = 26;
+        c.shadowOffsetY = 12;
+        c.fillStyle = "#fff";
+        c.beginPath();
+        c.roundRect(-width / 2, -height / 2, width, height, 24);
+        c.fill();
+        c.shadowColor = "transparent";
+        tile(pic, -width / 2 + 3, -height / 2 + 24, width - 6, height - 27, 20);
+        c.restore();
+      }
+      cut();
+      break;
+    }
+    case "Type echo": {
+      const k = entry * ease((1 - p) * 6);
+      c.save();
+      c.globalAlpha *= k;
+      c.translate(540, 960 + 130 * (1 - k));
+      c.rotate(-0.085 + 0.05 * p);
+      c.fillStyle = "#121212";
+      c.beginPath();
+      c.roundRect(-405, -710, 810, 1420, 42);
+      c.fill();
+      const echo = words.split(/\s+/).at(-1);
+      if (echo)
+        for (let j = -3; j <= 3; j++)
+          if (j) label(echo, 0, 188 * j, 160, 720, true, "#ffffff24", c);
+      for (const [x, y] of [
+        [-313, 210],
+        [298, -310],
+        [249, 406],
+      ]) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(p);
+        c.fillStyle = accent;
+        c.beginPath();
+        for (let a = 0; a < 8; a++) {
+          const r = a % 2 ? 5 : 24;
+          c.lineTo(
+            Math.cos((a * Math.PI) / 4) * r,
+            Math.sin((a * Math.PI) / 4) * r,
+          );
+        }
+        c.fill();
+        c.restore();
+      }
+      c.restore();
+      break;
+    }
     case "Words behind my head":
     case "Magazine cover": {
       caption = false;

@@ -251,16 +251,78 @@ export function recommend(frames: Frame[], beats: Beat[]) {
 }
 export type Recommendation = ReturnType<typeof recommend>;
 
+// A reusable arrangement for talking-head edits. For the reviewed Reel,
+// align to the observed inserts. For other imports use the same relative cues.
+export function editorialPlan(prompt: string) {
+  const beats = parsePrompt(prompt);
+  const span = beats.reduce((n, b) => n + b.duration, 0);
+  let at = 0;
+  return formatPrompt(
+    beats.map((b, i): Beat => {
+      const start = at;
+      at += b.duration;
+      const contains = (t: number) =>
+        start <= (span * t) / 46 && at > (span * t) / 46;
+      const graphic = contains(4)
+        ? "Twin reels"
+        : contains(21)
+          ? "Reel carousel"
+          : contains(25)
+            ? "Type echo"
+            : "None";
+      return {
+        ...b,
+        position: "Center",
+        graphic,
+        motion: graphic === "None" && i % 3 === 0 ? "Zoom in" : "Still",
+      };
+    }),
+  );
+}
+export const editorialStyle = {
+  font: "Trio 175 · Plus Jakarta Sans / Instrument Serif / Work Sans",
+  palette: "Lemon light",
+  animation: "Fade",
+} as const;
+export type ReferenceStyle =
+  | Recommendation
+  | (typeof editorialStyle & Pick<Recommendation, "beats" | "seconds">);
+
+// Look for thin, bright lemon strokes over a darker field, avoiding large
+// blocks of warm background. Sample more finely than the cut detector.
+export function lemonStrokes(pixels: Uint8ClampedArray, w: number, h: number) {
+  let count = 0;
+  for (let y = Math.floor(h * 0.3); y < h * 0.73; y++)
+    for (let x = 5; x < w - 5; x++) {
+      const i = 4 * (y * w + x),
+        r = pixels[i],
+        g = pixels[i + 1],
+        b = pixels[i + 2];
+      if (
+        r > 212 &&
+        g > 201 &&
+        Math.abs(r - g) < 36 &&
+        g - b > 37 &&
+        b > 75 &&
+        g - pixels[i - 15] > 42 &&
+        g - pixels[i + 17] > 42
+      )
+        count++;
+    }
+  return count >= 12 && count < w * h * 0.025;
+}
+
 export async function analyzeReel(
   file: File,
   signal: AbortSignal,
   progress: (value: number) => void,
-  onStyle?: (value: Recommendation) => void,
+  onStyle?: (value: Recommendation, lemon: boolean) => void,
 ) {
   const video = document.createElement("video"),
     canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * 4;
+  canvas.height = height * 4;
+  let hits = 0;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw Error("Video analysis needs canvas support.");
   video.muted = true;
@@ -313,6 +375,15 @@ export async function analyzeReel(
       await wait("seeked", () => {
         video.currentTime = at;
       });
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (
+        lemonStrokes(
+          context.getImageData(0, 0, canvas.width, canvas.height).data,
+          canvas.width,
+          canvas.height,
+        )
+      )
+        hits++;
       context.drawImage(video, 0, 0, width, height);
       frames.push(
         sampleFrame(
@@ -324,7 +395,7 @@ export async function analyzeReel(
       progress(Math.round((100 * (i + 1)) / count));
     }
     const beats = suggest(frames, length);
-    onStyle?.(recommend(frames, beats));
+    onStyle?.(recommend(frames, beats), hits >= Math.max(3, count * 0.065));
     return formatPrompt(beats);
   } finally {
     video.removeAttribute("src");

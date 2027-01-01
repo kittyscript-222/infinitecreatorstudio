@@ -1,6 +1,7 @@
 "use client";
 import layout from "./art-controls.module.css";
 import Storyboard, { ReferencePanel, type ReelReference } from "./storyboard";
+import { applyPrompt } from "@/lib/reference-reel";
 import { artKey, initialArt, type Art, palettes } from "@/lib/reel-art";
 import { ArtControls, HookCanvas } from "./art-controls";
 import { TypeSample, type FontControls } from "./font-presets";
@@ -801,11 +802,31 @@ export default function RoughCut({
                     art.hookFont === reference.style.font &&
                     draft.style.fonts === reference.style.font
                   }
-                  apply={({ font, palette, animation }) => {
+                  speech={monitor.speech}
+                  addCaptions={() => {
+                    expand(true);
+                    requestAnimationFrame(() =>
+                      controls.current?.open("captions"),
+                    );
+                  }}
+                  apply={({ font, palette, animation }, prompt) => {
+                    const sections = prompt
+                      ? applyPrompt(prompt, art.sections, art.sections.length)
+                      : art.sections;
+                    if (
+                      prompt &&
+                      art.sections.length &&
+                      !window.confirm(
+                        "Replace section timing, placement and effects? Your text and photos stay in order.",
+                      )
+                    )
+                      return false;
                     applyPreset(
                       {
                         ...art,
                         color: palette,
+                        sections,
+                        editorialCards: palette === "Lemon light",
                         animation,
                         customFont: true,
                         hookFont: font,
@@ -813,6 +834,7 @@ export default function RoughCut({
                       },
                       font,
                     );
+                    return true;
                   }}
                   review={() => {
                     const drawer = boardDrawer.current;

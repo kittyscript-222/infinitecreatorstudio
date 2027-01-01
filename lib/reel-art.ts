@@ -20,6 +20,7 @@ import { canvasTypeface, selection, typefaces } from "./typefaces";
 
 export const palettes = {
   "Studio white": ["#ffffff", "#1a1f29", "#cee1fa"],
+  "Lemon light": ["#ffffff", "#171717", "#fff2a1"],
   Champagne: ["#fffaf1", "#382a1c", "#ffe6b6"],
   Espresso: ["#fff4e3", "#3c2723", "#efbc94"],
   "Blue hour": ["#edf6ff", "#172c47", "#99c8ff"],
@@ -84,6 +85,7 @@ export const sectionSchema = z.object({
 });
 export type Section = z.infer<typeof sectionSchema>;
 export const artSchema = z.object({
+  editorialCards: z.boolean().optional(),
   automatic: z.boolean().optional(),
   customFont: z.boolean().optional(),
   hookFont: z.enum(typefaces).optional(),
@@ -430,9 +432,30 @@ export function paintSection(
   c.save();
   const special = isScene(s.graphic);
   const source =
-    special && media?.source
+    (special || (art.editorialCards && !image && s.motion !== "Still")) &&
+    media?.source
       ? media.cache.snapshot(media.source, media.focus ?? 0.5)
       : undefined;
+  if (
+    art.editorialCards &&
+    source &&
+    !special &&
+    !image &&
+    s.motion !== "Still"
+  ) {
+    const a = p * p * (3 - 2 * p);
+    const zoom =
+      s.motion === "Zoom in" ? a : s.motion === "Pull back" ? 1 - a : 1;
+    const x =
+      s.motion === "Pan left" ? a : s.motion === "Pan right" ? 1 - a : 0.5;
+    c.drawImage(
+      source,
+      -w * 0.105 * zoom * x,
+      -h * 0.105 * zoom * 0.36,
+      w * (1 + 0.105 * zoom),
+      h * (1 + 0.105 * zoom),
+    );
+  }
   if (
     image &&
     !gallery(s.graphic) &&

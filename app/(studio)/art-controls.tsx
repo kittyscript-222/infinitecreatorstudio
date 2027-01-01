@@ -1346,7 +1346,7 @@ export function HookCanvas({
         ? crownTracker()
         : undefined;
     let framing: StarletFrame | undefined;
-    let captions: ((t: number) => void) | undefined;
+    let captions: ((t: number, graphic?: string) => void) | undefined;
     c.clearRect(0, 0, canvas.width, canvas.height);
     const draw = (
       t: number,
@@ -1412,7 +1412,7 @@ export function HookCanvas({
         const offset = part.section.captionOffset;
         if (offset)
           c.translate(canvas.width * offset.x, canvas.height * offset.y);
-        captions?.(t);
+        captions?.(t, part.section.graphic);
         c.restore();
         if (record && background && part.section.graphic !== "Rewind")
           media.record(background, t, canvas);

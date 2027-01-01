@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   recommend,
+  editorialPlan,
+  lemonStrokes,
   analyzeReel,
   applyPrompt,
   parsePrompt,
@@ -118,4 +120,36 @@ test("reference style adapts to color and timing without using an unapproved fon
   const slow = recommend(frames, suggest(frames, 5));
   assert.equal(slow.animation, "Fade");
   assert.notEqual(slow.font, fast.font);
+});
+
+test("editorial cards follow the reviewed cuts with no extra footage or placeholder text", () => {
+  const times = [
+    1.99, 0.61, 4.28, 0.92, 3.06, 2.14, 3.37, 2.14, 1.53, 3.67, 0.92, 0.61,
+    0.92, 0.61, 1.84, 1.84, 3.98, 5.51, 3.06, 2.91,
+  ];
+  const prompt = times
+    .map((t) => t + "s · Center text · Still · Underline")
+    .join("\n");
+  const board = applyPrompt(editorialPlan(prompt), [], 0);
+  assert.deepEqual(
+    board.map((s) => s.duration),
+    times,
+  );
+  assert.deepEqual(
+    board.filter((s) => s.graphic !== "None").map((s) => s.graphic),
+    ["Twin reels", "Reel carousel", "Type echo"],
+  );
+  assert.ok(board.every((s) => sectionSchema.parse(s).text === ""));
+  assert.equal(board[2].graphic, "Twin reels");
+  assert.equal(board[9].graphic, "Reel carousel");
+  assert.equal(board[11].graphic, "Type echo");
+});
+test("lemon caption detection distinguishes strokes from a solid backdrop", () => {
+  const pixels = new Uint8ClampedArray(216 * 384 * 4);
+  for (let y = 180; y < 200; y++)
+    pixels.set([255, 240, 155, 255], (216 * y + 100) * 4);
+  assert.equal(lemonStrokes(pixels, 216, 384), true);
+  for (let i = 0; i < pixels.length; i += 4)
+    pixels.set([255, 240, 155, 255], i);
+  assert.equal(lemonStrokes(pixels, 216, 384), false);
 });

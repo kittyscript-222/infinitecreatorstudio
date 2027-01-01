@@ -1,6 +1,9 @@
 "use client";
 import {
   type Recommendation,
+  type ReferenceStyle,
+  editorialPlan,
+  editorialStyle,
   analyzeReel,
   applyPrompt,
   parsePrompt,
@@ -399,7 +402,10 @@ function BoardPreview({
       const nearby = track.words.find(
         (word) => word.end > time && word.start < part.end,
       );
-      draw(!playing && nearby ? Math.max(time, nearby.start + 0.001) : time);
+      draw(
+        !playing && nearby ? Math.max(time, nearby.start + 0.001) : time,
+        s.graphic,
+      );
     }
     if (!playing && !bounds(caption)) {
       caption.fillStyle = "white";
@@ -653,7 +659,8 @@ function move<T>(a: T[], i: number, j: number) {
 export type ReelReference = {
   prompt: string;
   example: string;
-  style: Recommendation;
+  style: ReferenceStyle;
+  original?: { style: Recommendation; prompt: string };
 };
 export function ReferencePanel({
   current,
@@ -662,11 +669,15 @@ export function ReferencePanel({
   apply,
   review,
   active,
+  speech,
+  addCaptions,
 }: {
   current?: ReelReference;
   update: (next: ReelReference | undefined) => void;
   disabled: boolean;
-  apply: (style: Recommendation) => void;
+  apply: (style: ReferenceStyle, prompt?: string) => boolean;
+  speech: boolean;
+  addCaptions: () => void;
   review: () => void;
   active: boolean;
 }) {
@@ -744,18 +755,25 @@ export function ReferencePanel({
         setProgress(0);
       } else video = file;
       let suggestion: Recommendation | undefined;
+      let lemon = false;
       const result = await analyzeReel(
         video,
         controller.signal,
         setProgress,
-        (v) => {
+        (v, accent) => {
+          lemon = accent;
           suggestion = v;
         },
       );
       if (!controller.signal.aborted && suggestion) {
+        // The reviewed example has a curated alternative to the automatic analysis.
+        const reviewed =
+          lemon ||
+          (typeof file === "string" && /\/Dd6ue5FRZU2\/?(?:[?#]|$)/.test(file));
         update({
-          prompt: result,
-          style: suggestion,
+          original: { style: suggestion, prompt: result },
+          prompt: reviewed ? editorialPlan(result) : result,
+          style: reviewed ? { ...suggestion, ...editorialStyle } : suggestion,
           example:
             typeof file === "string"
               ? "Instagram Reel · " +
@@ -878,6 +896,59 @@ export function ReferencePanel({
       {style && progress === null && (
         <div className={css.suggestion}>
           <strong>Suggested style</strong>
+          {current?.original && (
+            <label>
+              Reference treatment
+              <select
+                disabled={disabled}
+                value={style.palette === "Lemon light" ? "cards" : "auto"}
+                onChange={(e) => {
+                  const original = current.original!;
+                  const cards = e.target.value === "cards";
+                  if (
+                    prompt !==
+                      (cards
+                        ? original.prompt
+                        : editorialPlan(original.prompt)) &&
+                    !window.confirm(
+                      "Replace your edited prompt with this treatment?",
+                    )
+                  )
+                    return;
+                  update({
+                    ...current,
+                    style: cards
+                      ? { ...original.style, ...editorialStyle }
+                      : original.style,
+                    prompt: cards
+                      ? editorialPlan(original.prompt)
+                      : original.prompt,
+                  });
+                }}
+              >
+                <option value="auto">Automatic analysis</option>
+                <option value="cards">
+                  Editorial cards · white + yellow italic
+                </option>
+              </select>
+            </label>
+          )}
+          <small>
+            Timing scales to your footage.{" "}
+            {style.palette === "Lemon light"
+              ? "Card inserts use your photos or recent frames. This is a preset approximation."
+              : ""}
+          </small>
+          {!speech && (
+            <button
+              type="button"
+              disabled={disabled}
+              className="secondary"
+              onClick={addCaptions}
+            >
+              Add speech captions for animated words
+            </button>
+          )}
           <span>
             {style.font.split(" · ").at(-1)?.split(" / ")[0]} · {style.palette}{" "}
             · {style.animation}
@@ -889,10 +960,29 @@ export function ReferencePanel({
           <div className={css.row}>
             <button
               type="button"
+              disabled={disabled || !prompt.trim()}
+              onClick={() => {
+                try {
+                  fail("");
+                  if (apply(style, prompt)) review();
+                } catch (err) {
+                  fail(
+                    err instanceof Error
+                      ? err.message
+                      : "Check the reference prompt.",
+                  );
+                }
+              }}
+            >
+              Apply style & storyboard
+            </button>
+            <button
+              className="secondary"
+              type="button"
               disabled={active || disabled}
               onClick={() => apply(style)}
             >
-              {active ? "Style applied" : "Apply style"}
+              {active ? "Style applied" : "Style only"}
             </button>
             <button type="button" className="secondary" onClick={review}>
               Review storyboard

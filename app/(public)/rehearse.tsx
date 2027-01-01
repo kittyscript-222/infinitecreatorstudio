@@ -30,11 +30,14 @@ export default function Rehearse({
   const dialog = useRef<HTMLDialogElement>(null);
   const [reading, setReading] = useState<"play" | "time" | null>(null);
   const [pace, setPace] = useState(initial?.pace ?? 140);
-  const [take, setTake] = useState<{
-    text: string;
-    ends: number[];
-    exported: boolean;
-  }>(initial?.ends ? { text, ends: initial.ends, exported: false } : undefined);
+  const [take, setTake] = useState<
+    | {
+        text: string;
+        ends: number[];
+        exported: boolean;
+      }
+    | undefined
+  >(initial?.ends ? { text, ends: initial.ends, exported: false } : undefined);
   const timed = take?.text === text ? take : undefined;
   useLeaveWarning(!!timed && !timed.exported);
   const script = prepareScript(text, pace);

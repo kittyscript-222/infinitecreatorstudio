@@ -93,6 +93,7 @@ function bounds(ctx: CanvasRenderingContext2D): Box | undefined {
   };
 }
 function BoardPreview({
+  media,
   art,
   value,
   time,
@@ -106,6 +107,7 @@ function BoardPreview({
   sources,
   focus,
 }: Footage & {
+  media: SceneFrames;
   art: Art;
   value: string;
   time: number;
@@ -177,7 +179,7 @@ function BoardPreview({
   const ref = useRef<HTMLCanvasElement>(null);
   const current = locate(art.sections, time, total);
   const part = current.find((p) => p.end > time) ?? current[current.length - 1];
-  const [media] = useState(() => new SceneFrames());
+
   const [, refresh] = useState(0);
   const tiled = gallery(part.section.graphic);
   const special = isScene(part.section.graphic);
@@ -656,6 +658,8 @@ export default function Storyboard({
   focus,
 }: ArtProps &
   Footage & { seconds: number; brief: string; transcript: () => string }) {
+  // The preview remounts per section to reset its drag handles. Keep rewind frames across cuts.
+  const [media] = useState(() => new SceneFrames());
   const [script, write] = useState("");
   const [error, fail] = useState("");
   const [pending, busy] = useState(false);
@@ -816,6 +820,7 @@ export default function Storyboard({
           <div className={css.work}>
             <div className={css.player}>
               <BoardPreview
+                media={media}
                 key={i}
                 {...{ patch, add, track, shots, sources, focus }}
                 disabled={disabled || pending}

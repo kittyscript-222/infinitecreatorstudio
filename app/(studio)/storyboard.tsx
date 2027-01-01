@@ -642,8 +642,7 @@ function BoardPreview({
             </label>
           )}
           <small>
-            Drag a layer or use the arrow keys. Drop an image here to add it.
-            Sample text stays out of your export.
+            Drag to position or use arrow keys. Sample text won’t export.
           </small>
         </>
       )}
@@ -1044,12 +1043,24 @@ export default function Storyboard({
     total = Math.max(0.25, seconds);
   const time = fraction * total;
   function seek(seconds: number) {
-    setFraction(Math.min(1, seconds / total));
+    setFraction(Math.min(1, (seconds + 1e-8) / total));
   }
   const parts = locate(sections, Math.min(time, total), total);
   const active = parts.find((p) => p.end > time) ?? parts.at(-1);
   const i = active?.index ?? 0,
     section = sections[i];
+  const strip = useRef<HTMLDivElement>(null);
+  const setup = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const row = strip.current,
+      card = row?.children[i] as HTMLElement | undefined;
+    if (!row || !card) return;
+    const a = row.getBoundingClientRect(),
+      b = card.getBoundingClientRect();
+    if (b.left < a.left || b.right > a.right)
+      row.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+  }, [i, sections.length]);
+  const weight = sections.reduce((sum, item) => sum + item.duration, 0);
   const position = useRef(0);
   useEffect(() => {
     if (!playing) return;
@@ -1073,6 +1084,7 @@ export default function Storyboard({
     seek(t);
   }
   function save(next: Section[], index: number) {
+    if (setup.current) setup.current.open = !next.length;
     changeArt({ ...art, sections: next });
     jump(locate(next, 0, total)[index]?.begin ?? 0);
     fail("");
@@ -1184,86 +1196,139 @@ export default function Storyboard({
   }
   return (
     <fieldset className={css.board} disabled={disabled || pending}>
-      <legend>Storyboard</legend>
-      {reference && (
-        <div className={css.reference}>
-          <label>
-            Storyboard prompt
-            <textarea
-              rows={Math.min(7, Math.max(3, prompt.split("\n").length))}
+      <legend className={css.hidden}>Storyboard</legend>
+      <details
+        key={sections.length ? "edit" : "new"}
+        ref={setup}
+        open={!sections.length}
+        className={css.setup}
+      >
+        <summary>
+          {sections.length
+            ? reference
+              ? "Script, reference & regeneration"
+              : "Script & regeneration"
+            : "Create storyboard"}
+        </summary>
+        <div className={css.fields}>
+          {reference && (
+            <div className={css.reference}>
+              <label>
+                Storyboard prompt
+                <textarea
+                  rows={Math.min(7, Math.max(3, prompt.split("\n").length))}
 
-              value={prompt}
-              onChange={(e) => {
-                updateReference({ ...reference, prompt: e.target.value });
-                setCopied(false);
-                fail("");
-              }}
-              spellCheck={false}
+                  value={prompt}
+                  onChange={(e) => {
+                    updateReference({ ...reference, prompt: e.target.value });
+                    setCopied(false);
+                    fail("");
+                  }}
+                  spellCheck={false}
+                />
+              </label>
+              <small>
+                Each line sets timing, text placement, photo motion and a
+                suggested graphic. Edit the values using the editor’s option
+                names. Timing scales to your footage.
+              </small>
+              <div className={css.row}>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!prompt.trim()}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(prompt);
+                      setCopied(true);
+                    } catch {
+                      fail("Select the prompt text and copy it manually.");
+                    }
+                  }}
+                >
+                  {copied ? "Copied" : "Copy prompt"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+
+                  onClick={() => {
+                    updateReference(undefined);
+                    fail("");
+                  }}
+                >
+                  Remove reference
+                </button>
+              </div>
+            </div>
+          )}
+          <label>
+            Script or outline {example ? "(optional)" : ""}
+            <textarea
+              rows={3}
+              maxLength={1800}
+              value={script}
+              onChange={(e) => write(e.target.value)}
+              placeholder={
+                example
+                  ? "Optional titles, one per section. Your timed captions stay separate."
+                  : "One line per section, or use the current transcript or editing brief."
+              }
             />
           </label>
-          <small>
-            Each line sets timing, text placement, photo motion and a suggested
-            graphic. Edit the values using the editor’s option names. Timing
-            scales to your footage.
-          </small>
           <div className={css.row}>
-            <button
-              type="button"
-              className="secondary"
-              disabled={!prompt.trim()}
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(prompt);
-                  setCopied(true);
-                } catch {
-                  fail("Select the prompt text and copy it manually.");
-                }
-              }}
-            >
-              {copied ? "Copied" : "Copy prompt"}
+            <button type="button" onClick={generate}>
+              {sections.length
+                ? "Regenerate storyboard"
+                : "Generate storyboard"}
             </button>
-            <button
-              type="button"
-              className="secondary"
-
-              onClick={() => {
-                updateReference(undefined);
-                fail("");
-              }}
-            >
-              Remove reference
-            </button>
+            <small>
+              {prompt.trim()
+                ? "Uses your own words and footage. Extra script lines split longer beats."
+                : "Starts with five sections. Timing scales to your cut."}
+            </small>
           </div>
         </div>
-      )}
-      <label>
-        Script or outline {example ? "(optional)" : ""}
-        <textarea
-          rows={3}
-          maxLength={1800}
-          value={script}
-          onChange={(e) => write(e.target.value)}
-          placeholder={
-            example
-              ? "Optional titles, one per section. Your timed captions stay separate."
-              : "One line per section, or use the current transcript or editing brief."
-          }
-        />
-      </label>
-      <div className={css.row}>
-        <button type="button" onClick={generate}>
-          {sections.length ? "Regenerate storyboard" : "Generate storyboard"}
-        </button>
-        <small>
-          {prompt.trim()
-            ? "Uses your own words and footage. Extra script lines split longer beats."
-            : "Starts with five sections. Timing scales to your cut."}
-        </small>
-      </div>
+      </details>
       {error && <p role="alert">{error}</p>}
       {section && active && (
         <>
-          <div className={css.strip}>
+          <div className={css.nav}>
+            <div>
+              <strong>
+                Section {i + 1} of {sections.length}
+              </strong>{" "}
+              <small>
+                {active.begin.toFixed(1)}–{active.end.toFixed(1)}s
+              </small>
+            </div>
+            <div className={css.row}>
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Previous section"
+                disabled={!i}
+                onClick={() => jump(parts[i - 1].begin)}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Next section"
+                disabled={i === sections.length - 1}
+                onClick={() => jump(parts[i + 1].begin)}
+              >
+                →
+              </button>
+            </div>
+          </div>
+          <div
+            ref={strip}
+            className={css.strip}
+            role="group"
+            aria-label="Jump to section"
+          >
             {parts.map(({ index, begin, section: s }) => (
               <button
                 key={index}
@@ -1271,23 +1336,58 @@ export default function Storyboard({
                 aria-pressed={i === index}
                 onClick={() => jump(begin)}
               >
-                <b>
-                  {String(index + 1).padStart(2, "0")} · {begin.toFixed(1)}s
-                </b>
                 <span>
+                  <b>{String(index + 1).padStart(2, "0")}</b>{" "}
                   {(index === 0 && art.hook.trim()) ||
                     s.text ||
-                    ["Hook", "Setup", "Story", "Reveal", "Close"][index] ||
+                    (index === 0
+                      ? "Hook"
+                      : index === sections.length - 1
+                        ? "Close"
+                        : sections.length === 5
+                          ? ["Hook", "Setup", "Story", "Reveal"][index]
+                          : undefined) ||
                     "Section"}
                 </span>
                 <small>
-                  {s.photos.length}/5 · {s.graphic}
+                  {begin.toFixed(1)}s
+                  {s.graphic !== "None" ? " · " + s.graphic : ""}
+                  {s.photos.length
+                    ? " · " +
+                      s.photos.length +
+                      (s.photos.length === 1 ? " photo" : " photos")
+                    : ""}
                 </small>
               </button>
             ))}
           </div>
           <div className={css.work}>
             <div className={css.player}>
+              <div className={css.transport}>
+                {" "}
+                <button
+                  aria-label={playing ? "Pause storyboard" : "Play storyboard"}
+                  type="button"
+                  onClick={() => {
+                    position.current = time >= total ? 0 : time;
+                    play(!playing);
+                  }}
+                >
+                  {playing ? "Pause" : "Play"}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={total}
+                  step={0.01}
+                  aria-label="Storyboard playhead"
+                  value={Math.min(time, total)}
+                  onChange={(e) => jump(+e.target.value)}
+                />
+                <small>
+                  {Math.min(total, time).toFixed(1)} / {total.toFixed(1)}s
+                </small>
+              </div>{" "}
               <BoardPreview
                 media={media}
                 key={i}
@@ -1299,40 +1399,16 @@ export default function Storyboard({
                 time={time}
                 total={total}
               />
-              <input
-                type="range"
-                min={0}
-                max={total}
-                step={0.01}
-                aria-label="Storyboard playhead"
-                value={Math.min(time, total)}
-                onChange={(e) => jump(+e.target.value)}
-              />
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => {
-                  position.current = time >= total ? 0 : time;
-                  play(!playing);
-                }}
-              >
-                {playing ? "Pause" : "Play storyboard"}
-              </button>
-              <small>
-                {Math.min(total, time).toFixed(1)} / {total.toFixed(1)}s
-              </small>
             </div>
             <div className={css.fields}>
-              <strong>
-                Section {i + 1} · {active.begin.toFixed(1)}–
-                {active.end.toFixed(1)}s
-              </strong>
+              {" "}
               <fieldset disabled={playing} className={css.fields}>
                 <label>
                   {!i && art.hook.trim() ? "Opening hook" : "On-screen text"}
                   <textarea
                     rows={2}
                     maxLength={90}
+                    placeholder="Add a title over your footage (optional)"
                     value={!i && art.hook.trim() ? art.hook : section.text}
                     onChange={(e) => {
                       if (!i && art.hook.trim())
@@ -1359,7 +1435,7 @@ export default function Storyboard({
                     </select>
                   </label>
                   <label>
-                    Timing weight
+                    Section length
                     <select
                       value={section.duration}
                       onChange={(e) =>
@@ -1391,7 +1467,11 @@ export default function Storyboard({
                         .sort((a, b) => a - b)
                         .map((n) => (
                           <option key={n} value={n}>
-                            {n}×
+                            {(
+                              (total * n) /
+                              (weight - section.duration + n)
+                            ).toFixed(1)}
+                            s · {n}×
                           </option>
                         ))}
                     </select>
@@ -1444,9 +1524,42 @@ export default function Storyboard({
                     </select>
                   </label>
                 </div>
-                {isScene(section.graphic) && <p>{guidance(section.graphic)}</p>}
-                <label>
-                  Section images · {section.photos.length}/5
+                <small>
+                  Changing the length adjusts the other sections to keep your
+                  reel at {total.toFixed(1)}s.
+                </small>
+                {isScene(section.graphic) && (
+                  <small>{guidance(section.graphic)}</small>
+                )}
+                <label
+                  className={css.drop}
+                  data-full={section.photos.length === 5}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!playing && !pending && !disabled)
+                      void add(Array.from(e.dataTransfer.files));
+                  }}
+                >
+                  <span>
+                    {pending
+                      ? "Checking photos…"
+                      : section.photos.length === 5
+                        ? "All photo slots filled"
+                        : "+ Add or drop photos"}{" "}
+                    · {section.photos.length}/5
+                  </span>
+                  <small>
+                    {gallery(section.graphic)
+                      ? "Photos fill the tiles in order."
+                      : section.photos.length
+                        ? "Photos play in order."
+                        : "Leave empty to show your video."}
+                  </small>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -1458,12 +1571,7 @@ export default function Storyboard({
                     }}
                   />
                 </label>
-                <small>
-                  {gallery(section.graphic)
-                    ? "Photos fill the tiles in order."
-                    : "Photos play in order. Empty sections show the original video."}
-                  Graphics and text appear over both.
-                </small>
+
                 {section.photos.map((file, j) => (
                   <div className={css.photo} key={j}>
                     <button
@@ -1516,25 +1624,11 @@ export default function Storyboard({
                     </button>
                   </div>
                 ))}
-                <div className={css.row}>
+                <div className={css.actions}>
+                  {" "}
                   <button
+                    type="button"
                     className="secondary"
-                    type="button"
-                    disabled={!i}
-                    onClick={() => save(move(sections, i, i - 1), i - 1)}
-                  >
-                    Move earlier
-                  </button>
-                  <button
-                    className="secondary"
-                    type="button"
-                    disabled={i === sections.length - 1}
-                    onClick={() => save(move(sections, i, i + 1), i + 1)}
-                  >
-                    Move later
-                  </button>
-                  <button
-                    type="button"
                     disabled={sections.length >= 20}
                     onClick={() =>
                       save(
@@ -1555,44 +1649,72 @@ export default function Storyboard({
                       )
                     }
                   >
-                    Add section
+                    + Add section
                   </button>
-                  <button
-                    className="secondary"
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm("Remove this section and its photos?"))
-                        save(
-                          sections.filter((_, j) => j !== i),
-                          Math.max(0, i - 1),
-                        );
-                    }}
-                  >
-                    Remove section
-                  </button>
+                  <details className={css.manage}>
+                    <summary>Move or remove section</summary>
+                    <div className={css.row}>
+                      <button
+                        className="secondary"
+                        type="button"
+                        disabled={!i}
+                        onClick={() => save(move(sections, i, i - 1), i - 1)}
+                      >
+                        Move earlier
+                      </button>
+                      <button
+                        className="secondary"
+                        type="button"
+                        disabled={i === sections.length - 1}
+                        onClick={() => save(move(sections, i, i + 1), i + 1)}
+                      >
+                        Move later
+                      </button>
+                      <button
+                        className="secondary"
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Remove this section and its photos?",
+                            )
+                          )
+                            save(
+                              sections.filter((_, j) => j !== i),
+                              Math.max(0, i - 1),
+                            );
+                        }}
+                      >
+                        Remove section
+                      </button>
+                    </div>
+                  </details>
                 </div>
               </fieldset>
             </div>
           </div>
-          <small>
-            Add footage to render. Preview edits combines the board with the
-            video and timed captions. Project backup includes your storyboard
-            and photos.
-          </small>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Clear the storyboard and its photos? Your video and captions will stay.",
+          <div className={css.footer}>
+            <small>
+              {shots.length
+                ? "Preview edits includes your timed captions."
+                : "Add footage to render."}{" "}
+              Backups include your storyboard and photos.
+            </small>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Clear the storyboard and its photos? Your video and captions will stay.",
+                  )
                 )
-              )
-                save([], 0);
-            }}
-          >
-            Clear storyboard
-          </button>
+                  save([], 0);
+              }}
+            >
+              Clear storyboard
+            </button>
+          </div>
         </>
       )}
     </fieldset>

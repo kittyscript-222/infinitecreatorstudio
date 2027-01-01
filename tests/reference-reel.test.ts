@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  recommend,
   analyzeReel,
   applyPrompt,
   parsePrompt,
@@ -105,4 +106,16 @@ test("video analyzer handles success, decode error, cancellation and releases th
     if (old) Object.defineProperty(globalThis, "document", old);
     else Reflect.deleteProperty(globalThis, "document");
   }
+});
+
+test("reference style adapts to color and timing without using an unapproved font", () => {
+  const pixels = new Uint8ClampedArray(54 * 96 * 4);
+  for (let i = 0; i < pixels.length; i += 4) pixels[i] = 80;
+  const frames = [sampleFrame(0.1, pixels)];
+  const fast = recommend(frames, suggest(frames, 1));
+  assert.equal(fast.palette, "Espresso");
+  assert.equal(fast.animation, "Pop");
+  const slow = recommend(frames, suggest(frames, 5));
+  assert.equal(slow.animation, "Fade");
+  assert.notEqual(slow.font, fast.font);
 });

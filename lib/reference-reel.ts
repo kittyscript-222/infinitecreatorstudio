@@ -6,6 +6,7 @@ const width = 54,
 type Frame = {
   at: number;
   gray: Uint8Array;
+  warmth: number;
   detail: number[];
   contrast: number[];
   change: number;
@@ -20,9 +21,11 @@ export function sampleFrame(
   const gray = new Uint8Array(width * height),
     detail = [0, 0, 0],
     contrast = [0, 0, 0];
-  let change = 0;
+  let change = 0,
+    warmth = 0;
   for (let i = 0; i < gray.length; i++) {
     const j = i * 4;
+    warmth += pixels[j] - pixels[j + 2];
     gray[i] = (pixels[j] * 3 + pixels[j + 1] * 6 + pixels[j + 2]) / 10;
     if (prev) change += Math.abs(prev.gray[i] - gray[i]);
   }
@@ -64,7 +67,15 @@ export function sampleFrame(
       }
     }
   }
-  return { at, gray, change, detail, contrast, motion };
+  return {
+    at,
+    warmth: warmth / gray.length,
+    gray,
+    change,
+    detail,
+    contrast,
+    motion,
+  };
 }
 
 export function suggest(frames: Frame[], duration: number): Beat[] {
@@ -199,10 +210,52 @@ export function applyPrompt(prompt: string, base: Section[], minimum: number) {
   }));
 }
 
+// Recommend existing presets from visual cues. This does not identify a font
+// by name or infer a creator's settings from metadata.
+export function recommend(frames: Frame[], beats: Beat[]) {
+  const warmth = frames.reduce((sum, f) => sum + f.warmth, 0) / frames.length;
+  const seconds = beats.reduce((sum, b) => sum + b.duration, 0) / beats.length;
+  const opening = frames.filter((f) => f.at < Math.min(3, beats[0].duration));
+  const headline =
+    opening.some((f) => f.detail[0] > 52) ||
+    beats[0].graphic === "Magazine cover";
+  const rapid = seconds < 1.8;
+  const motion = beats[0].motion;
+  const palette =
+    warmth > 28
+      ? "Espresso"
+      : warmth > 9
+        ? "Champagne"
+        : warmth < -9
+          ? "Blue hour"
+          : "Studio white";
+  const font = headline
+    ? "Trio 171 · Barlow Semi Condensed / Newsreader / IBM Plex Mono"
+    : rapid
+      ? "Trio 167 · Oswald / Spectral / Manrope"
+      : seconds > 4
+        ? "Trio 175 · Plus Jakarta Sans / Instrument Serif / Work Sans"
+        : "Barlow 700";
+  const animation = headline
+    ? "Type lift"
+    : rapid
+      ? "Pop"
+      : motion.startsWith("Pan")
+        ? "Slide"
+        : motion === "Zoom in"
+          ? "Zoom"
+          : seconds > 4
+            ? "Fade"
+            : "Rise";
+  return { font, palette, animation, seconds, beats: beats.length } as const;
+}
+export type Recommendation = ReturnType<typeof recommend>;
+
 export async function analyzeReel(
   file: File,
   signal: AbortSignal,
   progress: (value: number) => void,
+  onStyle?: (value: Recommendation) => void,
 ) {
   const video = document.createElement("video"),
     canvas = document.createElement("canvas");
@@ -270,7 +323,9 @@ export async function analyzeReel(
       );
       progress(Math.round((100 * (i + 1)) / count));
     }
-    return formatPrompt(suggest(frames, length));
+    const beats = suggest(frames, length);
+    onStyle?.(recommend(frames, beats));
+    return formatPrompt(beats);
   } finally {
     video.removeAttribute("src");
     video.load();

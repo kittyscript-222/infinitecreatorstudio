@@ -1,5 +1,10 @@
 "use client";
-import { analyzeReel, applyPrompt, parsePrompt } from "@/lib/reference-reel";
+import {
+  type Recommendation,
+  analyzeReel,
+  applyPrompt,
+  parsePrompt,
+} from "@/lib/reference-reel";
 import {
   guidance,
   styles,
@@ -645,27 +650,34 @@ function move<T>(a: T[], i: number, j: number) {
   next.splice(j, 0, ...next.splice(i, 1));
   return next;
 }
-export default function Storyboard({
-  art,
-  changeArt,
-  value,
+export type ReelReference = {
+  prompt: string;
+  example: string;
+  style: Recommendation;
+};
+export function ReferencePanel({
+  current,
+  update,
   disabled,
-  seconds,
-  brief,
-  transcript,
-  track,
-  shots,
-  sources,
-  focus,
-}: ArtProps &
-  Footage & { seconds: number; brief: string; transcript: () => string }) {
-  // The preview remounts per section to reset its drag handles. Keep rewind frames across cuts.
-  const [media] = useState(() => new SceneFrames());
+  apply,
+  review,
+  active,
+}: {
+  current?: ReelReference;
+  update: (next: ReelReference | undefined) => void;
+  disabled: boolean;
+  apply: (style: Recommendation) => void;
+  review: () => void;
+  active: boolean;
+}) {
+  const [error, fail] = useState("");
+  const { example, prompt, style } = current ?? {
+    example: "",
+    prompt: "",
+    style: undefined,
+  };
   const [link, setLink] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const [example, setExample] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
   const [over, setOver] = useState(false);
   const reader = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -683,7 +695,7 @@ export default function Storyboard({
   }
   async function reference(input?: File | string) {
     const file = typeof input === "string" ? input.trim() : input;
-    if (!file || disabled || pending || reader.current) return;
+    if (!file || disabled || reader.current) return;
     if (
       typeof file !== "string" &&
       file.type &&
@@ -699,7 +711,7 @@ export default function Storyboard({
       )
     )
       return;
-    play(false);
+
     fail("");
     setProgress(typeof file === "string" ? -1 : 0);
     const controller = new AbortController();
@@ -731,17 +743,26 @@ export default function Storyboard({
         video = new File([blob], "Instagram Reel", { type: blob.type });
         setProgress(0);
       } else video = file;
-      const result = await analyzeReel(video, controller.signal, setProgress);
-      if (!controller.signal.aborted) {
-        setPrompt(result);
-        setExample(
-          typeof file === "string"
-            ? "Instagram Reel · " +
+      let suggestion: Recommendation | undefined;
+      const result = await analyzeReel(
+        video,
+        controller.signal,
+        setProgress,
+        (v) => {
+          suggestion = v;
+        },
+      );
+      if (!controller.signal.aborted && suggestion) {
+        update({
+          prompt: result,
+          style: suggestion,
+          example:
+            typeof file === "string"
+              ? "Instagram Reel · " +
                 file.split(/[?#]/)[0].split("/").filter(Boolean).at(-1)
-            : file.name,
-        );
+              : file.name,
+        });
         if (typeof file !== "string") setLink("");
-        setCopied(false);
       }
     } catch (err) {
       if (!controller.signal.aborted)
@@ -755,6 +776,175 @@ export default function Storyboard({
       }
     }
   }
+  return (
+    <div
+      className={css.intake}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(false);
+        if (disabled || reader.current) return;
+        const url =
+          e.dataTransfer
+            .getData("text/uri-list")
+            .split(/\r?\n/)
+            .find((s) => s && !s.startsWith("#")) ||
+          e.dataTransfer.getData("text/plain");
+        if (e.dataTransfer.files.length)
+          void reference(e.dataTransfer.files[0]);
+        else if (url) {
+          setLink(url);
+          void reference(url);
+        }
+      }}
+      data-over={over}
+    >
+      <div className={css.intakeHead}>
+        <label htmlFor="reference-link">
+          Reference reel <small>Optional</small>
+        </label>
+        <input
+          type="file"
+          hidden
+          disabled={disabled || progress !== null}
+          accept="video/*"
+          ref={picker}
+          aria-label="Choose reference reel"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            void reference(file);
+          }}
+        />
+        <button
+          type="button"
+          disabled={disabled || progress !== null}
+          className={css.fileAction}
+          onClick={() => picker.current?.click()}
+        >
+          Choose video file
+        </button>
+      </div>
+      <div className={css.linkRow}>
+        <input
+          id="reference-link"
+          type="url"
+          inputMode="url"
+          aria-label="Public Instagram Reel link"
+          autoComplete="off"
+          maxLength={2048}
+          disabled={disabled || progress !== null}
+          placeholder="Paste a reel you love"
+          value={link}
+          onChange={(e) => {
+            setLink(e.target.value);
+            fail("");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void reference(link);
+            }
+          }}
+        />
+        {progress === null ? (
+          <button
+            type="button"
+            disabled={disabled || !link.trim()}
+            onClick={() => void reference(link)}
+          >
+            Analyze
+          </button>
+        ) : (
+          <button type="button" className="secondary" onClick={stopReading}>
+            Cancel
+          </button>
+        )}
+      </div>
+      <small role="status">
+        {progress !== null
+          ? progress < 0
+            ? "Loading public Reel…"
+            : "Analyzing frames · " + progress + "%"
+          : example || "Public Instagram link or drop a video file here."}
+      </small>
+      {error && <small role="alert">{error}</small>}
+      {style && progress === null && (
+        <div className={css.suggestion}>
+          <strong>Suggested style</strong>
+          <span>
+            {style.font.split(" · ").at(-1)?.split(" / ")[0]} · {style.palette}{" "}
+            · {style.animation}
+          </span>
+          <small>
+            {style.beats} reference {style.beats === 1 ? "section" : "sections"}{" "}
+            · {style.seconds.toFixed(1)}s average
+          </small>
+          <div className={css.row}>
+            <button
+              type="button"
+              disabled={active || disabled}
+              onClick={() => apply(style)}
+            >
+              {active ? "Style applied" : "Apply style"}
+            </button>
+            <button type="button" className="secondary" onClick={review}>
+              Review storyboard
+            </button>
+            <button
+              type="button"
+              className={css.fileAction}
+              disabled={disabled}
+              onClick={() => {
+                setLink("");
+                update(undefined);
+                fail("");
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Storyboard({
+  art,
+  changeArt,
+  reference,
+  updateReference,
+  value,
+  disabled,
+  seconds,
+  brief,
+  transcript,
+  track,
+  shots,
+  sources,
+  focus,
+}: ArtProps &
+  Footage & {
+    reference?: ReelReference;
+    updateReference: (r: ReelReference | undefined) => void;
+    seconds: number;
+    brief: string;
+    transcript: () => string;
+  }) {
+  // The preview remounts per section to reset its drag handles. Keep rewind frames across cuts.
+  const [media] = useState(() => new SceneFrames());
+  const { prompt, example } = reference ?? { prompt: "", example: "" };
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setCopied(false);
+  }, [prompt]);
   const [script, write] = useState("");
   const [error, fail] = useState("");
   const [pending, busy] = useState(false);
@@ -905,153 +1095,57 @@ export default function Storyboard({
   return (
     <fieldset className={css.board} disabled={disabled || pending}>
       <legend>Storyboard</legend>
-      <div
-        className={css.reference}
-        onDragOver={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(false);
-          const url =
-            e.dataTransfer
-              .getData("text/uri-list")
-              .split(/\r?\n/)
-              .find((s) => s && !s.startsWith("#")) ||
-            e.dataTransfer.getData("text/plain");
-          if (e.dataTransfer.files.length)
-            void reference(e.dataTransfer.files[0]);
-          else if (url) {
-            setLink(url);
-            void reference(url);
-          }
-        }}
-        data-over={over}
-      >
-        <label>
-          Public Instagram Reel link
-          <span className={css.linkRow}>
-            <input
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              maxLength={2048}
-              placeholder="https://www.instagram.com/reel/…"
-              disabled={progress !== null}
-              value={link}
+      {reference && (
+        <div className={css.reference}>
+          <label>
+            Storyboard prompt
+            <textarea
+              rows={Math.min(7, Math.max(3, prompt.split("\n").length))}
+
+              value={prompt}
               onChange={(e) => {
-                setLink(e.target.value);
+                updateReference({ ...reference, prompt: e.target.value });
+                setCopied(false);
                 fail("");
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void reference(link);
-                }
-              }}
+              spellCheck={false}
             />
-            <button
-              type="button"
-              disabled={!link.trim() || progress !== null}
-              onClick={() => void reference(link)}
-            >
-              Analyze link
-            </button>
-          </span>
-        </label>
-        <input
-          type="file"
-          accept="video/*"
-          hidden
-          ref={picker}
-          aria-label="Choose reference reel"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            void reference(file);
-          }}
-        />
-        <div className={css.row}>
-          {progress === null ? (
+          </label>
+          <small>
+            Each line sets timing, text placement, photo motion and a suggested
+            graphic. Edit the values using the editor’s option names. Timing
+            scales to your footage.
+          </small>
+          <div className={css.row}>
             <button
               type="button"
               className="secondary"
-              onClick={() => picker.current?.click()}
+              disabled={!prompt.trim()}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(prompt);
+                  setCopied(true);
+                } catch {
+                  fail("Select the prompt text and copy it manually.");
+                }
+              }}
             >
-              Choose video file
+              {copied ? "Copied" : "Copy prompt"}
             </button>
-          ) : (
-            <button type="button" className="secondary" onClick={stopReading}>
-              Cancel
+            <button
+              type="button"
+              className="secondary"
+
+              onClick={() => {
+                updateReference(undefined);
+                fail("");
+              }}
+            >
+              Remove reference
             </button>
-          )}
-          <small role="status">
-            {progress !== null
-              ? progress < 0
-                ? "Loading public Reel…"
-                : "Analyzing frames · " + progress + "%"
-              : example ||
-                "Or drop a file here for on-device analysis. Links are fetched by Studio."}
-          </small>
+          </div>
         </div>
-        {example && (
-          <>
-            <label>
-              Storyboard prompt
-              <textarea
-                rows={Math.min(7, Math.max(3, prompt.split("\n").length))}
-                disabled={progress !== null}
-                value={prompt}
-                onChange={(e) => {
-                  setPrompt(e.target.value);
-                  setCopied(false);
-                  fail("");
-                }}
-                spellCheck={false}
-              />
-            </label>
-            <small>
-              Each line sets timing, text placement, photo motion and a
-              suggested graphic. Edit the values using the editor’s option
-              names. Timing scales to your footage.
-            </small>
-            <div className={css.row}>
-              <button
-                type="button"
-                className="secondary"
-                disabled={!prompt.trim() || progress !== null}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(prompt);
-                    setCopied(true);
-                  } catch {
-                    fail("Select the prompt text and copy it manually.");
-                  }
-                }}
-              >
-                {copied ? "Copied" : "Copy prompt"}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={progress !== null}
-                onClick={() => {
-                  setPrompt("");
-                  setExample("");
-                  setLink("");
-                  fail("");
-                }}
-              >
-                Remove reference
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+      )}
       <label>
         Script or outline {example ? "(optional)" : ""}
         <textarea
@@ -1067,7 +1161,7 @@ export default function Storyboard({
         />
       </label>
       <div className={css.row}>
-        <button type="button" disabled={progress !== null} onClick={generate}>
+        <button type="button" onClick={generate}>
           {sections.length ? "Regenerate storyboard" : "Generate storyboard"}
         </button>
         <small>

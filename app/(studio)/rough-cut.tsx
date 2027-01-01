@@ -1,6 +1,6 @@
 "use client";
 import layout from "./art-controls.module.css";
-import Storyboard from "./storyboard";
+import Storyboard, { ReferencePanel, type ReelReference } from "./storyboard";
 import { artKey, initialArt, type Art, palettes } from "@/lib/reel-art";
 import { ArtControls, HookCanvas } from "./art-controls";
 import { TypeSample, type FontControls } from "./font-presets";
@@ -225,6 +225,8 @@ export default function RoughCut({
   const [finding, setFinding] = useState(false);
   const busy = !!task || rendering || storageBusy || finding;
   const [sample, editSample] = useState("");
+  const [reference, setReference] = useState<ReelReference>();
+  const boardDrawer = useRef<HTMLDetailsElement>(null);
   const [art, setArt] = useState<Art>(
     quick
       ? {
@@ -242,6 +244,13 @@ export default function RoughCut({
         ...draft,
         style: { ...draft.style, palette: [...palettes[next.color]] },
       });
+  }
+  function applyPreset(next: Art, fonts: FontControls["value"]) {
+    setArt(next);
+    restoreDraft({
+      ...draft,
+      style: { ...draft.style, fonts, palette: [...palettes[next.color]] },
+    });
   }
   const fontControls: FontControls = {
     art,
@@ -778,17 +787,46 @@ export default function RoughCut({
             <ArtControls
               boardDuration={duration}
               record={() => camera.current?.click()}
-              preset={(next, fonts) => {
-                setArt(next);
-                restoreDraft({
-                  ...draft,
-                  style: {
-                    ...draft.style,
-                    fonts,
-                    palette: [...palettes[next.color]],
-                  },
-                });
-              }}
+              preset={applyPreset}
+              reference={
+                <ReferencePanel
+                  current={reference}
+                  update={setReference}
+                  disabled={busy || disabled}
+                  active={
+                    !!reference &&
+                    art.animation === reference.style.animation &&
+                    art.color === reference.style.palette &&
+                    art.customFont === true &&
+                    art.hookFont === reference.style.font &&
+                    draft.style.fonts === reference.style.font
+                  }
+                  apply={({ font, palette, animation }) => {
+                    applyPreset(
+                      {
+                        ...art,
+                        color: palette,
+                        animation,
+                        customFont: true,
+                        hookFont: font,
+                        hookLayout: undefined,
+                      },
+                      font,
+                    );
+                  }}
+                  review={() => {
+                    const drawer = boardDrawer.current;
+                    if (drawer) {
+                      drawer.open = true;
+                      drawer.scrollIntoView({
+                        block: "start",
+                        behavior: "smooth",
+                      });
+                    }
+                  }}
+                />
+              }
+
               monitor={
                 shot
                   ? advanced
@@ -852,7 +890,7 @@ export default function RoughCut({
               }
             />
           </div>
-          <details className={layout.drawer}>
+          <details ref={boardDrawer} className={layout.drawer}>
             <summary>
               Storyboard{" "}
               <small>
@@ -863,6 +901,8 @@ export default function RoughCut({
             </summary>
             {quick && (
               <Storyboard
+                reference={reference}
+                updateReference={setReference}
                 track={monitor.track}
                 {...{ shots, sources, focus }}
                 {...fontControls}

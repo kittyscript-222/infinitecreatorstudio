@@ -191,7 +191,7 @@
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-.reference[data-over="true"] {
+.intake[data-over="true"] {
   background: #eaf0ff;
   border-color: #355ce0;
 }
@@ -200,7 +200,7 @@
   resize: vertical;
   font-variant-numeric: tabular-nums;
 }
-.reference input[hidden] {
+.intake input[hidden] {
   display: none;
 }
 
@@ -210,10 +210,63 @@
   flex-wrap: wrap;
 }
 .linkRow input {
-  flex: 1 1 225px;
+  flex: 1 1 120px;
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+  padding: 10px 12px;
 }
 .linkRow button {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   font-size: 14px;
   padding: 10px 14px;
+}
+
+.intake {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 7px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.intakeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.intakeHead label {
+  font-size: 15px;
+  font-weight: 600;
+}
+.intake small {
+  font-size: 12px;
+  color: #626e83;
+  font-weight: 400;
+}
+.intake small[role="alert"] {
+  color: #a42c21;
+}
+.intake button.fileAction {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  color: #3559c4;
+  min-height: 28px;
+  border: 0;
+  font-size: 13px;
+}
+.suggestion {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f4f7ff;
+  font-size: 14px;
+}
+.suggestion .row button {
+  padding: 7px 9px;
+  font-size: 13px;
 }

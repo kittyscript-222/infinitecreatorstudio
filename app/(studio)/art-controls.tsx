@@ -81,6 +81,7 @@ type Props = FontControls &
     focus: number;
     record: () => void;
     preset: (next: Art, face: FontControls["value"]) => void;
+    reference?: React.ReactNode;
     upload: React.ReactNode;
     onPreview?: () => void;
   };
@@ -466,6 +467,7 @@ export function ArtControls({
   start,
   focus,
   upload,
+  reference,
   onPreview,
   monitor,
   cancel,
@@ -729,6 +731,7 @@ export function ArtControls({
                   : "Preview your changes when ready."}
           </p>
         </div>
+        {reference}
         <button
           type="button"
           className={css.preset}

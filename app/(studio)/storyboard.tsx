@@ -691,6 +691,7 @@ export function ReferencePanel({
   const [over, setOver] = useState(false);
   const reader = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const intake = useRef<HTMLDetailsElement>(null);
   useEffect(
     () => () => {
       reader.current?.abort();
@@ -794,12 +795,15 @@ export function ReferencePanel({
     }
   }
   return (
-    <div
+    <details
+      ref={intake}
+      open
       className={css.intake}
       onDragOver={(e) => {
         e.preventDefault();
         e.stopPropagation();
         setOver(true);
+        if (intake.current) intake.current.open = true;
       }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
@@ -822,186 +826,202 @@ export function ReferencePanel({
       }}
       data-over={over}
     >
-      <div className={css.intakeHead}>
-        <label htmlFor="reference-link">
-          Reference reel <small>Optional</small>
-        </label>
-        <input
-          type="file"
-          hidden
-          disabled={disabled || progress !== null}
-          accept="video/*"
-          ref={picker}
-          aria-label="Choose reference reel"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            void reference(file);
-          }}
-        />
-        <button
-          type="button"
-          disabled={disabled || progress !== null}
-          className={css.fileAction}
-          onClick={() => picker.current?.click()}
-        >
-          Choose video file
-        </button>
-      </div>
-      <div className={css.linkRow}>
-        <input
-          id="reference-link"
-          type="url"
-          inputMode="url"
-          aria-label="Public Instagram Reel link"
-          autoComplete="off"
-          maxLength={2048}
-          disabled={disabled || progress !== null}
-          placeholder="Paste a reel you love"
-          value={link}
-          onChange={(e) => {
-            setLink(e.target.value);
-            fail("");
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void reference(link);
-            }
-          }}
-        />
-        {progress === null ? (
+      <summary>
+        Reference reel{" "}
+        <span>
+          {style
+            ? active
+              ? "Style applied"
+              : style.beats + " sections"
+            : "Optional"}
+        </span>
+      </summary>
+      <div className={css.referenceBody}>
+        <div className={css.intakeHead}>
+          <label htmlFor="reference-link">Public Instagram link</label>
+          <input
+            type="file"
+            hidden
+            disabled={disabled || progress !== null}
+            accept="video/*"
+            ref={picker}
+            aria-label="Choose reference reel"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              void reference(file);
+            }}
+          />
           <button
             type="button"
-            disabled={disabled || !link.trim()}
-            onClick={() => void reference(link)}
+            disabled={disabled || progress !== null}
+            className={css.fileAction}
+            onClick={() => picker.current?.click()}
           >
-            Analyze
+            Upload video
           </button>
-        ) : (
-          <button type="button" className="secondary" onClick={stopReading}>
-            Cancel
-          </button>
-        )}
-      </div>
-      <small role="status">
-        {progress !== null
-          ? progress < 0
-            ? "Loading public Reel…"
-            : "Analyzing frames · " + progress + "%"
-          : example || "Public Instagram link or drop a video file here."}
-      </small>
-      {error && <small role="alert">{error}</small>}
-      {style && progress === null && (
-        <div className={css.suggestion}>
-          <strong>Suggested style</strong>
-          {current?.original && (
-            <label>
-              Reference treatment
-              <select
-                disabled={disabled}
-                value={style.palette === "Lemon light" ? "cards" : "auto"}
-                onChange={(e) => {
-                  const original = current.original!;
-                  const cards = e.target.value === "cards";
-                  if (
-                    prompt !==
-                      (cards
-                        ? original.prompt
-                        : editorialPlan(original.prompt)) &&
-                    !window.confirm(
-                      "Replace your edited prompt with this treatment?",
+        </div>
+        <div className={css.linkRow}>
+          <input
+            id="reference-link"
+            type="url"
+            inputMode="url"
+            aria-label="Public Instagram Reel link"
+            autoComplete="off"
+            maxLength={2048}
+            disabled={disabled || progress !== null}
+            placeholder="Paste a Reel link"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              fail("");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void reference(link);
+              }
+            }}
+          />
+          {progress === null ? (
+            <button
+              type="button"
+              disabled={disabled || !link.trim()}
+              onClick={() => void reference(link)}
+            >
+              Analyze
+            </button>
+          ) : (
+            <button type="button" className="secondary" onClick={stopReading}>
+              Cancel
+            </button>
+          )}
+        </div>
+        <small role="status">
+          {progress !== null
+            ? progress < 0
+              ? "Loading public Reel…"
+              : "Analyzing frames · " + progress + "%"
+            : example || "Or drop a reference video here."}
+        </small>
+        {error && <small role="alert">{error}</small>}
+        {style && progress === null && (
+          <div className={css.suggestion}>
+            {current?.original && (
+              <label>
+                Suggested treatment
+                <select
+                  disabled={disabled}
+                  value={style.palette === "Lemon light" ? "cards" : "auto"}
+                  onChange={(e) => {
+                    const original = current.original!;
+                    const cards = e.target.value === "cards";
+                    if (
+                      prompt !==
+                        (cards
+                          ? original.prompt
+                          : editorialPlan(original.prompt)) &&
+                      !window.confirm(
+                        "Replace your edited prompt with this treatment?",
+                      )
                     )
-                  )
-                    return;
-                  update({
-                    ...current,
-                    style: cards
-                      ? { ...original.style, ...editorialStyle }
-                      : original.style,
-                    prompt: cards
-                      ? editorialPlan(original.prompt)
-                      : original.prompt,
-                  });
+                      return;
+                    update({
+                      ...current,
+                      style: cards
+                        ? { ...original.style, ...editorialStyle }
+                        : original.style,
+                      prompt: cards
+                        ? editorialPlan(original.prompt)
+                        : original.prompt,
+                    });
+                  }}
+                >
+                  <option value="auto">Automatic analysis</option>
+                  <option value="cards">
+                    Editorial cards · white + yellow italic
+                  </option>
+                </select>
+              </label>
+            )}
+            <small>
+              Timing fits your footage.{" "}
+              {style.palette === "Lemon light"
+                ? "Cards use your photos or recent frames. The style is approximate."
+                : ""}
+            </small>
+            {!speech && (
+              <button
+                type="button"
+                disabled={disabled}
+                className="secondary"
+                onClick={addCaptions}
+              >
+                Set up speech captions
+              </button>
+            )}
+            <span>
+              {style.font.split(" · ").at(-1)?.split(" / ")[0]} ·{" "}
+              {style.palette} · {style.animation}
+            </span>
+            <small>
+              {style.beats} reference{" "}
+              {style.beats === 1 ? "section" : "sections"} ·{" "}
+              {style.seconds.toFixed(1)}s average
+            </small>
+            <div className={css.row}>
+              <button
+                type="button"
+                disabled={disabled || !prompt.trim()}
+                onClick={() => {
+                  try {
+                    fail("");
+                    if (apply(style, prompt)) {
+                      if (intake.current) intake.current.open = false;
+                      review();
+                    }
+                  } catch (err) {
+                    fail(
+                      err instanceof Error
+                        ? err.message
+                        : "Check the reference prompt.",
+                    );
+                  }
                 }}
               >
-                <option value="auto">Automatic analysis</option>
-                <option value="cards">
-                  Editorial cards · white + yellow italic
-                </option>
-              </select>
-            </label>
-          )}
-          <small>
-            Timing scales to your footage.{" "}
-            {style.palette === "Lemon light"
-              ? "Card inserts use your photos or recent frames. This is a preset approximation."
-              : ""}
-          </small>
-          {!speech && (
-            <button
-              type="button"
-              disabled={disabled}
-              className="secondary"
-              onClick={addCaptions}
-            >
-              Add speech captions for animated words
-            </button>
-          )}
-          <span>
-            {style.font.split(" · ").at(-1)?.split(" / ")[0]} · {style.palette}{" "}
-            · {style.animation}
-          </span>
-          <small>
-            {style.beats} reference {style.beats === 1 ? "section" : "sections"}{" "}
-            · {style.seconds.toFixed(1)}s average
-          </small>
-          <div className={css.row}>
-            <button
-              type="button"
-              disabled={disabled || !prompt.trim()}
-              onClick={() => {
-                try {
+                Apply style & storyboard
+              </button>
+              <button
+                className="secondary"
+                type="button"
+                disabled={active || disabled}
+                onClick={() => {
+                  if (apply(style) && intake.current)
+                    intake.current.open = false;
+                }}
+              >
+                {active ? "Style applied" : "Style only"}
+              </button>
+              <button type="button" className="secondary" onClick={review}>
+                Review storyboard
+              </button>
+              <button
+                type="button"
+                className={css.fileAction}
+                disabled={disabled}
+                onClick={() => {
+                  setLink("");
+                  update(undefined);
                   fail("");
-                  if (apply(style, prompt)) review();
-                } catch (err) {
-                  fail(
-                    err instanceof Error
-                      ? err.message
-                      : "Check the reference prompt.",
-                  );
-                }
-              }}
-            >
-              Apply style & storyboard
-            </button>
-            <button
-              className="secondary"
-              type="button"
-              disabled={active || disabled}
-              onClick={() => apply(style)}
-            >
-              {active ? "Style applied" : "Style only"}
-            </button>
-            <button type="button" className="secondary" onClick={review}>
-              Review storyboard
-            </button>
-            <button
-              type="button"
-              className={css.fileAction}
-              disabled={disabled}
-              onClick={() => {
-                setLink("");
-                update(undefined);
-                fail("");
-              }}
-            >
-              Remove
-            </button>
+                }}
+              >
+                Remove
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </details>
   );
 }
 

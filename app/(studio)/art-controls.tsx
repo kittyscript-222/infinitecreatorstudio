@@ -568,6 +568,24 @@ export function ArtControls({
       }}
     >
       <div className={css.media}>
+        <h3 className={css.step}>
+          <span>1</span>
+          {clip ? "Your footage" : "Add footage"}
+          {clip && <small>{boardDuration.toFixed(1)}s</small>}
+        </h3>
+        {clip && (
+          <p className={css.explain}>
+            {!clip
+              ? "Upload or record a video to start."
+              : edited
+                ? monitor?.speech
+                  ? "Play your edit to check the timing."
+                  : "Preview ready. Add a hook or import speech captions."
+                : monitor?.progress != null
+                  ? "Editing your reel on this device…"
+                  : "Check your changes with Preview reel."}
+          </p>
+        )}
         {!clip ? (
           <div className={css.drop}>
             {upload}
@@ -699,15 +717,6 @@ export function ArtControls({
                 Save another copy
               </a>
             )}
-            {clip && !monitor?.speech && monitor?.progress == null && (
-              <button
-                className={css.toggle}
-                type="button"
-                onClick={showCaptions}
-              >
-                Add transcript or subtitles
-              </button>
-            )}
 
             {monitor?.progress != null && (
               <span role="status">Editing · {monitor.progress}%</span>
@@ -717,20 +726,9 @@ export function ArtControls({
         )}
       </div>
       <div className={css.panel}>
-        <div>
-          <h3 className={css.title}>Talking-head reel</h3>
-          <p className={css.explain}>
-            {!clip
-              ? "Choose a style and add your footage."
-              : edited
-                ? monitor?.speech
-                  ? "Play your edit to check the timing."
-                  : "Preview ready. Add a hook or import speech captions."
-                : monitor?.progress != null
-                  ? "Editing your reel on this device…"
-                  : "Preview your changes when ready."}
-          </p>
-        </div>
+        <h3 className={css.step}>
+          <span>2</span>Choose a style
+        </h3>
         {reference}
         <button
           type="button"
@@ -873,9 +871,12 @@ export function ArtControls({
             close={() => open(undefined)}
           />
         )}
+        <h3 className={css.step}>
+          <span>3</span>Hook & captions
+        </h3>
         <div className={css.headline}>
           <label htmlFor="reel-heading">
-            Hook Title{" "}
+            Opening title{" "}
             <small>
               {art.hook.length}/{Math.max(80, art.hook.length)}
             </small>
@@ -1070,32 +1071,52 @@ export function ArtControls({
             </button>
           </div>
         </div>
-        <div className={css.features}>
-          <span>
-            <Sparkles />
-            Animated hook and motion graphics
-          </span>
-          <span>
-            <Captions />
-            Captions timed to your voice
-          </span>
-          <span>
-            <Images />
-            Add your own photos or screenshots
-          </span>
-          <span>
-            <AudioLines />
-            Balanced voice
-          </span>
-          <span>
-            <Scissors />
-            Long pauses trimmed
-          </span>
-        </div>
-        <small>
-          English speech is processed on this device when your browser supports
-          it.
-        </small>
+        {clip && (
+          <div className={css.captionRow}>
+            <Captions size={18} />
+            <strong>Speech captions</strong>
+            <button
+              type="button"
+              className={css.toggle}
+              disabled={disabled}
+              onClick={showCaptions}
+            >
+              {monitor?.speech
+                ? "Edit captions"
+                : "Add transcript or subtitles"}
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        )}
+        <details className={css.info}>
+          <summary>How automatic editing works</summary>
+          <div className={css.features}>
+            <span>
+              <Sparkles />
+              Animated hook and motion graphics
+            </span>
+            <span>
+              <Captions />
+              Captions timed to your voice
+            </span>
+            <span>
+              <Images />
+              Add your own photos or screenshots
+            </span>
+            <span>
+              <AudioLines />
+              Balanced voice
+            </span>
+            <span>
+              <Scissors />
+              Long pauses trimmed
+            </span>
+          </div>
+          <small>
+            English speech is processed on this device when your browser
+            supports it.
+          </small>
+        </details>
       </div>
     </div>
   );

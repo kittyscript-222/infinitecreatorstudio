@@ -914,7 +914,7 @@ export default function RoughCut({
           </div>
           <details ref={boardDrawer} className={layout.drawer}>
             <summary>
-              Storyboard{" "}
+              <span className={layout.num}>4</span>Storyboard{" "}
               <small>
                 {art.sections.length
                   ? art.sections.length + " sections"
@@ -940,6 +940,40 @@ export default function RoughCut({
               />
             )}
           </details>
+          <section className={layout.finishBar}>
+            <h3 className={layout.step}>
+              <span>5</span>Preview & export
+            </h3>
+            {shot ? (
+              <div>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || disabled || stale}
+                  onClick={() => {
+                    stylePanel.current?.scrollIntoView({ block: "start" });
+                    controls.current?.build(false);
+                  }}
+                >
+                  Preview reel
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || disabled || stale}
+                  onClick={() => {
+                    expand(true);
+                    requestAnimationFrame(() =>
+                      controls.current?.open("export"),
+                    );
+                  }}
+                >
+                  Export options
+                </button>
+              </div>
+            ) : (
+              <small>Add footage to preview and export.</small>
+            )}
+          </section>
         </>
       ) : (
         <>
@@ -1029,7 +1063,8 @@ export default function RoughCut({
           aria-expanded={advanced}
           onClick={() => expand(!advanced)}
         >
-          Customize edit<span aria-hidden="true">{advanced ? "−" : "+"}</span>
+          Advanced editing & project backups
+          <span aria-hidden="true">{advanced ? "−" : "+"}</span>
         </button>
       )}
       <div style={{ display: quick && !advanced ? "none" : "contents" }}>

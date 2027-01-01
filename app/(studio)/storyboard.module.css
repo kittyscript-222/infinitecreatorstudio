@@ -445,3 +445,80 @@
     margin: 0;
   }
 }
+
+.intake {
+  display: block;
+  background: #f7f9fd;
+  border: 1px solid #e0e6f2;
+  padding: 0 13px;
+  border-radius: 12px;
+}
+.intake summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 12px 0;
+  line-height: 1.5;
+}
+.intake summary span {
+  float: right;
+  color: #536581;
+  font-size: 12px;
+  font-weight: 450;
+}
+.referenceBody {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  padding-bottom: 12px;
+  border-top: 1px solid #e3e8f1;
+  padding-top: 8px;
+}
+.intake .intakeHead label,
+.intake .suggestion label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.intake .suggestion {
+  padding: 10px 0 0;
+  border-top: 1px solid #dee4ef;
+  background: transparent;
+  gap: 8px;
+  border-radius: 0;
+  font-size: 13px;
+}
+.intake .suggestion select {
+  width: 100%;
+  max-width: 100%;
+  font-size: 14px;
+  margin-top: 5px;
+  padding: 9px;
+}
+.intake .suggestion > button {
+  justify-self: start;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: #3559c4;
+  box-shadow: none;
+  font-size: 13px;
+  min-height: 28px;
+}
+.intake .suggestion .row button:first-child {
+  flex: 1 0 100%;
+}
+.intake .suggestion .row button:not(:first-child) {
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 12px;
+  min-height: 28px;
+  color: #3653b6;
+}
+.intake .suggestion .row {
+  justify-content: space-between;
+}
+.intake .linkRow input {
+  font-size: 16px;
+}

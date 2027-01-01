@@ -47,7 +47,7 @@ export async function publicToolsCheck(origin: string) {
         await page.goto(origin + "/carousel", { waitUntil: "networkidle" });
         await fits();
         await page
-          .getByLabel("Slide 1 text", { exact: true })
+          .getByRole("textbox", { name: "Slide 1 text", exact: true })
           .fill("A recovered cover");
         await page
           .getByText("Draft saved in this tab.", { exact: true })
@@ -56,7 +56,9 @@ export async function publicToolsCheck(origin: string) {
         await button("Restore draft").click();
         await page.getByText("Draft restored.", { exact: true }).waitFor();
         assert.equal(
-          await page.getByLabel("Slide 1 text", { exact: true }).inputValue(),
+          await page
+            .getByRole("textbox", { name: "Slide 1 text", exact: true })
+            .inputValue(),
           "A recovered cover",
         );
         await page
@@ -77,7 +79,9 @@ export async function publicToolsCheck(origin: string) {
         assert.equal(cover.readUInt32BE(16), 1080);
         assert.equal(cover.readUInt32BE(20), 1350);
         await page.goto(origin + "/prompter", { waitUntil: "networkidle" });
-        await page.getByLabel("Your script").fill("First cue.\nSecond cue.");
+        await page
+          .getByRole("textbox", { name: "Your script", exact: true })
+          .fill("First cue.\nSecond cue.");
         await page
           .getByText("Draft saved in this tab.", { exact: true })
           .waitFor();

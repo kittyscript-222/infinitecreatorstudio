@@ -661,6 +661,7 @@ export default function Storyboard({
   Footage & { seconds: number; brief: string; transcript: () => string }) {
   // The preview remounts per section to reset its drag handles. Keep rewind frames across cuts.
   const [media] = useState(() => new SceneFrames());
+  const [link, setLink] = useState("");
   const [prompt, setPrompt] = useState("");
   const [example, setExample] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
@@ -680,9 +681,14 @@ export default function Storyboard({
     reader.current = null;
     setProgress(null);
   }
-  async function reference(file?: File) {
+  async function reference(input?: File | string) {
+    const file = typeof input === "string" ? input.trim() : input;
     if (!file || disabled || pending || reader.current) return;
-    if (file.type && !file.type.startsWith("video/")) {
+    if (
+      typeof file !== "string" &&
+      file.type &&
+      !file.type.startsWith("video/")
+    ) {
       fail("Choose a video file for the reference.");
       return;
     }
@@ -695,14 +701,46 @@ export default function Storyboard({
       return;
     play(false);
     fail("");
-    setProgress(0);
+    setProgress(typeof file === "string" ? -1 : 0);
     const controller = new AbortController();
     reader.current = controller;
     try {
-      const result = await analyzeReel(file, controller.signal, setProgress);
+      let video: File;
+      if (typeof file === "string") {
+        const response = await fetch("/api/reel-reference", {
+          method: "POST",
+          headers: { "x-reel-reference": "1", "Content-Type": "text/plain" },
+          body: file,
+          signal: controller.signal,
+        });
+        if (
+          !response.ok ||
+          !response.headers.get("content-type")?.startsWith("video/")
+        ) {
+          throw Error(
+            response.status === 400
+              ? "Paste a public Instagram Reel link, such as https://www.instagram.com/reel/…"
+              : response.status === 413
+                ? "This video exceeds the 80 MB link limit. Choose the file instead."
+                : response.status === 429
+                  ? "Too many requests. Wait a minute and try again."
+                  : "Studio couldn’t read this Reel from Instagram. Check that it’s public or use a video file instead.",
+          );
+        }
+        const blob = await response.blob();
+        video = new File([blob], "Instagram Reel", { type: blob.type });
+        setProgress(0);
+      } else video = file;
+      const result = await analyzeReel(video, controller.signal, setProgress);
       if (!controller.signal.aborted) {
         setPrompt(result);
-        setExample(file.name);
+        setExample(
+          typeof file === "string"
+            ? "Instagram Reel · " +
+                file.split(/[?#]/)[0].split("/").filter(Boolean).at(-1)
+            : file.name,
+        );
+        if (typeof file !== "string") setLink("");
         setCopied(false);
       }
     } catch (err) {
@@ -879,10 +917,52 @@ export default function Storyboard({
           e.preventDefault();
           e.stopPropagation();
           setOver(false);
-          void reference(e.dataTransfer.files[0]);
+          const url =
+            e.dataTransfer
+              .getData("text/uri-list")
+              .split(/\r?\n/)
+              .find((s) => s && !s.startsWith("#")) ||
+            e.dataTransfer.getData("text/plain");
+          if (e.dataTransfer.files.length)
+            void reference(e.dataTransfer.files[0]);
+          else if (url) {
+            setLink(url);
+            void reference(url);
+          }
         }}
         data-over={over}
       >
+        <label>
+          Public Instagram Reel link
+          <span className={css.linkRow}>
+            <input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              maxLength={2048}
+              placeholder="https://www.instagram.com/reel/…"
+              disabled={progress !== null}
+              value={link}
+              onChange={(e) => {
+                setLink(e.target.value);
+                fail("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void reference(link);
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={!link.trim() || progress !== null}
+              onClick={() => void reference(link)}
+            >
+              Analyze link
+            </button>
+          </span>
+        </label>
         <input
           type="file"
           accept="video/*"
@@ -902,7 +982,7 @@ export default function Storyboard({
               className="secondary"
               onClick={() => picker.current?.click()}
             >
-              {example ? "Change reference" : "Use a reference reel"}
+              Choose video file
             </button>
           ) : (
             <button type="button" className="secondary" onClick={stopReading}>
@@ -911,9 +991,11 @@ export default function Storyboard({
           )}
           <small role="status">
             {progress !== null
-              ? "Analyzing frames · " + progress + "%"
+              ? progress < 0
+                ? "Loading public Reel…"
+                : "Analyzing frames · " + progress + "%"
               : example ||
-                "Or drop a video here to generate a prompt on this device."}
+                "Or drop a file here for on-device analysis. Links are fetched by Studio."}
           </small>
         </div>
         {example && (
@@ -960,6 +1042,7 @@ export default function Storyboard({
                 onClick={() => {
                   setPrompt("");
                   setExample("");
+                  setLink("");
                   fail("");
                 }}
               >

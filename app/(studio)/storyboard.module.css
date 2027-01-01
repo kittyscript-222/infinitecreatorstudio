@@ -203,3 +203,17 @@
 .reference input[hidden] {
   display: none;
 }
+
+.linkRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.linkRow input {
+  flex: 1 1 225px;
+}
+.linkRow button {
+  flex: 1 0 auto;
+  font-size: 14px;
+  padding: 10px 14px;
+}

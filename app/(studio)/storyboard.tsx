@@ -1,4 +1,5 @@
 "use client";
+import { analyzeReel, applyPrompt, parsePrompt } from "@/lib/reference-reel";
 import {
   guidance,
   styles,
@@ -660,6 +661,62 @@ export default function Storyboard({
   Footage & { seconds: number; brief: string; transcript: () => string }) {
   // The preview remounts per section to reset its drag handles. Keep rewind frames across cuts.
   const [media] = useState(() => new SceneFrames());
+  const [prompt, setPrompt] = useState("");
+  const [example, setExample] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [over, setOver] = useState(false);
+  const reader = useRef<AbortController | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(
+    () => () => {
+      reader.current?.abort();
+      reader.current = null;
+    },
+    [],
+  );
+  function stopReading() {
+    reader.current?.abort();
+    reader.current = null;
+    setProgress(null);
+  }
+  async function reference(file?: File) {
+    if (!file || disabled || pending || reader.current) return;
+    if (file.type && !file.type.startsWith("video/")) {
+      fail("Choose a video file for the reference.");
+      return;
+    }
+    if (
+      prompt.trim() &&
+      !window.confirm(
+        "Replace the current reference prompt with a new analysis?",
+      )
+    )
+      return;
+    play(false);
+    fail("");
+    setProgress(0);
+    const controller = new AbortController();
+    reader.current = controller;
+    try {
+      const result = await analyzeReel(file, controller.signal, setProgress);
+      if (!controller.signal.aborted) {
+        setPrompt(result);
+        setExample(file.name);
+        setCopied(false);
+      }
+    } catch (err) {
+      if (!controller.signal.aborted)
+        fail(
+          err instanceof Error ? err.message : "Try another reference video.",
+        );
+    } finally {
+      if (reader.current === controller) {
+        reader.current = null;
+        setProgress(null);
+      }
+    }
+  }
   const [script, write] = useState("");
   const [error, fail] = useState("");
   const [pending, busy] = useState(false);
@@ -719,6 +776,37 @@ export default function Storyboard({
   }
   function generate() {
     try {
+      if (prompt.trim()) {
+        parsePrompt(prompt);
+        const input = script.trim() || (!sections.length ? brief : "");
+        const source =
+          art.hook.trim() && input && !input.startsWith(art.hook.trim())
+            ? art.hook.trim() + "\n" + input
+            : input;
+        let base: Section[];
+        try {
+          base = makeSections(source, total, sections);
+        } catch {
+          fail(
+            "Your script exceeds 20 sections. Shorten the outline before applying the reference.",
+          );
+          return;
+        }
+        const minimum = Math.max(
+          sections.length,
+          base.reduce((last, s, i) => (s.text.trim() ? i + 1 : last), 0),
+        );
+        const next = applyPrompt(prompt, base, minimum);
+        if (
+          sections.length &&
+          !window.confirm(
+            "Apply reference timing, text placement, photo motion and graphics? Your photos stay in order. A new script replaces section text.",
+          )
+        )
+          return;
+        save(next, 0);
+        return;
+      }
       const body = script.trim() || transcript().trim() || brief;
       const source =
         art.hook.trim() && body && !body.startsWith(art.hook.trim())
@@ -733,7 +821,11 @@ export default function Storyboard({
         return;
       const next = makeSections(source, total, sections);
       save(next, 0);
-    } catch {
+    } catch (err) {
+      if (prompt.trim() && err instanceof Error) {
+        fail(err.message);
+        return;
+      }
       fail("Use up to 20 short lines, each under 91 characters.");
     }
   }
@@ -775,21 +867,131 @@ export default function Storyboard({
   return (
     <fieldset className={css.board} disabled={disabled || pending}>
       <legend>Storyboard</legend>
+      <div
+        className={css.reference}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(false);
+          void reference(e.dataTransfer.files[0]);
+        }}
+        data-over={over}
+      >
+        <input
+          type="file"
+          accept="video/*"
+          hidden
+          ref={picker}
+          aria-label="Choose reference reel"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            void reference(file);
+          }}
+        />
+        <div className={css.row}>
+          {progress === null ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => picker.current?.click()}
+            >
+              {example ? "Change reference" : "Use a reference reel"}
+            </button>
+          ) : (
+            <button type="button" className="secondary" onClick={stopReading}>
+              Cancel
+            </button>
+          )}
+          <small role="status">
+            {progress !== null
+              ? "Analyzing frames · " + progress + "%"
+              : example ||
+                "Or drop a video here to generate a prompt on this device."}
+          </small>
+        </div>
+        {example && (
+          <>
+            <label>
+              Storyboard prompt
+              <textarea
+                rows={Math.min(7, Math.max(3, prompt.split("\n").length))}
+                disabled={progress !== null}
+                value={prompt}
+                onChange={(e) => {
+                  setPrompt(e.target.value);
+                  setCopied(false);
+                  fail("");
+                }}
+                spellCheck={false}
+              />
+            </label>
+            <small>
+              Each line sets timing, text placement, photo motion and a
+              suggested graphic. Edit the values using the editor’s option
+              names. Timing scales to your footage.
+            </small>
+            <div className={css.row}>
+              <button
+                type="button"
+                className="secondary"
+                disabled={!prompt.trim() || progress !== null}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(prompt);
+                    setCopied(true);
+                  } catch {
+                    fail("Select the prompt text and copy it manually.");
+                  }
+                }}
+              >
+                {copied ? "Copied" : "Copy prompt"}
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={progress !== null}
+                onClick={() => {
+                  setPrompt("");
+                  setExample("");
+                  fail("");
+                }}
+              >
+                Remove reference
+              </button>
+            </div>
+          </>
+        )}
+      </div>
       <label>
-        Script or outline
+        Script or outline {example ? "(optional)" : ""}
         <textarea
           rows={3}
           maxLength={1800}
           value={script}
           onChange={(e) => write(e.target.value)}
-          placeholder="One line per section, or use the current transcript or editing brief."
+          placeholder={
+            example
+              ? "Optional titles, one per section. Your timed captions stay separate."
+              : "One line per section, or use the current transcript or editing brief."
+          }
         />
       </label>
       <div className={css.row}>
-        <button type="button" onClick={generate}>
+        <button type="button" disabled={progress !== null} onClick={generate}>
           {sections.length ? "Regenerate storyboard" : "Generate storyboard"}
         </button>
-        <small>Starts with five sections. Timing scales to your cut.</small>
+        <small>
+          {prompt.trim()
+            ? "Uses your own words and footage. Extra script lines split longer beats."
+            : "Starts with five sections. Timing scales to your cut."}
+        </small>
       </div>
       {error && <p role="alert">{error}</p>}
       {section && active && (

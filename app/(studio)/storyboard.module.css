@@ -180,3 +180,26 @@
     top: 80px;
   }
 }
+
+.reference {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  background: #f7f9fe;
+  border: 1px dashed #bdcbe3;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.reference[data-over="true"] {
+  background: #eaf0ff;
+  border-color: #355ce0;
+}
+.reference textarea {
+  line-height: 1.6;
+  resize: vertical;
+  font-variant-numeric: tabular-nums;
+}
+.reference input[hidden] {
+  display: none;
+}

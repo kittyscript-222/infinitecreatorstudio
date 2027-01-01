@@ -80,3 +80,32 @@ test("public import streams only a media response and never follows login redire
   );
   assert.equal(blocked.status, 422);
 });
+
+test("allow canonical Instagram redirects for the same Reel only", async () => {
+  const urls: string[] = [];
+  const result = await importPublicReel(
+    link,
+    new AbortController().signal,
+    async (url) => {
+      urls.push(String(url));
+      if (url === link + "embed/")
+        return new Response(null, {
+          status: 302,
+          headers: { location: "/creator/reel/Abc123_-/embed/?igsh=tracking" },
+        });
+      if (url === video)
+        return new Response("preview", {
+          headers: { "Content-Type": "video/mp4" },
+        });
+      return new Response(
+        '<meta property="og:video" content="' + video + '">',
+        { headers: { "Content-Type": "text/html" } },
+      );
+    },
+  );
+  assert.equal(
+    urls[1],
+    "https://www.instagram.com/creator/reel/Abc123_-/embed/",
+  );
+  assert.equal(await result.text(), "preview");
+});

@@ -70,15 +70,23 @@ export function publicVideo(html: string, link: string) {
   }
   // Some public embeds supply a serialized player instead of a video tag.
   for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
-    const data = script[1].replace(/\\+"/g, '"').replace(/\\{2,}/g, "\\");
+    const data = script[1]
+      .replace(/\\u0022/gi, '"')
+      .replace(/&quot;/g, '"')
+      .replace(/\\+"/g, '"')
+      .replace(/\\{2,}/g, "\\");
     if (!data.includes(code)) continue;
     const codes = [
       ...data.matchAll(/"(?:shortcode|code)"\s*:\s*"([\w-]{5,64})"/g),
     ];
-    if (codes.some((m) => m[1] !== code)) continue;
+    if (codes.length && !codes.some((m) => m[1] === code)) continue;
     for (const item of data.matchAll(
       /"(?:video_url|contentUrl|contentURL)"\s*:\s*"([^"]{1,12000})"|"video_versions"\s*:\s*\[\s*\{[^{}]{0,2048}?"url"\s*:\s*"([^"]{1,12000})"/g,
     )) {
+      if (codes.length > 1) {
+        const prior = codes.filter((m) => m.index! <= item.index!).at(-1);
+        if (prior?.[1] !== code) continue;
+      }
       try {
         const url = mediaURL(JSON.parse('"' + (item[1] ?? item[2]) + '"'));
         if (url) return url;
@@ -129,21 +137,75 @@ export async function importPublicReel(
     cache: "no-store",
     signal,
   } as const;
-  for (const suffix of ["embed/", ""]) {
-    const page = await send(link + suffix, {
-      ...options,
-      headers: { Accept: "text/html" },
-    });
+  const id = link.split("/").at(-2);
+  const pages = [
+    link + "embed/",
+    link,
+    "https://www.instagram.com/p/" + id + "/embed/captioned/",
+  ];
+  const seen = new Set<string>();
+  const diagnostics: string[] = [];
+  for (const address of pages) {
+    let target = address,
+      page: Response | undefined;
+    // Public reel links may canonicalize to a creator's profile path. Refuse
+    // account, login and off-site redirects, even if the response is a 30x.
+    for (let hop = 0; hop < 3; hop++) {
+      if (seen.has(target)) break;
+      seen.add(target);
+      const response = await send(target, {
+        ...options,
+        headers: { Accept: "text/html" },
+      });
+      diagnostics.push("page-" + response.status);
+      if (response.status < 300 || response.status >= 400) {
+        page = response;
+        break;
+      }
+      await response.body?.cancel();
+      const location = response.headers.get("location");
+      if (!location) break;
+      const next = new URL(location, target);
+      if (
+        !["https://www.instagram.com", "https://instagram.com"].includes(
+          next.origin,
+        ) ||
+        next.username ||
+        next.password
+      )
+        break;
+      const path = next.pathname.match(
+        /^\/(?:[\w.]{1,30}\/)?(?:reels?|p)\/([\w-]+)(?:\/embed(?:\/captioned)?)?\/?$/,
+      );
+      if (!path || path[1] !== id) break;
+      target = next.origin + next.pathname;
+    }
+    if (!page) continue;
     if ([401, 403, 429].includes(page.status)) {
       await page.body?.cancel();
       break;
     }
-    const src = publicVideo(await pageText(page), link);
+    const html = await pageText(page);
+    const src = publicVideo(html, link);
+    diagnostics.push(
+      src
+        ? "media"
+        : html.includes("/accounts/login/")
+          ? "login"
+          : html.includes("video_versions")
+            ? "versions"
+            : html.includes("video_url")
+              ? "video"
+              : html.includes("og:image")
+                ? "poster"
+                : "no-media",
+    );
     if (!src) continue;
     const res = await send(src, {
       ...options,
       headers: { Accept: "video/mp4,video/webm" },
     });
+    diagnostics.push("cdn-" + res.status);
     const mime = res.headers
       .get("content-type")
       ?.split(";")[0]
@@ -186,5 +248,7 @@ export async function importPublicReel(
       },
     });
   }
+  if (process.env.NODE_ENV === "production")
+    console.info("reference.unavailable", diagnostics.join(","));
   return new Response(null, { status: 422 });
 }

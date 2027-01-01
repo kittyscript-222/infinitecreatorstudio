@@ -1,3 +1,4 @@
+import { isOpening,prepareOpening,drawOpening } from "./openings";
 import { isDepth, depthStyles, drawCover, prepareCover } from "./depth-hooks";
 import {
   photoStyles,
@@ -72,6 +73,7 @@ const script = "Damion 400",
   mono = "IBM Plex Mono 400",
   tall = "League Gothic 400";
 export function prepareHook(name: string) {
+  if(isOpening(name))return prepareOpening(name);
   if (isDepth(name) || name === "Flash Five") return prepareCover(name);
   if (name === "Starlet") return prepareStarlet();
   if (name === "Paper portrait") name = "Type lift";
@@ -123,6 +125,7 @@ export function composeHook(
     return drawCover(c, w, h, name, font, colors, text, time, starlet);
   if (isPhotoStyle(name)) {
     drawPhotos(c, w, h, name, frames, time, starlet?.span);
+    if(isOpening(name))return drawOpening(c,w,h,name,colors,text,time,starlet);
     if (name === "Flash Five")
       return drawCover(c, w, h, name, font, colors, text, time, starlet);
     if (text.trim())

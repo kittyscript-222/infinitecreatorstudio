@@ -1,3 +1,4 @@
+import { openings,isOpening,openingPhoto } from "./openings";
 import { isDepth } from "./depth-hooks";
 import type { Pen } from "./reel-art";
 import { hookTypeface, prepareStarlet, type StarletFrame } from "./starlet";
@@ -16,6 +17,7 @@ export function isQuartet(name: string): name is Quartet {
   return Object.hasOwn(quartets, name);
 }
 export const photoStyles = {
+...openings,
   "Flash Five":
     "Five photos pop in one at a time around the speaker. Drop all five into the first frame or fill each spot.",
   "Double Take": "Two portraits slide in on either side of the speaker.",
@@ -30,7 +32,7 @@ export const photoStyles = {
 type PhotoStyle = keyof typeof photoStyles | "Paper portrait";
 type Box = readonly [number, number, number, number];
 // Shared portrait coordinates for the actual render and the gallery hit targets.
-export const placements: Record<PhotoStyle, readonly Box[]> = {
+export const placements: Record<PhotoStyle, readonly Box[]> = {"02 · Sunday Edit":[[54,1152,291.6,403.2],[734.4,1152,291.6,403.2]],"04 · Contact Sheet":[[64.8,1305.6,302.4,364.8],[388.8,1305.6,302.4,364.8],[712.8,1305.6,302.4,364.8]],"06 · Soft Focus":[[54,979.2,248.4,326.4],[54,1324.8,248.4,326.4],[777.6,979.2,248.4,326.4],[777.6,1324.8,248.4,326.4]],"08 · Second Light":[[54,1344,291.6,288],[367.2,1228.8,345.6,403.2],[734.4,1344,291.6,288]],"10 · In Print":[[54,998.4,259.2,364.8],[702,1228.8,324,403.2]],"11 · Blue Hour":[[54,1324.8,226.8,307.2],[302.4,1324.8,226.8,307.2],[550.8,1324.8,226.8,307.2],[799.2,1324.8,226.8,307.2]],"15 · Last Light":[[54,1248,291.6,364.8],[734.4,1248,291.6,364.8],[367.2,1248,345.6,364.8]],
   "Paper portrait": [
     [52, 1030, 258, 288],
     [770, 1030, 258, 288],
@@ -124,6 +126,7 @@ export function drawPhotos(
     if (!img?.width) return;
     x += ((offsets?.[i]?.x ?? 0) * w) / u;
     y += ((offsets?.[i]?.y ?? 0) * h) / u;
+    if(isOpening(name))return openingPhoto(c,name,i,t,span,x,y,width,height,img);
     const flash = name === "Flash Five";
     const delay =
       name === "Paper portrait"

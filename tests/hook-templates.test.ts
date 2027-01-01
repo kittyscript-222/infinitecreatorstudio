@@ -34,9 +34,9 @@ test("hook fonts survive project saves and stay independent of captions", () => 
 });
 
 test("saved edits accept every template and all original transitions", () => {
-  assert.equal(templateNames.length, 42);
+  assert.equal(templateNames.length, 49);
   assert.equal(basicMotions.length, 15);
-  assert.equal(new Set(animations).size, 57);
+  assert.equal(new Set(animations).size, 64);
   for (const animation of animations) {
     assert.equal(
       artSchema.parse({ ...initialArt, animation }).animation,
@@ -324,7 +324,7 @@ test("editorial hooks preserve phrasing and animate the type without decorative 
 });
 
 test("photo hooks stay together and preserve empty slots, timing and crop", () => {
-  assert.deepEqual(templateNames.slice(3, 11), [
+  assert.deepEqual(templateNames.slice(10, 18), [
     "Double Take",
     "Twin Frame",
     "Afterglow",
@@ -462,8 +462,8 @@ test("the depth mask follows a moving crown and clips both mastheads", () => {
 });
 
 import { motionName } from "../lib/tiered-hooks";
-test("editorial slots 15–20 stagger the title across two heights without decoration", () => {
-  const slots = templateNames.slice(14, 20);
+test("editorial slots 22–27 stagger the title across two heights without decoration", () => {
+  const slots = templateNames.slice(21, 27);
   assert.deepEqual(slots.map(motionName), [
     "Folio",
     "High Rise",
@@ -990,3 +990,19 @@ test("Typewriter lines retain individual positions and move together after savin
     rows.map((y) => y + 160),
   );
 });
+
+import {openings} from "../lib/openings";
+import {placements as openingBoxes} from "../lib/tiered-hooks";
+test("approved openings retain their photo counts and stay below the titles",()=>{
+ assert.deepEqual(templateNames.slice(3,10),Object.keys(openings));
+ const names=Object.keys(openings) as (keyof typeof openings)[];
+ assert.deepEqual(names.map(n=>openingBoxes[n].length),[2,3,4,3,2,4,3]);
+ for(const animation of names){
+ let photos=0;
+ const pen=new Proxy({measureText(){return {width:300}},drawImage(){photos++}},{get(a,k){return Reflect.get(a,k)??(()=>{})}}) as unknown as Pen;
+ const files=openingBoxes[animation].map(()=>({width:200,height:300}) as HTMLCanvasElement);
+ const draw=(t:number)=>title(pen,1080,1920,"Barlow 700",{...initialArt,animation,hookLayout:{images:[{x:.01,y:.02}]}},"How I film my reels",t,.28,0,files,{span:3});
+ draw(.4);assert.equal(photos,0);draw(.64);assert.equal(photos,1);photos=0;draw(2);assert.equal(photos,files.length);photos=0;draw(3);assert.equal(photos,0);
+ for(const [x,y,w,h] of openingBoxes[animation])assert.ok(x>=0&&y>960&&x+w<=1080&&y+h<=1920)
+ }
+})

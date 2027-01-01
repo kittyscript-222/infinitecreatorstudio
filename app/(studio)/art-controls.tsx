@@ -1,11 +1,11 @@
 "use client";
+import {isOpening} from "@/lib/openings";
 import { previewCaptions } from "@/lib/reel-captions";
 import { hookHold } from "@/lib/auto-direction";
 import { isDepth, crownTracker } from "@/lib/depth-hooks";
 import {
   hasPortraitLayout,
   drawPhotos,
-  isQuartet,
   motionName,
   placements,
   isPhotoStyle,
@@ -173,6 +173,7 @@ const presets: {
   })),
 ];
 function sampleTitle(animation: Art["animation"]) {
+  if(isOpening(animation))return "How I film my reels";
   return hasPortraitLayout(animation) && animation !== "Paper portrait"
     ? starletSample
     : "your ideas stand out";
@@ -2181,9 +2182,7 @@ function MotionGallery({
                         >
                           {filled
                             ? null
-                            : isQuartet(animation) ||
-                                animation === "Flash Five" ||
-                                animation === "Paper portrait"
+                            : placements[animation].length>2
                               ? "+" + (i + 1)
                               : "+"}
                         </button>

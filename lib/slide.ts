@@ -23,6 +23,24 @@ export async function slide(d: Draft, i: number, pixels?: Buffer) {
       ),
       "Inter Variable",
     );
+    for (const [file, family] of [
+      [
+        "@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2",
+        "Instrument Serif",
+      ],
+      [
+        "@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2",
+        "Instrument Italic",
+      ],
+      [
+        "@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2",
+        "Caveat",
+      ],
+    ])
+      GlobalFonts.registerFromPath(
+        join(process.cwd(), "node_modules", file),
+        family,
+      );
     loaded = true;
   }
   if (!d.lines[i] || d.kind !== "carousel" || (d.style.photo && !pixels))

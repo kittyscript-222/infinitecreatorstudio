@@ -1,3 +1,5 @@
+import { compositionAt } from "./carousel-templates";
+import { drawArt, loadArtFonts } from "./carousel-art";
 import { layoutAt } from "./draft-edits";
 import { beatRole, canvasTypeface, prepareTypeface } from "./typefaces";
 import { beats, type Draft } from "./ai/model";
@@ -10,9 +12,14 @@ export function download(file: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 type Deck = Pick<Draft, "style" | "lines" | "mode" | "caption">;
-export async function picture(d: Deck) {
+export async function prepareDeck(d: Deck) {
   await prepareTypeface(d.style.fonts);
+  if (d.lines.some((_, i) => compositionAt(d, i) !== "Classic"))
+    await loadArtFonts();
   await document.fonts.ready;
+}
+export async function picture(d: Deck) {
+  await prepareDeck(d);
   if (!d.style.photo) return;
   const img = new Image();
   img.src = "/api/images/" + d.style.photo;
@@ -25,6 +32,7 @@ export function draw(
   i: number,
   img?: HTMLImageElement,
   story = false,
+  scenes?: HTMLImageElement,
 ) {
   canvas.width = 1080;
   canvas.height = story ? 1920 : 1350;
@@ -40,6 +48,8 @@ export function draw(
     } = layoutAt(d, i);
   c.fillStyle = palette[0];
   c.fillRect(0, 0, 1080, canvas.height);
+  const kind = compositionAt(d, i);
+  if (kind !== "Classic") return drawArt(c, d, i, kind, img, scenes, story);
   if (img) {
     const s = Math.max(1080 / img.width, canvas.height / img.height);
     c.drawImage(
@@ -53,6 +63,7 @@ export function draw(
     c.fillRect(0, 0, 1080, canvas.height);
   }
   if (story) c.translate(0, 285);
+
   const ink = img ? "white" : palette[1],
     accent = img ? "white" : palette[2];
   c.fillStyle = ink;
@@ -116,18 +127,18 @@ export async function exportSlides(
   background?: HTMLImageElement,
   story = false,
   onFrame?: (number: number, total: number) => void,
+  scenesImage?: HTMLImageElement,
 ) {
   const { zipSync } = await import("fflate"),
     files: Record<string, Uint8Array> = {
       "caption.txt": new TextEncoder().encode(d.caption),
     };
-  await document.fonts.ready;
-  await prepareTypeface(d.style.fonts);
+  if (background) await prepareDeck(d);
   const img = background ?? (await picture(d)),
     canvas = document.createElement("canvas");
   for (let i = 0; i < d.lines.length; i++) {
     onFrame?.(i + 1, d.lines.length);
-    draw(canvas, d, i, img, story);
+    draw(canvas, d, i, img, story, scenesImage);
     const file = await new Promise<Blob>((ok, fail) =>
       canvas.toBlob((b) => (b ? ok(b) : fail())),
     );

@@ -2,6 +2,7 @@
 import { openingWords } from "@/lib/auto-direction";
 import { chooseCues, type Cues } from "@/lib/auto-cues";
 import { artKey } from "@/lib/reel-art";
+import SoundEffects from "./sound-effects";
 import { shotList } from "@/lib/delivery";
 import { spokenInserts } from "@/lib/reel-stories";
 import CutReview from "./cut-report";
@@ -1298,7 +1299,6 @@ export default function FinishReel({
               "Balance voice · soften rumble, even out speech and lower music under dialogue",
             ],
             ["roomReduction", "Reduce steady room noise between phrases"],
-            ["accents", "Add soft transition sounds at quiet scene changes"],
             ["track", "Follow movement and detail"],
             ["faces", "Prioritize a face · on this device"],
             ["highlight", "Highlight words as they play"],
@@ -1328,6 +1328,7 @@ export default function FinishReel({
             {label}
           </label>
         ))}
+        <SoundEffects settings={settings} adjust={adjust} />
         <label>
           Caption placement
           <select

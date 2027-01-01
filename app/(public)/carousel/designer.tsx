@@ -1,8 +1,9 @@
 "use client";
+import TemplatePicker from "@/app/carousel-templates";
 import { reportFailure } from "@/lib/failures";
 import { useState, useRef, useEffect } from "react";
 import { ArrowLeft, ArrowRight, Download, Plus, Trash2 } from "lucide-react";
-import { download, draw, exportSlides } from "@/lib/render";
+import { download, draw, exportSlides, prepareDeck } from "@/lib/render";
 import { themes } from "@/lib/themes";
 import {
   example,
@@ -15,6 +16,7 @@ import Rehearse, { useLeaveWarning } from "../rehearse";
 
 export default function Designer() {
   const [deck, setDeck] = useState(example);
+  const [scenes, setScenes] = useState<HTMLImageElement>();
   const [photo, setPhoto] = useState<HTMLImageElement>();
   const [i, select] = useState(0);
   const [busy, wait] = useState("");
@@ -29,13 +31,21 @@ export default function Designer() {
   useLeaveWarning(dirty);
   useEffect(() => {
     let active = true;
-    void document.fonts.ready.then(() => {
-      if (active && canvas.current) draw(canvas.current, deck, i, photo);
-    });
+    void prepareDeck(deck)
+      .then(() => {
+        if (active && canvas.current)
+          draw(canvas.current, deck, i, photo, false, scenes);
+      })
+      .catch(() => {
+        if (active)
+          fail(
+            "Could not draw the template. Select a different cover and try again.",
+          );
+      });
     return () => {
       active = false;
     };
-  }, [deck, i, photo]);
+  }, [deck, i, photo, scenes]);
 
   function change(patch: Partial<Deck>) {
     setDeck({ ...deck, ...patch });
@@ -46,10 +56,19 @@ export default function Designer() {
   function restyle(patch: Partial<Deck["style"]>) {
     change({ style: { ...style, ...patch } });
   }
+  function reorder(ids: number[]) {
+    change({
+      lines: ids.map((j) => lines[j] ?? ""),
+      style: {
+        ...style,
+        layouts: style.layouts && ids.map((j) => style.layouts?.[j] ?? null),
+      },
+    });
+  }
   function move(to: number) {
-    const next = [...lines];
+    const next = lines.map((_, j) => j);
     next.splice(to, 0, ...next.splice(i, 1));
-    change({ lines: next });
+    reorder(next);
     select(to);
   }
   function canReplace() {
@@ -128,6 +147,7 @@ export default function Designer() {
                 change({ lines: ["", ""], caption: "" });
                 select(0);
                 setPhoto(undefined);
+                setScenes(undefined);
                 mark(false);
               }}
             >
@@ -152,6 +172,7 @@ export default function Designer() {
                     const saved = await openDeck(chosen);
                     setDeck(saved.deck);
                     setPhoto(saved.photo);
+                    setScenes(saved.scenes);
                     select(0);
                     mark(false);
                     tell("Project opened.");
@@ -181,9 +202,9 @@ export default function Designer() {
             className="secondary"
             disabled={lines.length === 10}
             onClick={() => {
-              const next = [...lines];
-              next.splice(i + 1, 0, "");
-              change({ lines: next });
+              const next = lines.map((_, j) => j);
+              next.splice(i + 1, 0, -1);
+              reorder(next);
               select(i + 1);
             }}
           >
@@ -233,13 +254,20 @@ export default function Designer() {
                 !window.confirm("Remove slide " + (i + 1) + "?")
               )
                 return;
-              change({ lines: lines.filter((_, n) => n !== i) });
+              reorder(lines.map((_, j) => j).filter((n) => n !== i));
               select(Math.min(i, lines.length - 2));
             }}
           >
             <Trash2 size={17} />
           </button>
         </div>
+        <TemplatePicker
+          scenesImage={scenes}
+          photo={photo}
+          deck={deck}
+          index={i}
+          change={restyle}
+        />
         <div className="pair">
           <label>
             Slide label
@@ -384,7 +412,7 @@ export default function Designer() {
               void run(
                 "Preparing PNGs",
                 async () => {
-                  await exportSlides(deck, photo);
+                  await exportSlides(deck, photo, false, undefined, scenes);
                   tell(
                     "Download started. The ZIP includes your slides and caption.",
                   );
@@ -402,7 +430,7 @@ export default function Designer() {
               void run(
                 "Saving project",
                 async () => {
-                  download(deckFile(deck, photo), "carousel.json");
+                  download(deckFile(deck, photo, scenes), "carousel.json");
                   mark(false);
                   tell(
                     "Check your downloads for carousel.json before closing this tab.",

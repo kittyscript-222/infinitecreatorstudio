@@ -1,3 +1,4 @@
+import type { Effect } from "./reel-effects";
 import { stretch } from "./reel-audio";
 import type { Shot } from "./rough-cut";
 import type { Draft } from "./ai/model";
@@ -40,6 +41,8 @@ export type Settings = {
   editorial?: boolean;
   roomReduction?: boolean;
   accents?: boolean;
+  effect?: Effect;
+  effectVolume?: number;
   voiceBalance?: boolean;
   preservePauses?: boolean;
   format?: Format;
@@ -119,6 +122,25 @@ export function instructions(text: string): Partial<Settings> {
     /keep (?:the )?room tone|no noise reduction|without noise reduction/.test(s)
   )
     changes.roomReduction = false;
+  const fx = /soft mix|pops?.*clicks?|clicks?.*pops?/.test(s)
+    ? "Soft mix"
+    : /\bwhoosh(es)?\b/.test(s)
+      ? "Airy whoosh"
+      : /\bsoft pops?\b/.test(s)
+        ? "Soft pop"
+        : /\bclick (sounds?|effects?)\b/.test(s)
+          ? "Click"
+          : undefined;
+  if (
+    /\b(no|mute|remove|disable) (the )?(sound effects|sfx|whooshes|pops|clicks)\b/.test(
+      s,
+    )
+  )
+    changes.accents = false;
+  else if (fx) {
+    changes.accents = true;
+    changes.effect = fx;
+  }
   if (/quieter music|lower (?:the )?music/.test(s)) changes.volume = 10;
   if (/mute (?:the )?music/.test(s)) changes.volume = 0;
   if (/cinematic|film look/.test(s)) {

@@ -1,5 +1,6 @@
 "use client";
 import { beatRole, previewStyle, typefaces } from "@/lib/typefaces";
+import TemplatePicker from "@/app/carousel-templates";
 import DeckDirection from "./deck-direction";
 import EditorialReview from "./editorial-review";
 import { editorialDesk } from "@/lib/editorial-desk";
@@ -132,6 +133,7 @@ export default function Editor({
   } | null>(null);
   const [marker, mark] = useState<{ x: number; y: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [coverPhoto, setCoverPhoto] = useState<HTMLImageElement>();
   const reel = d.kind === "reel",
     style = d.style,
     times = beats(d),
@@ -168,11 +170,17 @@ export default function Editor({
       fail(false);
       picture(d)
         .then((img) => {
-          if (alive && canvas.current) draw(canvas.current, d, i, img, stories);
+          if (alive) {
+            setCoverPhoto(img);
+            if (canvas.current) draw(canvas.current, d, i, img, stories);
+          }
         })
         .catch((failure: unknown) => {
           reportFailure("editor.preview", failure);
-          if (alive) fail(true);
+          if (alive) {
+            setCoverPhoto(undefined);
+            fail(true);
+          }
         });
     }
     return () => {
@@ -497,6 +505,13 @@ export default function Editor({
       </div>
       {!reel && (
         <>
+          <TemplatePicker
+            photo={coverPhoto}
+            deck={d}
+            index={i}
+            change={restyle}
+            disabled={locked}
+          />
           <DeckDirection
             draft={d}
             keep={keep}
@@ -510,7 +525,18 @@ export default function Editor({
             story={stories}
             disabled={busy || !!latest}
             apply={(v) =>
-              set({ ...d, style: { ...v, layouts: style.layouts } }, "")
+              set(
+                {
+                  ...d,
+                  style: {
+                    ...v,
+                    template: style.template,
+                    byline: style.byline,
+                    layouts: style.layouts,
+                  },
+                },
+                "",
+              )
             }
           />
         </>

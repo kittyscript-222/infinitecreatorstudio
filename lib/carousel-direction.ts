@@ -1,3 +1,4 @@
+import { templateFromPrompt } from "./carousel-templates";
 import type { Draft } from "./ai/model";
 import { contrast } from "./design";
 import { slideDefaults } from "./draft-edits";
@@ -50,6 +51,8 @@ export function tightenSlides(
 export function artPlan(d: Draft, prompt: string, keep: number[]) {
   const q = prompt.toLowerCase(),
     style = { ...d.style };
+  const template = templateFromPrompt(q);
+  if (template) style.template = template;
   const luxury = /luxur|magazine|editorial|elegant/.test(q);
   const space = /minimal|white\s*space|negative space|airy|room|breath/.test(q);
   const fewer =
@@ -121,6 +124,7 @@ export function artPlan(d: Draft, prompt: string, keep: number[]) {
     const hero = ["Opening", "Insight", "Next step"].includes(role);
     return {
       ...was,
+      ...(template ? { template: undefined } : {}),
       shade: Math.max(60, was.shade),
       scale: hero ? (space ? 108 : 118) : space ? 84 : 100,
       alignment: "inherit",

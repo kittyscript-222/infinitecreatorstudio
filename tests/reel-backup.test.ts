@@ -115,3 +115,15 @@ test("storyboard positions and hook images survive backup and restore", async ()
     input.finish.art.sections[0].photoOffsets,
   );
 });
+
+test("reel backups keep the effect and independent level", async () => {
+  const input = example();
+  input.finish.settings = {
+    ...defaults,
+    accents: true,
+    effect: "Soft mix",
+    effectVolume: 37,
+  };
+  const { meta } = await unpackReel(packReel(input, true), true);
+  assert.deepEqual(meta.settings, input.finish.settings);
+});

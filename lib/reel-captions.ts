@@ -29,7 +29,7 @@ export function cardCaptions(c: Pen, job: CaptionTrack, words: Word[]) {
       last.end = word.end;
     }
   }
-  return (t: number, graphic?: string) => {
+  const draw = (t: number, graphic?: string) => {
     const i = groups.findIndex(
       (v, j) =>
         v.start <= t &&
@@ -100,6 +100,7 @@ export function cardCaptions(c: Pen, job: CaptionTrack, words: Word[]) {
     }
     c.restore();
   };
+  return Object.assign(draw, { cues: groups });
 }
 export function previewCaptions(c: Pen, track: CaptionTrack) {
   const job = {
@@ -141,7 +142,7 @@ export function naturalCaptions(c: Pen, job: CaptionTrack, words: Word[]) {
   c.font = font;
   const cues = phraseCues(words, (text) => c.measureText(text).width, maxWidth);
   let index = 0;
-  return (time: number) => {
+  const draw = (time: number) => {
     if (index && time < cues[index - 1].end) index = 0;
     while (index < cues.length && cues[index].end <= time) index++;
     const cue = cues[index];
@@ -189,8 +190,8 @@ export function naturalCaptions(c: Pen, job: CaptionTrack, words: Word[]) {
     }
     c.restore();
   };
+  return Object.assign(draw, { cues: cues });
 }
-
 export function captions(
   groups: ReturnType<typeof highlightGroups>,
   c: Pen,

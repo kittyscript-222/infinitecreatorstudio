@@ -1,3 +1,4 @@
+import { mixEffects, effectCues } from "./reel-effects";
 import {
   SceneFrames,
   gallery,
@@ -209,7 +210,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       ? (auto?.beats ?? deliveryBeats(words, sound, rate))
       : [];
   if (settings.voiceBalance) balanceVoice(sound);
-  if (settings.accents) sceneAccents(sound, clips, words, rate);
+  if (settings.accents && !settings.effect)
+    sceneAccents(sound, clips, words, rate);
   if (job.music) {
     const music = open(job.music);
     try {
@@ -235,7 +237,6 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
       music.dispose();
     }
   }
-  if (settings.voiceBalance) limitPeaks(sound);
   const subtitles =
     job.scriptless && !job.words.length
       ? undefined
@@ -346,6 +347,16 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         )
       : undefined;
   const groups = highlightGroups(words);
+  // Use exactly the same caption boundaries as the renderer and final
+  // beat-aligned picture cuts. Transcription and subtitles stay dry.
+  if (settings.accents && settings.effect && settings.effectVolume !== 0) {
+    const starts =
+      (cards ?? clean)?.cues.map((cue) => cue.start) ??
+      words.filter((_, i) => groups[i].first === i).map((w) => w.start);
+    const cues = effectCues(clips, starts, settings.effect);
+    mixEffects(sound, rate, cues, settings.effectVolume ?? 40, words);
+  }
+  if (settings.voiceBalance) limitPeaks(sound);
   let priorSource = -1,
     priorEnd = -Infinity,
     focus = job.focus / 100,

@@ -1,4 +1,5 @@
 import { artSchema, sectionSchema } from "./reel-art";
+import { effects } from "./reel-effects";
 import { z } from "zod";
 import { editable, beats, type Draft } from "./ai/model";
 import { validTimeline, type ReelProject } from "./reel-project";
@@ -92,6 +93,8 @@ const manifest = z
       editorial: z.boolean().optional(),
       roomReduction: z.boolean().optional(),
       accents: z.boolean().optional(),
+      effect: z.enum(effects).optional(),
+      effectVolume: z.number().min(0).max(100).optional(),
       voiceBalance: z.boolean().optional(),
       preservePauses: z.boolean().optional(),
       silence: z.boolean(),

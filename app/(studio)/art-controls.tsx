@@ -222,7 +222,9 @@ function useHookPlacement(
   art: Art,
   change: (art: Art) => void,
   disabled: boolean,
+  gallery?: { linked: boolean; preview: (layout?: Layout) => void },
 ) {
+  const dragged = useRef(false);
   const paint = useRef<PaintHook | null>(null);
   const [mode, setMode] = useState<"top" | "bottom" | "both" | null>(null);
   const [held, hold] = useState<Piece | null>(null);
@@ -245,10 +247,20 @@ function useHookPlacement(
     );
     change({ ...art, sections, hookLayout: next });
   }
-  function pick(x: number, y: number): { piece: Piece; box: Rect } | undefined {
-    if (!paint.current) return;
-    const a = textBounds(paint.current, layout, "top"),
-      b = textBounds(paint.current, layout, "bottom");
+  function pick(
+    x: number,
+    y: number,
+    frame?: number,
+  ): { piece: Piece; box: Rect } | undefined {
+    if (!paint.current && frame === undefined) return;
+    const a =
+        frame === undefined
+          ? textBounds(paint.current!, layout, "top")
+          : undefined,
+      b =
+        frame === undefined
+          ? textBounds(paint.current!, layout, "bottom")
+          : undefined;
     const both =
       a && b
         ? {
@@ -263,11 +275,12 @@ function useHookPlacement(
     if (b) candidates.set("bottom", b);
     if (isPhotoStyle(art.animation))
       placements[art.animation].forEach(([l, t, w, h], i) => {
-        if (!art.hookPhotos?.[i]) return;
+        if (gallery ? frame !== i : !art.hookPhotos?.[i]) return;
         const x = l / 1080 + (layout.images?.[i]?.x ?? 0),
           y = t / 1920 + (layout.images?.[i]?.y ?? 0);
         candidates.set(i, { x, y, r: x + w / 1080, b: y + h / 1920 });
       });
+    if (gallery?.linked && both) return { piece: "both", box: both };
     if (mode === "both" && both) return { piece: mode, box: both };
     if (mode && candidates.has(mode))
       return { piece: mode, box: candidates.get(mode)! };
@@ -316,6 +329,7 @@ function useHookPlacement(
     const d = drag.current;
     if (!d) return;
     drag.current = null;
+    gallery?.preview();
     hold(null);
     if (cancel) paint.current?.(d.initial);
     else if (d.next !== d.initial) save(d.next);
@@ -324,17 +338,28 @@ function useHookPlacement(
     role: "group",
     tabIndex: disabled ? -1 : 0,
     "aria-label": "Reposition hook text and photos",
+    onClickCapture(e) {
+      if (dragged.current && e.detail > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      dragged.current = false;
+    },
     onPointerDown(e) {
+      dragged.current = false;
+      const button = (e.target as Element).closest("button");
+      if (button && !button.hasAttribute("data-frame")) return;
       if (disabled || !e.isPrimary || e.button !== 0) return;
       const el = e.currentTarget,
         r = el.getBoundingClientRect();
       const hit = pick(
         (e.clientX - r.left) / r.width,
         (e.clientY - r.top) / r.height,
+        button ? Number(button.dataset.frame) : undefined,
       );
       if (!hit) return;
-      el.setPointerCapture(e.pointerId);
-      el.focus({ preventScroll: true });
+      (button ?? el).setPointerCapture(e.pointerId);
+      (button ?? el).focus({ preventScroll: true });
       drag.current = {
         ...hit,
         id: e.pointerId,
@@ -348,6 +373,12 @@ function useHookPlacement(
     onPointerMove(e) {
       const d = drag.current;
       if (!d || d.id !== e.pointerId) return;
+      if (
+        !dragged.current &&
+        Math.hypot(e.clientX - d.left, e.clientY - d.top) < 3
+      )
+        return;
+      dragged.current = true;
       const r = e.currentTarget.getBoundingClientRect();
       d.next = move(
         d.piece,
@@ -356,8 +387,11 @@ function useHookPlacement(
         (e.clientX - d.left) / r.width,
         (e.clientY - d.top) / r.height,
       );
+      if (typeof d.piece === "number") gallery?.preview(d.next);
     },
-    onPointerUp: () => release(),
+    onPointerUp: (e) => {
+      if (drag.current?.id === e.pointerId) release();
+    },
     onPointerCancel: () => release(true),
     onLostPointerCapture: () => release(),
     onKeyDown(e) {
@@ -367,7 +401,12 @@ function useHookPlacement(
       }
       if (disabled || !e.key.startsWith("Arrow")) return;
       e.preventDefault();
-      const hit = pick(0.5, 0.25);
+      const frame = (e.target as HTMLElement).dataset.frame;
+      const hit = pick(
+        0.5,
+        0.25,
+        frame === undefined ? undefined : Number(frame),
+      );
       if (!hit) return;
       const step = e.shiftKey ? 24 : 5;
       save(
@@ -864,13 +903,21 @@ export function ArtControls({
             label={label}
             {...{ value, art, disabled }}
             close={() => open(undefined)}
-            commit={(animation, hookPhotos) => {
-              if (art.animation !== animation || art.hookPhotos !== hookPhotos)
+            commit={(animation, hookPhotos, hookLayout) => {
+              if (
+                art.animation !== animation ||
+                art.hookPhotos !== hookPhotos ||
+                art.hookLayout !== hookLayout
+              )
                 changeArt({
                   ...art,
                   animation,
-                  hookLayout:
-                    animation === art.animation ? art.hookLayout : undefined,
+                  hookLayout,
+                  sections: art.sections.map((s, i) =>
+                    i === 0 && s.hookOffsets
+                      ? { ...s, hookOffsets: undefined }
+                      : s,
+                  ),
                   hookPhotos,
                   hookFont:
                     animation === art.animation ? art.hookFont : undefined,
@@ -1823,6 +1870,56 @@ const descriptions: Record<Art["animation"], string> = {
   Stamp: "Bold type lands with a slight twist.",
   Lines: "Reveal each line in sequence.",
 };
+function GalleryPreview({
+  art,
+  value,
+  disabled,
+  film,
+  run,
+  label,
+  linked,
+  choose,
+  save,
+  children,
+}: Pick<Props, "art" | "value" | "disabled"> & {
+  film?: Film;
+  run: number;
+  label: string;
+  linked: boolean;
+  choose: () => void;
+  save: (layout: Layout) => void;
+  children: (layout?: Layout) => React.ReactNode;
+}) {
+  const [live, preview] = useState<Layout>();
+  const placement = useHookPlacement(
+    art,
+    (next) => save(next.hookLayout!),
+    disabled,
+    { linked, preview },
+  );
+  return (
+    <div
+      className={css.portraitSample}
+      {...placement.handlers}
+      aria-label={"Reposition " + motionName(art.animation)}
+      data-moving={placement.held !== null}
+      onClick={(e) => {
+        if (!disabled && !(e.target as Element).closest("button")) choose();
+      }}
+    >
+      <HookCanvas
+        film={film}
+        key={run}
+        value={value}
+        overlay
+        preview={label || sampleTitle(art.animation)}
+        art={art}
+        editor={placement.paint}
+      />
+      {children(live ?? art.hookLayout)}
+    </div>
+  );
+}
 function MotionGallery({
   label,
   film,
@@ -1834,9 +1931,28 @@ function MotionGallery({
 }: PickProps & {
   label: string;
   film?: Film;
-  commit: (a: Art["animation"], photos: Art["hookPhotos"]) => void;
+  commit: (
+    a: Art["animation"],
+    photos: Art["hookPhotos"],
+    layout?: Layout,
+  ) => void;
 }) {
   const [chosen, select] = useState(art.animation);
+  const [linked, link] = useState(false);
+  const [layouts, setLayouts] = useState<
+    Partial<Record<Art["animation"], Layout>>
+  >(() => ({
+    [art.animation]: art.sections[0]?.hookOffsets
+      ? { ...art.hookLayout, images: art.sections[0].hookOffsets }
+      : art.hookLayout,
+  }));
+  const sections = useMemo(
+    () =>
+      art.sections.map((s, i) =>
+        i === 0 && s.hookOffsets ? { ...s, hookOffsets: undefined } : s,
+      ),
+    [art.sections],
+  );
   const [category, group] = useState<"Templates" | "Basics">("Templates");
   const list: readonly Art["animation"][] =
     category === "Templates" ? templateNames : basicMotions;
@@ -1947,17 +2063,30 @@ function MotionGallery({
             e.target.value = "";
           }}
         />
-        {category === "Templates" &&
-          list.slice(from, from + 3).some(isPhotoStyle) && (
-            <div className={css.photoHint}>
-              {from === 0
-                ? "Add a talking-head clip for behind-the-head type. Drop five photos on the first + in Flash Five, or tap each frame."
-                : from === 6 ||
-                    list.slice(from, from + 3).includes("Paper portrait")
-                  ? "Drop four photos on +1 or choose each frame. Photos are shared across layouts."
-                  : "Drop photos onto the frames or tap + to choose. Photos are shared across photo layouts."}
-            </div>
-          )}
+        <div className={css.galleryTools}>
+          <span>
+            Drag text{" "}
+            {list.slice(from, from + 3).some(isPhotoStyle)
+              ? "or frames. Tap + or drop photos to fill."
+              : "to reposition it."}
+          </span>
+          <button
+            type="button"
+            aria-pressed={linked}
+            onClick={() => link((v) => !v)}
+          >
+            Move text together
+          </button>
+          <button
+            type="button"
+            disabled={!layouts[chosen]}
+            onClick={() =>
+              setLayouts((prev) => ({ ...prev, [chosen]: undefined }))
+            }
+          >
+            Reset position
+          </button>
+        </div>
         {error && <p role="alert">{error}</p>}
         <div
           role="group"
@@ -1970,23 +2099,32 @@ function MotionGallery({
               className={css.motionCard}
               data-chosen={chosen === animation}
             >
-              <div className={css.portraitSample}>
-                <HookCanvas
-                  film={gallery}
-                  key={run}
-                  value={value}
-                  overlay
-                  preview={label || sampleTitle(animation)}
-                  art={{
-                    ...art,
-                    animation,
-                    hookPhotos: photos,
-                    hookLayout:
-                      animation === art.animation ? art.hookLayout : undefined,
-                    customFont: animation === art.animation && !!art.customFont,
-                  }}
-                />
-                {isPhotoStyle(animation) &&
+              <GalleryPreview
+                film={gallery}
+                run={run}
+                value={value}
+                label={label}
+                linked={linked}
+                disabled={busy || disabled}
+                art={{
+                  ...art,
+                  animation,
+                  sections,
+                  hookPhotos: photos,
+                  hookLayout: layouts[animation],
+                  customFont: animation === art.animation && !!art.customFont,
+                }}
+                choose={() => {
+                  select(animation);
+                  replay((n) => n + 1);
+                }}
+                save={(layout) => {
+                  select(animation);
+                  setLayouts((prev) => ({ ...prev, [animation]: layout }));
+                }}
+              >
+                {(layout) =>
+                  isPhotoStyle(animation) &&
                   placements[animation].map(([x, y, w, h], i) => {
                     const id = animation + i;
                     const filled = !!photos?.[i];
@@ -1996,8 +2134,14 @@ function MotionGallery({
                         className={css.dropFrame}
                         data-hover={hover === id}
                         style={{
-                          left: x / 10.8 + "%",
-                          top: y / 19.2 + "%",
+                          left:
+                            x / 10.8 +
+                            (layout?.images?.[i]?.x ?? 0) * 100 +
+                            "%",
+                          top:
+                            y / 19.2 +
+                            (layout?.images?.[i]?.y ?? 0) * 100 +
+                            "%",
                           width: w / 10.8 + "%",
                           height: h / 19.2 + "%",
                         }}
@@ -2029,6 +2173,7 @@ function MotionGallery({
                           }
                           disabled={busy}
                           data-filled={filled}
+                          data-frame={i}
                           onClick={() => {
                             target.current = { name: animation, index: i };
                             picker.current?.click();
@@ -2067,8 +2212,9 @@ function MotionGallery({
                         )}
                       </div>
                     );
-                  })}
-              </div>
+                  })
+                }
+              </GalleryPreview>
               <button
                 type="button"
                 aria-label={motionName(animation)}
@@ -2115,7 +2261,11 @@ function MotionGallery({
           type="button"
           disabled={disabled || busy}
           onClick={() => {
-            commit(chosen, isPhotoStyle(chosen) ? photos : art.hookPhotos);
+            commit(
+              chosen,
+              isPhotoStyle(chosen) ? photos : art.hookPhotos,
+              layouts[chosen],
+            );
             close();
           }}
         >

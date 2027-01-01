@@ -1300,3 +1300,56 @@
 .hook .toggle {
   margin: 4px 10px 4px 0;
 }
+
+.motionCard {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.motionCard > button::after {
+  pointer-events: none;
+}
+.motionCard .portraitSample {
+  z-index: 1;
+  touch-action: none;
+  cursor: grab;
+}
+.portraitSample canvas {
+  pointer-events: none;
+}
+.picker .dropFrame button[data-frame] {
+  cursor: grab;
+  touch-action: none;
+}
+.portraitSample[data-moving="true"],
+.portraitSample[data-moving="true"] button[data-frame] {
+  cursor: grabbing;
+}
+.portraitSample:focus-visible,
+.portraitSample[data-moving="true"] {
+  outline: 2px solid #3556d4;
+}
+.galleryTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #485672;
+  margin-bottom: 12px;
+}
+.picker .galleryTools button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 6px 9px;
+  background: white;
+  border: 1px solid #d9dfec;
+  border-radius: 8px;
+  color: #364662;
+  box-shadow: none;
+}
+.picker .galleryTools button[aria-pressed="true"] {
+  background: #e7eeff;
+  border-color: #5871ce;
+  color: #264cc1;
+}

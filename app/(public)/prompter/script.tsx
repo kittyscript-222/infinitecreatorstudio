@@ -1,12 +1,30 @@
 "use client";
 import { reportFailure } from "@/lib/failures";
-import { useRef, useState } from "react";
+import { useRef, useState, useCallback } from "react";
 import { download } from "@/lib/render";
-import { openScript } from "@/lib/prompter";
+import { TabDraft } from "../tab-draft";
+import css from "../tools.module.css";
+import { openScript, readRehearsal } from "@/lib/prompter";
 import Rehearse, { useLeaveWarning } from "../rehearse";
 
 export default function Script() {
+  const [timing, setTiming] = useState<{
+    pace: number;
+    ends?: number[];
+    source?: string;
+  }>({ pace: 140 });
+  const [revision, reset] = useState(0);
+  const [edited, mark] = useState(false);
   const [text, setText] = useState("");
+  const encode = useCallback(
+    () =>
+      JSON.stringify({
+        text,
+        pace: timing.pace,
+        ends: text === timing.source ? timing.ends : undefined,
+      }),
+    [text, timing],
+  );
   const [saved, setSaved] = useState("");
   const [loading, wait] = useState(false);
   const [error, fail] = useState("");
@@ -26,6 +44,11 @@ export default function Script() {
         )
       )
         return;
+      if (text !== result) {
+        setTiming({ pace: timing.pace });
+        reset((n) => n + 1);
+      }
+      mark(true);
       setText(result);
       setSaved(result);
     } catch (failure) {
@@ -38,7 +61,25 @@ export default function Script() {
     }
   }
   return (
-    <section aria-label="Script preparation" className="panel fields">
+    <section
+      aria-label="Script preparation"
+      className={"panel fields " + css.tools}
+    >
+      <TabDraft
+        name="script"
+        dirty={edited}
+        disabled={loading}
+        encode={encode}
+        restore={async (raw) => {
+          const result = readRehearsal(raw);
+          setText(result.text);
+          setSaved("");
+          setTiming({ ...result, source: result.text });
+          reset((n) => n + 1);
+          mark(true);
+          fail("");
+        }}
+      />
       <label>
         Your script
         <textarea
@@ -66,6 +107,7 @@ export default function Script() {
           }}
           onChange={(event) => {
             fail("");
+            mark(true);
             setText(event.target.value);
           }}
         />
@@ -108,7 +150,15 @@ export default function Script() {
           </button>
         </div>
       </div>
-      <Rehearse text={text} />
+      <Rehearse
+        key={revision}
+        text={text}
+        initial={timing}
+        onTiming={(pace, ends) => {
+          mark(true);
+          setTiming({ pace, ends, source: text });
+        }}
+      />
     </section>
   );
 }

@@ -80,29 +80,34 @@ export async function cropPhoto(file: File) {
   }
 }
 
-export function deckFile(
+export function encodeDeck(
   deck: Deck,
   photo?: HTMLImageElement,
   coverPhotos?: HTMLImageElement,
 ) {
-  return new Blob(
-    [
-      JSON.stringify(
-        backup.parse({
-          project: deck,
-          background: photo?.src,
-          coverPhotos: coverPhotos?.src,
-        }),
-      ),
-    ],
-    { type: "application/json" },
+  const json = JSON.stringify(
+    backup.parse({
+      project: deck,
+      background: photo?.src,
+      coverPhotos: coverPhotos?.src,
+    }),
   );
+  if (new Blob([json]).size > 5100000) throw Error("Project too large");
+  return json;
+}
+
+export function deckFile(...args: Parameters<typeof encodeDeck>) {
+  return new Blob([encodeDeck(...args)], { type: "application/json" });
 }
 
 export async function openDeck(file: Blob) {
   if (file.size > 5100000) throw Error();
   const { project, background, coverPhotos } = backup.parse(
-    JSON.parse(await file.text()),
+    JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        await file.arrayBuffer(),
+      ),
+    ),
   );
   const photo = background ? await image(background) : undefined;
   if (photo && (photo.naturalWidth !== 1080 || photo.naturalHeight !== 1350))

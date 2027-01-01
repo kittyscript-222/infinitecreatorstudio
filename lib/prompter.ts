@@ -60,3 +60,20 @@ export async function openScript(file: Blob) {
     throw Error("Invalid script");
   return text;
 }
+
+export function readRehearsal(raw: string) {
+  if (raw.length > 160000) throw Error("Invalid recovery size");
+  const { text, pace, ends } = JSON.parse(raw);
+  if (typeof text !== "string" || text.includes("\0"))
+    throw Error("Invalid script");
+  const script = prepareScript(text, pace);
+  if (ends !== undefined) {
+    if (!Array.isArray(ends)) throw Error("Invalid cue list");
+    applyTiming(script, ends);
+  }
+  return {
+    text: text as string,
+    pace: pace as number,
+    ends: ends as number[] | undefined,
+  };
+}

@@ -21,8 +21,10 @@ export default function Page() {
       <h2>Public carousel and teleprompter tools</h2>
       <p>
         These tools process your slides, photos and scripts in the open tab. We
-        do not receive or store them. Project downloads include the slide text,
-        style settings, caption and any cropped background photo. Keep downloads
+        do not receive them. Your browser keeps a recovery copy in this tab’s
+        session storage. Use Clear recovery to remove it on a shared device.
+        Project downloads include the slide text, style settings, caption and
+        any cropped background photo or cover photo sheet. Keep downloads
         private and remove them from your device when you no longer need them.
       </p>
       <h2>Site visits and sign-in</h2>

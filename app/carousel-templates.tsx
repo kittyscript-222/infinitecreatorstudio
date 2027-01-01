@@ -43,12 +43,17 @@ export default function TemplatePicker({
     let active = true;
     fail(false);
     void loadArtFonts()
-      .then(() => {
+      .then(async () => {
         if (!active) return;
         const canvas = document.createElement("canvas");
-        covers.forEach((template, k) => {
+        for (const [k, template] of covers.entries()) {
+          if (k % 2 === 0)
+            await new Promise<void>((resolve) =>
+              requestAnimationFrame(() => resolve()),
+            );
+          if (!active) return;
           const dest = refs.current[k];
-          if (!dest) return;
+          if (!dest) continue;
           draw(
             canvas,
             {
@@ -69,7 +74,8 @@ export default function TemplatePicker({
             scenesImage,
           );
           dest.getContext("2d")?.drawImage(canvas, 0, 0, 324, 405);
-        });
+        }
+        canvas.width = canvas.height = 0;
       })
       .catch(() => {
         if (active) fail(true);

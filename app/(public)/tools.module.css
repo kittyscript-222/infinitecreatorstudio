@@ -1,0 +1,81 @@
+.recovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f4f7fc;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #40516c;
+}
+.recovery span {
+  flex: 1 1 164px;
+}
+.recovery div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recovery button {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 7px 10px;
+}
+.tools {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tools :is(label, select, textarea, input, fieldset, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+.tools summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.tools :is(button, textarea, input, select, summary):focus-visible {
+  outline: 3px solid #395bd3;
+  outline-offset: 3px;
+}
+.tools progress {
+  width: 100%;
+  accent-color: #3459df;
+}
+.tools [role="alert"] {
+  color: #9b291f;
+}
+.tools .group {
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid #dfe5ef;
+  padding-top: 14px;
+}
+.tools .group > summary {
+  font-size: 15px;
+}
+.tools .group[open] > summary {
+  margin-bottom: 12px;
+}
+@media (max-width: 720px) {
+  .tools :global(.row),
+  .tools :global(.actions-inline) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tools :is(button, select) {
+    min-height: 44px;
+  }
+  .tools :global(.pair) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tools :global(.panel) {
+    min-width: 0;
+  }
+  .tools :is(textarea, input, select) {
+    font-size: 16px;
+  }
+}

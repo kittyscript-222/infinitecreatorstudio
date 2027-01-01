@@ -1,3 +1,4 @@
+import { publicToolsCheck } from "./public-tools-check";
 import { localBenchmark } from "./local-benchmark";
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -178,6 +179,8 @@ async function main() {
       await stage(32, 16);
       if (extended) await stage(64, 64);
       await stage(4, 12);
+      if (process.env.GITHUB_ACTIONS === "true" || process.env.CHROME_BIN)
+        await publicToolsCheck(origin);
     } finally {
       if (child.exitCode === null) child.kill("SIGTERM");
       const timer = setTimeout(() => child.kill("SIGKILL"), 5000);

@@ -18,15 +18,23 @@ export function useLeaveWarning(dirty: boolean) {
   }, [dirty]);
 }
 
-export default function Rehearse({ text }: { text: string }) {
+export default function Rehearse({
+  text,
+  initial,
+  onTiming,
+}: {
+  text: string;
+  initial?: { pace: number; ends?: number[] };
+  onTiming?: (pace: number, ends?: number[]) => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [reading, setReading] = useState<"play" | "time" | null>(null);
-  const [pace, setPace] = useState(140);
+  const [pace, setPace] = useState(initial?.pace ?? 140);
   const [take, setTake] = useState<{
     text: string;
     ends: number[];
     exported: boolean;
-  }>();
+  }>(initial?.ends ? { text, ends: initial.ends, exported: false } : undefined);
   const timed = take?.text === text ? take : undefined;
   useLeaveWarning(!!timed && !timed.exported);
   const script = prepareScript(text, pace);
@@ -57,7 +65,10 @@ export default function Rehearse({ text }: { text: string }) {
           <span role="status">Using your reading times</span>
           <button
             className="secondary small"
-            onClick={() => setTake(undefined)}
+            onClick={() => {
+              setTake(undefined);
+              onTiming?.(pace);
+            }}
           >
             Reset to pace
           </button>
@@ -71,7 +82,11 @@ export default function Rehearse({ text }: { text: string }) {
             max="240"
             step="5"
             value={pace}
-            onChange={(event) => setPace(Number(event.currentTarget.value))}
+            onChange={(event) => {
+              const n = Number(event.currentTarget.value);
+              setPace(n);
+              onTiming?.(n);
+            }}
           />
         </label>
       )}
@@ -133,6 +148,7 @@ export default function Rehearse({ text }: { text: string }) {
               reading === "time"
                 ? (ends) => {
                     setTake({ text, ends, exported: false });
+                    onTiming?.(pace, ends);
                     dialog.current?.close();
                   }
                 : undefined

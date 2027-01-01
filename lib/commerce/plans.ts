@@ -1,82 +1,16 @@
-import { tierFor, monthlyPlans, monthlyLabel } from "../pricing";
-import { elitePlans, elitePlan } from "../agency";
+import { elitePlan } from "../agency";
+import {
+  plans,
+  matchesPrice,
+  checkoutPayload,
+  belongsToWorkspace,
+} from "./catalog";
+export { plans, matchesPrice, matchesTerms } from "./catalog";
 import type Stripe from "stripe";
 import { sql } from "drizzle-orm";
 import { stripe } from "./payments";
 import { resolve } from "./store";
 import { scopedDb } from "../db/scoped";
-export function plans() {
-  const choices = Object.entries({
-    STUDIO_MONTH: monthlyLabel("STUDIO_MONTH"),
-    STUDIO_YEAR: "Studio · annual",
-    PRO_MONTH: monthlyLabel("PRO_MONTH"),
-    PRO_YEAR: "Pro · annual",
-    ELITE_MONTH: elitePlans.ELITE_MONTH.label,
-    ELITE_YEAR: elitePlans.ELITE_YEAR.label,
-    CREDITS_SMALL: "Small credit pack",
-    CREDITS_LARGE: "Large credit pack",
-  }).map(([key, name]) => {
-    const pack = key.startsWith("CREDITS"),
-      credits = pack
-        ? Number(process.env[key.split("_")[1] + "_PACK_CREDITS"])
-        : (tierFor(key)?.credits ?? 0) * (key.endsWith("_YEAR") ? 12 : 1);
-    const price = process.env["STRIPE_PRICE_" + key];
-    return {
-      key,
-      name,
-      price,
-      pack,
-      credits,
-      configured:
-        !!price &&
-        /^price_[a-zA-Z0-9_]+$/.test(price) &&
-        Number.isSafeInteger(credits) &&
-        credits > 0 &&
-        credits <= 1000000,
-    };
-  });
-  return choices.map((plan) => ({
-    ...plan,
-    configured:
-      plan.configured &&
-      choices.filter((other) => other.price === plan.price).length === 1,
-  }));
-}
-
-export function matchesPrice(key: string, price: Stripe.Price) {
-  const plan = plans().find((p) => p.key === key && p.configured);
-  return !!plan && plan.price === price.id && matchesTerms(key, price);
-}
-export function matchesTerms(key: string, price: Stripe.Price) {
-  if (
-    !price.active ||
-    price.billing_scheme !== "per_unit" ||
-    price.transform_quantity ||
-    !Number.isSafeInteger(price.unit_amount) ||
-    (price.unit_amount ?? 0) <= 0 ||
-    (price.unit_amount_decimal != null &&
-      Number(price.unit_amount_decimal) !== price.unit_amount)
-  )
-    return false;
-  if (key === "CREDITS_SMALL" || key === "CREDITS_LARGE")
-    return price.type === "one_time" && !price.recurring;
-  const elite = elitePlan(key);
-  if (elite && (price.currency !== "usd" || price.unit_amount !== elite.cents))
-    return false;
-  const monthly = key.endsWith("_MONTH");
-  return (
-    price.type === "recurring" &&
-    price.recurring?.interval === (monthly ? "month" : "year") &&
-    price.recurring.interval_count === 1 &&
-    price.recurring.usage_type === "licensed" &&
-    (!!elite ||
-      !monthly ||
-      (price.currency === "usd" &&
-        (key === "STUDIO_MONTH" || key === "PRO_MONTH") &&
-        price.unit_amount === monthlyPlans[key].dollars * 100))
-  );
-}
-
 type Billing = {
   customer: string | null;
   subscription: string | null;
@@ -151,27 +85,15 @@ export async function purchasePlan(
     ).rowCount
   )
     return;
-  const session = await api.checkout.sessions.create({
-    customer,
-    metadata,
-    client_reference_id: id,
-    line_items: [{ price: plan.price, quantity: 1 }],
-    success_url: back,
-    cancel_url: back,
-    expires_at: Math.floor(Date.now() / 1000) + 1860,
-    ...(plan.pack
-      ? {
-          mode: "payment",
-          invoice_creation: { enabled: true, invoice_data: { metadata } },
-        }
-      : {
-          mode: "subscription",
-          subscription_data: {
-            metadata,
-            ...(!info.subscription ? { trial_period_days: 7 } : {}),
-          },
-        }),
-  });
+  const session = await api.checkout.sessions.create(
+    checkoutPayload(
+      { price: plan.price, pack: plan.pack },
+      customer,
+      metadata,
+      back,
+      !!info.subscription,
+    ),
+  );
   return session.url;
 }
 export async function billingEvent(event: Stripe.Event, api = stripe()) {
@@ -222,12 +144,7 @@ export async function billingEvent(event: Stripe.Event, api = stripe()) {
       ).rowCount
     )
       return;
-    if (
-      current &&
-      item &&
-      current.customer === customer &&
-      current.metadata.workspace_id === id
-    ) {
+    if (current && item && belongsToWorkspace(current, customer, id)) {
       await tx.execute(
         sql`update accounts_billing set subscription=${current.id},plan=${plan?.key || null},status=${plan ? current.status : "inactive"},valid_until=to_timestamp(${item.current_period_end}),updated=${event.created},checkout_until=null where workspace_id=${id} and customer=${customer} and updated<=${event.created} and (subscription is null or subscription=${current.id} or status in ('canceled','incomplete_expired'))`,
       );
@@ -257,10 +174,9 @@ export async function billingEvent(event: Stripe.Event, api = stripe()) {
           obj.metadata.plan !== grant.key ||
           subscription
         : !current ||
-          current.customer !== customer ||
+          !belongsToWorkspace(current, customer, id) ||
           current.id !== subscription ||
           plan?.key !== grant.key ||
-          current.metadata.workspace_id !== id ||
           !["subscription_cycle", "subscription_create"].includes(
             obj.billing_reason || "",
           )

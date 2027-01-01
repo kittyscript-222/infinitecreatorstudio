@@ -1,4 +1,12 @@
 "use client";
+import {
+  guidance,
+  styles,
+  SceneFrames,
+  gallery,
+  prepareScene,
+  isScene,
+} from "@/lib/storyboard-motion";
 import { useEffect, useRef, useState } from "react";
 import {
   hookFace,
@@ -169,7 +177,24 @@ function BoardPreview({
   const ref = useRef<HTMLCanvasElement>(null);
   const current = locate(art.sections, time, total);
   const part = current.find((p) => p.end > time) ?? current[current.length - 1];
-  const file = part.section.photos[part.slot];
+  const [media] = useState(() => new SceneFrames());
+  const [, refresh] = useState(0);
+  const tiled = gallery(part.section.graphic);
+  const special = isScene(part.section.graphic);
+  useEffect(() => () => media.close(), [media]);
+  useEffect(() => {
+    let live = true;
+    void media.load(tiled ? part.section.photos : []).then((changed) => {
+      if (changed && live) refresh((n) => n + 1);
+    });
+    return () => {
+      live = false;
+    };
+  }, [media, tiled, part.section.photos]);
+  useEffect(() => {
+    if (special) void prepareScene().then(() => refresh((n) => n + 1));
+  }, [special]);
+  const file = tiled ? undefined : part.section.photos[part.slot];
   const [picture, setPicture] = useState<{ file: File; image: ImageBitmap }>();
   const openingFont = hookFace(art, value);
   const [loaded, loadedFont] = useState("");
@@ -212,7 +237,9 @@ function BoardPreview({
   const locked = disabled || playing;
   const hookOffsets = s.hookOffsets ?? art.hookLayout?.images;
   const hookBoxes =
-    !part.index && isPhotoStyle(art.animation) ? placements[art.animation] : [];
+    !special && !part.index && isPhotoStyle(art.animation)
+      ? placements[art.animation]
+      : [];
   const layers = new Map<Layer, string>([
     ["text", part.index ? "Text" : "Hook"],
     ["caption", "Caption"],
@@ -291,15 +318,16 @@ function BoardPreview({
     });
     const span = part.end - part.begin;
     const still = Math.min(2, span * 0.85);
-    const preview = playing
-      ? part
-      : {
-          ...part,
-          elapsed: still,
-          p: s.photos.length
-            ? (part.slot + 0.5) / s.photos.length
-            : Math.min(0.5, span * 0.42),
-        };
+    const preview =
+      playing || special
+        ? part
+        : {
+            ...part,
+            elapsed: still,
+            p: s.photos.length
+              ? (part.slot + 0.5) / s.photos.length
+              : Math.min(0.5, span * 0.42),
+          };
     const image =
       picture?.file === file && picture?.image.width
         ? picture.image
@@ -316,8 +344,23 @@ function BoardPreview({
       frames,
       undefined,
       text,
+      { cache: media, source: video.current, focus: focus / 100, time },
     );
-    if (!playing && !s.text.trim() && (part.index || !art.hook.trim())) {
+    if (
+      playing &&
+      video.current &&
+      s.graphic !== "Rewind" &&
+      art.sections.some((x) => gallery(x.graphic) || x.graphic === "Rewind")
+    ) {
+      const base = media.snapshot(video.current, focus / 100);
+      if (base) media.record(base, time, ctx.canvas, text.canvas);
+    }
+    if (
+      !special &&
+      !playing &&
+      !s.text.trim() &&
+      (part.index || !art.hook.trim())
+    ) {
       text.save();
       text.translate(
         540 * (s.textOffset?.x ?? 0),
@@ -390,6 +433,9 @@ function BoardPreview({
     }
   }, [
     active,
+    media,
+    special,
+    focus,
     art,
     dragging,
     file,
@@ -506,6 +552,10 @@ function BoardPreview({
         {src && (
           <video
             ref={video}
+            onLoadedData={() => refresh((n) => n + 1)}
+            onSeeked={() => {
+              if (!playing) refresh((n) => n + 1);
+            }}
             src={src}
             muted
             playsInline
@@ -892,16 +942,35 @@ export default function Storyboard({
                       onChange={(e) => {
                         patch({
                           graphic: e.target.value as Section["graphic"],
+                          ...(isScene(e.target.value) &&
+                          !isScene(section.graphic) &&
+                          !section.textOffset
+                            ? { position: "Top" as const }
+                            : {}),
                         });
-                        jump(active.begin + 0.48 * (active.end - active.begin));
+                        jump(
+                          active.begin +
+                            (e.target.value === "Rewind" ? 0.7 : 0.48) *
+                              (active.end - active.begin),
+                        );
                       }}
                     >
-                      {motifs.map((n) => (
-                        <option key={n}>{n}</option>
-                      ))}
+                      <optgroup label="Reel effects">
+                        {styles.map((n) => (
+                          <option key={n}>{n}</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Basics">
+                        {motifs
+                          .filter((n) => !isScene(n))
+                          .map((n) => (
+                            <option key={n}>{n}</option>
+                          ))}
+                      </optgroup>
                     </select>
                   </label>
                 </div>
+                {isScene(section.graphic) && <p>{guidance(section.graphic)}</p>}
                 <label>
                   Section images · {section.photos.length}/5
                   <input
@@ -916,7 +985,9 @@ export default function Storyboard({
                   />
                 </label>
                 <small>
-                  Photos play in order. Empty sections show the original video.
+                  {gallery(section.graphic)
+                    ? "Photos fill the tiles in order."
+                    : "Photos play in order. Empty sections show the original video."}
                   Graphics and text appear over both.
                 </small>
                 {section.photos.map((file, j) => (

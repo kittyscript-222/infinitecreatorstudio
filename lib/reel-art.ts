@@ -1,3 +1,10 @@
+import {
+  styles,
+  isScene,
+  scene,
+  SceneFrames,
+  gallery,
+} from "./storyboard-motion";
 import { isPhotoStyle, drawPhotos } from "./tiered-hooks";
 import type { StarletFrame } from "./starlet";
 import {
@@ -46,6 +53,7 @@ export const motifs = [
   "Frame",
   "Counter",
   "Sparkle",
+  ...styles,
 ] as const;
 export const movements = [
   "Still",
@@ -410,11 +418,26 @@ export function paintSection(
   frames: readonly Frame[] = [],
   starlet?: StarletFrame,
   textPen: Pen = c,
+  media?: {
+    cache: SceneFrames;
+    source?: HTMLCanvasElement | OffscreenCanvas | HTMLVideoElement | null;
+    focus?: number;
+    time: number;
+  },
 ) {
   const { section: s, index, p, elapsed } = part;
   const u = p * s.photos.length - part.slot;
   c.save();
-  if (image) {
+  const special = isScene(s.graphic);
+  const source =
+    special && media?.source
+      ? media.cache.snapshot(media.source, media.focus ?? 0.5)
+      : undefined;
+  if (
+    image &&
+    !gallery(s.graphic) &&
+    !["New room", "Rip the screen", "Out of my phone"].includes(s.graphic)
+  ) {
     const photo = s.photoOffsets?.[part.slot];
     const size = photo?.scale ?? 1;
     c.save();
@@ -450,6 +473,27 @@ export function paintSection(
       c.fillRect(0, 0, w, h);
     }
     c.restore();
+  }
+  if (isScene(s.graphic)) {
+    c.restore();
+    const words = !index ? art.hook.trim() || s.text : s.text;
+    scene(
+      c,
+      textPen,
+      w,
+      h,
+      s,
+      s.graphic,
+      words,
+      p,
+      media?.time ?? elapsed,
+      palettes[art.color],
+      media?.cache ?? new SceneFrames(),
+      source,
+      image,
+      art.customFont ? hookFace(art, face) : undefined,
+    );
+    return;
   }
   const dx = s.textOffset?.x ?? 0,
     dy = s.textOffset?.y ?? 0;

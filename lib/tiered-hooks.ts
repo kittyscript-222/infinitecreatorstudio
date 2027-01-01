@@ -17,9 +17,9 @@ export function isQuartet(name: string): name is Quartet {
   return Object.hasOwn(quartets, name);
 }
 export const photoStyles = {
-...openings,
   "Flash Five":
     "Five photos pop in one at a time around the speaker. Drop all five into the first frame or fill each spot.",
+  ...openings,
   "Double Take": "Two portraits slide in on either side of the speaker.",
   "Twin Frame":
     "Bold type steps across the top as two portraits slide in at the lower corners.",

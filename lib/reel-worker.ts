@@ -1,3 +1,9 @@
+import {
+  SceneFrames,
+  gallery,
+  prepareScene,
+  isScene,
+} from "./storyboard-motion";
 import { isDepth, crownTracker } from "./depth-hooks";
 import { hasPortraitLayout, decodePhotos, isPhotoStyle } from "./tiered-hooks";
 import { starletFrame, type StarletFrame } from "./starlet";
@@ -356,6 +362,11 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
     job.art?.animation ?? "",
     job.art?.hookPhotos,
   );
+  const media = new SceneFrames();
+  const record = job.art?.sections.some(
+    (s) => s.graphic === "Rewind" || gallery(s.graphic),
+  );
+  if (job.art?.sections.some((s) => isScene(s.graphic))) await prepareScene();
   const board = locate(job.art?.sections ?? [], 0, duration);
   let previousPhoto: File | undefined;
   let bitmap: ImageBitmap | undefined;
@@ -558,7 +569,12 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
         const elapsed = Math.max(0, t - section.begin),
           p = Math.min(0.999999, elapsed / (section.end - section.begin));
         const slot = Math.floor(p * section.section.photos.length),
-          photo = section.section.photos[slot];
+          photo = gallery(section.section.graphic)
+            ? undefined
+            : section.section.photos[slot];
+        await media.load(
+          gallery(section.section.graphic) ? section.section.photos : [],
+        );
         if (photo !== previousPhoto) {
           bitmap?.close();
           bitmap = undefined;
@@ -576,6 +592,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           settings.captionZone ?? "lower",
           hookFrames,
           starlet,
+          c,
+          { cache: media, source: canvas, time: t },
         );
       }
       if (job.cover && (!frame || (report.cover === t && captured !== t))) {
@@ -670,6 +688,8 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
           hookFrames,
           starlet,
         );
+      if (record && section?.section.graphic !== "Rewind")
+        media.record(canvas, t);
       await video.add(t, 1 / fps);
       frame++;
       const until = Math.min(sound.length, Math.round((frame * rate) / fps));
@@ -699,6 +719,7 @@ async function render(job: Job, inputs: Input[], port?: MessagePort) {
   hookFrames.forEach((img) => {
     if ("close" in img) img.close();
   });
+  media.close();
   bitmap?.close();
   await output.finalize();
   postMessage({

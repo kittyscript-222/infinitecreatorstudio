@@ -1,5 +1,11 @@
 "use client";
-import {isOpening} from "@/lib/openings";
+import {
+  SceneFrames,
+  gallery,
+  prepareScene,
+  isScene,
+} from "@/lib/storyboard-motion";
+import { isOpening } from "@/lib/openings";
 import { previewCaptions } from "@/lib/reel-captions";
 import { hookHold } from "@/lib/auto-direction";
 import { isDepth, crownTracker } from "@/lib/depth-hooks";
@@ -173,7 +179,7 @@ const presets: {
   })),
 ];
 function sampleTitle(animation: Art["animation"]) {
-  if(isOpening(animation))return "How I film my reels";
+  if (isOpening(animation)) return "How I film my reels";
   return hasPortraitLayout(animation) && animation !== "Paper portrait"
     ? starletSample
     : "your ideas stand out";
@@ -1235,7 +1241,7 @@ function followPlayer(
       last = t;
       if (
         crop &&
-        t < playback.span &&
+        (t < playback.span || playback.boardDuration > 0) &&
         player.readyState >= 2 &&
         player.videoWidth
       ) {
@@ -1326,6 +1332,12 @@ export function HookCanvas({
     let bitmap: ImageBitmap | undefined,
       requested: File | undefined,
       latest = 0;
+    const media = new SceneFrames();
+    const hasScenes = board?.sections.some((s) => isScene(s.graphic));
+    const record = board?.sections.some(
+      (s) => s.graphic === "Rewind" || gallery(s.graphic),
+    );
+    let lastBackground: HTMLCanvasElement | undefined;
     const trackHead =
       isDepth(animation) && typeof OffscreenCanvas !== "undefined"
         ? crownTracker()
@@ -1344,7 +1356,13 @@ export function HookCanvas({
         latest = t;
         const parts = locate(board.sections, t, playback.boardDuration);
         const part = parts.find((s) => s.end > t) ?? parts[parts.length - 1];
-        const file = part.section.photos[part.slot];
+        if (background) lastBackground = background;
+        background ??= lastBackground;
+        const tiled = gallery(part.section.graphic);
+        void media.load(tiled ? part.section.photos : []).then((changed) => {
+          if (changed && !disposed) draw(latest);
+        });
+        const file = tiled ? undefined : part.section.photos[part.slot];
         if (file !== requested) {
           requested = file;
           bitmap?.close();
@@ -1384,6 +1402,8 @@ export function HookCanvas({
           playback.track?.settings.captionZone ?? "lower",
           images,
           framing,
+          c,
+          { cache: media, source: background, time: t },
         );
         c.save();
         const offset = part.section.captionOffset;
@@ -1391,6 +1411,8 @@ export function HookCanvas({
           c.translate(canvas.width * offset.x, canvas.height * offset.y);
         captions?.(t);
         c.restore();
+        if (record && background && part.section.graphic !== "Rewind")
+          media.record(background, t, canvas);
         return;
       }
       if (
@@ -1517,7 +1539,7 @@ export function HookCanvas({
                 span: locate(board.sections, 0, playback.boardDuration)[0].end,
               }
             : playback,
-          hasPortraitLayout(animation),
+          !!hasScenes || hasPortraitLayout(animation),
           draw,
         );
         return;
@@ -1538,6 +1560,7 @@ export function HookCanvas({
     void Promise.all([
       Promise.allSettled([
         prepareTypeface(value),
+        hasScenes && prepareScene(),
         captionFont && prepareTypeface(captionFont),
         prepareHook(animation),
         playback?.track && prepareTypeface(playback.track.draft.style.fonts),
@@ -1558,6 +1581,7 @@ export function HookCanvas({
       disposed = true;
       cancelAnimationFrame(timer);
       unsubscribe?.();
+      media.close();
       if (editor) editor.current = null;
       bitmap?.close();
       images.forEach((image) => image.close());
@@ -2182,7 +2206,7 @@ function MotionGallery({
                         >
                           {filled
                             ? null
-                            : placements[animation].length>2
+                            : placements[animation].length > 2
                               ? "+" + (i + 1)
                               : "+"}
                         </button>

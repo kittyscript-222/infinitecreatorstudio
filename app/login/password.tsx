@@ -8,10 +8,12 @@ type Mode = "login" | "request" | "setup";
 export function PasswordForm({
   mode,
   admin,
+  destination,
   googleSetup = false,
 }: {
   mode: Mode;
   admin: boolean;
+  destination: string;
   googleSetup?: boolean;
 }) {
   const token = useRef("");
@@ -22,6 +24,9 @@ export function PasswordForm({
   const [sent, setSent] = useState(false);
   const [saved, setSaved] = useState(false);
   const [identifier, setIdentifier] = useState("");
+  const invite = !admin && destination === "/checkout/dan";
+  const requestUrl = invite ? "/login?request=1&tool=dan" : "/login?request=1";
+  const signInUrl = invite ? "/login?tool=dan" : "/login";
   const login = mode === "login" || saved;
   const setup = mode === "setup" && !saved;
   useEffect(() => {
@@ -41,7 +46,7 @@ export function PasswordForm({
     return (
       <p role="alert">
         This link is incomplete.{" "}
-        <a className="blue" href="/login?request=1">
+        <a className="blue" href={requestUrl}>
           Request another setup link
         </a>
       </p>
@@ -54,7 +59,14 @@ export function PasswordForm({
           If your address has access, you’ll receive a link to set your username
           and password. It expires in 15 minutes.
         </p>
-        <a className="blue" href="/login?request=1">
+        {invite && (
+          <p>
+            If the link doesn’t arrive, confirm the address with the person who
+            invited you. The checkout passcode alone can’t create a Studio
+            account.
+          </p>
+        )}
+        <a className="blue" href={requestUrl}>
           Try another email
         </a>
       </>
@@ -120,6 +132,7 @@ export function PasswordForm({
                   : {
                       mode,
                       email: values.get("email"),
+                      ...(!setup && invite ? { tool: "dan" } : {}),
                       ...(setup
                         ? {
                             username,
@@ -131,7 +144,7 @@ export function PasswordForm({
               ),
             });
             if (result.status === 204 && login) {
-              window.location.replace(admin ? "/ops" : "/overview");
+              window.location.replace(destination);
               return;
             }
             if (result.status === 204 && setup) {
@@ -139,7 +152,7 @@ export function PasswordForm({
               setIdentifier(username);
               show(false);
               setSaved(true);
-              window.history.replaceState(null, "", "/login");
+              window.history.replaceState(null, "", signInUrl);
             } else if (result.status === 202) setSent(true);
             else
               setError(
@@ -170,6 +183,8 @@ export function PasswordForm({
             Username or email
             <input
               name="identifier"
+              autoCorrect="off"
+              enterKeyHint="next"
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
@@ -196,6 +211,8 @@ export function PasswordForm({
             <input
               id="username"
               name="username"
+              autoCorrect="off"
+              enterKeyHint="next"
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
@@ -261,7 +278,7 @@ export function PasswordForm({
             {error}
             {setup && (
               <div>
-                <Link className="blue" href="/login?request=1">
+                <Link className="blue" href={requestUrl}>
                   Start again →
                 </Link>
               </div>
@@ -280,12 +297,12 @@ export function PasswordForm({
         </button>
       </form>
       {setup && (
-        <Link className="blue" href="/login">
+        <Link className="blue" href={signInUrl}>
           ← Back to sign in
         </Link>
       )}
       {login && (
-        <Link className="blue" href="/login?request=1">
+        <Link className="blue" href={requestUrl}>
           First time here or forgot your password?
         </Link>
       )}

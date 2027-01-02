@@ -28,6 +28,9 @@ const limits = {
   waitlist: [5, 900],
   waitlistTotal: [120, 60],
   checkout: [120, 60],
+  privatePaymentCheck: [12, 300],
+  privateCheckout: [5, 900],
+  privateCheckoutTotal: [25, 900],
 } as const;
 export async function reserve(kind: keyof typeof limits, identity: string) {
   const secret = process.env.AUTH_SECRET;

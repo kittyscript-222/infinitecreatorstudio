@@ -7,7 +7,13 @@ import { reportFailure } from "@/lib/failures";
 import { workspacePage } from "@/lib/site-metadata";
 import { cookies } from "next/headers";
 import { affiliate } from "@/lib/commerce/partners";
-import { billing, plans, purchasePlan } from "@/lib/commerce/plans";
+import {
+  activePass,
+  reservedInvitation,
+  billing,
+  plans,
+  purchasePlan,
+} from "@/lib/commerce/plans";
 import { stripe } from "@/lib/commerce/payments";
 import { redirect } from "next/navigation";
 import { context } from "@/lib/context";
@@ -26,6 +32,8 @@ export default async function Page({
   const id = s.id,
     info = await billing(s.userId, id),
     enabled = !!(stripe() && process.env.STRIPE_WEBHOOK_SECRET);
+  const pass = activePass(info);
+  const reserved = reservedInvitation(info);
   async function buy(form: FormData) {
     "use server";
     return track("action.billing.buy", async () => {
@@ -64,12 +72,33 @@ export default async function Page({
         <div className="row">
           <h2>
             Plan ·{" "}
-            {elitePlan(info?.plan ?? null)?.label ||
-              info?.plan ||
-              "Free templates"}
+            {info?.plan === "STUDIO_PASS"
+              ? pass
+                ? "Studio pass"
+                : "Studio pass ended"
+              : elitePlan(info?.plan ?? null)?.label ||
+                info?.plan ||
+                "Free templates"}
           </h2>
           <span>{info?.status}</span>
         </div>
+        {info?.plan === "STUDIO_PASS" &&
+          info.status === "paid" &&
+          info.valid_until && (
+            <p>
+              Studio access {pass ? "ends" : "ended"} on{" "}
+              {new Date(info.valid_until)
+                .toISOString()
+                .slice(0, 16)
+                .replace("T", " ")}{" "}
+              UTC. No automatic renewal.
+            </p>
+          )}
+        {reserved && s.role === "owner" && (
+          <Link href="/checkout/dan?checkout=returned" className="blue">
+            Check invitation payment
+          </Link>
+        )}
         {!enabled && (
           <p>
             Stripe checkout is off. You can still create and export templates.
@@ -83,40 +112,44 @@ export default async function Page({
         )}
         {s.role === "owner" && enabled && (
           <form action={buy} className="fields">
-            {info?.customer && (
+            {info?.customer && !pass && !reserved && (
               <button name="key" value="manage" disabled={!enabled}>
                 Manage subscription
               </button>
             )}
-            {plans().map((p) => (
-              <div className="row" key={p.key}>
-                <strong>{p.name}</strong>
-                <span>
-                  {p.configured
-                    ? p.credits +
-                      " credits" +
-                      (p.pack ? "" : " per billing period")
-                    : "Unavailable"}
-                </span>
-                <button
-                  disabled={
-                    !enabled ||
-                    !p.configured ||
-                    (!p.pack &&
-                      !!info?.subscription &&
-                      !["canceled", "incomplete_expired"].includes(info.status))
-                  }
-                  name="key"
-                  value={p.key}
-                >
-                  {p.pack
-                    ? "Top up"
-                    : info?.subscription
-                      ? "Choose plan"
-                      : "Start 7-day trial"}
-                </button>
-              </div>
-            ))}
+            {plans()
+              .filter((p) => p.pack || (!pass && !reserved))
+              .map((p) => (
+                <div className="row" key={p.key}>
+                  <strong>{p.name}</strong>
+                  <span>
+                    {p.configured
+                      ? p.credits +
+                        " credits" +
+                        (p.pack ? "" : " per billing period")
+                      : "Unavailable"}
+                  </span>
+                  <button
+                    disabled={
+                      !enabled ||
+                      !p.configured ||
+                      (!p.pack &&
+                        !!info?.subscription &&
+                        !["canceled", "incomplete_expired"].includes(
+                          info.status,
+                        ))
+                    }
+                    name="key"
+                    value={p.key}
+                  >
+                    {p.pack
+                      ? "Top up"
+                      : info?.subscription
+                        ? "Choose plan"
+                        : "Start 7-day trial"}
+                  </button>
+                </div>
+              ))}
           </form>
         )}
       </section>

@@ -32,6 +32,8 @@ export const operations = [
   "action.automations.listen",
   "api.publish.voice.GET",
   "action.billing.buy",
+  "action.billing.privateCheckout",
+  "action.billing.checkPayment",
   "action.billing.applyPartner",
   "action.content.id.act",
   "action.content.id.release.submit",

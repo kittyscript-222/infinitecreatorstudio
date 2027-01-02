@@ -21,7 +21,11 @@ const payload = z.discriminatedUnion("mode", [
     identifier: z.union([email, username]),
     password: z.string().min(1).max(256),
   }),
-  z.object({ mode: z.literal("request"), email }),
+  z.object({
+    mode: z.literal("request"),
+    email,
+    tool: z.literal("dan").optional(),
+  }),
   z.object({
     mode: z.literal("setup"),
     email,
@@ -86,7 +90,12 @@ export async function POST(req: NextRequest) {
       if (data.mode === "request") {
         if (!options.email) return reply(403);
         if (await mayLogin(data.email, admin, true))
-          await sendPasswordLink(origin, data.email, options.local);
+          await sendPasswordLink(
+            origin,
+            data.email,
+            options.local,
+            !admin && data.tool === "dan",
+          );
         // Don't disclose invitation status, suspension or admin privileges.
         return reply(202);
       }

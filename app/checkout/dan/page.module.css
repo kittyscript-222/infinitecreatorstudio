@@ -1,0 +1,53 @@
+.card {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.card p,
+.card h1 {
+  margin: 0;
+}
+.card svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.4rem;
+}
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  background: #eff3ff;
+  color: #17328a;
+  padding: 1rem;
+  border-radius: 14px;
+}
+.amount span {
+  display: block;
+  font-weight: 600;
+}
+.amount div {
+  font-size: 0.94rem;
+}
+.card .terms {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+@media (max-width: 380px) {
+  .amount {
+    gap: 0.5rem;
+  }
+  .amount div {
+    font-size: 0.875rem;
+  }
+}
+.amount strong {
+  font-size: 3rem;
+  letter-spacing: -0.07em;
+  line-height: 1;
+}
+.card form button,
+.card a {
+  min-height: 48px;
+  justify-content: center;
+}

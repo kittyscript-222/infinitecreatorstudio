@@ -11,6 +11,7 @@ export default async function Login({
   searchParams,
 }: {
   searchParams: Promise<{
+    tool?: string;
     request?: string;
     setup?: string;
     error?: string;
@@ -23,6 +24,14 @@ export default async function Login({
   const setup = query.setup === "1";
   const request = !setup && query.request === "1";
   const admin = (await headers()).get("host") === process.env.ADMIN_HOST;
+  const tool = query.tool;
+  const destination = admin
+    ? "/ops"
+    : tool === "dan"
+      ? "/checkout/dan"
+      : "/overview";
+  const invite = destination === "/checkout/dan";
+  const back = invite ? "/login?tool=dan" : "/login";
   const googleSetup = !options.email && options.google;
   const mode = setup ? "setup" : request ? "request" : "login";
   return (
@@ -34,8 +43,18 @@ export default async function Login({
         </div>
         <div className="panel">
           <div className="eyebrow blue">
-            {admin ? "Owner portal" : "Creator workspace"}
+            {admin
+              ? "Owner portal"
+              : invite
+                ? "Private Studio invitation"
+                : "Creator workspace"}
           </div>
+          {invite && mode === "login" && (
+            <p>
+              Use the email invited to Studio. After sign-in, you’ll return to
+              your $1 one-month pass.
+            </p>
+          )}
           {query.error && (
             <p role="alert">
               We couldn’t complete sign-in. Check your account and try again.
@@ -44,7 +63,10 @@ export default async function Login({
           {(query.sent || query.confirm) && (
             <p>
               Sign-in now uses a password.{" "}
-              <Link className="blue" href="/login?request=1">
+              <Link
+                className="blue"
+                href={invite ? "/login?request=1&tool=dan" : "/login?request=1"}
+              >
                 Set yours here
               </Link>
               .
@@ -55,6 +77,7 @@ export default async function Login({
               key={mode}
               mode={mode}
               admin={admin}
+              destination={destination}
               googleSetup={googleSetup}
             />
           ) : (
@@ -74,10 +97,10 @@ export default async function Login({
                 return track("action.login.google", async () => {
                   await signIn("google", {
                     redirectTo: request
-                      ? "/login?setup=1"
-                      : admin
-                        ? "/ops"
-                        : "/overview",
+                      ? invite
+                        ? "/login?setup=1&tool=dan"
+                        : "/login?setup=1"
+                      : destination,
                   });
                 });
               }}
@@ -86,16 +109,22 @@ export default async function Login({
             </form>
           )}
           {request || (setup && !googleSetup && !options.email) ? (
-            <Link className="blue" href="/login">
+            <Link className="blue" href={back}>
               ← Back to sign in
             </Link>
           ) : (
             !admin &&
             mode === "login" && (
               <>
-                <a className="blue" href="/editor">
-                  Use the free editor without signing in →
-                </a>
+                {invite ? (
+                  <Link className="blue" href="/checkout/dan">
+                    ← Back to your invitation
+                  </Link>
+                ) : (
+                  <Link className="blue" href="/#waitlist">
+                    Need a Studio account? Join the waitlist →
+                  </Link>
+                )}
                 <p>
                   <Link href="/terms">Terms</Link> ·{" "}
                   <Link href="/privacy">Privacy</Link> ·{" "}

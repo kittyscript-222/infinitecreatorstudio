@@ -37,6 +37,7 @@ export function monthlyLabel(key: keyof typeof monthlyPlans) {
 
 export function tierFor(key: string | null) {
   switch (key) {
+    case "STUDIO_PASS":
     case "STUDIO_MONTH":
     case "STUDIO_YEAR":
       return monthlyPlans.STUDIO_MONTH;

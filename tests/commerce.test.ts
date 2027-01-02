@@ -1005,21 +1005,27 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
     },
   );
   await t.test(
-    "zero-dollar trials do not grant paid allocations, renewals grant exactly once",
+    "zero-dollar trials and failed payments grant nothing, recovered renewals credit once",
     async () => {
-      const payment = (objectId: string, amount: number, api = subApi) =>
+      const payment = (
+        objectId: string,
+        amount: number,
+        api = subApi,
+        created = 1,
+        failed = false,
+      ) =>
         billingEvent(
           {
-            type: "invoice.paid",
-            created: 1,
+            type: failed ? "invoice.payment_failed" : "invoice.paid",
+            created,
             id: randomUUID(),
             data: {
               object: {
                 object: "invoice",
                 customer: "cus_test",
                 id: objectId,
-                status: "paid",
-                amount_paid: amount,
+                status: failed ? "open" : "paid",
+                amount_paid: failed ? 0 : amount,
                 currency: "usd",
                 billing_reason: amount
                   ? "subscription_cycle"
@@ -1046,15 +1052,38 @@ test("isolated storefront, confirmed signup, Stripe settlement, single-use deliv
       } as unknown as Stripe;
       await payment("in_wrong", 9900, wrong);
       assert.equal((await ledger.ledger()).balance, 50);
-      await Promise.all([payment("in_month", 9900), payment("in_month", 9900)]);
+      sub.status = "past_due";
+      await payment("in_month", 9900, subApi, 2, true);
+      assert.equal((await ledger.ledger()).balance, 50);
+      assert.ok("error" in (await ledger.reserve(randomUUID(), "reply", true)));
+      sub.status = "active";
+      await Promise.all([
+        payment("in_month", 9900, subApi, 3),
+        payment("in_month", 9900, subApi, 3),
+      ]);
+      // Late failure delivery must not undo the recovered renewal.
+      sub.status = "past_due";
+      await payment("in_month", 9900, subApi, 2, true);
+      sub.status = "active";
       assert.equal((await ledger.ledger()).balance, 350);
     },
   );
   const key2 = randomUUID();
   assert.ok((await ledger.reserve(key2, "reply", true)).ready);
-  await ledger.finish(key2);
+  assert.equal((await ledger.ledger()).balance, 349);
+  await Promise.all([ledger.finish(key2), ledger.finish(key2)]);
+  assert.equal((await ledger.ledger()).balance, 350);
+  const completed = randomUUID();
+  assert.ok((await ledger.reserve(completed, "reply", true)).ready);
+  assert.equal(await ledger.finishReply(completed, completed), true);
+  assert.equal(await ledger.finishReply(completed, completed), false);
+  assert.equal(
+    (await ledger.reserve(completed, "reply", true)).result,
+    completed,
+  );
+  assert.equal((await ledger.ledger()).balance, 349);
   sub.status = "canceled";
-  await updated(2);
+  await updated(4);
   assert.ok("error" in (await ledger.reserve(randomUUID(), "reply", true)));
   await t.test(
     "verified invoices earn 20% once per sale, even across simultaneous settlement attempts",

@@ -143,3 +143,27 @@ export async function confirmPass(tx: Tx, workspace: string, intent: string) {
     sql`insert into stripe_events (event,workspace_id) values (${payment + intent},${workspace})`,
   );
 }
+
+// Used only by the verified claim transaction. The global unique slot is
+// inserted again for the recipient before this transaction commits.
+export async function releaseGuestInvoice(
+  tx: Tx,
+  workspace: string,
+  customer: string,
+  invoice: string,
+) {
+  const state = await lockBilling(tx, workspace, customer);
+  if (
+    !state ||
+    state.intro_payment ||
+    state.intro_subscription ||
+    state.intro_session !== invoice ||
+    !invoice.startsWith("in_")
+  )
+    return false;
+  const result = await tx.execute(
+    sql`delete from stripe_events where workspace_id=${workspace} and event in (${slot},${session + invoice})`,
+  );
+  if (result.rowCount !== 2) throw Error("Incomplete invoice binding");
+  return true;
+}

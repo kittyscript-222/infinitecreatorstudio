@@ -31,7 +31,7 @@ import type Stripe from "stripe";
 import { sql } from "drizzle-orm";
 import { stripe } from "./payments";
 import { resolve } from "./store";
-import { scopedDb } from "../db/scoped";
+import { scopedDb, type Tx } from "../db/scoped";
 // Checkout and the operator's catalog preflight must agree on product state,
 // mode and allowances. An expanded product avoids a second Stripe request.
 export function matchesProduct(
@@ -320,23 +320,33 @@ async function recordPass(
       sql`insert into stripe_events(event,workspace_id) values(${key},${id}) on conflict do nothing`,
     );
     if (!recorded.rowCount) return;
-    const applied = await tx.execute(sql`update accounts_billing
+    await grantPass(tx, id, customer, intent, created, amount);
+  });
+}
+export async function grantPass(
+  tx: Tx,
+  id: string,
+  customer: string,
+  intent: string,
+  created: number,
+  amount: number,
+) {
+  const applied = await tx.execute(sql`update accounts_billing
         set subscription=null,plan=${passPlan},status='paid',checkout_until=null,
         valid_until=((to_timestamp(${created}) at time zone 'UTC') + interval '1 month') at time zone 'UTC',
         updated=greatest(updated,${created})
         where workspace_id=${id} and customer=${customer}
         and (subscription is null or status in ('canceled','incomplete_expired'))`);
-    if (!applied.rowCount) throw Error("Private pass billing conflict");
-    await confirmPass(tx, id, intent);
-    const [sale] = (
-      await tx.execute<{ id: string }>(
-        sql`insert into sales(workspace_id,object_id,kind,amount,currency)
+  if (!applied.rowCount) throw Error("Private pass billing conflict");
+  await confirmPass(tx, id, intent);
+  const [sale] = (
+    await tx.execute<{ id: string }>(
+      sql`insert into sales(workspace_id,object_id,kind,amount,currency)
         values(${id},${intent},${passPlan},${amount},'usd') returning id`,
-      )
-    ).rows;
-    await tx.execute(sql`insert into credit_events(workspace_id,job,kind,amount)
+    )
+  ).rows;
+  await tx.execute(sql`insert into credit_events(workspace_id,job,kind,amount)
         values(${id},${sale.id},'Studio one-month pass',${monthlyPlans.STUDIO_MONTH.credits})`);
-  });
 }
 
 // A signed-in owner can recover a missed webhook, using only the session
@@ -482,6 +492,13 @@ export async function billingEvent(event: Stripe.Event, api = stripe()) {
         ),
       )
     ).rowCount
+  )
+    return;
+  // Bearer-link invoices only grant access after a verified owner claims
+  // them. Never apply the regular subscription or credit pack paths here.
+  if (
+    obj.object === "invoice" &&
+    obj.metadata?.offer === "studio_private_invoice_v1"
   )
     return;
   // Managed Payments may finish after checkout.session.completed. The

@@ -113,8 +113,10 @@ If a worker stops during its fourth attempt, the next worker marks the job faile
 
 ## One-month private Studio pass
 
-The private checkout accepts an invited email and the invitation passcode before sign-in. It charges $1 USD once plus any applicable tax. Keep the passcode server-side and check the recipient’s email is on the Studio invitation list before sharing the link. Leave email setup enabled for first-time customers.
+Send Dan the complete private link. The fragment is a high-entropy bearer token. Keep only its SHA-256 digest in DAN_PAYMENT_LINK_HASH. Never log or commit the link. Rotate the digest if the link is shared by mistake. A bare page URL cannot open the invoice.
 
-A first-time guest gets an unverified workspace linked to that email. The customer can resume the same unpaid session. A Stripe confirmation grants one month and one credit allowance. The return link never confirms a payment or signs anyone in. After payment, the guest can set a password through their email and sign in to the same workspace. Customers with existing billing should sign in to use their own account.
+Payment uses a dedicated Stripe customer without an email, a single $1 USD invoice and card payments on Stripe's hosted invoice page. Auto-advance is disabled. Stripe must allow customer creation, invoice and invoice item creation, invoice retrieval and finalization, and PaymentIntent and charge reads. Do not send the invoice by email or enable automatic collection.
 
-If payment is uncertain, check the existing payment from the signed-in invitation page before retrying. Never use the production pass for tests. The private checkout test uses a disposable local database and simulated Stripe events.
+After paying, reopen the private link and choose Check payment status. The recipient can then sign in with their invited address, choose an unbilled Studio workspace they own, and activate the pass. One calendar month runs from Stripe's payment timestamp. Signed refunds still revoke the pass. The internal ledger identity has no valid email or credentials. It holds the reservation until activation. Keep invitation records when pruning events.
+
+Use only the disposable local database and Stripe test mode for rehearsals.

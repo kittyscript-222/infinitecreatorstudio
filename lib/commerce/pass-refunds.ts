@@ -56,7 +56,11 @@ export async function reconcilePassRefund(api: Stripe, charge: Stripe.Charge) {
   if (!binding?.intro_session) return;
   // If Stripe delivered the refund first, verify the pending reservation
   // directly before allowing a refund to consume it.
-  if (!binding.intro_payment) {
+  // Guest invoices have a dedicated customer and no Checkout session.
+  // Serialize full refunds with the transfer to the verified workspace.
+  const heldInvoice =
+    !binding.intro_payment && binding.intro_session.startsWith("in_");
+  if (!binding.intro_payment && !heldInvoice) {
     const session = await api.checkout.sessions.retrieve(binding.intro_session);
     if (
       session.id !== binding.intro_session ||
@@ -84,6 +88,14 @@ export async function reconcilePassRefund(api: Stripe, charge: Stripe.Charge) {
       sql`select 1 from brand_profiles where workspace_id=${id} for update`,
     );
     const state = await lockBilling(tx, id, customer);
+    if (heldInvoice) {
+      if (!state || state.intro_session !== binding.intro_session)
+        throw Error("Retry after pass transfer");
+      await tx.execute(
+        sql`insert into stripe_events(event,workspace_id) values (${marker},${id}) on conflict do nothing`,
+      );
+      return;
+    }
     if (
       !state ||
       state.intro_subscription ||

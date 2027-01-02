@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import test from "node:test";
 import pg from "pg";
 import Stripe from "stripe";
@@ -24,7 +24,8 @@ import {
 import { setupUrl } from "../lib/auth/email";
 import { receive } from "../lib/commerce/payments";
 import { introInvoiceMatches, passMatches } from "../lib/commerce/studio-intro";
-import { provision, pool } from "../lib/db/scoped";
+import { invoicePayment } from "../lib/commerce/invoice-pass";
+import { digest, provision, pool } from "../lib/db/scoped";
 import { workspaceLimits } from "../lib/db/tier";
 import { content } from "../lib/db/content";
 
@@ -656,7 +657,7 @@ test("Dan’s single-use $1 payment grants one calendar month of Studio without 
             assert.equal(params.email, email);
             customer = {
               ...params,
-              id: "cus_" + params.metadata!.workspace_id,
+              id: "cus_" + (params.metadata as Stripe.Metadata).workspace_id,
             } as unknown as Stripe.Customer;
             return customer;
           },
@@ -729,6 +730,193 @@ test("Dan’s single-use $1 payment grants one calendar month of Studio without 
       assert.ok(await passwordSession(host, email, password));
       assert.equal(activePass(await state()), true);
       assert.equal(await content(record.id, wid).balance(), 300);
+    },
+  );
+
+  await t.test(
+    "One private invoice, no payment credentials, then a verified, single-use claim",
+    async () => {
+      await releaseFixture();
+      const token = randomBytes(32).toString("hex");
+      process.env.DAN_PAYMENT_LINK_HASH = digest(token);
+      const verified = await make();
+      const owner = { user: verified.person.id, workspace: verified.id };
+      const url = "https://invoice.stripe.com/i/test";
+      let drafts = 0;
+      const customer = "cus_" + randomUUID();
+      const intent = "pi_" + randomUUID();
+      const charge = {
+        id: "ch_" + randomUUID(),
+        payment_intent: intent,
+        livemode: false,
+        paid: true,
+        captured: true,
+        customer,
+        currency: "usd",
+        amount: 100,
+        amount_refunded: 0,
+        refunded: false,
+      };
+      const bill = {
+        id: "in_" + randomUUID(),
+        object: "invoice",
+        customer,
+        created: now - 1,
+        metadata: {},
+        status: "draft",
+        amount_due: 100,
+        total: 100,
+        subtotal: 100,
+        amount_paid: 0,
+        amount_remaining: 100,
+        currency: "usd",
+        livemode: false,
+        auto_advance: false,
+        lines: { has_more: false, data: [] as { amount: number }[] },
+        hosted_invoice_url: url,
+        status_transitions: { paid_at: now },
+        payments: {
+          data: [
+            {
+              status: "paid",
+              amount_paid: 100,
+              payment: { payment_intent: intent },
+            },
+          ],
+        },
+      };
+      const provider = {
+        ...api,
+        customers: {
+          create: async (params: Stripe.CustomerCreateParams) => {
+            assert.equal(params.email, undefined);
+            assert.equal(params.payment_method, undefined);
+            return { ...params, id: customer, livemode: false };
+          },
+        },
+        invoices: {
+          create: async (params: Stripe.InvoiceCreateParams) => {
+            assert.equal(params.auto_advance, false);
+            assert.equal(params.customer, customer);
+            assert.deepEqual(params.payment_settings?.payment_method_types, [
+              "card",
+            ]);
+            assert.equal(JSON.stringify(params).includes(token), false);
+            drafts++;
+            bill.metadata = params.metadata!;
+            return bill;
+          },
+          retrieve: async () => bill,
+          finalizeInvoice: async (
+            id: string,
+            params: { auto_advance: boolean },
+          ) => {
+            assert.equal(id, bill.id);
+            assert.equal(params.auto_advance, false);
+            bill.status = "open";
+            return bill;
+          },
+        },
+        invoiceItems: {
+          create: async (params: Stripe.InvoiceItemCreateParams) => {
+            assert.equal(params.amount, 100);
+            assert.equal(params.currency, "usd");
+            bill.lines.data.push({ amount: 100 });
+          },
+        },
+        paymentIntents: {
+          retrieve: async () => ({
+            id: intent,
+            customer,
+            latest_charge: charge,
+            amount_received: 100,
+            livemode: false,
+            status: "succeeded",
+            currency: "usd",
+          }),
+        },
+      } as unknown as Stripe;
+      const pay = () => invoicePayment(token, undefined, provider);
+      assert.deepEqual(
+        await invoicePayment("f".repeat(64), undefined, provider),
+        { error: "link" },
+      );
+      assert.deepEqual(
+        await invoicePayment(token, undefined, provider, false),
+        { error: "pending" },
+      );
+      assert.equal(drafts, 0);
+      try {
+        assert.deepEqual(await pay(), { url });
+      } finally {
+        const result = await root.query(
+          "select id from users where email='ledger:studio_private_invoice_v1'",
+        );
+        if (result.rows[0]) ids.push(result.rows[0].id);
+      }
+      assert.deepEqual(await pay(), { url });
+      assert.equal(drafts, 1);
+      assert.deepEqual(await invoicePayment(token, owner, provider), {
+        error: "pending",
+      });
+      bill.status = "paid";
+      bill.amount_paid = 100;
+      bill.amount_remaining = 0;
+      assert.equal(await send(asEvent("invoice.paid", bill)), 200);
+      assert.equal(
+        activePass(await billing(owner.user, owner.workspace)),
+        false,
+      );
+      assert.deepEqual(await pay(), { error: "paid" });
+      charge.refunded = true;
+      assert.deepEqual(await invoicePayment(token, owner, provider), {
+        error: "refunded",
+      });
+      charge.refunded = false;
+      assert.deepEqual(
+        await invoicePayment(
+          token,
+          { user: unverified.person.id, workspace: unverified.id },
+          provider,
+        ),
+        { error: "owner" },
+      );
+      const claims = await Promise.all([
+        invoicePayment(token, owner, provider),
+        invoicePayment(token, owner, provider),
+      ]);
+      assert.equal(claims.filter((x) => "active" in x).length, 1);
+      assert.deepEqual(await pay(), { error: "claimed" });
+      assert.equal(
+        activePass(await billing(owner.user, owner.workspace)),
+        true,
+      );
+      const credits = content(owner.user, owner.workspace);
+      assert.equal(await credits.balance(), 300);
+      returns = [
+        {
+          charge: charge.id,
+          payment_intent: intent,
+          currency: "usd",
+          status: "succeeded",
+          amount: 100,
+        },
+      ];
+      assert.equal(
+        await send(
+          asEvent("charge.refunded", {
+            ...charge,
+            amount_refunded: 100,
+            refunded: true,
+          }),
+        ),
+        200,
+      );
+      assert.equal(
+        activePass(await billing(owner.user, owner.workspace)),
+        false,
+      );
+      assert.equal(await credits.balance(), 0);
     },
   );
 });

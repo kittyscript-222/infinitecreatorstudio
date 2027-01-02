@@ -205,7 +205,7 @@ export default async function Director({
           })
       : undefined,
   ]);
-  const [results, sales, goalActivity] = await Promise.all([
+  const [goalActivity, results, sales] = await Promise.all([
     frequency.value?.daily || frequency.value?.weekly
       ? planning(s.userId, s.id).postingActivity(now, account)
       : null,

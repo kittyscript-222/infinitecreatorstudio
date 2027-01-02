@@ -5,6 +5,7 @@ import pg from "pg";
 import Stripe from "stripe";
 import { localBenchmark } from "../scripts/local-benchmark";
 import {
+  guestCheckout,
   privateCheckout,
   privateCheckoutEnabled,
 } from "../lib/commerce/private-checkout";
@@ -15,6 +16,11 @@ import {
   activePass,
   recoverPass,
 } from "../lib/commerce/plans";
+import {
+  issuePasswordLink,
+  setPassword,
+  passwordSession,
+} from "../lib/auth/password";
 import { setupUrl } from "../lib/auth/email";
 import { receive } from "../lib/commerce/payments";
 import { introInvoiceMatches, passMatches } from "../lib/commerce/studio-intro";
@@ -401,7 +407,7 @@ test("Dan’s single-use $1 payment grants one calendar month of Studio without 
       type,
       data: { object: obj },
     }) as unknown as Stripe.Event;
-  const fixture = async () => {
+  const releaseFixture = async () => {
     // Each subtest owns the entire local, single-use invitation.
     await root.query(
       "delete from stripe_events where workspace_id=any($1::uuid[]) and event like 'invitation:%'",
@@ -416,6 +422,9 @@ test("Dan’s single-use $1 payment grants one calendar month of Studio without 
           : [],
       ],
     );
+  };
+  const fixture = async () => {
+    await releaseFixture();
     const owner = await make();
     assert.ok("url" in (await buy(owner)));
     const wid = owner.id,
@@ -623,6 +632,103 @@ test("Dan’s single-use $1 payment grants one calendar month of Studio without 
         new Date((await state()).valid_until!).getTime(),
         expected.getTime(),
       );
+    },
+  );
+
+  await t.test(
+    "Guests pay without a login, then verify the invited address to access the paid workspace",
+    async () => {
+      await releaseFixture();
+      const email = randomUUID() + "@example.test";
+      Object.assign(process.env, {
+        STUDIO_ACCESS: "invite",
+        STUDIO_INVITE_EMAILS: email + "," + a.person.email,
+        EMAIL_FROM: "test@example.test",
+        RESEND_API_KEY: "mock",
+        EMAIL_DOMAIN_VERIFIED: "true",
+        AUTH_SECRET: randomUUID(),
+      });
+      let customer: Stripe.Customer | undefined;
+      const guestApi = {
+        ...api,
+        customers: {
+          create: async (params: Stripe.CustomerCreateParams) => {
+            assert.equal(params.email, email);
+            customer = {
+              ...params,
+              id: "cus_" + params.metadata!.workspace_id,
+            } as unknown as Stripe.Customer;
+            return customer;
+          },
+          retrieve: async (id: string) =>
+            customer?.id === id ? customer : { id, metadata: {} },
+        },
+      } as unknown as Stripe;
+      const buyGuest = (address = email, pass: string = code) =>
+        guestCheckout(address, pass, guestApi);
+      const lookup = async () =>
+        (
+          await root.query(
+            "select id,email_verified from users where email=$1",
+            [email],
+          )
+        ).rows;
+      assert.deepEqual(await buyGuest(email, "bad"), { error: "denied" });
+      assert.deepEqual(await buyGuest("outsider@example.test"), {
+        error: "invite",
+      });
+      assert.deepEqual(await lookup(), []);
+      assert.equal(customer, undefined);
+      const first = await buyGuest("  " + email.toUpperCase() + " ");
+      assert.ok("url" in first);
+      const [record] = await lookup();
+      ids.push(record.id);
+      assert.equal(record.email_verified, null);
+      const wid = customer!.metadata.workspace_id;
+      const state = () => billing(record.id, wid);
+      const session = sessions.get((await state()).intro_session!)!;
+      assert.equal(first.url, session.url);
+      assert.equal(session.customer, customer!.id);
+      assert.deepEqual(await buyGuest(), first);
+      assert.equal((await lookup()).length, 1);
+      assert.equal(activePass(await state()), false);
+      assert.equal(
+        (
+          await root.query("select 1 from sessions where user_id=$1", [
+            record.id,
+          ])
+        ).rowCount,
+        0,
+      );
+      const obj = {
+        ...session,
+        payment_intent: "pi_" + wid,
+        payment_status: "paid",
+        status: "complete",
+        invoice: "in_" + wid,
+        url: null,
+      };
+      const event = asEvent("checkout.session.completed", obj);
+      assert.equal(await send(event, false), 400);
+      assert.equal(activePass(await state()), false);
+      assert.equal(await send(event), 200);
+      assert.equal(await send(event), 200);
+      assert.equal(activePass(await state()), true);
+      assert.equal((await lookup())[0].email_verified, null);
+      assert.equal(await content(record.id, wid).balance(), 300);
+      assert.deepEqual(await buyGuest(), { error: "claimed" });
+      const host = "studio.example.test",
+        username = "dan" + randomUUID().slice(0, 8),
+        password = randomUUID();
+      assert.equal(
+        await setPassword(host, email, username, password, { token: code }),
+        false,
+      );
+      const token = await issuePasswordLink(host, email);
+      assert.ok(await setPassword(host, email, username, password, { token }));
+      assert.ok(await passwordSession(host, email, password));
+      assert.equal(activePass(await state()), true);
+      assert.equal(await content(record.id, wid).balance(), 300);
     },
   );
 });

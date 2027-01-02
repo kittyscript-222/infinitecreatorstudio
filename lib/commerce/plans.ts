@@ -146,11 +146,18 @@ export async function billingCustomer(
   id: string,
   api: Stripe,
   customer: string | null,
+  guestEmail?: string,
 ) {
   const { run } = scopedDb(user, id);
   if (!customer) {
     const c = await api.customers.create(
-      { metadata: { workspace_id: id } },
+      {
+        ...(guestEmail ? { email: guestEmail } : {}),
+        metadata: {
+          workspace_id: id,
+          ...(guestEmail ? { guest_pass: passOffer } : {}),
+        },
+      },
       { idempotencyKey: "customer-" + id },
     );
     customer = c.id;

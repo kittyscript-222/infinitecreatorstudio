@@ -11,6 +11,7 @@ import {
   recoverPass,
 } from "@/lib/commerce/plans";
 import {
+  guestCheckout,
   privateCheckout,
   privateCheckoutEnabled,
 } from "@/lib/commerce/private-checkout";
@@ -23,6 +24,8 @@ import Submit from "./submit";
 
 export const metadata = workspacePage("Private invitation");
 const messages = {
+  invite:
+    "Check that you entered the email invited to Studio. If you already have billing set up, sign in to continue.",
   offline: "Checkout is unavailable right now. Please try again later.",
   owner: "Sign in with your verified workspace owner account.",
   limit: "Too many attempts. Please wait 15 minutes before trying again.",
@@ -80,18 +83,17 @@ export default async function Invitation({
   async function checkout(form: FormData) {
     "use server";
     return track("action.billing.privateCheckout", async () => {
-      const latest = await requireWorkspace();
-      if (
-        !id ||
-        id !== latest.workspace.id ||
-        latest.workspace.role !== "owner"
-      )
-        redirect("/checkout/dan?error=owner");
-      const result = await privateCheckout(
-        latest.user.id,
-        id,
-        form.get("passcode"),
-      ).catch((issue: unknown) => {
+      if (!id && (await auth())?.user?.id) redirect("/checkout/dan");
+      const start = async () => {
+        if (!id) {
+          return guestCheckout(form.get("email"), form.get("passcode"));
+        }
+        const latest = await requireWorkspace();
+        if (id !== latest.workspace.id || latest.workspace.role !== "owner")
+          return { error: "owner" } as const;
+        return privateCheckout(latest.user.id, id, form.get("passcode"));
+      };
+      const result = await start().catch((issue: unknown) => {
         reportFailure("billing.session", issue);
         return { error: "offline" } as const;
       });
@@ -111,26 +113,26 @@ export default async function Invitation({
             <LockKeyhole size={15} aria-hidden />
             Private invitation
           </div>
-          {!workspace ? (
+          {!workspace &&
+          (query.checkout === "returned" || query.error === "pending") ? (
             <>
-              <h1>Welcome, Dan.</h1>
-              <p>
-                Pay $1 USD once for one month of Studio, plus applicable tax.
-                Access ends automatically. No subscription or renewal. Sign in
-                to enter your passcode.
+              <h1>Check your Studio pass</h1>
+              <p role="status">
+                Stripe confirms your payment separately. If you’ve paid, you
+                don’t need to pay again.
               </p>
-              <Link className="button" href="/login?tool=dan">
-                Sign in to continue <ArrowUpRight size={18} />
+              <p>
+                Use the same email you entered at checkout to access your month
+                of Studio.
+              </p>
+              <Link className="button" href="/login?request=1&tool=dan">
+                Set up my account <ArrowUpRight size={18} />
               </Link>
-              <p>
-                First time here?{" "}
-                <Link className="blue" href="/login?request=1&tool=dan">
-                  Set up your Studio account
-                </Link>{" "}
-                with your invited email. You’ll return here after sign-in.
-              </p>
+              <Link className="blue" href="/login?tool=dan">
+                Already have an account? Sign in
+              </Link>
             </>
-          ) : workspace.role !== "owner" ? (
+          ) : workspace && workspace.role !== "owner" ? (
             <>
               <h1>Choose your studio</h1>
               <p>This invitation is for a workspace you own.</p>
@@ -166,7 +168,7 @@ export default async function Invitation({
               <h1>Welcome to Studio, Dan.</h1>
               <p role="status">
                 <CircleCheck size={18} /> Your Studio pass is active for{" "}
-                <strong>{workspace.name}</strong>.
+                <strong>{workspace?.name}</strong>.
               </p>
               <p>
                 Access ends on{" "}
@@ -200,9 +202,15 @@ export default async function Invitation({
           ) : (
             <>
               <h1>One month of Studio</h1>
-              <p>
-                For Dan · <strong>{workspace.name}</strong>
-              </p>
+              {workspace ? (
+                <p>
+                  For Dan · <strong>{workspace.name}</strong>
+                </p>
+              ) : (
+                <p>
+                  Hi Dan, you can pay now and set up your account afterward.
+                </p>
+              )}
               <div className={styles.amount}>
                 <strong>$1</strong>
                 <div>
@@ -218,6 +226,23 @@ export default async function Invitation({
                 <p role="status">{messages.offline}</p>
               ) : (
                 <form action={checkout}>
+                  {!workspace && (
+                    <label>
+                      Invited email
+                      <input
+                        type="email"
+                        name="email"
+                        required
+                        maxLength={254}
+                        autoComplete="email"
+                        autoCapitalize="none"
+                        placeholder="you@example.com"
+                      />
+                      <small>
+                        Your Studio pass will be linked to this email.
+                      </small>
+                    </label>
+                  )}
                   <label>
                     Invitation passcode
                     <input
@@ -235,8 +260,13 @@ export default async function Invitation({
                     Access ends automatically one month after payment. You won’t
                     be charged again. Applicable tax may be added at checkout.
                   </p>
-                  <Submit resume={!!info?.intro_session} />
+                  <Submit resume={!!info?.intro_session} guest={!workspace} />
                 </form>
+              )}
+              {!workspace && (
+                <Link className="blue" href="/login?tool=dan">
+                  Already paid? Sign in to check your pass
+                </Link>
               )}
             </>
           )}

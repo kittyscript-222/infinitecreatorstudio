@@ -110,3 +110,11 @@ Use **Review send times** to check dates in your time zone, even while sending i
 Each batch waits at least half a second after a provider attempt before starting another job. An HTTP 429 response ends the batch and defers the affected job by five minutes to one day according to Retry-After. Unclaimed jobs remain available for the next worker run. Inspect the provider account if throttling persists. A failed job in one workspace does not prevent the worker from trying unrelated jobs.
 
 If a worker stops during its fourth attempt, the next worker marks the job failed. Check provider records for acceptance before considering a replacement. Use the job ID as the idempotency key when correlating attempts. Keep subscriber addresses and message bodies out of logs.
+
+## One-month private Studio pass
+
+The private checkout accepts an invited email and the invitation passcode before sign-in. It charges $1 USD once plus any applicable tax. Keep the passcode server-side and check the recipient’s email is on the Studio invitation list before sharing the link. Leave email setup enabled for first-time customers.
+
+A first-time guest gets an unverified workspace linked to that email. The customer can resume the same unpaid session. A Stripe confirmation grants one month and one credit allowance. The return link never confirms a payment or signs anyone in. After payment, the guest can set a password through their email and sign in to the same workspace. Customers with existing billing should sign in to use their own account.
+
+If payment is uncertain, check the existing payment from the signed-in invitation page before retrying. Never use the production pass for tests. The private checkout test uses a disposable local database and simulated Stripe events.

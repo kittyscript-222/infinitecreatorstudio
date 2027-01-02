@@ -22,6 +22,7 @@ export const studioGroups = [
     [
       "agency",
       "instagram",
+      "postingGoals",
       "onboarding",
       "design",
       "customers",
@@ -162,6 +163,13 @@ const tools: Record<Key, Entry> = {
     ["onboarding", "performance", "agents"],
     true,
   ],
+  postingGoals: [
+    "Posting goals",
+    "/settings/posting-goals",
+    "Set daily and weekly posting targets and track progress in Content Director.",
+    ["director", "planner", "onboarding"],
+    true,
+  ],
   onboarding: [
     "Train your voice",
     "/onboarding",
@@ -236,6 +244,8 @@ const aliases: Record<string, string> = {
   "/billing": "credits subscription billing affiliate referrals commissions",
   "/performance": "analytics metrics insights",
   "/onboarding": "brand voice training",
+  "/settings/posting-goals":
+    "frequency cadence posts per day weekly daily targets",
 
   "/audience/campaigns": "newsletter email",
   "/settings/instagram": "connect instagram profile meta",

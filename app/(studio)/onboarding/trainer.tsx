@@ -21,7 +21,13 @@ type Recognition = {
   onend: () => void;
   onerror: () => void;
 };
-export default function Trainer({ profile }: { profile: Profile }) {
+export default function Trainer({
+  profile,
+  children,
+}: {
+  profile: Profile;
+  children?: React.ReactNode;
+}) {
   const [form, setForm] = useState(() => ({
     answers: responses(profile),
     aboutEnabled: profile.aboutEnabled ?? false,
@@ -155,6 +161,7 @@ export default function Trainer({ profile }: { profile: Profile }) {
         Teach the studio who you help, what you offer and how you sound. Speak
         or type, skip any question and come back anytime.
       </p>
+      {children}
       <div className="row">
         <progress max="100" value={done} />
         <span className="eyebrow">{done}% complete</span>

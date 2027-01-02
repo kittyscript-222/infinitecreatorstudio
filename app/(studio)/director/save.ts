@@ -234,6 +234,10 @@ export async function updateDirector(
         }
       }
       if (!saved) return conflict;
+      if (input.section === "postingGoals") {
+        revalidatePath("/settings/posting-goals");
+        revalidatePath("/onboarding");
+      }
       revalidatePath("/guide");
       revalidatePath("/director");
       revalidatePath("/overview");

@@ -30,6 +30,7 @@ test("Member navigation excludes private inbox, contacts and management tools", 
     "/director",
     "/pipeline",
     "/settings/instagram",
+    "/settings/posting-goals",
     "/store",
   ]);
 });
@@ -50,6 +51,8 @@ test("Search prioritizes the tool itself over references in other descriptions",
     "idea bank": "/ideas",
     design: "/settings/design",
     voice: "/onboarding",
+    "posting goals": "/settings/posting-goals",
+    "posts per day": "/settings/posting-goals",
     "customer avatar": "/customers",
     analytics: "/performance",
   })) {

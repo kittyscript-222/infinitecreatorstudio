@@ -1,3 +1,4 @@
+import GoalEditor from "../settings/posting-goals/editor";
 import { workspacePage } from "@/lib/site-metadata";
 import Link from "next/link";
 import Shell from "@/app/shell";
@@ -23,7 +24,9 @@ export default async function Onboarding() {
       <Link className="blue" href="/week#start">
         Quick start · Plan a week with three questions →
       </Link>
-      <Trainer key={s.id} profile={await s.profile()} />
+      <Trainer key={s.id} profile={await s.profile()}>
+        <GoalEditor studio={s} onboarding />
+      </Trainer>
     </Shell>
   );
 }

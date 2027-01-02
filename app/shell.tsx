@@ -52,6 +52,7 @@ const primary = [
 const auxiliary = [
   "/agency",
   "/settings/instagram",
+  "/settings/posting-goals",
   "/team",
   "/billing",
   "/settings/design",

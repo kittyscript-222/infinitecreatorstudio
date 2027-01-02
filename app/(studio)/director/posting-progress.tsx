@@ -78,45 +78,7 @@ export default function PostingProgress({
       )}
       <details>
         <summary>{active ? "Edit goals" : "Set posting goals"}</summary>
-        <Edit
-          section="postingGoals"
-          workspace={workspace}
-          account={account}
-          revision={revision}
-          label="Save goals"
-        >
-          <div className={css.grid}>
-            <label>
-              Posts per day
-              <input
-                name="daily"
-                type="number"
-                min={1}
-                max={999}
-                step={1}
-                placeholder="e.g. 1"
-                defaultValue={goals.daily}
-              />
-            </label>
-            <label>
-              Posts per week
-              <input
-                name="weekly"
-                type="number"
-                min={1}
-                max={999}
-                step={1}
-                placeholder="e.g. 5"
-                defaultValue={goals.weekly}
-              />
-            </label>
-          </div>
-          <span>
-            Set either goal or both for {scope}. Leave a field blank to turn
-            that goal off. Each goal resets at midnight in {zone}, daily or on
-            Mondays.
-          </span>
-        </Edit>
+        <GoalForm {...{ workspace, account, scope, zone, goals, revision }} />
       </details>
       {active && (
         <footer>
@@ -128,5 +90,55 @@ export default function PostingProgress({
         </footer>
       )}
     </section>
+  );
+}
+
+export function GoalForm({
+  workspace,
+  account,
+  scope,
+  zone,
+  goals,
+  revision,
+}: Omit<Parameters<typeof PostingProgress>[0], "progress">) {
+  return (
+    <Edit
+      section="postingGoals"
+      workspace={workspace}
+      account={account}
+      revision={revision}
+      label="Save posting goals"
+    >
+      <div className={css.grid}>
+        <label>
+          Posts per day
+          <input
+            name="daily"
+            type="number"
+            min={1}
+            max={999}
+            step={1}
+            placeholder="e.g. 1"
+            defaultValue={goals.daily}
+          />
+        </label>
+        <label>
+          Posts per week
+          <input
+            name="weekly"
+            type="number"
+            min={1}
+            max={999}
+            step={1}
+            placeholder="e.g. 5"
+            defaultValue={goals.weekly}
+          />
+        </label>
+      </div>
+      <span>
+        Set one or both goals for {scope}. Clear a field and save to turn that
+        goal off. Days start at midnight in {zone}. Weeks start on Monday.
+      </span>
+    </Edit>
   );
 }

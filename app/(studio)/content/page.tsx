@@ -12,7 +12,7 @@ import { context } from "@/lib/context";
 import { editorial, labels, calendarViews } from "@/lib/db/editorial";
 import { customerProfiles } from "@/lib/db/customers";
 import { kinds, intents } from "@/lib/ai/model";
-import { Search } from "lucide-react";
+import { Search, ScrollText } from "lucide-react";
 export const metadata = workspacePage("Content Library");
 export default async function Content({
   searchParams,
@@ -61,19 +61,25 @@ export default async function Content({
         <p>
           Find a draft, collect feedback and choose a date for your next post.
         </p>
-        <CreateButton
-          seed={
-            (reader && !reader.archived) || f.goal
-              ? {
-                  title: "",
-                  avatarId: reader?.archived ? undefined : reader?.id,
-                  intent: f.goal,
-                }
-              : undefined
-          }
-        >
-          New post
-        </CreateButton>
+        <div className="actions-inline">
+          <Link className="button secondary" href="/reel-scripts">
+            <ScrollText size={17} aria-hidden />
+            Write reel script
+          </Link>
+          <CreateButton
+            seed={
+              (reader && !reader.archived) || f.goal
+                ? {
+                    title: "",
+                    avatarId: reader?.archived ? undefined : reader?.id,
+                    intent: f.goal,
+                  }
+                : undefined
+            }
+          >
+            New post
+          </CreateButton>
+        </div>
       </div>
       <nav className="tabs" aria-label="Review status">
         {Object.entries(states).map(([key, title]) => (

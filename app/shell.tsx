@@ -31,7 +31,7 @@ const primary = [
     "Create",
     "/content",
     FolderOpen,
-    ["/carousels", "/reels", "/week", "/library"],
+    ["/carousels", "/reel-scripts", "/reels", "/week", "/library"],
   ],
   ["Publish", "/planner", CalendarDays, ["/review"]],
   [

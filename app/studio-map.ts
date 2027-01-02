@@ -2,7 +2,7 @@
 export const studioGroups = [
   ["Today", ["overview", "director"]],
   ["Discover", ["trends", "ideas"]],
-  ["Create", ["week", "carousels", "reels", "library", "content"]],
+  ["Create", ["week", "carousels", "scripts", "reels", "library", "content"]],
   ["Publish", ["planner", "review"]],
   [
     "Grow",
@@ -71,6 +71,12 @@ const tools: Record<Key, Entry> = {
     "/carousels",
     "Type or dictate your idea, choose a slide count and edit the deck before exporting PNGs.",
     ["ideas", "design", "library"],
+  ],
+  scripts: [
+    "Reel scripts",
+    "/reel-scripts",
+    "Write a reel script, revisit saved scripts and rehearse with the teleprompter.",
+    ["ideas", "content", "planner"],
   ],
   reels: [
     "Reel Studio",
@@ -235,6 +241,7 @@ const aliases: Record<string, string> = {
   "/ideas": "saved ideas saved posts",
   "/content": "my content gallery versions drafts history repurpose",
   "/carousels": "slides deck voice dictation microphone png story stories 9:16",
+  "/reel-scripts": "create reel script write teleprompter talking head",
   "/reels": "video clips edit captions subtitles trim",
   "/customers":
     "customer avatar persona ideal customer profile objections audience",

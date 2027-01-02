@@ -46,6 +46,8 @@ test("Search prioritizes the tool itself over references in other descriptions",
     "my content": "/content",
     slides: "/carousels",
     video: "/reels",
+    "reel script": "/reel-scripts",
+    teleprompter: "/reel-scripts",
     calendar: "/planner",
     carousel: "/carousels",
     "idea bank": "/ideas",
@@ -59,4 +61,18 @@ test("Search prioritizes the tool itself over references in other descriptions",
     assert.equal(findTools(all, query)[0]?.href, href, query);
   }
   assert.deepEqual(findTools(studioMap(true), "dms"), []);
+});
+
+test("Script writing and video editing are separate Create destinations", () => {
+  for (const member of [true, false]) {
+    const create = studioMap(member).filter((t) => t.group === "Create");
+    assert.ok(
+      create.some(
+        (t) => t.href === "/reel-scripts" && t.name === "Reel scripts",
+      ),
+    );
+    assert.ok(
+      create.some((t) => t.href === "/reels" && t.name === "Reel Studio"),
+    );
+  }
 });

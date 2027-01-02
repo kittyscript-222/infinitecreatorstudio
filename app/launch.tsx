@@ -614,7 +614,7 @@ function Composer({
                           onClick={() => choose(v)}
                         >
                           <Icon size={21} />
-                          {v}
+                          {v === "Reel" ? "Reel script" : v}
                         </button>
                       );
                     })}

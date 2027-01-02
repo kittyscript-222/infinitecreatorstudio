@@ -1,3 +1,4 @@
+import { postingGoals } from "./posting-goals";
 import { designSchema, contrast } from "./design";
 import { forecastLog } from "./forecast-log";
 import { taste } from "./creator-taste";
@@ -114,6 +115,7 @@ export const decision = z.object({
 });
 export type Decision = z.infer<typeof decision>;
 export const records = {
+  postingGoals,
   forecastLog,
   taste,
   dna: dnaSchema,

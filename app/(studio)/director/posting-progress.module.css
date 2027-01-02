@@ -1,0 +1,80 @@
+.box {
+  margin-bottom: 24px;
+  color: #1e293b;
+}
+.box .top,
+.box footer,
+.box h3,
+.box b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.box .top,
+.box footer {
+  justify-content: space-between;
+}
+.box h3 svg,
+.box b,
+.box summary,
+.box a {
+  color: #3155ca;
+}
+.box span {
+  color: #53637a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.grid {
+  display: grid;
+  gap: 18px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  margin-top: 16px;
+}
+.grid > div,
+.grid label,
+.grid input {
+  min-width: 0;
+}
+.grid input {
+  width: 100%;
+  margin-top: 6px;
+}
+.box .grid p {
+  font-size: 15px;
+  margin: 5px 0 14px;
+}
+.track {
+  height: 8px;
+  display: flex;
+  background: #edf0f6;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 10px 0 5px;
+}
+.track i {
+  background: #345ada;
+}
+.track i + i {
+  background: #a8bdf8;
+}
+.box summary,
+.box a {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.box footer {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #e3e9f2;
+}
+.box footer span {
+  flex: 1 1 280px;
+}
+.box summary:focus-visible {
+  outline: 2px solid #345ada;
+  outline-offset: 3px;
+}

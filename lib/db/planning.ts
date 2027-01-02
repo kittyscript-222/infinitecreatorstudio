@@ -291,6 +291,35 @@ export function planning(user: string, id: string) {
           .orderBy(desc(results.published), results.id)
           .limit(200),
       ),
+    postingActivity: (now: Date, account?: string) =>
+      run(async (tx) => {
+        // Fetch the bounded week independently of the recent-post list's 200-row cap.
+        const span = 8 * 86400000;
+        const done = await tx
+          .select({ at: results.published })
+          .from(results)
+          .where(
+            and(
+              resultScope(account),
+              gte(results.published, new Date(+now - span)),
+              lt(results.published, new Date(+now + 1)),
+            ),
+          );
+        const upcoming = await tx
+          .select({ at: pieces.scheduledFor })
+          .from(pieces)
+          .where(
+            and(
+              scope(account),
+              gt(pieces.scheduledFor, now),
+              lt(pieces.scheduledFor, new Date(+now + span)),
+            ),
+          );
+        return {
+          published: done.map((r) => r.at),
+          planned: upcoming.flatMap((r) => (r.at ? [r.at] : [])),
+        };
+      }),
     stats: (account?: string, includeId?: string) =>
       run((tx) =>
         tx

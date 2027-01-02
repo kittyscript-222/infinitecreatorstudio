@@ -1,3 +1,5 @@
+import PostingProgress from "./posting-progress";
+import { postingProgress } from "@/lib/posting-goals";
 import { CreateButton } from "@/app/launch";
 import { editSignature } from "@/lib/creative-brief";
 import { choices as ratingOptions } from "@/lib/creator-taste";
@@ -175,6 +177,7 @@ export default async function Director({
     trends,
     activity,
     feedback,
+    frequency,
     counts,
   ] = await Promise.all([
     quality(s.userId, s.id, account).read(),
@@ -192,6 +195,7 @@ export default async function Director({
     collection.list("trend", 24, account),
     db.activity(),
     db.decisions.read(),
+    db.postingGoals.read(),
     active && !active.manual && !active.expired
       ? inbox(s.userId, s.id, active.id)
           .questionCounts(true)
@@ -201,7 +205,10 @@ export default async function Director({
           })
       : undefined,
   ]);
-  const [results, sales] = await Promise.all([
+  const [results, sales, goalActivity] = await Promise.all([
+    frequency.value?.daily || frequency.value?.weekly
+      ? planning(s.userId, s.id).postingActivity(now, account)
+      : null,
     access.automatic ? db.outcomesFor(posts.map((p) => p.id)) : null,
     access.automatic ? linkedSales(s.userId, s.id, posts) : [],
   ]);
@@ -488,6 +495,21 @@ export default async function Director({
         </header>
         <Tools watch={!!watch} results={!!results} margin={!!ledger}>
           <Pane name="lab">
+            <PostingProgress
+              key={JSON.stringify([s.id, account, frequency.revision])}
+              workspace={s.id}
+              account={account ?? ""}
+              scope={active ? "@" + active.handle : "All accounts"}
+              zone={activity.zone}
+              goals={frequency.value ?? {}}
+              revision={frequency.revision}
+              progress={postingProgress(
+                now,
+                activity.zone,
+                goalActivity?.published ?? [],
+                goalActivity?.planned ?? [],
+              )}
+            />
             <PostIdeas
               key={JSON.stringify([s.userId, s.id, account])}
               workspace={s.id}

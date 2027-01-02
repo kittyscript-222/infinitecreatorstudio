@@ -49,6 +49,7 @@ function recordsFor(
                 kind !== "files" &&
                 kind !== "brain" &&
                 kind !== "dna" &&
+                kind !== "postingGoals" &&
                 kind !== "decisions" &&
                 !access.automatic
           )
@@ -119,6 +120,7 @@ and h.created_at >= coalesce(${since ?? null}::timestamptz,'-infinity') and h.da
 order by learned.created_at desc,c.id limit 40`)
         ).rows;
       }),
+    postingGoals: table("postingGoals"),
     decisions: table("decisions"),
     activity: () =>
       run(async (tx, role) => {

@@ -1,4 +1,5 @@
 "use server";
+import { parseGoals } from "@/lib/posting-goals";
 import { choices } from "@/lib/creator-taste";
 import { dnaSchema } from "@/lib/creative-dna";
 import { quality } from "@/lib/db/quality";
@@ -41,7 +42,9 @@ export async function updateDirector(
     if (!Number.isSafeInteger(revision) || revision < 0) return invalid;
     try {
       let saved = false;
-      if (input.section === "taste") {
+      if (input.section === "postingGoals") {
+        saved = await db.postingGoals.save(parseGoals(form), revision);
+      } else if (input.section === "taste") {
         const current = await db.taste.read();
         const row = current.value?.find((r) => r.piece === input.piece);
         if (!row || current.revision !== revision) return conflict;
